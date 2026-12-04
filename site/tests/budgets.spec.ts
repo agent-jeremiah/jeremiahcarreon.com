@@ -63,7 +63,7 @@ test.describe("the home page's budgets, before any click", () => {
       .reduce((sum, item) => sum + item.bytes, 0);
     // A script written into the page counts too.
     const inline = await page
-      .locator("script:not([src])")
+      .locator('script:not([src]):not([type="application/ld+json"])')
       .evaluateAll((scripts) => scripts.map((script) => script.textContent));
     const written = inline.reduce(
       (sum, text) => sum + gzipSync(text).length,

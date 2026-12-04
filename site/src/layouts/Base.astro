@@ -6,9 +6,20 @@ interface Props {
   description: string;
   /** Ask search engines not to list this page. */
   noindex?: boolean;
+  /** Facts about the page's subject, in schema.org's words. */
+  structuredData?: Record<string, unknown>;
 }
 
-const { title, description, noindex = false } = Astro.props;
+const { title, description, noindex = false, structuredData } = Astro.props;
+
+// The address search engines should file this page under. A page that
+// asks not to be listed has none.
+const canonical = noindex ? undefined : new URL(Astro.url.pathname, Astro.site);
+
+// The data block is read, never run. Its text goes into the page as is,
+// so a "<" is written as an escape and can't end the block early.
+const dataBlock =
+  structuredData && JSON.stringify(structuredData).replaceAll("<", "\\u003c");
 ---
 
 <!doctype html>
@@ -19,6 +30,9 @@ const { title, description, noindex = false } = Astro.props;
     <title>{title}</title>
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex" />}
+    {canonical && <link rel="canonical" href={canonical.href} />}
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {dataBlock && <script type="application/ld+json" set:html={dataBlock} />}
     <link
       rel="preload"
       href="/fonts/archivo.woff2"

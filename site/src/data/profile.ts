@@ -17,4 +17,5 @@ export const profile = {
   summary:
     "I specialize in systems where mistakes cost real money. I build idempotent integrations, ledgers that never rewrite history, permissions enforced by the platform rather than the prompt, and AI that earns autonomy through measurement and human review.",
   repo: "https://github.com/jeremiahcarreon/jeremiahcarreon.com",
+  github: "https://github.com/jeremiahcarreon",
 } as const;
