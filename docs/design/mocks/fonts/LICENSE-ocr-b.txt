@@ -1,0 +1,17 @@
+OCR B, version 0.3.1
+Packaged by Matthew Skala (2011, 2021), based on Metafont code by Norbert Schwarz (1986, 2011).
+Source: https://tsukurimashou.org/ocr.php.en
+Upstream: https://www.ctan.org/tex-archive/fonts/ocr-b
+
+Notice in the Metafont source this font is built from:
+
+  Copyright 1995, 2010 Norbert Schwarz
+  You may freely use, modify, and/or distribute this file, without limitation.
+
+From the package documentation by Matthew Skala:
+
+  He [Norbert Schwarz] originally distributed it under a "non-commercial use only"
+  restriction but has since released it for unrestricted use and distribution.
+  [...] I make no copyright claim on these fonts myself.
+
+The file ocr-b.otf here is OCRB.otf from that package, unmodified.
