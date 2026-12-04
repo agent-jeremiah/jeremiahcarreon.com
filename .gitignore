@@ -1,0 +1,17 @@
+# Editor lock files. LibreOffice names them .~lock.<file>#
+# and they can hold a user name and a computer name.
+.~lock.*#
+
+# Editor swap and backup files
+*.swp
+*.swo
+*~
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Local settings and secrets. An example file is fine to commit.
+.env
+.env.*
+!.env.example
