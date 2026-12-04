@@ -150,8 +150,9 @@ test("the keyboard reaches every link in page order, and focus is visible", asyn
 }) => {
   await page.goto("/");
   const links = await page.getByRole("link").allTextContents();
-  expect(links.slice(0, 2)).toEqual([
+  expect(links.slice(0, 3)).toEqual([
     "jeremiahcarreon.com",
+    "Resume",
     "me@jeremiahcarreon.com",
   ]);
   expect(links.at(-1)).toBe("github.com/jeremiahcarreon/jeremiahcarreon.com");
