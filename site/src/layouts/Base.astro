@@ -14,7 +14,10 @@ const { title, description, noindex = false, structuredData } = Astro.props;
 
 // The address search engines should file this page under. A page that
 // asks not to be listed has none.
-const canonical = noindex ? undefined : new URL(Astro.url.pathname, Astro.site);
+// Astro names the page by its file, such as /short.html or /index.html.
+// Visitors get it at /short or at /, so that is the address given here.
+const path = Astro.url.pathname.replace(/\.html$/, "").replace(/\/index$/, "/");
+const canonical = noindex ? undefined : new URL(path, Astro.site);
 
 // The data block is read, never run. Its text goes into the page as is,
 // so a "<" is written as an escape and can't end the block early.
