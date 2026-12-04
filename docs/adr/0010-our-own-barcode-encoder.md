@@ -1,0 +1,20 @@
+# 10. The barcode is drawn by our code and read by someone else's
+
+Status: accepted with pull request 16.
+
+## Context
+
+The design plan says every barcode on the site must scan. A barcode comes from a table of 103 patterns. One wrong pattern draws bars that look right and don't scan.
+
+## Decision
+
+- The encoder is in the repo, about 80 lines, with the standard's table in it. No barcode package ships to the browser. The picture is plain SVG in the page.
+- The tests don't trust the encoder to check itself. A separate barcode reader, `zxing-wasm`, scans what the encoder draws. It is installed for tests only.
+- The tests scan every printable character and every possible check character, so the whole table is covered.
+- The bars for one commit ID are also compared with the barcode in the Phase 0 mock, which another tool made.
+
+## What follows
+
+- The page ships no JavaScript for the barcode.
+- Each module is 2 whole pixels wide, with 10 modules of blank space on each side, and the picture is never scaled. Browser tests take a picture of the page and scan it at four screen setups.
+- A second kind of barcode, such as the QR code on the receipt, will need its own encoder or a package, and the same kind of test.
