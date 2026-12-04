@@ -22,7 +22,7 @@ Three things go a little past the plain format, each in a way its spec allows:
 
 My city is in this file, as it is on my own copy. It shows in the three resume formats and nowhere else on the site. The home page, the short version, and the text card say "Southern California".
 
-Two tests hold this. The first reads this file and refuses each of the three, as a field or inside any sentence. Its rules are in `tools/resume-data.ts`. The second scans every file of the built site for the same shapes, and checks that no file but the resume names the city. It is `site/tests/privacy.spec.ts`.
+Two tests hold this. The first reads this file and refuses each of the three, as a field or inside any sentence. Its rules are in `tools/resume-data.ts`. The second scans every text file of the built site for the same shapes, and checks that no file but the resume names the city. It is `site/tests/privacy.spec.ts`.
 
 Both tests know general shapes only. Neither can name my real phone number, because the test would then publish it. A value in a shape they don't know would get past them.
 
