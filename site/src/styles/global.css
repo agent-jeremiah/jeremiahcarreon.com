@@ -116,6 +116,13 @@ pre {
   outline-color: var(--stock);
 }
 
+/* Paper has no use for the site's top bar. */
+@media print {
+  .bar {
+    display: none;
+  }
+}
+
 /* A label is a grid. The gaps are the rules. */
 .label {
   display: grid;
