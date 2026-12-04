@@ -1,0 +1,35 @@
+---
+// The hero is one shipping label. Each zone holds one kind of fact.
+import { profile } from "../data/profile";
+---
+
+<section class="label hero" aria-labelledby="name">
+  <div class="zone from">
+    <p class="fl">From</p>
+    <h1 id="name">
+      <span>{profile.firstName}</span> <span>{profile.lastName}</span>
+    </h1>
+    <p class="sub">{profile.location}</p>
+  </div>
+  <div class="zone roles">
+    <p class="fl" id="roles">
+      Roles
+    </p>
+    <ul aria-labelledby="roles">
+      {profile.roles.map((role) => (
+        <li>{role}</li>
+      ))}
+    </ul>
+    <p class="sub">{profile.terms}</p>
+  </div>
+  <div class="zone contact">
+    <p class="fl">Contact</p>
+    <a href={`mailto:${profile.email}`}>
+      <span>{profile.email}</span>
+    </a>
+  </div>
+  <div class="zone summary">
+    <p class="fl">Summary</p>
+    <p class="lede">{profile.summary}</p>
+  </div>
+</section>

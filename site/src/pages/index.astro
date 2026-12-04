@@ -1,21 +1,24 @@
 ---
-const repo = "https://github.com/jeremiahcarreon/jeremiahcarreon.com";
+import HeroLabel from "../components/HeroLabel.astro";
+import { profile } from "../data/profile";
+import Base from "../layouts/Base.astro";
+
+const name = `${profile.firstName} ${profile.lastName}`;
+const [host, owner, repo] = profile.repo.replace("https://", "").split("/");
 ---
 
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Jeremiah Carreon</title>
-  </head>
-  <body>
-    <main>
-      <h1>Jeremiah Carreon</h1>
-      <p>
-        The source for this site is at{" "}
-        <a href={repo}>{repo.replace("https://", "")}</a>.
-      </p>
-    </main>
-  </body>
-</html>
+<Base title={name} description={profile.description}>
+  <main class="wrap">
+    <HeroLabel />
+  </main>
+  <footer class="wrap foot">
+    <p class="fl">Origin</p>
+    <p>
+      {/* A narrow screen may break the line after the second slash. */}
+      <a href={profile.repo}>
+        {host}/{owner}/<wbr />
+        {repo}
+      </a>
+    </p>
+  </footer>
+</Base>
