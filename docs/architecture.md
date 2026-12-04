@@ -111,7 +111,7 @@ Each check is a command. Each command is tested from a clean container before it
 
 ## The review record
 
-- **Two accounts.** Mine owns the repo. The agent's account has no access to it. GitHub's terms allow one free machine account per person.
+- **Two accounts.** Mine owns the repo. The agent's account, `agent-jeremiah`, has no access to it. GitHub's terms allow one free machine account per person.
 - **A fork.** The agent pushes to its own fork and opens pull requests from there. Its commits are signed with its own key. Where it runs is in [agent-machine.md](agent-machine.md).
 - **Rules on `main`.** A pull request with one approval. Approval required on the latest push. Old approvals dismissed when new commits arrive. Signed commits. Merge commits only. No force pushes. CI must pass. Nobody is on the bypass list.
 - **Who can approve.** Only an approval from someone with write access counts, and that's me alone. An author can't approve their own pull request.
@@ -214,4 +214,4 @@ Each of these gets tested in Phase 1 before the site claims it.
 7. The weekly job that keeps scheduled jobs turned on.
 8. Uploading a version without traffic for a Worker that has a Durable Object. Cloudflare's docs disagree with each other here. This one waits for the labs.
 
-The network filter on the agent's machine was tested in Phase 0. The results, and the one test still to run there, are in [agent-machine.md](agent-machine.md).
+The network filter on the agent's machine was tested in Phase 0. The last test there, with the port rule installed, passed on 3 December 2026. The results are in [agent-machine.md](agent-machine.md).

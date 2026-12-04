@@ -1,6 +1,6 @@
 # Where the agent runs
 
-Status: built on 2 December 2026, and shut down. Four steps are left before the agent moves in. I install one rule on my workstation and run the check with it. I create the agent's GitHub account. I give the machine a Claude token. Then I sign it in to GitHub as the agent.
+Status: built on 2 December 2026. On 3 December 2026 I installed the port rule on my workstation, and the agent moved in. The check passed that day with the rule in place: 37 passed, 0 failed, 0 skipped.
 
 The site says I reviewed every change. That only means something if the agent could not have approved its own work. So the agent runs on a machine where my GitHub login doesn't exist.
 
@@ -14,10 +14,10 @@ Inside it:
 
 - Claude Code, git, the GitHub CLI, Node, pnpm, Docker, and ShellCheck.
 
-Added when the agent moves in:
+Added when the agent moved in:
 
 - One token of mine that Claude Code runs on. Anthropic's docs say a token of this kind can't fetch the services I've connected to my Claude account and can't start a remote session.
-- The GitHub CLI, signed in as the agent's own GitHub account.
+- The GitHub CLI, signed in as the agent's own GitHub account, `agent-jeremiah`.
 - The agent's own SSH key, made inside the VM. It pushes and signs the agent's commits. No copy of it exists on my side.
 - A clone of the agent's fork of this repo.
 
@@ -111,7 +111,13 @@ The fix for that gap was tested only in a copy of the setup inside the VM, where
 - A first fix, four kernel settings, was tried and dropped. It let the one-way packets through, and one of the settings was reset when another tool turned IPv6 off and on.
 - A rule file added the drop rule by itself when a port with the right name appeared, and a normal user could read it back.
 
-So one test is still to run: the check on the workstation with the port rule installed. Until I install the rule the VM stays shut down. When I run the check after that, two lines show whether the rule holds here: the reserved-address line and the one-way packet line.
+That left one test to run: the check on the workstation with the port rule installed. The VM stayed shut down until then.
+
+## What was tested on 3 December
+
+I installed the port rule on my workstation. Then I ran `check.sh --agent agent-jeremiah` with the rule in place. It finished with 37 passed, 0 failed, and 0 skipped.
+
+Two lines in that run show whether the rule holds here: the reserved-address line and the one-way packet line. Both showed the gap on 2 December. A run with nothing failed and nothing skipped means both passed, and so did the lines about the agent's logins.
 
 Anyone can check the public half. Every agent pull request comes from the agent's fork. GitHub shows the rules on `main` to everyone, though not the list of who may bypass them.
 

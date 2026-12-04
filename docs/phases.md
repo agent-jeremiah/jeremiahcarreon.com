@@ -23,7 +23,7 @@ In:
 - The design plan, two mocks, and a pick. The pick is direction A, the label.
 - The architecture note, the URL grammar, the `service` defaults, and this page.
 - The check of the machine, the accounts, and the domain's DNS.
-- The agent's machine, built and tested. What's left before the agent moves in is in [agent-machine.md](agent-machine.md).
+- The agent's machine, built and tested. The record is in [agent-machine.md](agent-machine.md).
 - `docs/BRIEF.md`, a public version of the goals and decisions.
 
 Out: any site code.
