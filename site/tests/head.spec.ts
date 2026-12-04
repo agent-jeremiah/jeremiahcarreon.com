@@ -29,7 +29,10 @@ test.describe("the home page's head", () => {
       email: "mailto:me@jeremiahcarreon.com",
       description:
         "I specialize in systems where mistakes cost real money. I build idempotent integrations, ledgers that never rewrite history, permissions enforced by the platform rather than the prompt, and AI that earns autonomy through measurement and human review.",
-      sameAs: ["https://github.com/jeremiahcarreon"],
+      sameAs: [
+        "https://github.com/jeremiahcarreon",
+        "https://www.linkedin.com/in/jeremiah-carreon",
+      ],
     });
   });
 
