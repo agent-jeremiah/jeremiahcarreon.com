@@ -10,11 +10,17 @@
     "dev": "pnpm --filter site run dev",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "lint": "eslint .",
     "check": "pnpm --recursive --if-present run check",
     "build": "pnpm --filter site run build"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "eslint-plugin-astro": "3.2.3",
     "prettier": "3.10.1",
-    "prettier-plugin-astro": "1.1.2"
+    "prettier-plugin-astro": "1.1.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
   }
 }

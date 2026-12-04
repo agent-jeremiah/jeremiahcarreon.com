@@ -1,0 +1,26 @@
+import js from "@eslint/js";
+import { defineConfig, globalIgnores } from "eslint/config";
+import astro from "eslint-plugin-astro";
+import tseslint from "typescript-eslint";
+
+export default defineConfig(
+  globalIgnores(["**/dist/", "**/.astro/", "docs/design/mocks/"]),
+
+  js.configs.recommended,
+
+  // TypeScript files get the strict rules that read types. One of them
+  // catches a promise nobody awaited, which is how a write gets lost.
+  {
+    files: ["**/*.ts"],
+    extends: [tseslint.configs.strictTypeChecked],
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+  },
+
+  // Astro files get the plugin's own rules. `astro check` reads their types.
+  astro.configs.recommended,
+);
