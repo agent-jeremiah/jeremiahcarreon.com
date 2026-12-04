@@ -1,0 +1,52 @@
+---
+import Base from "../layouts/Base.astro";
+---
+
+<Base
+  title="No such address"
+  description="Nothing lives at this address on jeremiahcarreon.com."
+  noindex
+>
+  <main class="wrap">
+    <section class="label undelivered" aria-labelledby="status">
+      <div class="zone">
+        <p class="fl">Status</p>
+        <h1 id="status">No such address</h1>
+        <p>
+          Nothing lives at this address. The link may be old, or it may have a
+          typo.
+        </p>
+      </div>
+      <div class="zone">
+        <p class="fl">Return to</p>
+        <p class="back">
+          <a href="/">Go to the home page</a>
+        </p>
+      </div>
+    </section>
+  </main>
+</Base>
+
+<style>
+  .undelivered {
+    margin-top: 28px;
+  }
+
+  h1 {
+    font: 800 clamp(40px, 9vw, 76px) / 0.9 var(--sans);
+    font-stretch: 62%;
+    text-transform: uppercase;
+    margin: 0 0 14px;
+  }
+
+  .back {
+    font: 700 17px/1.2 var(--sans);
+    font-stretch: 90%;
+  }
+
+  .back a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+</style>
