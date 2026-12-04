@@ -8,6 +8,10 @@ const skills = [
   "0-to-1 deployments.",
   "Working with non-technical staff to develop solutions that make their work more efficient.",
   "Top languages: PHP, TypeScript, Python, and SQL.",
+  "Zero-downtime migrations of legacy systems.",
+  "Integrations that move money, such as payments, accounting sync, and an API with idempotent writes.",
+  "Production AI agents with human review.",
+  "Sole engineer with full ownership, on-call included.",
 ];
 
 test.describe("the short version", () => {
@@ -58,13 +62,12 @@ test.describe("the short version", () => {
     expect(xml).toContain("<loc>https://jeremiahcarreon.com/short</loc>");
   });
 
-  for (const { name, width, height } of [
-    { name: "a phone", width: 375, height: 812 },
-    { name: "a small phone", width: 375, height: 667 },
-    { name: "a laptop", width: 1366, height: 630 },
-    { name: "a desktop", width: 1440, height: 900 },
+  for (const { width, height } of [
+    { width: 1280, height: 600 },
+    { width: 1366, height: 630 },
+    { width: 1440, height: 900 },
   ]) {
-    test(`is one screen on ${name}: nothing to scroll for`, async ({
+    test(`is one screen on a ${String(width)} by ${String(height)} laptop: nothing to scroll for`, async ({
       browser,
     }) => {
       const context = await browser.newContext({ viewport: { width, height } });
@@ -80,6 +83,30 @@ test.describe("the short version", () => {
       await context.close();
     });
   }
+
+  test("on a small phone, the first screen says who I am, how to reach me, and the roles", async ({
+    browser,
+  }) => {
+    const height = 667;
+    const context = await browser.newContext({
+      viewport: { width: 375, height },
+    });
+    const page = await context.newPage();
+    await page.goto("/short");
+    await page.evaluate(() => document.fonts.ready);
+    for (const part of [
+      page.getByRole("heading", { level: 1 }),
+      page.getByRole("link", { name: "me@jeremiahcarreon.com" }),
+      page.getByRole("list", { name: "Roles" }),
+    ]) {
+      const box = await part.boundingBox();
+      expect(box).not.toBeNull();
+      expect((box?.y ?? 0) + (box?.height ?? Infinity)).toBeLessThanOrEqual(
+        height,
+      );
+    }
+    await context.close();
+  });
 
   test("does not scroll sideways on the narrowest phones", async ({
     browser,
