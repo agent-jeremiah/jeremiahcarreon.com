@@ -21,7 +21,7 @@ beforeAll(async () => {
 /** Draws the modules the way the page does, and reads them back. */
 async function scan(modules: string, pixelsPerModule = 2): Promise<string[]> {
   const quiet = "0".repeat(QUIET_MODULES);
-  const row = [...(quiet + modules + quiet)].flatMap((module) =>
+  const row = Array.from(quiet + modules + quiet).flatMap((module) =>
     Array<number>(pixelsPerModule).fill(module === "1" ? 0 : 255),
   );
   const height = 24;
@@ -114,7 +114,7 @@ describe("the barcode in the Phase 0 mock", () => {
     const mock = new Set<number>();
     for (const path of svg.matchAll(/stroke-width="(\d+)" d="([^"]+)"/g)) {
       const width = Number(path[1]);
-      for (const line of (path[2] ?? "").matchAll(/M(\d+) /g)) {
+      for (const line of path[2].matchAll(/M(\d+) /g)) {
         const center = Number(line[1]);
         for (let x = center - width / 2; x < center + width / 2; x++) {
           mock.add(x);
@@ -124,7 +124,7 @@ describe("the barcode in the Phase 0 mock", () => {
     expect(mock.size).toBeGreaterThan(0);
 
     const mine = new Set<number>();
-    [...encodeCode128("4b825dc")].forEach((module, index) => {
+    Array.from(encodeCode128("4b825dc")).forEach((module, index) => {
       if (module === "1") {
         mine.add(index * 2);
         mine.add(index * 2 + 1);
@@ -159,7 +159,9 @@ describe("turning modules into bars for the page", () => {
   test("the bars of a real barcode add up to its dark modules", () => {
     const modules = encodeCode128("4b825dc");
     const dark = barsOf(modules).reduce((sum, bar) => sum + bar.width, 0);
-    expect(dark).toBe([...modules].filter((module) => module === "1").length);
+    expect(dark).toBe(
+      Array.from(modules).filter((module) => module === "1").length,
+    );
   });
 
   test("a barcode has three bars for each character, and four at the end", () => {
