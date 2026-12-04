@@ -115,9 +115,14 @@ That left one test to run: the check on the workstation with the port rule insta
 
 ## What was tested on 3 December
 
-I installed the port rule on my workstation. Then I ran `check.sh --agent agent-jeremiah` with the rule in place. It finished with 37 passed, 0 failed, and 0 skipped.
+I installed the port rule on my workstation. Then I ran `check.sh --agent agent-jeremiah` with the rule in place. The check passed. The half inside the VM finished with 37 passed, 0 failed, and 0 skipped.
 
-Two lines in that run show whether the rule holds here: the reserved-address line and the one-way packet line. Both showed the gap on 2 December. A run with nothing failed and nothing skipped means both passed, and so did the lines about the agent's logins.
+Two lines show whether the rule holds here: the reserved-address line and the one-way packet line. Both showed the gap on 2 December.
+
+- The reserved-address line is in the half inside the VM. That half had no failed line, so this line passed.
+- The one-way packet line is in the workstation's half, which prints no count. The check passes only when no line in either half fails, so this line passed too.
+
+The lines about the agent's logins are in the half inside the VM. None of them failed, and none was skipped.
 
 Anyone can check the public half. Every agent pull request comes from the agent's fork. GitHub shows the rules on `main` to everyone, though not the list of who may bypass them.
 
