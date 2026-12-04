@@ -32,6 +32,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The whole history, so the address check can read every new commit.
+          fetch-depth: 0
 
       - name: Install pnpm, at the version in package.json
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -44,6 +46,16 @@ jobs:
 
       - name: Install packages, exactly as the lockfile lists them
         run: pnpm install --frozen-lockfile
+
+      # A pull request is checked from its base to its last commit. A push
+      # to main is checked from the old tip to the new one.
+      - name: Check the addresses in every new commit
+        env:
+          RANGE: >-
+            ${{ github.event_name == 'pull_request'
+            && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha)
+            || format('{0}..{1}', github.event.before, github.sha) }}
+        run: node tools/check-commit-addresses.ts "$RANGE"
 
       - name: Check formatting
         run: pnpm run format:check
