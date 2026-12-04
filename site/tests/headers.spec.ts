@@ -38,7 +38,7 @@ const directives = new Map(
   policy
     .split(";")
     .map((part) => part.trim().split(/\s+/))
-    .map(([name, ...values]): [string, string[]] => [String(name), values]),
+    .map(([name, ...values]): [string, string[]] => [name, values]),
 );
 
 /** Loads a page with the given headers on every answer. Returns what the browser blocked. */
@@ -162,9 +162,7 @@ test.describe("the Content Security Policy", () => {
     });
     await page.route("**/*", async (route) => {
       const response = await route.fetch();
-      const isPage = String(response.headers()["content-type"]).includes(
-        "text/html",
-      );
+      const isPage = route.request().resourceType() === "document";
       await route.fulfill({
         response,
         headers: { ...response.headers(), ...Object.fromEntries(headers) },
