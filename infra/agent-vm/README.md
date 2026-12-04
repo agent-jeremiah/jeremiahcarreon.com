@@ -34,7 +34,7 @@ To turn the VM off: `virsh -c qemu:///system shutdown agent-vm`. It doesn't star
 4. On the workstation, run `claude setup-token`. Anthropic's docs say that token can't fetch my claude.ai connectors and can't start a Remote Control session.
 5. `./connect.sh`, then inside the VM run `agent-claude-token` and paste that token. Never run `/login` inside the VM.
 6. Still inside the VM, run `agent-setup`. It makes the agent's SSH key, signs the GitHub CLI in as the agent's account, and sets git to commit as the agent.
-7. Back on the workstation: `./check.sh --agent <the agent's login>`. Now every line should say PASS. The push line says SKIP until the repo exists.
+7. Back on the workstation: `./check.sh --agent agent-jeremiah`. Now every line should say PASS. The push line says SKIP until the repo exists.
 
 ## Why the rule on the port
 
