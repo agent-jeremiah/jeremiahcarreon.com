@@ -1,0 +1,51 @@
+# Runs the review gate on every push to main, which is every merge.
+#
+# The gate asks four questions about each new commit on the main line. Is
+# it the merge of a pull request from the agent's fork? Did the owner
+# approve that pull request's last commit? Is every commit signed and
+# verified? Does the merge add nothing of its own?
+#
+# Run by hand, it checks the whole history after the owner's first commit.
+name: Review gate
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  gate:
+    name: Review gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the code, with the whole history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install Node.js, at the version in .node-version
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      # The token only reads public data. It is here because GitHub allows
+      # few API calls an hour without one.
+      - name: Ask the four questions about each new commit on main
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = push ]; then
+            from=$BEFORE
+          else
+            from=$(git rev-list --max-parents=0 HEAD)
+          fi
+          node tools/check-review-gate.ts "$from..$(git rev-parse HEAD)"
