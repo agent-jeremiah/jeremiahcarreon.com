@@ -18,4 +18,4 @@ A build that passes in CI should be the build that passed on the agent's machine
 - An update is always a commit that someone can read.
 - A test checks every workflow file for an action that is not pinned.
 - When a release is only a day or two old, the agent takes the one before it. That happened twice in the first two days, for Prettier and for one GitHub action.
-- Without a cache, each run installs everything again, the test browser included. That is most of a minute on every run.
+- Without a cache, each run installs everything again, the test browser included. Over twelve passing runs on 4 December 2026, that took between 25 and 65 seconds a run. The browser was the larger part each time.
