@@ -182,10 +182,13 @@ pre {
   min-height: 44px;
   font: 700 17px/1.2 var(--sans);
   font-stretch: 90%;
-  border-top: 1px solid var(--ink);
   border-bottom: 1px solid var(--ink);
   text-decoration: none;
   overflow-wrap: anywhere;
+}
+
+.contact a:first-of-type {
+  border-top: 1px solid var(--ink);
 }
 
 .contact a span {
@@ -269,11 +272,20 @@ pre {
     grid-template-columns: 1.15fr 1fr;
   }
 
+  /* On a tablet the zone runs the full width, so its links sit in a row. */
   .contact {
     grid-column: 1 / -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0 28px;
   }
 
-  .contact a {
+  .contact .fl {
+    width: 100%;
+  }
+
+  .contact a,
+  .contact a:first-of-type {
     border: 0;
   }
 }
@@ -300,8 +312,15 @@ pre {
     font-size: clamp(52px, 17vw, 72px);
   }
 
+  .contact {
+    flex-direction: column;
+  }
+
   .contact a {
-    border-top: 1px solid var(--ink);
     border-bottom: 1px solid var(--ink);
+  }
+
+  .contact a:first-of-type {
+    border-top: 1px solid var(--ink);
   }
 }
