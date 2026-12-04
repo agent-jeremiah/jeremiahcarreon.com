@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+#
+# Stores the token Claude Code runs on. Run it inside the VM.
+#
+#   agent-claude-token
+#
+# Make the token on the workstation, not here:
+#
+#   claude setup-token
+#
+# Anthropic's docs say two things about that token: it can't fetch my
+# claude.ai connectors, and it can't start a Remote Control session. A
+# normal sign-in with /login can do both, so this machine never gets one.
+# The token still runs the model on my account, so whoever holds it can
+# spend my usage.
+
+set -euo pipefail
+
+file="$HOME/.config/agent-vm/claude-token"
+
+if [ -e "$HOME/.claude/.credentials.json" ]; then
+  echo "An account sign-in is stored on this machine." >&2
+  echo "Remove it first: rm ~/.claude/.credentials.json" >&2
+  exit 1
+fi
+
+printf 'Paste the token from "claude setup-token". It will not be shown: '
+read -rs token
+printf '\n'
+if [ -z "$token" ]; then
+  echo "Nothing was pasted. Nothing changed." >&2
+  exit 1
+fi
+
+mkdir -p "$(dirname "$file")"
+chmod 700 "$(dirname "$file")"
+(
+  umask 077
+  printf '%s\n' "$token" >"$file"
+)
+echo "Stored. Log out of this shell and back in, then run: claude"

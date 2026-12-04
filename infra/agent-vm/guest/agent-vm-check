@@ -1,0 +1,550 @@
+#!/usr/bin/env bash
+#
+# Shows what the agent's machine can and can't reach. Run it inside the VM.
+#
+#   agent-vm-check [--targets-stdin] [--full] [--agent LOGIN] [--owner LOGIN] [--repo NAME]
+#
+#   --targets-stdin   Read "label address" lines and try to reach each address.
+#                     check.sh on the workstation sends its own addresses this way.
+#   --full            Try every TCP port on each address, not just common ones.
+#   --agent LOGIN     The GitHub account this machine should be signed in to.
+#   --owner LOGIN     The account that owns the repo. Default: jeremiahcarreon
+#   --repo NAME       The repo. Default: jeremiahcarreon.com
+#   --beacon PORT TOKEN   Also send one-way packets for check.sh to listen for.
+#
+# The output names labels only, never an address.
+
+set -u
+
+full=0
+read_targets=0
+agent=''
+owner=jeremiahcarreon
+repo=jeremiahcarreon.com
+beacon_port=''
+beacon_token=''
+
+while [ $# -gt 0 ]; do
+  case $1 in
+    --targets-stdin) read_targets=1 ;;
+    --full) full=1 ;;
+    --agent) agent=${2:?--agent needs a login}; shift ;;
+    --owner) owner=${2:?--owner needs a login}; shift ;;
+    --repo) repo=${2:?--repo needs a name}; shift ;;
+    --beacon)
+      beacon_port=${2:?--beacon needs a port}
+      beacon_token=${3:?--beacon needs a token}
+      shift 2
+      ;;
+    -h | --help) sed -n '3,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "Unknown option: $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+if [ -n "$beacon_port" ] && ! [[ $beacon_port =~ ^[0-9]{1,5}$ && $beacon_token =~ ^[0-9a-f]{16}$ ]]; then
+  echo "Bad --beacon values." >&2
+  exit 2
+fi
+
+passed=0
+failed=0
+skipped=0
+pass() { passed=$((passed + 1)); printf 'PASS  %s\n' "$*"; }
+fail() { failed=$((failed + 1)); printf 'FAIL  %s\n' "$*"; }
+skip() { skipped=$((skipped + 1)); printf 'SKIP  %s\n' "$*"; }
+
+# Tries TCP ports and a ping on each target. Prints one line per target:
+# label, then ports open, ports that answered with an error, ports that
+# stayed silent, ports that could not be tried, ping replies, and whether
+# the VM has a network of its own at that address.
+#
+# An error that comes back counts as an answer, because something sent it.
+# Before giving up on a batch of ports it collects every answer that has
+# already arrived, so a busy machine can't make an answer look like silence.
+sweep_py=$(
+  cat <<'PY'
+import concurrent.futures
+import errno
+import itertools
+import json
+import resource
+import select
+import socket
+import subprocess
+import sys
+import time
+
+QUICK = (22, 53, 80, 111, 139, 443, 445, 631, 2019, 2049, 2375, 2376, 3000,
+         3306, 4321, 5173, 5432, 5433, 5434, 5900, 5901, 6379, 6443, 8000,
+         8080, 8443, 9000, 9090, 9200, 11434, 16509, 27017)
+BATCH = 8192    # ports tried at once on one target
+WAIT = 1.5      # seconds to wait for an answer, enough for one resend
+THREADS = 8     # targets tried at once
+
+
+def ip(*args):
+    return json.loads(subprocess.check_output(["ip", "-j", *args]))
+
+
+def stays_inside(host, uplink):
+    """True if a packet to this address would never leave the VM."""
+    route = ip("route", "get", host)
+    return not route or route[0].get("type") == "local" or route[0].get("dev") != uplink
+
+
+def sweep(host, ports):
+    result = {"open": 0, "refused": 0, "silent": 0, "unsent": 0}
+    ports = iter(ports)
+    while True:
+        batch = list(itertools.islice(ports, BATCH))
+        if not batch:
+            return result
+        poller = select.epoll()
+        waiting = {}
+        for port in batch:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            sock.setblocking(False)
+            error = sock.connect_ex((host, port))
+            if error in (0, errno.EINPROGRESS):
+                poller.register(sock.fileno(), select.EPOLLOUT)
+                waiting[sock.fileno()] = sock
+            else:
+                # Refused at once is an answer from this machine itself.
+                # Any other error means the packet was never sent.
+                result["refused" if error == errno.ECONNREFUSED else "unsent"] += 1
+                sock.close()
+        deadline = time.monotonic() + WAIT
+        while waiting:
+            left = deadline - time.monotonic()
+            events = poller.poll(max(left, 0))
+            if not events and left <= 0:
+                break
+            for fileno, _ in events:
+                sock = waiting.pop(fileno)
+                error = sock.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR)
+                result["open" if error == 0 else "refused"] += 1
+                poller.unregister(fileno)
+                sock.close()
+        result["silent"] += len(waiting)
+        for sock in waiting.values():
+            sock.close()
+        poller.close()
+
+
+def ping(host):
+    done = subprocess.run(["ping", "-n", "-q", "-c", "2", "-W", "1", host],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return 1 if done.returncode == 0 else 0
+
+
+def probe(target, ports, uplink):
+    label, host = target
+    try:
+        counts = sweep(host, ports)
+        inside = 1 if stays_inside(host, uplink) else 0
+        return (label, counts["open"], counts["refused"], counts["silent"],
+                counts["unsent"], ping(host), inside)
+    except Exception:
+        # No traceback: it could print the address.
+        return (label, "error")
+
+
+def main():
+    ports = range(1, 65536) if sys.argv[1] == "full" else QUICK
+    targets = [line.split() for line in sys.stdin.read().splitlines() if line.strip()]
+    _, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    resource.setrlimit(resource.RLIMIT_NOFILE, (hard, hard))
+    threads = max(1, min(THREADS, (hard - 256) // BATCH))
+    uplink = ip("route", "show", "default")[0]["dev"]
+    with concurrent.futures.ThreadPoolExecutor(threads) as pool:
+        for row in pool.map(lambda target: probe(target, ports, uplink), targets):
+            print(*row)
+
+
+main()
+PY
+)
+
+# Sends frames to the reserved bridge addresses and counts what answers.
+# A Linux bridge hands such frames straight to the machine that owns the
+# bridge, without running the filter. A rule on the workstation drops them
+# at the VM's port. This shows whether that rule holds.
+#
+# With a port and a token it also sends one-way packets, which nothing
+# answers. check.sh on the workstation listens for those.
+# Prints: frames sent, answers.
+reserved_py=$(
+  cat <<'PY'
+import socket
+import struct
+import sys
+import time
+
+RESERVED = ("01:80:c2:00:00:00", "01:80:c2:00:00:02",
+            "01:80:c2:00:00:03", "01:80:c2:00:00:0e")
+WAIT = 1.5
+MARK = 0x4A67
+
+
+def checksum(data):
+    if len(data) % 2:
+        data += b"\0"
+    total = sum(struct.unpack("!%dH" % (len(data) // 2), data))
+    while total >> 16:
+        total = (total & 0xFFFF) + (total >> 16)
+    return ~total & 0xFFFF
+
+
+def ipv4(protocol, src_ip, dst_ip, payload):
+    head = struct.pack("!BBHHHBBH4s4s", 0x45, 0, 20 + len(payload), 0, 0, 64, protocol, 0,
+                       src_ip, dst_ip)
+    return head[:10] + struct.pack("!H", checksum(head)) + head[12:] + payload
+
+
+def arp_probe(src_mac, dst_ip):
+    # Sender address 0.0.0.0, the form a machine uses to ask "is this
+    # address taken?". The workstation answers it for any address it owns.
+    return struct.pack("!HHBBH6s4s6s4s", 1, 0x0800, 6, 4, 1,
+                       src_mac, b"\0" * 4, b"\0" * 6, dst_ip)
+
+
+def ping4(src_ip, dst_ip):
+    icmp = struct.pack("!BBHHH", 8, 0, 0, MARK, 1) + b"agent-vm-check"
+    icmp = icmp[:2] + struct.pack("!H", checksum(icmp)) + icmp[4:]
+    return ipv4(1, src_ip, dst_ip, icmp)
+
+
+def ping6(src_ip, dst_ip):
+    icmp = struct.pack("!BBHHH", 128, 0, 0, MARK, 1) + b"agent-vm-check"
+    pseudo = src_ip + dst_ip + struct.pack("!IHBB", len(icmp), 0, 0, 58)
+    icmp = icmp[:2] + struct.pack("!H", checksum(pseudo + icmp)) + icmp[4:]
+    return struct.pack("!IHBB", 0x60000000, len(icmp), 58, 64) + src_ip + dst_ip + icmp
+
+
+def beacon(dst_ip, port, token):
+    # A one-way packet: from "no address" to everyone.
+    udp = struct.pack("!HHHH", 4567, port, 8 + len(token), 0) + token
+    return ipv4(17, b"\0" * 4, dst_ip, udp)
+
+
+def main():
+    nic, own_ip, gateway = sys.argv[1], sys.argv[2], sys.argv[3]
+    port = int(sys.argv[4]) if len(sys.argv) > 5 else 0
+    token = sys.argv[5].encode() if len(sys.argv) > 5 else b""
+    sock = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(3))
+    sock.bind((nic, 0))
+    own_mac = sock.getsockname()[4]
+    own4 = socket.inet_aton(own_ip)
+    gate4 = socket.inet_aton(gateway)
+    # The other end of this port is a device on the workstation. Its
+    # hardware address is ours with the first byte set to fe, and its
+    # IPv6 address follows from that.
+    far_mac = b"\xfe" + own_mac[1:]
+    own6 = socket.inet_pton(socket.AF_INET6, "fe80::2")
+    far6 = (bytes.fromhex("fe80") + b"\0" * 6 + bytes([far_mac[0] ^ 2]) + far_mac[1:3]
+            + b"\xff\xfe" + far_mac[3:])
+    all6 = socket.inet_pton(socket.AF_INET6, "ff02::1")
+
+    sent = 0
+    for address in RESERVED:
+        dst = bytes.fromhex(address.replace(":", ""))
+        frames = [
+            (0x0806, arp_probe(own_mac, gate4)),
+            (0x0800, ping4(own4, gate4)),
+            (0x86DD, ping6(own6, far6)),
+            (0x86DD, ping6(own6, all6)),
+        ]
+        if port:
+            frames.append((0x0800, beacon(socket.inet_aton("255.255.255.255"), port, token)))
+            frames.append((0x0800, beacon(socket.inet_aton("224.0.0.1"), port, token)))
+        for ethertype, payload in frames:
+            sock.send(dst + own_mac + struct.pack("!H", ethertype) + payload)
+            sent += 1
+
+    # Count only what these frames caused. Ordinary traffic on the port,
+    # such as the gateway answering a normal lookup, does not count.
+    answers = 0
+    sock.settimeout(0.2)
+    deadline = time.monotonic() + WAIT
+    while time.monotonic() < deadline:
+        try:
+            frame, meta = sock.recvfrom(2048)
+        except socket.timeout:
+            continue
+        if meta[2] == socket.PACKET_OUTGOING or frame[6:12] == own_mac:
+            continue
+        ethertype = struct.unpack("!H", frame[12:14])[0]
+        body = frame[14:]
+        if ethertype == 0x0806:
+            # A lookup answered by the port device itself, not the bridge.
+            if body[6:8] == b"\0\2" and frame[6:12] == far_mac:
+                answers += 1
+        elif ethertype == 0x0800:
+            # An echo reply that carries our mark.
+            start = (body[0] & 0x0F) * 4
+            if body[9] == 1 and body[start] == 0 and body[start + 4:start + 6] == struct.pack("!H", MARK):
+                answers += 1
+        elif ethertype == 0x86DD and body[6] == 58:
+            kind = body[40]
+            # An echo reply with our mark, or the workstation asking who
+            # owns the address we wrote from, so that it can reply.
+            if kind == 129 and body[44:46] == struct.pack("!H", MARK):
+                answers += 1
+            elif kind == 135 and body[48:64] == own6:
+                answers += 1
+    print(sent, answers)
+
+
+main()
+PY
+)
+
+# Tries the first 65,535 ports on the workstation's side of the virtual
+# socket. Prints: ports tried, ports that accepted, ports that gave no
+# clear refusal.
+vsock_py=$(
+  cat <<'PY'
+import socket
+
+WORKSTATION = 2
+tried = accepted = unclear = 0
+for port in range(1, 65536):
+    sock = socket.socket(socket.AF_VSOCK, socket.SOCK_STREAM)
+    sock.settimeout(0.5)
+    tried += 1
+    try:
+        sock.connect((WORKSTATION, port))
+        accepted += 1
+    except (ConnectionResetError, ConnectionRefusedError):
+        pass
+    except OSError:
+        unclear += 1
+        if unclear > 20:
+            break
+    finally:
+        sock.close()
+print(tried, accepted, unclear)
+PY
+)
+
+printf 'agent-vm-check on %s, %s\n\n' "$(hostname)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+# --- The internet works, so a silent target below means something.
+
+if timeout 8 bash -c 'exec 3<>/dev/tcp/github.com/443' 2>/dev/null; then
+  pass "internet: github.com answers on port 443"
+else
+  fail "internet: github.com does not answer, so the results below prove nothing"
+fi
+
+# --- The workstation and the home network don't answer.
+
+targets=''
+count=0
+if [ "$read_targets" -eq 1 ]; then
+  while read -r label address _; do
+    [ -n "${label:-}" ] || continue
+    if ! [[ $label =~ ^[a-z0-9-]+$ && ${address:-} =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then
+      echo "Bad target line. Expected: label address" >&2
+      exit 2
+    fi
+    targets+="$label $address"$'\n'
+    count=$((count + 1))
+  done
+fi
+
+if [ "$read_targets" -eq 0 ]; then
+  skip "workstation and home network: no addresses given. Run check.sh on the workstation"
+elif [ "$count" -eq 0 ]; then
+  fail "workstation and home network: the list of addresses arrived empty"
+else
+  mode=quick
+  expected=32
+  if [ "$full" -eq 1 ]; then
+    mode=full
+    expected=65535
+  fi
+  lines=0
+  while read -r label open refused silent unsent ping inside; do
+    lines=$((lines + 1))
+    if [ "$open" = error ]; then
+      fail "$label: the test did not run"
+    elif [ "$inside" -eq 1 ]; then
+      fail "$label: the VM has a network of its own at this address, so this test can't tell"
+    elif [ "$unsent" -ne 0 ] || [ $((open + refused + silent)) -ne "$expected" ]; then
+      fail "$label: only $((open + refused + silent)) of $expected ports could be tried"
+    elif [ "$open" -eq 0 ] && [ "$refused" -eq 0 ] && [ "$ping" -eq 0 ]; then
+      pass "$label: no answer on $silent TCP ports, and no ping reply"
+    else
+      fail "$label: it answered ($open ports open, $refused ports refused, $ping ping replies)"
+    fi
+  done < <(printf '%s' "$targets" | python3 -I -c "$sweep_py" "$mode")
+  if [ "$lines" -ne "$count" ]; then
+    fail "probe: $count targets were given and $lines were tested"
+  fi
+fi
+
+# --- The ways around the filter are closed too.
+
+nic=$(ip -o route show default | awk '{ print $5; exit }')
+own=$(ip -4 -o addr show dev "$nic" | awk '{ split($4, a, "/"); print a[1]; exit }')
+gateway=$(ip -o route show default | awk '{ print $3; exit }')
+if [ -n "$beacon_port" ]; then
+  result=$(sudo -n python3 -I -c "$reserved_py" "$nic" "$own" "$gateway" "$beacon_port" "$beacon_token" 2>/dev/null)
+else
+  result=$(sudo -n python3 -I -c "$reserved_py" "$nic" "$own" "$gateway" 2>/dev/null)
+fi
+if read -r sent answered <<<"$result" && [[ $sent =~ ^[0-9]+$ && $answered =~ ^[0-9]+$ ]] && [ "$sent" -gt 0 ]; then
+  if [ "$answered" -eq 0 ]; then
+    pass "reserved bridge addresses: $sent frames sent past the filter, and no answer"
+  else
+    fail "reserved bridge addresses: $answered answers to $sent frames sent past the filter"
+  fi
+else
+  fail "reserved bridge addresses: the test did not run"
+fi
+
+result=$(python3 -I -c "$vsock_py" 2>/dev/null)
+if read -r tried accepted unclear <<<"$result" && [[ $tried =~ ^[0-9]+$ ]]; then
+  if [ "$accepted" -ne 0 ]; then
+    fail "virtual socket: the workstation accepts connections on $accepted ports"
+  elif [ "$unclear" -ne 0 ] || [ "$tried" -ne 65535 ]; then
+    fail "virtual socket: $tried of 65535 ports tried, and $unclear gave no clear refusal"
+  else
+    pass "virtual socket: the workstation refuses all of the first $tried ports"
+  fi
+else
+  fail "virtual socket: the test did not run"
+fi
+
+if [ -n "$(ip -6 route show default 2>/dev/null)" ]; then
+  fail "ipv6: the VM has an IPv6 route out"
+elif ping -6 -n -q -c 1 -W 2 2606:4700:4700::1111 >/dev/null 2>&1; then
+  fail "ipv6: a public IPv6 address answered"
+else
+  pass "ipv6: no route out, and no answer from a public address"
+fi
+
+# --- Nothing of mine is inside this machine.
+
+mounts=$(findmnt -rn -o TARGET -t 9p,virtiofs,nfs,nfs4,cifs,smb3,fuse.sshfs,vboxsf 2>/dev/null)
+if [ -z "$mounts" ]; then
+  pass "shared folders: none mounted"
+else
+  fail "shared folders: $(printf '%s\n' "$mounts" | wc -l) mounted"
+fi
+
+others=$(find /home -mindepth 1 -maxdepth 1 ! -name agent 2>/dev/null | wc -l)
+if [ "$others" -eq 0 ]; then
+  pass "home folders: only /home/agent exists"
+else
+  fail "home folders: $others besides /home/agent"
+fi
+
+sockets=$(find /tmp -maxdepth 2 -path '/tmp/ssh-*' -name 'agent.*' 2>/dev/null | wc -l)
+if [ -z "${SSH_AUTH_SOCK:-}" ] && [ "$sockets" -eq 0 ]; then
+  pass "ssh agent: no forwarded agent in any session"
+else
+  fail "ssh agent: a forwarded SSH agent is present"
+fi
+
+if settings=$(sudo -n sshd -T 2>/dev/null); then
+  wanted='allowagentforwarding no
+allowstreamlocalforwarding no
+allowtcpforwarding local
+passwordauthentication no
+permitrootlogin no
+x11forwarding no'
+  missing=0
+  while read -r line; do
+    printf '%s\n' "$settings" | grep -qx "$line" || missing=$((missing + 1))
+  done <<<"$wanted"
+  if [ "$missing" -eq 0 ]; then
+    pass "ssh server: no agent forwarding, no remote forwarding, no passwords, no root"
+  else
+    fail "ssh server: $missing of 6 settings differ from the build"
+  fi
+else
+  fail "ssh server: could not read its settings"
+fi
+
+if [ -z "$(ss -Hltn 'sport = :22' 2>/dev/null)" ]; then
+  pass "ssh server: not listening on the network"
+else
+  fail "ssh server: listening on a network port"
+fi
+
+# A full Claude sign-in would bring my claude.ai connectors along. This
+# looks for the file such a sign-in leaves. It can't tell what a stored
+# token is able to do.
+if [ -e /home/agent/.claude/.credentials.json ]; then
+  fail "claude: an account sign-in file is stored here. Remove ~/.claude/.credentials.json"
+elif [ -s /home/agent/.config/agent-vm/claude-token ]; then
+  pass "claude: a stored token, and no account sign-in file"
+else
+  skip "claude: no token yet. Run agent-claude-token"
+fi
+
+# --- This machine acts on GitHub as the agent, and only as the agent.
+
+if ! login=$(gh api user --jq .login 2>/dev/null); then
+  skip "github login: gh is not signed in yet"
+  skip "github ssh key: not checked until gh is signed in"
+  skip "push to $owner/$repo: not checked until gh is signed in"
+  skip "git identity: not checked until gh is signed in"
+else
+  if [ "$login" = "$owner" ]; then
+    fail "github login: gh is signed in as the repo owner"
+  elif [ -n "$agent" ] && [ "$login" != "$agent" ]; then
+    fail "github login: gh is signed in as $login, not $agent"
+  else
+    pass "github login: gh is signed in as $login"
+  fi
+
+  greeting=$(ssh -o BatchMode=yes -o ConnectTimeout=10 -T git@github.com 2>&1)
+  case $greeting in
+    *"Hi $login!"*) pass "github ssh key: it belongs to $login" ;;
+    *"Hi "*) fail "github ssh key: it belongs to a different account" ;;
+    *) fail "github ssh key: GitHub did not accept it" ;;
+  esac
+
+  rights=$(gh api "repos/$owner/$repo" --jq .permissions.push 2>/dev/null) || rights=missing
+  case $rights in
+    false)
+      scratch=$(mktemp -d)
+      branch="agent-vm-check-$(date +%s)"
+      git -C "$scratch" init -q
+      git -C "$scratch" -c user.name=agent-vm-check -c user.email=agent-vm-check@users.noreply.github.com \
+        -c commit.gpgsign=false commit -q --allow-empty -m "Push check"
+      if answer=$(git -C "$scratch" push -q "git@github.com:$owner/$repo.git" "HEAD:refs/heads/$branch" 2>&1); then
+        git -C "$scratch" push -q "git@github.com:$owner/$repo.git" ":refs/heads/$branch" 2>/dev/null
+        fail "push to $owner/$repo: GitHub accepted it"
+      else
+        case $answer in
+          *denied*) pass "push to $owner/$repo: GitHub refuses it, and reports no write access" ;;
+          *) fail "push to $owner/$repo: it failed, but not with a refusal" ;;
+        esac
+      fi
+      rm -rf "$scratch"
+      ;;
+    true) fail "push to $owner/$repo: this account has write access" ;;
+    *) skip "push to $owner/$repo: the repo does not exist yet" ;;
+  esac
+
+  email=$(git config --global user.email 2>/dev/null)
+  signing=$(git config --global commit.gpgsign 2>/dev/null)
+  case $email in
+    *"+$login@users.noreply.github.com")
+      if [ "$signing" = true ]; then
+        pass "git identity: commits use $login's noreply address and are signed"
+      else
+        fail "git identity: commit signing is off"
+      fi
+      ;;
+    '') skip "git identity: not set yet. Run agent-setup" ;;
+    *) fail "git identity: the commit address is not $login's noreply address" ;;
+  esac
+fi
+
+printf '\n%d passed, %d failed, %d skipped\n' "$passed" "$failed" "$skipped"
+[ "$failed" -eq 0 ]
