@@ -5,9 +5,20 @@ import Base from "../layouts/Base.astro";
 
 const name = `${profile.firstName} ${profile.lastName}`;
 const [host, owner, repo] = profile.repo.replace("https://", "").split("/");
+
+// The same facts the page shows, for search engines.
+const person = {
+  "@context": "https://schema.org",
+  "@type": "Person",
+  name,
+  url: new URL("/", Astro.site).href,
+  email: `mailto:${profile.email}`,
+  description: profile.summary,
+  sameAs: [profile.github],
+};
 ---
 
-<Base title={name} description={profile.description}>
+<Base title={name} description={profile.description} structuredData={person}>
   <main class="wrap">
     <HeroLabel />
   </main>

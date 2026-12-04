@@ -97,7 +97,10 @@ test("ships no JavaScript", async ({ page }) => {
   });
   await page.goto("/");
   expect(scripts).toEqual([]);
-  expect(await page.locator("script").count()).toBe(0);
+  // A data block is read, never run, so it is not counted.
+  expect(
+    await page.locator('script:not([type="application/ld+json"])').count(),
+  ).toBe(0);
 });
 
 test("has no inline styles, so a strict policy can allow styles by file", async ({
