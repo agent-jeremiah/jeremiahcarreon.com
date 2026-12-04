@@ -12,6 +12,7 @@
     "format:check": "prettier --check .",
     "lint": "eslint .",
     "check": "pnpm --recursive --if-present run check",
+    "test": "pnpm --recursive --if-present run test",
     "build": "pnpm --filter site run build"
   },
   "devDependencies": {
