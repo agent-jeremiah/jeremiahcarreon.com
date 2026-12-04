@@ -142,7 +142,11 @@ describe("several problems at once", () => {
         top: "env:\n  A: b",
       }),
     );
-    expect(problems).toHaveLength(3);
+    expect(problems).toEqual([
+      "It uses the workflow_run trigger.",
+      "The action actions/checkout@v7 is not pinned to a full commit.",
+      "It sets no permissions at the top, so its token gets the defaults.",
+    ]);
   });
 });
 

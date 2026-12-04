@@ -194,7 +194,8 @@ describe("folders it refuses to pack", () => {
   });
 
   test("a folder that is not there", () => {
-    expect(() => packFolder("/no/such/folder")).toThrow();
+    // Node itself refuses, with its code for "no such file or folder".
+    expect(() => packFolder("/no/such/folder")).toThrow(/ENOENT/);
   });
 
   test("a link to a file somewhere else, which could pull a private file in", () => {

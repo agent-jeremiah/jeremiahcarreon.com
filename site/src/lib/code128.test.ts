@@ -136,15 +136,18 @@ describe("the barcode in the Phase 0 mock", () => {
 });
 
 describe("text it can't draw", () => {
+  const nothing = /no text to draw/;
+  const cantDraw = /character a barcode can't draw/;
+
   test.each([
-    ["an empty text", ""],
-    ["a letter with an accent", "café"],
-    ["a line break", "4b82\n5dc"],
-    ["a tab", "4b82\t5dc"],
-    ["the delete character", "4b82\u007f"],
-    ["an emoji", "ok \u{1F44D}"],
-  ])("%s is refused", (_label, text) => {
-    expect(() => encodeCode128(text)).toThrow();
+    ["an empty text", "", nothing],
+    ["a letter with an accent", "caf\u00e9", cantDraw],
+    ["a line break", "4b82\n5dc", cantDraw],
+    ["a tab", "4b82\t5dc", cantDraw],
+    ["the delete character", "4b82\u007f", cantDraw],
+    ["an emoji", "ok \u{1F44D}", cantDraw],
+  ])("%s is refused, and the message says why", (_label, text, why) => {
+    expect(() => encodeCode128(text)).toThrow(why);
   });
 });
 
