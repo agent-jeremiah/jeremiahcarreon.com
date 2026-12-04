@@ -18,6 +18,7 @@ test.describe("the plain text card", () => {
     expect(card).toContain("AI or solutions engineer");
     expect(card).toContain("Southern California. Pacific time. Remote.");
     expect(card).toContain("me@jeremiahcarreon.com");
+    expect(card).toContain("https://www.linkedin.com/in/jeremiah-carreon");
     expect(card).toContain(
       "https://github.com/jeremiahcarreon/jeremiahcarreon.com",
     );
@@ -56,6 +57,23 @@ test.describe("the plain text card", () => {
     expect(card).not.toMatch(/ \n/);
     expect(card.endsWith("\n")).toBe(true);
     expect(card.endsWith("\n\n")).toBe(false);
+  });
+
+  test("lists the email address, then LinkedIn, in the contact zone", async ({
+    request,
+  }) => {
+    const card = await (await request.get("/card.txt")).text();
+    const lines = card.split("\n");
+    const from = lines.indexOf("CONTACT");
+    const to = lines.indexOf("ORIGIN");
+    const zone = lines
+      .slice(from + 1, to)
+      .map((line) => line.trim())
+      .filter((line) => line !== "");
+    expect(zone).toEqual([
+      "me@jeremiahcarreon.com",
+      "https://www.linkedin.com/in/jeremiah-carreon",
+    ]);
   });
 
   test("names each zone the way the home page's label does", async ({
