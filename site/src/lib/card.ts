@@ -10,6 +10,7 @@ interface CardFacts {
   roles: readonly string[];
   terms: string;
   email: string;
+  linkedin: string;
   summary: string;
   repo: string;
 }
@@ -41,7 +42,7 @@ export function renderCard(facts: CardFacts): string {
     zone("FROM", [`${facts.firstName} ${facts.lastName}`, facts.location]),
     zone("ROLES", [...facts.roles, facts.terms]),
     zone("SUMMARY", [facts.summary]),
-    zone("CONTACT", [facts.email]),
+    zone("CONTACT", [facts.email, facts.linkedin]),
     zone("ORIGIN", [facts.repo]),
   ];
   return [rule, zones.join("\n\n"), rule].join("\n") + "\n";
