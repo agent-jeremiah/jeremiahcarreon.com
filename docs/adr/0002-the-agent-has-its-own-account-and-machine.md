@@ -2,6 +2,8 @@
 
 Status: accepted in Phase 0.
 
+Note, 4 December 2026: how I review changed. [Record 8](0008-how-i-review.md) has it. Where this record says I reviewed every change, or read a commit line by line, it describes how things stood when it was written.
+
 ## Context
 
 The site says I reviewed every change. That only means something if the AI agent that writes the code could not have approved its own work.

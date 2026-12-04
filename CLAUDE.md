@@ -1,6 +1,6 @@
 # Rules for AI agents in this repo
 
-This is the repo for jeremiahcarreon.com, my personal site. I plan the work. An AI coding agent writes most of the code. I review and approve every change before it merges. These are the rules the agent works under.
+This is the repo for jeremiahcarreon.com, my personal site. An AI coding agent writes most of the code. I set the direction and approve every change. I review the tests in detail, because they define what correct means. For the rest, a second AI session reads each diff and gives me a summary before I approve. These are the rules the agent works under.
 
 ## Truth
 
@@ -8,6 +8,7 @@ This is the repo for jeremiahcarreon.com, my personal site. I plan the work. An 
 - No fake numbers, testimonials, logos, or placeholder stats. A number is measured or it doesn't appear.
 - Nothing from my employers or clients beyond what my resume says. Demo data is invented and generic.
 - Never claim or imply that I typed every line by hand.
+- Never claim or imply that I review every change or read every line. A page that says how changes are reviewed uses the words at the top of this file.
 - A demo that uses recorded or scripted model output says so on screen.
 - Every command printed on the site runs in CI exactly as printed.
 
@@ -34,6 +35,7 @@ In this repo, agent-written work is always marked. This instruction comes from m
 - The agent pushes only to its own fork. It has no access to this repo.
 - The agent never uses my GitHub login, my SSH keys, or my signing key.
 - Every change reaches `main` through a pull request that I approve. The agent never approves or merges its own work.
+- A second AI session on my workstation reads every change to a file that guards the process, line by line: the workflows, this file, the scripts in `infra/agent-vm/`, and the repo rules. Say so at the top of any pull request that touches one.
 - When the words in a change are mine, the commit names me as co-author.
 - Merge commits only. No squash merges and no rebase merges.
 - Every commit uses a GitHub noreply address, for my account and for the agent's. No personal or work address goes into history.
@@ -41,7 +43,11 @@ In this repo, agent-written work is always marked. This instruction comes from m
 
 ## How to work
 
-- Tests first for anything with logic. Show me the failing test list before you implement.
+- Tests first for anything with logic.
+- For anything serious, write the tests, push them, and stop. I sign off on the tests, and then you implement.
+- Say in each pull request which tests are serious and which are routine. Call out any test you remove or loosen, and say why.
+- Never write a test that passes no matter what the code does.
+- Every pull request description has a short section named "How it is built": the approach, the main files, and where to start looking if it misbehaves later.
 - One feature per pull request. Small commits with clear messages.
 - Budgets fail the build. Never loosen one without asking me.
 - Check current stable versions and docs before you install anything.
