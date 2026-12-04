@@ -1,0 +1,51 @@
+<!--
+  Drops every IPv4 packet the VM sends to a private or local address.
+
+  That covers the workstation, the home network, every container network,
+  and any VPN the workstation has joined.
+
+  HOME_ADDRESS is the public address of the home connection. Without that
+  rule the VM could reach the workstation's public ports by going out and
+  straight back in through the router, and would arrive looking like a
+  local device.
+-->
+<filter name='agent-vm-private' chain='ipv4' priority='-700'>
+  <rule action='drop' direction='out' priority='100'>
+    <ip dstipaddr='0.0.0.0' dstipmask='8'/>
+  </rule>
+  <rule action='drop' direction='out' priority='100'>
+    <ip dstipaddr='10.0.0.0' dstipmask='8'/>
+  </rule>
+  <rule action='drop' direction='out' priority='100'>
+    <ip dstipaddr='100.64.0.0' dstipmask='10'/>
+  </rule>
+  <rule action='drop' direction='out' priority='100'>
+    <ip dstipaddr='127.0.0.0' dstipmask='8'/>
+  </rule>
+  <rule action='drop' direction='out' priority='100'>
+    <ip dstipaddr='169.254.0.0' dstipmask='16'/>
+  </rule>
+  <rule action='drop' direction='out' priority='100'>
+    <ip dstipaddr='172.16.0.0' dstipmask='12'/>
+  </rule>
+  <rule action='drop' direction='out' priority='100'>
+    <ip dstipaddr='192.0.0.0' dstipmask='24'/>
+  </rule>
+  <rule action='drop' direction='out' priority='100'>
+    <ip dstipaddr='192.168.0.0' dstipmask='16'/>
+  </rule>
+  <rule action='drop' direction='out' priority='100'>
+    <ip dstipaddr='198.18.0.0' dstipmask='15'/>
+  </rule>
+  <!-- Multicast, reserved, and broadcast. -->
+  <rule action='drop' direction='out' priority='100'>
+    <ip dstipaddr='224.0.0.0' dstipmask='3'/>
+  </rule>
+  <rule action='drop' direction='out' priority='100'>
+    <ip dstipaddr='$HOME_ADDRESS'/>
+  </rule>
+  <!-- Any other destination goes back to the main list, which lets it out. -->
+  <rule action='return' direction='out' priority='900'/>
+  <!-- IPv4 may come in. Same rule as libvirt's stock allow-incoming-ipv4. -->
+  <rule action='accept' direction='in' priority='500'/>
+</filter>

@@ -1,0 +1,10 @@
+<!--
+  An address lookup from the VM must name the VM's own IP address.
+  Same rules as libvirt's stock no-arp-ip-spoofing filter.
+-->
+<filter name='agent-vm-arp-ip' chain='arp-ip' priority='-510'>
+  <rule action='return' direction='out' priority='400'>
+    <arp arpsrcipaddr='$IP'/>
+  </rule>
+  <rule action='drop' direction='out' priority='1000'/>
+</filter>

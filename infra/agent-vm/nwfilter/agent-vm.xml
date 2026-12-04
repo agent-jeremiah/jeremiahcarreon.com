@@ -1,0 +1,30 @@
+<!--
+  The filter on the VM's network port. It is the whole policy: it uses no
+  stock libvirt filter, so every rule is in this folder.
+
+  "out" means sent by the VM. "in" means sent to the VM. In order:
+
+  1. The VM may send only from its own hardware address (agent-vm-mac).
+  2. It may send IPv4 only from its own address (agent-vm-ip).
+  3. Anything it sends to a private or local address is dropped
+     (agent-vm-private).
+  4. The rest of its IPv4 may leave, and IPv4 may come in.
+  5. Address lookups (ARP) must carry the VM's own addresses and may ask
+     only for the gateway (agent-vm-arp-mac, -ip, -target).
+  6. Everything else is dropped. That includes all of IPv6.
+-->
+<filter name='agent-vm' chain='root'>
+  <filterref filter='agent-vm-mac'/>
+  <filterref filter='agent-vm-ip'/>
+  <filterref filter='agent-vm-private'/>
+  <rule action='accept' direction='out' priority='-650'>
+    <mac protocolid='ipv4'/>
+  </rule>
+  <filterref filter='agent-vm-arp-mac'/>
+  <filterref filter='agent-vm-arp-ip'/>
+  <filterref filter='agent-vm-arp-target'/>
+  <rule action='accept' direction='inout' priority='-500'>
+    <mac protocolid='arp'/>
+  </rule>
+  <rule action='drop' direction='inout' priority='1000'/>
+</filter>

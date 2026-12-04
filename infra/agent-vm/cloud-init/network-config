@@ -1,0 +1,19 @@
+# A fixed address, so no DHCP server has to run on the workstation.
+# Public DNS servers, so the VM never asks the workstation or the home
+# router to look up a name.
+version: 2
+ethernets:
+  uplink:
+    match:
+      macaddress: "52:54:00:4a:67:02"
+    dhcp4: false
+    dhcp6: false
+    accept-ra: false
+    link-local: []
+    addresses:
+      - 10.213.77.2/30
+    routes:
+      - to: default
+        via: 10.213.77.1
+    nameservers:
+      addresses: [1.1.1.1, 1.0.0.1]

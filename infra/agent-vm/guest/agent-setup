@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+#
+# Signs the agent's machine in to GitHub, the first time. Run it inside the VM.
+#
+#   agent-setup [--owner LOGIN] [--repo NAME]
+#
+# In order:
+#   1. Makes this machine's SSH key, if there isn't one. The key never leaves.
+#   2. Signs the GitHub CLI in. I approve that in a private browser window
+#      where I'm signed in as the agent's account, not as myself.
+#   3. Adds the key to the agent's account twice: once to push, once to sign.
+#   4. Sets git to commit as the agent, with its noreply address, signed.
+#   5. Forks and clones the repo, once the repo exists.
+#
+# Safe to run again.
+
+set -euo pipefail
+
+owner=jeremiahcarreon
+repo=jeremiahcarreon.com
+
+while [ $# -gt 0 ]; do
+  case $1 in
+    --owner) owner=${2:?--owner needs a login}; shift ;;
+    --repo) repo=${2:?--repo needs a name}; shift ;;
+    -h | --help) sed -n '3,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "Unknown option: $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+step() { printf '\n== %s\n' "$*"; }
+key="$HOME/.ssh/id_ed25519"
+
+step "This machine's SSH key"
+if [ -f "$key" ]; then
+  echo "It exists."
+else
+  mkdir -p "$HOME/.ssh"
+  chmod 700 "$HOME/.ssh"
+  ssh-keygen -q -t ed25519 -N '' -C agent-vm -f "$key"
+  echo "Made $key."
+fi
+
+step "GitHub sign-in"
+if gh auth status --hostname github.com >/dev/null 2>&1; then
+  echo "Already signed in."
+else
+  echo "Open the link below in a private browser window."
+  echo "Sign in there as the agent's account, then enter the code."
+  gh auth login --hostname github.com --git-protocol ssh --skip-ssh-key --web \
+    --scopes admin:public_key,admin:ssh_signing_key
+fi
+login=$(gh api user --jq .login)
+id=$(gh api user --jq .id)
+if [ "$login" = "$owner" ]; then
+  gh auth logout --hostname github.com
+  {
+    echo "That was $owner's account. This machine must never hold it."
+    echo "Signing out here only deletes the copy on this machine. The token still works."
+    echo "Cancel it now: on github.com, open Settings, then Applications, then"
+    echo "Authorized OAuth Apps, and revoke GitHub CLI."
+  } >&2
+  exit 1
+fi
+echo "Signed in as $login."
+
+step "The key on $login's account"
+gh ssh-key add "$key.pub" --type authentication --title agent-vm
+gh ssh-key add "$key.pub" --type signing --title agent-vm
+if ! ssh-keygen -F github.com >/dev/null 2>&1; then
+  gh api meta --jq '.ssh_keys[] | "github.com " + .' >>"$HOME/.ssh/known_hosts"
+fi
+
+step "Git identity"
+email="${id}+${login}@users.noreply.github.com"
+git config --global user.name "$login"
+git config --global user.email "$email"
+git config --global gpg.format ssh
+git config --global user.signingkey "$key.pub"
+git config --global commit.gpgsign true
+git config --global tag.gpgsign true
+git config --global init.defaultBranch main
+mkdir -p "$HOME/.config/git"
+printf '%s %s\n' "$email" "$(cut -d ' ' -f 1,2 "$key.pub")" >"$HOME/.config/git/allowed_signers"
+git config --global gpg.ssh.allowedSignersFile "$HOME/.config/git/allowed_signers"
+echo "Commits are signed and use $email."
+
+step "The repo"
+if ! gh api "repos/$owner/$repo" >/dev/null 2>&1; then
+  echo "$owner/$repo doesn't exist yet. Run agent-setup again after the first commit."
+elif [ -d "$HOME/$repo/.git" ]; then
+  echo "$HOME/$repo is already cloned."
+else
+  gh repo fork "$owner/$repo" --clone=false
+  git clone "git@github.com:$login/$repo.git" "$HOME/$repo"
+  git -C "$HOME/$repo" remote add upstream "https://github.com/$owner/$repo.git"
+  # A push to my repo would be refused anyway. This makes it fail sooner.
+  git -C "$HOME/$repo" remote set-url --push upstream no-push
+  echo "Cloned the fork to $HOME/$repo."
+fi
+
+printf '\nDone. Now run ./check.sh --agent %s on the workstation.\n' "$login"

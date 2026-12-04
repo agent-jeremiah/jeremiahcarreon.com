@@ -1,0 +1,13 @@
+# A rule for the agent VM's network port on this workstation.
+# Installed as /etc/udev/rules.d/60-agent-vm.rules. From infra/agent-vm in
+# the jeremiahcarreon.com repo. Its README says why.
+#
+# A Linux bridge hands frames sent to 16 reserved addresses straight to
+# the machine that owns the bridge, past the bridge's filter rules. Each
+# time the VM's port appears, which is each time the VM starts, the line
+# below adds a rule on the port itself. That rule drops every frame sent
+# to those addresses before the bridge sees it.
+#
+# The mask covers 01:80:c2:00:00:00 through 01:80:c2:00:00:0f.
+
+ACTION=="add", SUBSYSTEM=="net", KERNEL=="agentvm0", RUN+="/usr/sbin/tc qdisc add dev agentvm0 clsact", RUN+="/usr/sbin/tc filter add dev agentvm0 ingress protocol all prio 1 flower dst_mac 01:80:c2:00:00:00/ff:ff:ff:ff:ff:f0 action drop"
