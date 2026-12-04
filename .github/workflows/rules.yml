@@ -1,0 +1,37 @@
+# Checks every day that the rules live on main match the rules file.
+#
+# The owner applies the rules by hand, because the agent can't. This job
+# fails if someone changes them on GitHub and not in the file.
+name: Rules on main
+
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    name: Live rules match the file
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Node.js, at the version in .node-version
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      # The token only reads public data. It is here because GitHub allows
+      # few API calls an hour without one.
+      - name: Compare the live rules with .github/rulesets/main.json
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/check-rules.ts
