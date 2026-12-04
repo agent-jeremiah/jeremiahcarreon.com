@@ -24,3 +24,6 @@ dist/
 # Browser test output
 test-results/
 playwright-report/
+
+# Lighthouse reports
+.lighthouseci/

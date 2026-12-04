@@ -77,3 +77,7 @@ jobs:
 
       - name: Run the browser tests on the built site
         run: pnpm run test:e2e
+
+      # Five runs as a desktop and five as a phone. The median is gated.
+      - name: Run Lighthouse on the built home page
+        run: pnpm run lighthouse
