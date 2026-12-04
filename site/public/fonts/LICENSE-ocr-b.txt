@@ -15,4 +15,4 @@ From the package documentation by Matthew Skala:
   [...] I make no copyright claim on these fonts myself.
 
 The file ocr-b.woff2 here is a changed copy of OCRB.otf from that package.
-It keeps basic Latin only, and it is repacked as WOFF2.
+It keeps only the characters this site uses, and it is repacked as WOFF2.
