@@ -142,13 +142,19 @@ for (const { width, height } of [
   });
 }
 
-test("the keyboard reaches every link, and focus is visible", async ({
+test("the keyboard reaches every link in page order, and focus is visible", async ({
   page,
 }) => {
   await page.goto("/");
-  const links = await page.getByRole("link").count();
+  const links = await page.getByRole("link").allTextContents();
+  expect(links.slice(0, 2)).toEqual([
+    "jeremiahcarreon.com",
+    "me@jeremiahcarreon.com",
+  ]);
+  expect(links.at(-1)).toBe("github.com/jeremiahcarreon/jeremiahcarreon.com");
+
   const seen: string[] = [];
-  for (let step = 0; step < links; step++) {
+  for (let step = 0; step < links.length; step++) {
     await page.keyboard.press("Tab");
     const focused = page.locator(":focus-visible");
     await expect(focused).toHaveCount(1);
@@ -158,9 +164,5 @@ test("the keyboard reaches every link, and focus is visible", async ({
     );
     expect(outline).toBe("solid");
   }
-  expect(seen).toEqual([
-    "jeremiahcarreon.com",
-    "me@jeremiahcarreon.com",
-    "github.com/jeremiahcarreon/jeremiahcarreon.com",
-  ]);
+  expect(seen).toEqual(links);
 });
