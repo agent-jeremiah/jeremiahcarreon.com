@@ -8,7 +8,13 @@
   },
   "scripts": {
     "dev": "pnpm --filter site run dev",
-    "check": "pnpm --filter site run check",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "pnpm --recursive --if-present run check",
     "build": "pnpm --filter site run build"
+  },
+  "devDependencies": {
+    "prettier": "3.10.1",
+    "prettier-plugin-astro": "1.1.2"
   }
 }

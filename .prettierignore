@@ -1,0 +1,11 @@
+# Written by a tool, not by hand.
+pnpm-lock.yaml
+
+# Prose is written by hand. Prettier would pad every table again.
+*.md
+
+# The Phase 0 mocks are a record of what was reviewed.
+docs/design/mocks/
+
+# Kept in the shape GitHub's API returns it, so the two compare cleanly.
+.github/rulesets/
