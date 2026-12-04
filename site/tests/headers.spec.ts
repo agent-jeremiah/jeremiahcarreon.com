@@ -70,10 +70,14 @@ test.describe("the headers every page is sent", () => {
     expect(headers.size).toBeGreaterThan(0);
   });
 
-  test("tell browsers to use HTTPS for a year, without preload", () => {
+  test("tell browsers to use HTTPS for a year, on every subdomain, without preload", () => {
     const hsts = headers.get("strict-transport-security") ?? "";
     const age = Number(/max-age=(\d+)/.exec(hsts)?.[1] ?? "0");
     expect(age).toBeGreaterThanOrEqual(31_536_000);
+    // The owner turned this on, on 4 December 2026.
+    expect(hsts.split(";").map((part) => part.trim())).toContain(
+      "includeSubDomains",
+    );
     // Preload covers every future subdomain and is hard to undo. The
     // brief says to ask the owner first.
     expect(hsts).not.toContain("preload");
