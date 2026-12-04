@@ -14,7 +14,8 @@
     "check": "pnpm --recursive --if-present run check",
     "test": "pnpm --recursive --if-present run test",
     "build": "pnpm --filter site run build",
-    "test:e2e": "pnpm --filter site run test:e2e"
+    "test:e2e": "pnpm --filter site run test:e2e",
+    "lighthouse": "pnpm --filter site run lighthouse"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
