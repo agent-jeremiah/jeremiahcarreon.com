@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeremiah Carreon. Mock A, label</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<p class="mock">Mock screen for design review. Direction A, label. All data on it is sample data.</p>
+
+<header class="bar">
+  <div class="wrap bar-in">
+    <a class="site" href="#">jeremiahcarreon.com</a>
+    <nav aria-label="Site">
+      <a href="#">Resume</a>
+      <a href="#">Verify</a>
+      <a href="#">How this was built</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="label hero" aria-labelledby="name" data-fold>
+    <div class="zone from">
+      <p class="fl">From</p>
+      <h1 id="name"><span>Jeremiah</span> <span>Carreon</span></h1>
+      <p class="sub">Southern California. Pacific time. Remote.</p>
+    </div>
+    <div class="zone roles">
+      <p class="fl">Roles</p>
+      <ul>
+        <li>Senior full-stack engineer</li>
+        <li>Forward deployed engineer</li>
+        <li>AI or solutions engineer</li>
+      </ul>
+      <p class="sub">Full time or contract.</p>
+    </div>
+    <div class="zone docs">
+      <p class="fl">Documents and contact</p>
+      <a href="#"><span>Resume (PDF)</span></a>
+      <a href="#"><span>me@jeremiahcarreon.com</span></a>
+      <a href="#"><span>Short version</span></a>
+    </div>
+    <div class="zone summary">
+      <p class="fl">Summary</p>
+      <p class="lede">I specialize in systems where mistakes cost real money. I build <a href="#s1">idempotent integrations</a><span class="no" aria-hidden="true">01</span>, <a href="#s2">ledgers that never rewrite history</a><span class="no" aria-hidden="true">02</span>, <a href="#s3">permissions enforced by the platform rather than the prompt</a><span class="no" aria-hidden="true">03</span>, and <a href="#s4">AI that earns autonomy through measurement and human review</a><span class="no" aria-hidden="true">04</span>.</p>
+    </div>
+    <div class="zone runz">
+      <p class="fl">Start a service with my defaults</p>
+      <div class="run-row">
+        <pre class="cmd"><code>curl --proto '=https' --tlsv1.2 -fsSL "https://jeremiahcarreon.com/new/service/billing-api" | sh</code></pre>
+        <button class="btn" type="button">Run it here</button>
+      </div>
+      <p class="run-meta">
+        <a href="#">Read it before you run it</a>
+        <a href="#">Get the .tar.gz</a>
+        <a href="#">Change the options</a>
+        <span class="hash">sha256 9f2c41d07a3e (sample)</span>
+      </p>
+    </div>
+    <div class="zone strip">
+      <div class="trk">
+        <p class="fl">Tracking number (commit)</p>
+        <img src="../assets/commit-code128-small.svg" width="224" height="34" alt="Barcode of the short commit ID, 4b825dc.">
+        <p class="hri"><span>4b82</span><span>5dc</span></p>
+      </div>
+      <div>
+        <p class="fl">Ship date</p>
+        <p class="v mono">02 DEC 2026<br>01:14 PST</p>
+      </div>
+      <div>
+        <p class="fl">Weight</p>
+        <p class="v">142.6 KB</p>
+      </div>
+      <div>
+        <p class="fl">Routing</p>
+        <p class="v">LAX</p>
+      </div>
+      <div class="insp">
+        <p class="stamp">Inspected</p>
+        <p>6 of 6 checks passed in CI. <a href="#">Verify it yourself.</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="slip" aria-labelledby="pl">
+    <div class="slip-head">
+      <h2 id="pl">Packing list: billing-api</h2>
+      <dl class="fields">
+        <div><dt>Tool</dt><dd>service</dd></div>
+        <div><dt>Language</dt><dd>typescript</dd></div>
+        <div><dt>Cloud</dt><dd>none</dd></div>
+        <div><dt>Files</dt><dd>22</dd></div>
+        <div><dt>Size</dt><dd>26.0 KB</dd></div>
+      </dl>
+    </div>
+    <div class="slip-body">
+      <table class="files">
+        <thead><tr><th scope="col">No.</th><th scope="col">File</th><th scope="col" class="num">Bytes</th></tr></thead>
+        <tbody>
+          <tr><td>01</td><td><a href="#">.github/workflows/ci.yml</a></td><td class="num">1,412</td></tr>
+          <tr><td>02</td><td><a href="#">.github/dependabot.yml</a></td><td class="num">388</td></tr>
+          <tr><td>03</td><td><a href="#">docs/adr/0001-one-service-first.md</a></td><td class="num">1,106</td></tr>
+          <tr><td>04</td><td><a href="#">src/app.ts</a></td><td class="num">1,731</td></tr>
+          <tr><td>05</td><td><a href="#">src/config.ts</a></td><td class="num">1,290</td></tr>
+          <tr><td>06</td><td><a href="#">src/server.ts</a></td><td class="num">1,548</td></tr>
+          <tr><td>07</td><td><a href="#">src/lib/logger.ts</a></td><td class="num">902</td></tr>
+          <tr class="open"><td>08</td><td><a href="#" aria-current="true">src/middleware/idempotency.ts</a></td><td class="num">1,984</td></tr>
+          <tr><td>09</td><td><a href="#">src/middleware/rate-limit.ts</a></td><td class="num">1,377</td></tr>
+          <tr><td>10</td><td><a href="#">src/middleware/request-id.ts</a></td><td class="num">611</td></tr>
+          <tr><td>11</td><td><a href="#">src/routes/health.ts</a></td><td class="num">842</td></tr>
+          <tr><td>12</td><td><a href="#">src/routes/orders.ts</a></td><td class="num">2,115</td></tr>
+          <tr><td>13</td><td><a href="#">test/health.test.ts</a></td><td class="num">1,034</td></tr>
+          <tr><td>14</td><td><a href="#">test/idempotency.replay.test.ts</a></td><td class="num">2,406</td></tr>
+          <tr><td>15</td><td><a href="#">.dockerignore</a></td><td class="num">96</td></tr>
+          <tr><td>16</td><td><a href="#">.gitignore</a></td><td class="num">141</td></tr>
+          <tr><td>17</td><td><a href="#">Dockerfile</a></td><td class="num">873</td></tr>
+          <tr><td>18</td><td><a href="#">Makefile</a></td><td class="num">702</td></tr>
+          <tr><td>19</td><td><a href="#">README.md</a></td><td class="num">3,260</td></tr>
+          <tr><td>20</td><td><a href="#">compose.yaml</a></td><td class="num">514</td></tr>
+          <tr><td>21</td><td><a href="#">package.json</a></td><td class="num">1,188</td></tr>
+          <tr><td>22</td><td><a href="#">tsconfig.json</a></td><td class="num">463</td></tr>
+        </tbody>
+      </table>
+      <div class="viewer">
+        <p class="viewer-head"><strong>src/middleware/idempotency.ts</strong> <a href="#">Open the template in the repo</a></p>
+<pre><code>// A replay returns the first response. The work never runs twice.
+export function idempotency(store: KeyStore): Middleware {
+  return async (req, next) =&gt; {
+    const key = req.header("Idempotency-Key");
+    if (!key) return problem(400, "Idempotency-Key header is required");
+
+    const print = fingerprint(req);
+    const saved = await store.find(key);
+    if (saved &amp;&amp; saved.print !== print) {
+      return problem(422, "This key was used with a different body");
+    }
+    if (saved) return replay(saved);
+
+    // One step: claim the key, run the handler, save its response.
+    // In Postgres that step is one transaction.
+    return store.once(key, print, () =&gt; next(req));
+  };
+}</code></pre>
+      </div>
+    </div>
+    <p class="slip-foot">22 files. The same bytes curl receives. Open any file.</p>
+  </section>
+
+  <section class="slip" aria-labelledby="sk">
+    <div class="slip-head">
+      <h2 id="sk">Skills you can inspect</h2>
+      <p>Each row links to where you can check it. Everything else is on <a href="#">my resume</a>.</p>
+    </div>
+    <table class="skills">
+      <thead><tr><th scope="col">No.</th><th scope="col">Item</th><th scope="col">What it is</th><th scope="col">Inspect at</th></tr></thead>
+      <tbody>
+        <tr id="s1"><td>01</td><td class="item">Idempotent integrations</td><td class="what">A retry never creates a duplicate.</td><td class="at"><a href="#">/labs/idempotency</a><span class="ok">Passed in CI</span></td></tr>
+        <tr id="s2"><td>02</td><td class="item">Append-only ledgers</td><td class="what">A posted entry gets corrected with a reversal. It never gets edited.</td><td class="at"><a href="#">/labs/ledger</a><span class="ok">Passed in CI</span></td></tr>
+        <tr id="s3"><td>03</td><td class="item">Platform-enforced permissions</td><td class="what">The permission layer refuses the request. The prompt never gets a say.</td><td class="at"><a href="#">/labs/permissions</a><span class="ok">Passed in CI</span></td></tr>
+        <tr id="s4"><td>04</td><td class="item">Supervised AI agents</td><td class="what">An agent works alone only above a measured confidence score.</td><td class="at"><a href="#">/labs/autonomy</a><span class="ok">Passed in CI</span></td></tr>
+        <tr><td>05</td><td class="item">TypeScript</td><td class="what">One generator package runs in the Worker, the playground, and the tests.</td><td class="at"><a href="#">packages/generator</a><span class="ok">Passed in CI</span></td></tr>
+        <tr><td>06</td><td class="item">PHP and Laravel</td><td class="what">The service scaffold in Laravel, rebuilt and tested every week.</td><td class="at"><a href="#">/status</a><span class="ok">Passed in CI</span></td></tr>
+        <tr><td>07</td><td class="item">POSIX shell</td><td class="what">Every one-liner passes ShellCheck and runs in dash, bash, and zsh.</td><td class="at"><a href="#">/new/service/billing-api</a><span class="ok">Passed in CI</span></td></tr>
+        <tr><td>08</td><td class="item">Build provenance</td><td class="what">Each build is attested. You can check it against this repo.</td><td class="at"><a href="#">/verify</a><span class="ok">Passed in CI</span></td></tr>
+        <tr><td>09</td><td class="item">Infrastructure as code</td><td class="what">DNS, mail records, and the Worker config live in the repo.</td><td class="at"><a href="#">infra/</a></td></tr>
+      </tbody>
+    </table>
+    <dl class="signoff">
+      <div><dt>Packed by</dt><dd>AI coding agent <small><a href="#">jeremiahcarreon-agent</a></small></dd></div>
+      <div><dt>Checked by</dt><dd>CI <small><a href="#">run 128</a></small></dd></div>
+      <div><dt>Released by</dt><dd>Jeremiah Carreon <small><a href="#">approved pull request 41</a></small></dd></div>
+    </dl>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <article class="label receipt" aria-label="Build receipt">
+      <div class="zone span2">
+        <p class="fl">Origin</p>
+        <p class="v"><a href="#">github.com/jeremiahcarreon/<wbr>jeremiahcarreon.com</a></p>
+      </div>
+      <div class="zone">
+        <p class="fl">Ship date</p>
+        <p class="v mono">02 DEC 2026<br>01:14 PST</p>
+      </div>
+      <div class="zone span2">
+        <p class="fl">Weight</p>
+        <p class="big">142.6 KB</p>
+        <p class="n">This page, as your browser received it.</p>
+      </div>
+      <div class="zone">
+        <p class="fl">CI run</p>
+        <p class="big"><a href="#">128</a></p>
+      </div>
+      <div class="zone span2">
+        <p class="fl">Routing</p>
+        <p class="code">LAX</p>
+        <p class="n">The Cloudflare location that served this request.</p>
+      </div>
+      <div class="zone qr">
+        <img src="../assets/verify-qr.svg" width="116" height="116" alt="QR code. It opens the verify page for this build.">
+      </div>
+      <div class="zone span3 tracking">
+        <p class="fl">Tracking number (commit)</p>
+        <img src="../assets/commit-code128.svg" width="336" height="77" alt="Barcode of the short commit ID, 4b825dc.">
+        <p class="hri"><span>4b82</span><span>5dc</span></p>
+        <p class="sha"><span>4b82</span><span>5dc6</span><span>42cb</span><span>6eb9</span><span>a060</span><span>e54b</span><span>f8d6</span><span>9288</span><span>fbee</span><span>4904</span></p>
+      </div>
+      <div class="zone span3 insp">
+        <p class="stamp">Inspected</p>
+        <p>6 of 6 checks passed in CI. <a href="#">Verify it yourself.</a></p>
+      </div>
+    </article>
+
+    <div class="about">
+      <h2>Build receipt</h2>
+      <p>Every field on this label is measured. The tracking number is the commit this page was built from. The weight is what your browser downloaded. The routing code is the Cloudflare location that served you.</p>
+      <p>An AI coding agent wrote the code. I planned it, reviewed every change, and can explain every file. <a href="#">Read how this was built.</a></p>
+      <ul class="links">
+        <li><a href="#">Resume</a></li>
+        <li><a href="#">Verify</a></li>
+        <li><a href="#">Deploy log</a></li>
+        <li><a href="#">How this was built</a></li>
+        <li><a href="#">GitHub</a></li>
+        <li><a href="#">LinkedIn</a></li>
+        <li><a href="#">Privacy</a></li>
+        <li><a href="#">Short version</a></li>
+      </ul>
+      <p class="small"><span>No cookies. No third-party requests.</span> <button class="xray" type="button">X-ray this page <kbd>x</kbd></button></p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

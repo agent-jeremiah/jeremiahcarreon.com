@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeremiah Carreon. Mock B, drawing sheet</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<p class="mock">Mock screen for design review. Direction B, drawing sheet. All data on it is sample data.</p>
+
+<div class="sheet">
+  <div class="zones top" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
+  <div class="zones bottom" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
+  <div class="zones left" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span><span>G</span><span>H</span></div>
+  <div class="zones right" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span><span>G</span><span>H</span></div>
+
+  <div class="field">
+    <main>
+      <div class="top">
+        <div class="head">
+          <div class="who">
+            <h1>Jeremiah Carreon</h1>
+            <div class="ident">
+              <div>
+                <p class="fl">Roles</p>
+                <ul>
+                  <li>Senior full-stack engineer</li>
+                  <li>Forward deployed engineer</li>
+                  <li>AI or solutions engineer</li>
+                </ul>
+              </div>
+              <div>
+                <p class="fl">Based</p>
+                <p>Southern California.<br>Pacific time. Remote.<br>Full time or contract.</p>
+              </div>
+              <div>
+                <p class="fl">Documents and contact</p>
+                <ul>
+                  <li><a href="#">Resume (PDF)</a></li>
+                  <li><a href="#">jeremiah@jeremiahcarreon.com</a></li>
+                  <li><a href="#">Short version</a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="body">
+          <p class="lede">I specialize in systems where mistakes cost real money. I build <a href="#p1">idempotent integrations</a><span class="bal" aria-hidden="true">1</span>, <a href="#p2">ledgers that never rewrite history</a><span class="bal" aria-hidden="true">2</span>, <a href="#p3">permissions enforced by the platform rather than the prompt</a><span class="bal" aria-hidden="true">3</span>, and <a href="#p4">AI that earns autonomy through measurement and human review</a><span class="bal" aria-hidden="true">4</span>.</p>
+
+          <section class="detail" aria-labelledby="run-h" data-fold>
+            <div class="detail-head">
+              <h2 id="run-h">Start a service with my defaults</h2>
+              <p class="fl" style="margin:0">22 files. sha256 9f2c41d07a…b83e (sample)</p>
+            </div>
+            <div class="detail-in">
+              <p class="dim"><svg viewBox="0 0 9 7" aria-hidden="true"><path d="M0 3.5 9 0v7z"/></svg>Script, 2,914 bytes<svg viewBox="0 0 9 7" aria-hidden="true"><path d="M0 3.5 9 0v7z"/></svg></p>
+              <div class="run-row">
+                <pre class="cmd"><code>curl --proto '=https' --tlsv1.2 -fsSL "https://jeremiahcarreon.com/new/service/billing-api" | sh</code></pre>
+                <button class="btn" type="button">Run it here</button>
+              </div>
+              <p class="run-meta">
+                <a href="#">Read it before you run it</a>
+                <a href="#">Get the .tar.gz</a>
+                <a href="#">Change the options</a>
+              </p>
+            </div>
+          </section>
+
+          <table class="revs">
+            <caption>Revisions</caption>
+            <thead><tr><th scope="col">Rev</th><th scope="col">Description</th><th scope="col">Date</th><th scope="col">Approved</th></tr></thead>
+            <tbody>
+              <tr><td>128</td><td>Tighten the home page budget</td><td>02 Dec</td><td class="by">J. Carreon</td></tr>
+              <tr><td>127</td><td>Add the deploy log</td><td>01 Dec</td><td class="by">J. Carreon</td></tr>
+              <tr><td>126</td><td>Fix focus order in the file viewer</td><td>30 Nov</td><td class="by">J. Carreon</td></tr>
+              <tr><td colspan="4"><a href="#">All 128 revisions</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="body">
+        <section class="sec" style="margin-top:20px" aria-labelledby="bom-h">
+          <div class="sec-head">
+            <h2 id="bom-h">Bill of materials: billing-api</h2>
+            <p>22 files, 38.4 KB. The same bytes curl receives. Open any file.</p>
+          </div>
+          <div class="bom">
+            <table class="files">
+              <thead><tr><th scope="col">No.</th><th scope="col">File</th><th scope="col" class="num">Bytes</th></tr></thead>
+              <tbody>
+                <tr><td>01</td><td><a href="#">.github/workflows/ci.yml</a></td><td class="num">1,412</td></tr>
+                <tr><td>02</td><td><a href="#">.github/dependabot.yml</a></td><td class="num">388</td></tr>
+                <tr><td>03</td><td><a href="#">docs/adr/0001-one-service-first.md</a></td><td class="num">1,106</td></tr>
+                <tr><td>04</td><td><a href="#">src/app.ts</a></td><td class="num">1,731</td></tr>
+                <tr><td>05</td><td><a href="#">src/config.ts</a></td><td class="num">1,290</td></tr>
+                <tr><td>06</td><td><a href="#">src/server.ts</a></td><td class="num">1,548</td></tr>
+                <tr><td>07</td><td><a href="#">src/lib/logger.ts</a></td><td class="num">902</td></tr>
+                <tr class="open"><td>08</td><td><a href="#" aria-current="true">src/middleware/idempotency.ts</a></td><td class="num">1,984</td></tr>
+                <tr><td>09</td><td><a href="#">src/middleware/rate-limit.ts</a></td><td class="num">1,377</td></tr>
+                <tr><td>10</td><td><a href="#">src/middleware/request-id.ts</a></td><td class="num">611</td></tr>
+                <tr><td>11</td><td><a href="#">src/routes/health.ts</a></td><td class="num">842</td></tr>
+                <tr><td>12</td><td><a href="#">src/routes/orders.ts</a></td><td class="num">2,115</td></tr>
+                <tr><td>13</td><td><a href="#">test/health.test.ts</a></td><td class="num">1,034</td></tr>
+                <tr><td>14</td><td><a href="#">test/idempotency.replay.test.ts</a></td><td class="num">2,406</td></tr>
+                <tr><td>15</td><td><a href="#">.dockerignore</a></td><td class="num">96</td></tr>
+                <tr><td>16</td><td><a href="#">.gitignore</a></td><td class="num">141</td></tr>
+                <tr><td>17</td><td><a href="#">Dockerfile</a></td><td class="num">873</td></tr>
+                <tr><td>18</td><td><a href="#">Makefile</a></td><td class="num">702</td></tr>
+                <tr><td>19</td><td><a href="#">README.md</a></td><td class="num">3,260</td></tr>
+                <tr><td>20</td><td><a href="#">compose.yaml</a></td><td class="num">514</td></tr>
+                <tr><td>21</td><td><a href="#">package.json</a></td><td class="num">1,188</td></tr>
+                <tr><td>22</td><td><a href="#">tsconfig.json</a></td><td class="num">463</td></tr>
+              </tbody>
+            </table>
+            <div class="viewer">
+              <p class="viewer-head"><span>src/middleware/idempotency.ts</span> <a href="#">Open the template in the repo</a></p>
+<pre><code>// A replay returns the first response. The work never runs twice.
+export function idempotency(store: KeyStore): Middleware {
+  return async (req, next) =&gt; {
+    const key = req.header("Idempotency-Key");
+    if (!key) return problem(400, "Idempotency-Key header is required");
+
+    const saved = await store.get(key);
+    if (saved) return replay(saved);
+
+    const claimed = await store.claim(key, fingerprint(req));
+    if (!claimed) return problem(409, "A request with this key is in flight");
+
+    const res = await next(req);
+    await store.save(key, res);
+    return res;
+  };
+}</code></pre>
+            </div>
+          </div>
+        </section>
+
+        <section class="sec" aria-labelledby="parts-h">
+          <div class="sec-head">
+            <h2 id="parts-h">Parts list: skills you can inspect</h2>
+            <p>Each part links to where you can check it. Everything else is on <a href="#">my resume</a>.</p>
+          </div>
+          <table class="parts">
+            <thead><tr><th scope="col">Item</th><th scope="col">Part</th><th scope="col">What it is</th><th scope="col">Inspect at</th><th scope="col">Checked</th></tr></thead>
+            <tbody>
+              <tr id="p1"><td><span class="bal">1</span></td><td class="item">Idempotent integrations</td><td class="what">A retry never creates a duplicate.</td><td class="at"><a href="#">/labs/idempotency</a></td><td class="chk"><a href="#">CI run 128</a></td></tr>
+              <tr id="p2"><td><span class="bal">2</span></td><td class="item">Append-only ledgers</td><td class="what">A posted entry gets corrected with a reversal. It never gets edited.</td><td class="at"><a href="#">/labs/ledger</a></td><td class="chk"><a href="#">CI run 128</a></td></tr>
+              <tr id="p3"><td><span class="bal">3</span></td><td class="item">Platform-enforced permissions</td><td class="what">The permission layer refuses the request. The prompt never gets a say.</td><td class="at"><a href="#">/labs/permissions</a></td><td class="chk"><a href="#">CI run 128</a></td></tr>
+              <tr id="p4"><td><span class="bal">4</span></td><td class="item">Supervised AI agents</td><td class="what">An agent works alone only above a measured confidence score.</td><td class="at"><a href="#">/labs/autonomy</a></td><td class="chk"><a href="#">CI run 128</a></td></tr>
+              <tr><td><span class="bal">5</span></td><td class="item">TypeScript</td><td class="what">One generator package runs in the Worker, the playground, and the tests.</td><td class="at"><a href="#">packages/generator</a></td><td class="chk"><a href="#">CI run 128</a></td></tr>
+              <tr><td><span class="bal">6</span></td><td class="item">PHP and Laravel</td><td class="what">The service scaffold in Laravel, rebuilt and tested every week.</td><td class="at"><a href="#">/status</a></td><td class="chk"><a href="#">CI run 126</a></td></tr>
+              <tr><td><span class="bal">7</span></td><td class="item">POSIX shell</td><td class="what">Every one-liner passes ShellCheck and runs in dash, bash, and zsh.</td><td class="at"><a href="#">/new/service/billing-api</a></td><td class="chk"><a href="#">CI run 128</a></td></tr>
+              <tr><td><span class="bal">8</span></td><td class="item">Build provenance</td><td class="what">Each build is attested. You can check it against this repo.</td><td class="at"><a href="#">/verify</a></td><td class="chk"><a href="#">CI run 128</a></td></tr>
+              <tr><td><span class="bal">9</span></td><td class="item">Infrastructure as code</td><td class="what">DNS, mail records, and the Worker config live in the repo.</td><td class="at"><a href="#">infra/</a></td><td class="chk"></td></tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+    </main>
+
+    <footer class="end">
+      <div class="notes">
+        <h2>Notes</h2>
+        <ol>
+          <li>Every claim on this sheet links to something you can run or check.</li>
+          <li>Every number is measured, in CI or in your browser.</li>
+          <li>An AI coding agent drew this. I planned it, checked every change, and approved it. <a href="#">Read how this was built.</a></li>
+        </ol>
+        <ul class="links">
+          <li><a href="#">Resume</a></li>
+          <li><a href="#">Verify</a></li>
+          <li><a href="#">Deploy log</a></li>
+          <li><a href="#">GitHub</a></li>
+          <li><a href="#">LinkedIn</a></li>
+          <li><a href="#">Privacy</a></li>
+        </ul>
+        <p class="small"><span>No cookies. No third-party requests.</span> <button class="xray" type="button">X-ray this page <kbd>x</kbd></button></p>
+      </div>
+
+      <section class="tb" aria-label="Build receipt">
+        <div class="c7"><p class="fl">Drawn</p><p class="v">AI coding agent <small><a href="#">jeremiahcarreon-agent</a></small></p></div>
+        <div class="c3"><p class="fl">Date</p><p class="v">02 Dec 2026</p></div>
+        <div class="c7"><p class="fl">Checked</p><p class="v">CI, 6 of 6 checks <small><a href="#">run 128</a></small></p></div>
+        <div class="c3"><p class="fl">Date</p><p class="v">02 Dec 2026</p></div>
+        <div class="c7"><p class="fl">Approved</p><p class="v sig">Jeremiah Carreon <small><a href="#">pull request 41</a></small></p></div>
+        <div class="c3"><p class="fl">Date</p><p class="v">02 Dec 2026</p></div>
+        <div class="c10"><p class="fl">Limits, unless noted</p><p class="tol"><span>JavaScript 30 KB.</span> <span>Transfer 200 KB.</span> <span>Lighthouse 100.</span> <span>WCAG 2.2 AA.</span> <a href="#">A build outside these limits fails.</a></p></div>
+        <div class="c10 title"><p class="fl">Title</p><p class="v">Home <small>github.com/jeremiahcarreon/jeremiahcarreon.com</small></p></div>
+        <div class="c2"><p class="fl">Size</p><p class="v big">142.6 KB</p></div>
+        <div class="c2"><p class="fl">Dwg (commit)</p><p class="v big"><a href="#">4b825dc</a></p></div>
+        <div class="c2"><p class="fl">Rev</p><p class="v big">128</p></div>
+        <div class="c2"><p class="fl">Zone (edge)</p><p class="v big">LAX</p></div>
+        <div class="c2 last"><p class="fl">Sheet</p><p class="v big">1 of 7</p></div>
+      </section>
+    </footer>
+  </div>
+</div>
+</body>
+</html>
