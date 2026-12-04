@@ -107,7 +107,9 @@ describe("live rules that were weakened", () => {
         required_status_checks: [],
       });
     });
-    expect(compareRules(file, weaker)).toHaveLength(1);
+    expect(compareRules(file, weaker)).toEqual([
+      'The required_status_checks rule differs at required_status_checks. Live: []. File: [{"context":"CI","integration_id":15368}].',
+    ]);
   });
 
   test("rules that are switched off as a whole are reported", () => {
@@ -125,7 +127,9 @@ describe("live rules that were weakened", () => {
         ref_name: { exclude: [], include: ["refs/heads/x"] },
       };
     });
-    expect(compareRules(file, weaker)).toHaveLength(1);
+    expect(compareRules(file, weaker)).toEqual([
+      'The rules differ at conditions. Live: {"ref_name":{"exclude":[],"include":["refs/heads/x"]}}. File: {"ref_name":{"exclude":[],"include":["~DEFAULT_BRANCH"]}}.',
+    ]);
   });
 
   test("a setting that went missing is reported", () => {
@@ -182,6 +186,10 @@ describe("several differences at once", () => {
         dismiss_stale_reviews_on_push: false,
       });
     });
-    expect(compareRules(file, weaker)).toHaveLength(3);
+    expect(compareRules(file, weaker)).toEqual([
+      'The rules differ at enforcement. Live: "evaluate". File: "active".',
+      "The live rules have no deletion rule. The file has one.",
+      "The pull_request rule differs at dismiss_stale_reviews_on_push. Live: false. File: true.",
+    ]);
   });
 });

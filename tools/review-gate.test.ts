@@ -264,6 +264,11 @@ describe("several problems at once", () => {
         { author: "someone", reviews: [] },
       ),
     );
-    expect(problems).toHaveLength(4);
+    expect(problems).toEqual([
+      "Commit aaaaaaa: pull request 7 was not opened by the agent.",
+      "Commit aaaaaaa: the owner's approval is not on the last commit of pull request 7.",
+      "Commit aaaaaaa: it is not signed and verified.",
+      "Commit aaaaaaa: its files are not exactly the merge of its two parents.",
+    ]);
   });
 });

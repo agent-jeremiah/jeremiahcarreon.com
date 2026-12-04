@@ -145,6 +145,19 @@ for (const { width, height } of [
   });
 }
 
+test("links to the short version, right after the email address", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("link", { name: "Short version", exact: true }),
+  ).toHaveAttribute("href", "/short");
+  const links = await page.getByRole("link").allTextContents();
+  expect(links.indexOf("Short version")).toBe(
+    links.indexOf("me@jeremiahcarreon.com") + 1,
+  );
+});
+
 test("the keyboard reaches every link in page order, and focus is visible", async ({
   page,
 }) => {

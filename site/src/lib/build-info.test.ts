@@ -50,7 +50,9 @@ describe("the commit", () => {
     ["an ID with a line break", `${commit}\n`],
     ["an ID with a path in it", `../${commit.slice(3)}`],
   ])("%s stops the build", (_label, value) => {
-    expect(() => build({ commit: value })).toThrow();
+    expect(() => build({ commit: value })).toThrow(
+      /commit ID is not 40 hex characters/,
+    );
   });
 });
 
@@ -109,12 +111,12 @@ describe("the CI run", () => {
     ["a line break", "47\n48"],
   ])("a run number with %s stops the build", (_label, id) => {
     const env = { ...inActions, GITHUB_RUN_ID: id };
-    expect(() => build({ env })).toThrow();
+    expect(() => build({ env })).toThrow(/run number that is not a number/);
   });
 
   test("a missing run number in CI stops the build", () => {
     const env = { ...inActions, GITHUB_RUN_ID: undefined };
-    expect(() => build({ env })).toThrow();
+    expect(() => build({ env })).toThrow(/run number that is not a number/);
   });
 });
 

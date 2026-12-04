@@ -88,4 +88,4 @@ sudo apt update && sudo apt upgrade
 - Plain SSH only. No editor that attaches to a remote host. An editor like that runs its own server on the remote side and trusts what it says, and here the remote side is the agent's machine.
 - A forwarded dev server runs the VM's page in my browser, on my workstation. I open it only in a browser profile that has no logins. Screenshots made inside the VM are the safer way to look at a page.
 - Once the agent is signed in there, don't run the agent on this repo from the workstation. That's the whole point of the VM.
-- The scripts in this folder run on my workstation with my rights. After the first commit, the agent can propose changes to them. I run them only from a commit I've read line by line.
+- The scripts in this folder run on my workstation with my rights. After the first commit, the agent can propose changes to them. A second AI session on my workstation reads every change to them line by line and reports to me before I approve it.

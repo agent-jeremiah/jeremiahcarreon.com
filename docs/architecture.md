@@ -7,7 +7,7 @@ Status: written in Phase 0. Nothing here is built yet, apart from the agent's ma
 - Pages are static files. Cloudflare serves them without running any of my code. The one exception is the read-before-you-run page for a one-liner, which the Worker builds.
 - One Worker handles the endpoints: the one-liners, the labs, and the page counter.
 - GitHub Actions builds the site, packages it, attests the package, and deploys those same files. Then it checks the live site against the package.
-- An AI agent writes the code under its own GitHub account, on a machine that holds no GitHub login of mine. I approve every pull request. CI won't deploy a change without my approval on the exact commit.
+- An AI agent writes the code under its own GitHub account, on a machine that holds no GitHub login of mine. I approve every pull request. I review the tests in detail, because they define what correct means. For the rest, a second AI session reads each diff and gives me a summary before I approve. CI won't deploy a change without my approval on the exact commit.
 - DNS, zone settings, and mail forwarding live in the repo as data. A daily job fails if the live zone differs.
 - There is no database. Lab state lives in Durable Objects that delete themselves after a few minutes.
 - Everything runs on free plans.
@@ -104,24 +104,26 @@ After the first deploy, nothing ships from a laptop. The Cloudflare token lives 
 | Build | The package was built by this repo's workflow at that commit. The check uses the attestation file published next to the package, so it needs no GitHub login. | That someone else can rebuild it bit for bit. |
 | Live files | Every static file in the package matches what the live site serves. The results file is the one live file that isn't in the package. | Anything about the Worker's code, which Cloudflare doesn't expose. An endpoint's output can be compared with the generator run from the repo. |
 | Identity | `/proof.txt` is signed by a key on my GitHub account. A DNS record on the domain carries the same fingerprint. | That the key holder is me in person. |
-| Review | The commit this page was built from is the merge of a pull request from the agent's account, and my account approved the exact commit that merged. CI ran the same check on every merge before it, and those runs are public. | That I read every line. Also, GitHub shows the rules on `main` to everyone but hides the list of who may bypass them. The record for each change is the proof, not the rules. |
+| Review | The commit this page was built from is the merge of a pull request from the agent's account, and my account approved the exact commit that merged. CI ran the same check on every merge before it, and those runs are public. | What I read. I review the tests in detail. For the rest, a second AI session reads each diff and gives me a summary before I approve. Also, GitHub shows the rules on `main` to everyone but hides the list of who may bypass them. The record for each change is the proof, not the rules. |
 | Headers | Which security headers the site sends, with a link to rerun a public scanner. | That the site has no bugs. |
 
 Each check is a command. Each command is tested from a clean container before it's printed, and it runs again on every deploy. GitHub allows 60 API calls an hour without a login, so no check needs more than a few.
 
 ## The review record
 
+- **What I read.** I set the direction and approve every change. I review the tests in detail, because they define what correct means. For the rest, a second AI session reads each diff and gives me a summary before I approve. That session runs on my workstation. It reads and reports. The approval is mine.
+- **Tests first.** For anything serious, the agent writes the tests, pushes them, and stops. I sign off on the tests before it writes the code. Each pull request says which tests are serious and which are routine, and calls out any test it removes or loosens.
 - **Two accounts.** Mine owns the repo. The agent's account, `agent-jeremiah`, has no access to it. GitHub's terms allow one free machine account per person.
 - **A fork.** The agent pushes to its own fork and opens pull requests from there. Its commits are signed with its own key. Where it runs is in [agent-machine.md](agent-machine.md).
 - **Rules on `main`.** A pull request with one approval. Approval required on the latest push. Old approvals dismissed when new commits arrive. Signed commits. Merge commits only. No force pushes. CI must pass. Nobody is on the bypass list.
 - **Who can approve.** Only an approval from someone with write access counts, and that's me alone. An author can't approve their own pull request.
 - **One path.** After my first commit, every change is an agent pull request that I approved. I never push to the agent's branch. When I want a change, I ask for it in review. When the words are mine, the agent's commit names me as co-author.
 - **Addresses.** Both accounts commit with GitHub's noreply addresses. CI fails a pull request that carries any other address, in a co-author line too. The model's own co-author address is the one exception.
-- **Files that guard the process.** Some files can weaken the review if they change: the scripts in `infra/agent-vm/`, which run on my workstation, plus `CLAUDE.md` and the workflows. CI marks any pull request that touches them, so I know to read every line.
+- **Files that guard the process.** Some files can weaken the process if they change: the workflows, `CLAUDE.md`, the repo rules, and the scripts in `infra/agent-vm/`, which run on my workstation. The second AI session reads every change to them line by line and reports to me before I approve. CI marks any pull request that touches them, so they get that read.
 - **The gate.** Before any deploy, CI asks four things about each new commit on the first-parent line of `main`. Is it the merge of a pull request from the agent's fork? Did my account approve that pull request's final commit? Is every commit in it signed and verified? Does the merge add nothing of its own, so that its files are exactly the merge of its two parents? One no stops the deploy.
 - **The count.** `/how-this-was-built` shows how many agent pull requests merged and how many I sent back at least once, each with a link.
 
-This note, the other planning pages, the two mocks, and the files that build the agent's machine were written in Phase 0, in a session on my workstation, before the agent could work in its own machine. That session made no commits. They enter the repo as the agent's first pull requests, and I review them like any other change.
+This note, the other planning pages, the two mocks, and the files that build the agent's machine were written in Phase 0, in a session on my workstation, before the agent could work in its own machine. That session made no commits. They entered the repo in the agent's first five pull requests, and I approved each one.
 
 The repo rules live in the repo as a JSON file. I apply them with my own login, because the agent can't. A daily job reads the live rules from GitHub's public API and fails if they differ from the file.
 

@@ -32,7 +32,7 @@ A site built to be verified can't contain anything false. These don't bend.
 - No invented facts about me. Resume content comes only from my resume file.
 - No fake numbers, testimonials, logos, or placeholder stats. A number is measured or it doesn't appear.
 - Nothing from my employers or clients beyond what my resume says. All demo data is invented and generic.
-- The site says plainly how it was built. I planned it, directed AI coding agents to write it, reviewed every change, and can explain every file. It never claims or implies that I typed every line by hand.
+- The site says plainly how it was built. I planned it, directed AI coding agents to write it, approved every change, and can explain every file. I review the tests in detail, because they define what correct means. For the rest, a second AI session reads each diff and gives me a summary before I approve. The site never claims or implies that I typed every line by hand, or that I read every line.
 - A demo that uses recorded or scripted model output says so on screen. Nothing scripted is called live.
 - Every command printed on the site runs in CI exactly as printed.
 
@@ -176,14 +176,14 @@ My rule: I don't ship a change I can't explain.
 
 - I plan and decide. The agent brings each decision with its reasoning and a recommendation.
 - The agent prefers technology I already know. Nothing new goes public until I can explain it.
-- Tests come first for anything with logic.
+- Tests come first for anything with logic. For anything serious, the agent writes the tests, pushes them, and stops. I sign off on the tests before it writes the code.
 - The agent looks at its own work before I see it: screenshots at three widths, and every one-liner run in a clean container.
 - Before a phase is done, a second agent session with fresh context checks it against this brief and the truth rules.
 - Small commits, clear messages, and one feature per pull request.
 - Each phase ends with a walkthrough: what was built, why, how to change it, and the ten questions a skeptical engineer is most likely to ask, with honest answers. I read it before I merge.
 - Real decisions get short records in `docs/adr/`.
 
-The review is on the record. The agent works under its own GitHub account, with its own key, on a machine that holds no GitHub login of mine. It can't push to this repo. Every change arrives as a pull request from its fork, and I approve it or send it back. Each commit the agent writes ends with a co-author line that names the model. The rules it works under are in [CLAUDE.md](../CLAUDE.md), and the machine is described in [agent-machine.md](agent-machine.md).
+My approval is on the record. The agent works under its own GitHub account, with its own key, on a machine that holds no GitHub login of mine. It can't push to this repo. Every change arrives as a pull request from its fork, and I approve it or send it back. I review the tests in detail, because they define what correct means. For the rest, a second AI session reads each diff and gives me a summary before I approve. Each commit the agent writes ends with a co-author line that names the model. The rules it works under are in [CLAUDE.md](../CLAUDE.md), and the machine is described in [agent-machine.md](agent-machine.md).
 
 ## Decisions from planning
 

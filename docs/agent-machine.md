@@ -2,7 +2,7 @@
 
 Status: built on 2 December 2026. On 3 December 2026 I installed the port rule on my workstation, and the agent moved in. The check passed that day with the rule in place: 37 passed, 0 failed, 0 skipped.
 
-The site says I reviewed every change. That only means something if the agent could not have approved its own work. So the agent runs on a machine where my GitHub login doesn't exist.
+The site says I approve every change. That only means something if the agent could not have approved its own work. So the agent runs on a machine where my GitHub login doesn't exist.
 
 ## The machine
 
@@ -57,7 +57,7 @@ Three scripts open a way in: `connect.sh`, `copy-in.sh`, and `forward.sh`. They 
 2. The agent commits with its own key and pushes to its own fork.
 3. It opens a pull request against my repo. It has no write access there.
 4. CI runs on the pull request with no secrets.
-5. I review on GitHub from my own machine. I approve it or send it back.
+5. On my own machine, I review the tests in detail. For the rest, a second AI session reads the diff and gives me a summary. Then I approve the pull request or send it back.
 6. I merge. CI checks the approval a second time, then deploys.
 
 ## How it's checked
@@ -132,15 +132,16 @@ Anyone can check the public half. Every agent pull request comes from the agent'
 - An editor that attaches to a remote host runs its own server there and trusts what it says. I use plain SSH only.
 - A dev server in the VM, opened in my everyday browser, would run the agent's page next to my logged-in sites. I open it only in a browser profile that has no logins. Screenshots made inside the VM are the safer way to look at a page.
 
-One more rule covers the scripts themselves. They run on my workstation with my rights, and after the first commit the agent can propose changes to them. I run them only from a commit I've read line by line.
+One more rule covers the scripts themselves. They run on my workstation with my rights, and after the first commit the agent can propose changes to them. A second AI session on my workstation reads every change to them line by line and reports to me before I approve it.
 
 ## Before the agent could work here
 
-The planning pages, the two design mocks, and the files that build this machine were written in Phase 0, in a session on my workstation. That session could reach my GitHub login. It made no commits, and there was no repo yet to push to. Those files enter the repo as the agent's first pull requests, from this machine, and I review them like any other change.
+The planning pages, the two design mocks, and the files that build this machine were written in Phase 0, in a session on my workstation. That session could reach my GitHub login. It made no commits, and there was no repo yet to push to. Those files entered the repo in the agent's first five pull requests, from this machine, and I approved each one.
 
 ## What this doesn't prove
 
-- It doesn't prove I read every line. No tool can prove that. The record shows who approved each change, when, and on which commit. The offer on `/how-this-was-built` covers the rest: pick any file and I'll walk you through it.
+- It doesn't show what I read. I review the tests in detail. For the rest, a second AI session reads each diff and gives me a summary before I approve. The record shows who approved each change, when, and on which commit. The offer on `/how-this-was-built` covers the rest: pick any file and I'll walk you through it.
+- This page is about the agent that writes the code. The second AI session that reads each diff runs on my workstation, outside this machine. Nothing on this page limits what that session can reach.
 - All of it rests on KVM, QEMU, and the Linux kernel holding. A bug in one of them could let root in the VM out.
 - The second half of the check is the VM reporting on itself. It was run on a fresh VM, before the agent had worked in it. An agent with root in its own VM could make that half say anything.
 - For the filter, the first half reads libvirt's record, not the kernel's tables. Reading those needs root. If something on the workstation wiped them, the record would still say the filter is bound. The second half is the test that would notice.

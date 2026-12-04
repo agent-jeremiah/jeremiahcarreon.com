@@ -5,6 +5,16 @@ const agent = "364646784+agent-jeremiah@users.noreply.github.com";
 const owner = "16327591+jeremiahcarreon@users.noreply.github.com";
 const personal = "someone@example.com";
 
+// What the check says about the invented commit below, for each place an
+// address can sit. The tests name the exact message, so a check that
+// reported the wrong place would fail them.
+const authorRefused =
+  "Commit 1111111: the author address is not a GitHub noreply address.";
+const committerRefused =
+  "Commit 1111111: the committer address is not a GitHub noreply address.";
+const coAuthorRefused =
+  "Commit 1111111: co-author line 1 does not use a GitHub noreply address.";
+
 function commit(parts: Partial<Commit>): Commit {
   return {
     id: "1111111111111111111111111111111111111111",
@@ -66,13 +76,13 @@ describe("a personal or work address", () => {
     "in a co-author line written as %s is refused",
     (key) => {
       const message = `Add a thing\n\n${key}: Someone <${personal}>\n`;
-      expect(checkCommits([commit({ message })])).toHaveLength(1);
+      expect(checkCommits([commit({ message })])).toEqual([coAuthorRefused]);
     },
   );
 
   test("in an indented co-author line is refused", () => {
     const message = `Add a thing\n\n   Co-Authored-By: Someone <${personal}>\n`;
-    expect(checkCommits([commit({ message })])).toHaveLength(1);
+    expect(checkCommits([commit({ message })])).toEqual([coAuthorRefused]);
   });
 
   test("is never repeated in the report", () => {
@@ -80,7 +90,11 @@ describe("a personal or work address", () => {
     const problems = checkCommits([
       commit({ author: personal, committer: personal, message }),
     ]);
-    expect(problems).toHaveLength(3);
+    expect(problems).toEqual([
+      authorRefused,
+      committerRefused,
+      coAuthorRefused,
+    ]);
     expect(problems.join("\n")).not.toContain("example.com");
     expect(problems.join("\n")).not.toContain("Someone");
   });
@@ -88,27 +102,27 @@ describe("a personal or work address", () => {
 
 describe("the two exceptions stay narrow", () => {
   test("the model's address is refused as an author", () => {
-    expect(
-      checkCommits([commit({ author: "noreply@anthropic.com" })]),
-    ).toHaveLength(1);
+    expect(checkCommits([commit({ author: "noreply@anthropic.com" })])).toEqual(
+      [authorRefused],
+    );
   });
 
   test("the model's address is refused as a committer", () => {
     expect(
       checkCommits([commit({ committer: "noreply@anthropic.com" })]),
-    ).toHaveLength(1);
+    ).toEqual([committerRefused]);
   });
 
   test("GitHub's own address is refused as an author", () => {
-    expect(
-      checkCommits([commit({ author: "noreply@github.com" })]),
-    ).toHaveLength(1);
+    expect(checkCommits([commit({ author: "noreply@github.com" })])).toEqual([
+      authorRefused,
+    ]);
   });
 
   test("GitHub's own address is refused in a co-author line", () => {
     const message =
       "Add a thing\n\nCo-Authored-By: GitHub <noreply@github.com>\n";
-    expect(checkCommits([commit({ message })])).toHaveLength(1);
+    expect(checkCommits([commit({ message })])).toEqual([coAuthorRefused]);
   });
 });
 
@@ -128,7 +142,9 @@ describe("addresses made to look right", () => {
     ["an empty address", ""],
     ["a model address on a longer domain", "noreply@anthropic.com.example.com"],
   ])("%s is refused as an author", (_label, address) => {
-    expect(checkCommits([commit({ author: address })])).toHaveLength(1);
+    expect(checkCommits([commit({ author: address })])).toEqual([
+      authorRefused,
+    ]);
   });
 
   test.each([
@@ -137,7 +153,7 @@ describe("addresses made to look right", () => {
     ["capital letters", "NoReply@Anthropic.com"],
   ])("%s is refused in a co-author line", (_label, address) => {
     const message = `Add a thing\n\nCo-Authored-By: Claude <${address}>\n`;
-    expect(checkCommits([commit({ message })])).toHaveLength(1);
+    expect(checkCommits([commit({ message })])).toEqual([coAuthorRefused]);
   });
 });
 
@@ -200,6 +216,8 @@ describe("reading git's output", () => {
   });
 
   test("output in another shape is refused", () => {
-    expect(() => parseLog("not what git prints")).toThrow();
+    expect(() => parseLog("not what git prints")).toThrow(
+      /not in the expected shape/,
+    );
   });
 });

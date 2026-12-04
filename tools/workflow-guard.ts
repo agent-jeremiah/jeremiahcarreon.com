@@ -37,7 +37,8 @@ function usedActions(jobs: unknown): string[] {
 }
 
 function isPinned(uses: string): boolean {
-  // An action in this repo is reviewed with the rest of the repo.
+  // An action in this repo goes through the same pull requests as the
+  // rest of the repo.
   if (uses.startsWith("./")) return true;
   if (uses.startsWith("docker://")) return IMAGE_DIGEST.test(uses);
   return FULL_COMMIT.test(uses);
