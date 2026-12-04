@@ -21,8 +21,9 @@ env:
   ASTRO_TELEMETRY_DISABLED: "1"
 
 jobs:
-  check:
-    name: Type check and build
+  # The rules on main name this job. Keep its name when steps are added.
+  ci:
+    name: CI
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -44,8 +45,17 @@ jobs:
       - name: Install packages, exactly as the lockfile lists them
         run: pnpm install --frozen-lockfile
 
+      - name: Check formatting
+        run: pnpm run format:check
+
+      - name: Lint
+        run: pnpm run lint
+
       - name: Type check
         run: pnpm run check
+
+      - name: Run the tests
+        run: pnpm run test
 
       - name: Build the site
         run: pnpm run build
