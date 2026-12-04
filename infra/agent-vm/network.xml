@@ -1,0 +1,17 @@
+<!--
+  The private network for the agent's VM.
+
+  It holds two addresses: the workstation's side (.1) and the VM (.2).
+  libvirt runs no DHCP server and no DNS server for it.
+
+  build.sh replaces @UPLINK@ with the workstation's internet-facing
+  interface. Traffic from the VM is forwarded out through that interface
+  and no other.
+-->
+<network>
+  <name>agent-vm</name>
+  <forward mode='nat' dev='@UPLINK@'/>
+  <bridge name='virbr-agent' stp='off' delay='0'/>
+  <dns enable='no'/>
+  <ip address='10.213.77.1' netmask='255.255.255.252'/>
+</network>

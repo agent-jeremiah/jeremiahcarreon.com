@@ -1,0 +1,85 @@
+#cloud-config
+#
+# First-boot settings for the agent's VM.
+#
+# This makes one user, turns off SSH on the network, and turns on SSH over
+# the virtual socket to the workstation. build.sh replaces @SSH_PUBLIC_KEY@
+# with the public half of the key that opens the VM. Everything else gets
+# installed afterwards by guest/provision.sh.
+
+hostname: agent-vm
+manage_etc_hosts: true
+timezone: America/Los_Angeles
+
+ssh_pwauth: false
+disable_root: true
+ssh_genkeytypes: [ed25519]
+
+users:
+  - name: agent
+    gecos: AI coding agent
+    shell: /bin/bash
+    lock_passwd: true
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    ssh_authorized_keys:
+      - "@SSH_PUBLIC_KEY@"
+
+write_files:
+  - path: /etc/modules-load.d/vsock.conf
+    permissions: "0644"
+    content: |
+      vmw_vsock_virtio_transport
+
+  - path: /etc/ssh/sshd_config.d/10-agent-vm.conf
+    permissions: "0644"
+    content: |
+      # Key login for one user. No passwords and no root.
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+      AllowUsers agent
+
+      # Nothing from the workstation gets lent to this machine.
+      AllowAgentForwarding no
+      X11Forwarding no
+      PermitTunnel no
+      PermitUserEnvironment no
+
+      # The workstation may open a port in this machine to view a dev
+      # server. This machine may not open a port on the workstation.
+      AllowTcpForwarding local
+      AllowStreamLocalForwarding no
+      GatewayPorts no
+
+  - path: /etc/systemd/system/sshd-vsock.socket
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=SSH on the virtual socket to the workstation
+
+      [Socket]
+      ListenStream=vsock::22
+      Accept=yes
+
+      [Install]
+      WantedBy=sockets.target
+
+  - path: /etc/systemd/system/sshd-vsock@.service
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=SSH session over the virtual socket
+
+      [Service]
+      ExecStart=-/usr/sbin/sshd -i
+      StandardInput=socket
+      RuntimeDirectory=sshd
+      RuntimeDirectoryPreserve=yes
+      RuntimeDirectoryMode=0755
+
+runcmd:
+  # The cloud kernel may ship the socket driver in its extra modules package.
+  - [sh, -c, "modprobe vmw_vsock_virtio_transport || { apt-get update && apt-get install -y linux-modules-extra-$(uname -r) && modprobe vmw_vsock_virtio_transport; }"]
+  - [systemctl, daemon-reload]
+  - [systemctl, mask, --now, ssh.socket, ssh.service]
+  - [systemctl, enable, --now, sshd-vsock.socket]

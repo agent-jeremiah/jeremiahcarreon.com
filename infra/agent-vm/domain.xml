@@ -1,0 +1,88 @@
+<!--
+  The agent's virtual machine.
+
+  What it has: a disk, the first-boot settings disc, one filtered network
+  port, a text console, and a virtual socket that lets the workstation
+  open an SSH session into it.
+
+  What it leaves out on purpose: no shared folder, no display and so no
+  shared clipboard, no USB, no sound, and no guest agent channel. It gets
+  the workstation's CPU features, minus the two that would let it run
+  virtual machines of its own (svm and vmx). It has no use for them, so
+  there is that much less of KVM for it to reach.
+
+  The network port has a fixed name on the workstation, agentvm0. The
+  rule in host/60-agent-vm.rules is tied to that name.
+
+  build.sh fills in three values. @DISK@ and @SEED@ are the paths of the
+  two volumes in the storage pool. They are plain file paths because the
+  AppArmor profile libvirt writes for a VM only covers disks named that
+  way. @HOME_ADDRESS@ is the public address of the home connection. See
+  nwfilter/agent-vm-private.xml for why.
+-->
+<domain type='kvm'>
+  <name>agent-vm</name>
+  <title>Agent VM for jeremiahcarreon.com</title>
+  <description>Runs the AI coding agent. Holds no GitHub login of mine, no key of mine, and no personal file.</description>
+  <memory unit='GiB'>8</memory>
+  <vcpu placement='static'>8</vcpu>
+  <os>
+    <type arch='x86_64' machine='q35'>hvm</type>
+    <boot dev='hd'/>
+  </os>
+  <features>
+    <acpi/>
+    <apic/>
+  </features>
+  <cpu mode='host-passthrough' check='none' migratable='on'>
+    <feature policy='disable' name='svm'/>
+    <feature policy='disable' name='vmx'/>
+  </cpu>
+  <clock offset='utc'>
+    <timer name='rtc' tickpolicy='catchup'/>
+    <timer name='pit' tickpolicy='delay'/>
+    <timer name='hpet' present='no'/>
+  </clock>
+  <on_poweroff>destroy</on_poweroff>
+  <on_reboot>restart</on_reboot>
+  <on_crash>destroy</on_crash>
+  <devices>
+    <emulator>/usr/bin/qemu-system-x86_64</emulator>
+    <disk type='file' device='disk'>
+      <driver name='qemu' type='qcow2' discard='unmap'/>
+      <source file='@DISK@'/>
+      <target dev='vda' bus='virtio'/>
+    </disk>
+    <disk type='file' device='cdrom'>
+      <driver name='qemu' type='raw'/>
+      <source file='@SEED@'/>
+      <target dev='sda' bus='sata'/>
+      <readonly/>
+    </disk>
+    <controller type='usb' model='none'/>
+    <interface type='network'>
+      <mac address='52:54:00:4a:67:02'/>
+      <source network='agent-vm'/>
+      <target dev='agentvm0'/>
+      <model type='virtio'/>
+      <filterref filter='agent-vm'>
+        <parameter name='IP' value='10.213.77.2'/>
+        <parameter name='GATEWAY' value='10.213.77.1'/>
+        <parameter name='HOME_ADDRESS' value='@HOME_ADDRESS@'/>
+      </filterref>
+    </interface>
+    <serial type='pty'>
+      <target port='0'/>
+    </serial>
+    <console type='pty'>
+      <target type='serial' port='0'/>
+    </console>
+    <vsock model='virtio'>
+      <cid auto='no' address='4213'/>
+    </vsock>
+    <memballoon model='virtio'/>
+    <rng model='virtio'>
+      <backend model='random'>/dev/urandom</backend>
+    </rng>
+  </devices>
+</domain>

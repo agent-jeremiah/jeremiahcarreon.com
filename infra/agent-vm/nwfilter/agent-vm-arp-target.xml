@@ -1,0 +1,13 @@
+<!--
+  The VM may look up one address: its gateway.
+
+  The workstation answers a lookup for any address it owns, on any
+  network. Without this rule the VM could ask about addresses one by one
+  and learn which ones belong to the workstation.
+-->
+<filter name='agent-vm-arp-target' chain='arp-target' priority='-505'>
+  <rule action='return' direction='out' priority='400'>
+    <arp arpdstipaddr='$GATEWAY'/>
+  </rule>
+  <rule action='drop' direction='out' priority='1000'/>
+</filter>

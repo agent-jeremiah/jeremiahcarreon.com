@@ -1,0 +1,13 @@
+<!--
+  The VM may send only from its own hardware address.
+  Same two rules as libvirt's stock no-mac-spoofing filter. The drop has a
+  later priority here, so the order does not rest on how libvirt sorts.
+-->
+<filter name='agent-vm-mac' chain='mac' priority='-800'>
+  <rule action='return' direction='out' priority='500'>
+    <mac srcmacaddr='$MAC'/>
+  </rule>
+  <rule action='drop' direction='out' priority='1000'>
+    <mac/>
+  </rule>
+</filter>

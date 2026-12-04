@@ -1,0 +1,10 @@
+<!--
+  The VM may send IPv4 only from its own address.
+  libvirt's stock no-ip-spoofing filter, without its exception for DHCP.
+-->
+<filter name='agent-vm-ip' chain='ipv4-ip' priority='-710'>
+  <rule action='return' direction='out' priority='500'>
+    <ip srcipaddr='$IP'/>
+  </rule>
+  <rule action='drop' direction='out' priority='1000'/>
+</filter>
