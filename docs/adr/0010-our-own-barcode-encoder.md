@@ -4,13 +4,13 @@ Status: accepted with pull request 16.
 
 ## Context
 
-The design plan says every barcode on the site must scan. A barcode comes from a table of 103 patterns. One wrong pattern draws bars that look right and don't scan.
+The design plan says every barcode on the site must scan. A barcode is drawn from the standard's patterns. The encoder holds 105 of them: a table of 103, one for each value from 0 to 102, plus one start pattern and one stop pattern. One wrong pattern draws bars that look right and don't scan.
 
 ## Decision
 
-- The encoder is in the repo, about 80 lines, with the standard's table in it. No barcode package ships to the browser. The picture is plain SVG in the page.
+- The encoder is in the repo, about 80 lines, with the patterns it draws in it. No barcode package ships to the browser. The picture is plain SVG in the page.
 - The tests don't trust the encoder to check itself. A separate barcode reader, `zxing-wasm`, scans what the encoder draws. It is installed for tests only.
-- The tests scan every printable character and every possible check character, so the whole table is covered.
+- The tests scan every printable character and every possible check character, so all 103 entries in the table are covered. The start and the stop are in every barcode, so every scan covers those two.
 - The bars for one commit ID are also compared with the barcode in the Phase 0 mock, which another tool made.
 
 ## What follows
