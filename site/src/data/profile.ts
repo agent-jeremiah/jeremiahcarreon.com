@@ -13,6 +13,12 @@ export const profile = {
   terms: "Full time or contract.",
   description:
     "Senior full-stack engineer, forward deployed engineer, and AI or solutions engineer. Remote, Pacific time, full time or contract.",
+  // The owner's own words, given on 4 December 2026 for the short version.
+  topSkills: [
+    "0-to-1 deployments.",
+    "Working with non-technical staff to develop solutions that make their work more efficient.",
+    "Top languages: PHP, TypeScript, Python, and SQL.",
+  ],
   email: "me@jeremiahcarreon.com",
   summary:
     "I specialize in systems where mistakes cost real money. I build idempotent integrations, ledgers that never rewrite history, permissions enforced by the platform rather than the prompt, and AI that earns autonomy through measurement and human review.",
