@@ -15,7 +15,7 @@ describe("the resume as plain text", () => {
       "Ada Example",
       "Example Engineer | Sample Architect",
       "",
-      "Example Region (Open to Remote)",
+      "Sampletown, CA (Open to Remote)",
       "ada@example.com",
       "https://example.com/",
       "https://www.linkedin.com/in/ada-example",

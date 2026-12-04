@@ -21,7 +21,8 @@ export interface Resume {
   email: string;
   url: string;
   summary: string;
-  region: string;
+  /** Where I am, as the resume prints it: "City, CA", or the region alone. */
+  location: string;
   availability: string | undefined;
   profiles: { network: string; username: string; url: string }[];
   skills: { name: string; keywords: string[]; note: string | undefined }[];

@@ -5,7 +5,11 @@ import { expect, test } from "@playwright/test";
 // The last line of defence for what must stay private. These tests read
 // the built site, file by file, the way a visitor could.
 //
-// They use general patterns only. No private value is written here.
+// What must never appear: a phone number, any email address but the public
+// one, a street address, and a postal code. A city may appear on the
+// resume, and only there.
+//
+// The tests use general patterns only. No private value is written here.
 
 const dist = join(import.meta.dirname, "..", "dist");
 const publicEmail = "me@jeremiahcarreon.com";
@@ -15,11 +19,25 @@ const resumeFiles = ["resume.html", "resume.txt", "resume.json"];
 // its name, such as _headers, counts too.
 const TEXT_FILE = /(\.(html|txt|json|xml|css|svg|js|mjs|map)|^[^.]+)$/;
 
-// Ten digits in the shape of a phone number, with separators.
-const PHONE = /(?<!\d)\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}(?!\d)/;
-// Ten or eleven digits in a row. A commit ID or a CI run number can look
-// like this, so it is only applied to the resume's own files.
-const DIGIT_RUN = /(?<!\d)\d{10,11}(?!\d)/;
+// Ten digits grouped 3-3-4, with at least one space, dot, or dash between
+// the groups, or brackets around the first group. Used on every file.
+const PHONE =
+  /(?<!\d)(?:\(\d{3}\)\s?|\d{3}[\s.-])\d{3}[\s.-]?\d{4}(?!\d)|(?<!\d)\d{6}[\s.-]\d{4}(?!\d)/;
+
+// Ten or eleven digits with nothing between them but spaces, dots, dashes,
+// or brackets, wherever those fall. This also matches a CI run number or a
+// run of digits in a commit ID, so it is used on the resume's own files
+// only.
+const TEN_DIGITS = /(?<!\d)(?:\d[\s.()-]{0,3}){9,10}\d(?!\d)/;
+
+// A number, one to three capitalized words, and a street word.
+const STREET =
+  /\b\d{1,6} (?:[A-Z][A-Za-z]+ ){1,3}(?:Street|St|Road|Rd|Avenue|Ave|Boulevard|Blvd|Drive|Dr|Lane|Ln|Way|Court|Ct|Place|Pl|Highway|Hwy)\b/;
+
+// A US ZIP code after a state's two letters, or one with its four extra
+// digits. Five digits alone are too common to refuse.
+const POSTAL = /\b[A-Z]{2} \d{5}(?:-\d{4})?\b|(?<!\d)\d{5}-\d{4}(?!\d)/;
+
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 
 /** Every text file in the built site, as a path from its root. */
@@ -42,25 +60,108 @@ function filesMatching(paths: string[], pattern: RegExp): string[] {
   return paths.filter((path) => pattern.test(read(path)));
 }
 
+/** Fails unless the three resume formats are built, so a scan has them to read. */
+function resumeIsBuilt(): void {
+  for (const file of resumeFiles) {
+    expect(existsSync(join(dist, file)), `${file} is built`).toBe(true);
+  }
+}
+
+// Made-up numbers and addresses, planted to show the scan finds them.
+const separated = [
+  "555-010-0142",
+  "555.010.0142",
+  "555 010 0142",
+  "(555) 010-0142",
+  "+1 555-010-0142",
+];
+const oneSeparator = [
+  "555-0100142",
+  "555010-0142",
+  "555 0100142",
+  "(555)0100142",
+];
+const oddlySpaced = [
+  "5550100142",
+  "15550100142",
+  "5550-100142",
+  "55 50 10 01 42",
+  "5.5.5.0.1.0.0.1.4.2",
+];
+const ordinary = [
+  "Saved $8,000/month ($96K/year) for 1,500+ dealers and 4,800+ tests (>90% coverage).",
+  "Cut mobile LCP from 34.7s to 3.2s for 2,893 SKUs and 9,000+ URLs.",
+  "Sep 2016 to Feb 2025, then 2014-10 to 2015-02.",
+  "Built in 3 Weeks for 12 years of use by 17 Example stores.",
+  "Shipped the OpenAPI 3 REST API and moved 4 Sample Teams to Example Drive storage.",
+  "Lake Sample, CA",
+  "Southern California (Open to Remote / SoCal Hybrid)",
+];
+
 test.describe("the scan itself", () => {
   test("finds a phone number in each common shape", () => {
-    for (const planted of [
-      "555-010-0142",
-      "555.010.0142",
-      "555 010 0142",
-      "(555) 010-0142",
-      "+1 555-010-0142",
-    ]) {
-      expect(PHONE.test(`Call ${planted} any time.`)).toBe(true);
+    for (const planted of separated) {
+      expect(PHONE.test(`Call ${planted} any time.`), planted).toBe(true);
     }
-    expect(DIGIT_RUN.test("Call 5550100142 any time.")).toBe(true);
   });
 
-  test("does not take a resume's ordinary numbers for a phone number", () => {
-    const ordinary =
-      "Saved $8,000/month ($96K/year) for 1,500+ dealers, 4,800+ tests (>90%), 34.7s to 3.2s, 2,893 SKUs, 9,000+ URLs, 2016-09 to 2025-02.";
-    expect(PHONE.test(ordinary)).toBe(false);
-    expect(DIGIT_RUN.test(ordinary)).toBe(false);
+  test("finds a phone number with only one separator", () => {
+    for (const planted of oneSeparator) {
+      expect(PHONE.test(`Call ${planted} any time.`), planted).toBe(true);
+    }
+  });
+
+  test("the wide pattern finds all of those, and ten digits however they are spaced", () => {
+    for (const planted of [...separated, ...oneSeparator, ...oddlySpaced]) {
+      expect(TEN_DIGITS.test(`Call ${planted} any time.`), planted).toBe(true);
+    }
+  });
+
+  test("neither pattern takes a resume's ordinary numbers for a phone number", () => {
+    for (const text of ordinary) {
+      expect(PHONE.test(text), text).toBe(false);
+      expect(TEN_DIGITS.test(text), text).toBe(false);
+    }
+  });
+
+  test("a CI run number and a build time are why the wide pattern is not used on every file", () => {
+    for (const text of [
+      "CI run 47267896540",
+      "04 DEC 2026 05:42 UTC",
+      "2026-12-04T05:14:09Z",
+      "max-age=31536000",
+    ]) {
+      expect(PHONE.test(text), text).toBe(false);
+    }
+    expect(TEN_DIGITS.test("CI run 47267896540")).toBe(true);
+  });
+
+  test("finds a street address written out", () => {
+    for (const planted of [
+      "1 Example Road, Sampletown, CA",
+      "4521 North Sample Creek Blvd, Sampletown",
+      "The office at 77 Example Street closed.",
+      "77 Example St",
+    ]) {
+      expect(STREET.test(planted), planted).toBe(true);
+    }
+  });
+
+  test("finds a postal code after a state, or with its four extra digits", () => {
+    for (const planted of [
+      "Sampletown, CA 90000",
+      "Sampletown, CA 90000-1234",
+      "Mail it to 90000-1234 today.",
+    ]) {
+      expect(POSTAL.test(planted), planted).toBe(true);
+    }
+  });
+
+  test("does not take a city and a state, or a resume's ordinary words, for an address", () => {
+    for (const text of ordinary) {
+      expect(STREET.test(text), text).toBe(false);
+      expect(POSTAL.test(text), text).toBe(false);
+    }
   });
 
   test("finds every email address in a text, public or not", () => {
@@ -83,29 +184,33 @@ test.describe("the scan itself", () => {
 
 test.describe("what the built site must not hold", () => {
   test("the three resume formats are in the built site, so the checks below have something to read", () => {
-    for (const file of resumeFiles) {
-      expect(existsSync(join(dist, file)), `${file} is built`).toBe(true);
-    }
+    resumeIsBuilt();
   });
 
   test("no file holds anything shaped like a phone number", () => {
-    const files = textFiles();
-    for (const file of resumeFiles) expect(files).toContain(file);
-    expect(filesMatching(files, PHONE)).toEqual([]);
+    resumeIsBuilt();
+    expect(filesMatching(textFiles(), PHONE)).toEqual([]);
   });
 
-  test("the resume formats hold no run of ten or eleven digits either", () => {
-    for (const file of resumeFiles) {
-      expect(existsSync(join(dist, file)), `${file} is built`).toBe(true);
-    }
-    expect(filesMatching(resumeFiles, DIGIT_RUN)).toEqual([]);
+  test("the resume formats hold no ten digits either, however they are spaced", () => {
+    resumeIsBuilt();
+    expect(filesMatching(resumeFiles, TEN_DIGITS)).toEqual([]);
+  });
+
+  test("no file holds anything shaped like a street address", () => {
+    resumeIsBuilt();
+    expect(filesMatching(textFiles(), STREET)).toEqual([]);
+  });
+
+  test("no file holds anything shaped like a postal code", () => {
+    resumeIsBuilt();
+    expect(filesMatching(textFiles(), POSTAL)).toEqual([]);
   });
 
   test("every email address, in every file, is the public one", () => {
-    const files = textFiles();
-    for (const file of resumeFiles) expect(files).toContain(file);
+    resumeIsBuilt();
     const found = new Map<string, string[]>();
-    for (const file of files) {
+    for (const file of textFiles()) {
       for (const address of read(file).match(EMAIL) ?? []) {
         found.set(address, [...(found.get(address) ?? []), file]);
       }
@@ -118,17 +223,31 @@ test.describe("what the built site must not hold", () => {
     expect([...found.keys()]).toEqual([publicEmail]);
   });
 
-  test("the resume's location is a region and a country, nothing closer", () => {
+  test("the resume's location holds a city, a region, and a country, and nothing closer", () => {
+    resumeIsBuilt();
     const resume = JSON.parse(read("resume.json")) as {
       basics: { location: Record<string, unknown> };
     };
-    expect(Object.keys(resume.basics.location).sort()).toEqual([
-      "countryCode",
-      "region",
-    ]);
-    expect(resume.basics.location.region).toBe("Southern California");
-    expect(read("resume.json")).not.toMatch(
-      /"(phone|city|address|postalCode)"\s*:/,
-    );
+    const keys = Object.keys(resume.basics.location);
+    expect(keys.length).toBeGreaterThan(0);
+    for (const key of keys) {
+      expect(["city", "region", "countryCode"]).toContain(key);
+    }
+    expect(read("resume.json")).not.toMatch(/"(phone|address|postalCode)"\s*:/);
+  });
+
+  test("the city stays on the resume: no other file names it", () => {
+    resumeIsBuilt();
+    const resume = JSON.parse(read("resume.json")) as {
+      basics: { location: { city?: string } };
+    };
+    // Read from the resume itself, so the city is not written in this file.
+    const city = resume.basics.location.city ?? "";
+    expect(city.length, "the resume names a city").toBeGreaterThan(2);
+    const others = textFiles().filter((file) => !resumeFiles.includes(file));
+    expect(others).toContain("index.html");
+    expect(others).toContain("short.html");
+    expect(others).toContain("card.txt");
+    expect(others.filter((file) => read(file).includes(city))).toEqual([]);
   });
 });

@@ -12,7 +12,7 @@ describe("reading the resume data", () => {
     expect(resume.label).toBe("Example Engineer | Sample Architect");
     expect(resume.email).toBe("ada@example.com");
     expect(resume.url).toBe("https://example.com/");
-    expect(resume.region).toBe("Example Region");
+    expect(resume.location).toBe("Sampletown, CA");
     expect(resume.availability).toBe("Open to Remote");
     expect(resume.summary).toMatch(/^I build example systems/);
   });
@@ -73,6 +73,20 @@ describe("reading the resume data", () => {
     expect(resume.jobs[0]?.projects[1]?.roles).toEqual([]);
   });
 
+  test("a location with no city is its region alone", () => {
+    const text = fixtureWith((data) => {
+      (data.basics.location as { city?: string }).city = undefined;
+    });
+    expect(parseResume(text).location).toBe("CA");
+  });
+
+  test("a location with no region is its city alone", () => {
+    const text = fixtureWith((data) => {
+      (data.basics.location as { region?: string }).region = undefined;
+    });
+    expect(parseResume(text).location).toBe("Sampletown");
+  });
+
   test("a resume with no projects and no notes still reads", () => {
     const plain = parseResume(
       fixtureWith((data) => {
@@ -111,6 +125,13 @@ describe("a data file the formats can't be built from", () => {
         (data.basics as { name: unknown }).name = 7;
       }),
       /basics\.name: it is not text/,
+    ],
+    [
+      "a location with no city and no region",
+      fixtureWith((data) => {
+        data.basics.location = { countryCode: "US" } as never;
+      }),
+      /basics\.location: it needs a city or a region/,
     ],
     [
       "no jobs",

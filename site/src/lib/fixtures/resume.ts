@@ -9,7 +9,7 @@ export const fixture = {
     url: "https://example.com/",
     summary:
       "I build example systems—carefully. I have done so for twelve years, across several sample industries, and I mean to keep going for many more.",
-    location: { region: "Example Region", countryCode: "US" },
+    location: { city: "Sampletown", region: "CA", countryCode: "US" },
     profiles: [
       {
         network: "LinkedIn",

@@ -8,7 +8,6 @@ type Json = Record<string, unknown>;
 
 const rules = {
   publicEmail: "ada@example.com",
-  region: "Example Region",
   fontCharacters: "U+0020-007E,U+00A0,U+2014",
 };
 
@@ -34,7 +33,7 @@ function resume(change: (data: Fixture) => void = () => undefined): Fixture {
       email: "ada@example.com",
       url: "https://example.com/",
       summary: "I build example systems—carefully.",
-      location: { region: "Example Region", countryCode: "US" },
+      location: { city: "Sampletown", region: "CA", countryCode: "US" },
       profiles: [
         {
           network: "GitHub",
@@ -108,8 +107,18 @@ describe("contact details that must stay private", () => {
     ["with dots", "Call 555.010.0142 any time."],
     ["with spaces", "Call 555 010 0142 any time."],
     ["with an area code in brackets", "Call (555) 010-0142 any time."],
-    ["as ten digits in a row", "Call 5550100142 any time."],
     ["with a country code", "Call +1 555-010-0142 any time."],
+    ["as ten digits in a row", "Call 5550100142 any time."],
+    ["as eleven digits in a row", "Call 15550100142 any time."],
+    // One separator only. These got past the first version of the rules.
+    ["with one dash, after the area code", "Call 555-0100142 any time."],
+    ["with one dash, before the last four", "Call 555010-0142 any time."],
+    ["with one space, after the area code", "Call 555 0100142 any time."],
+    ["with brackets and nothing else", "Call (555)0100142 any time."],
+    // Separators in places a phone number doesn't usually have them.
+    ["with a dash in an odd place", "Call 5550-100142 any time."],
+    ["with a space after every two digits", "Call 55 50 10 01 42 any time."],
+    ["with a dot after every digit", "Call 5.5.5.0.1.0.0.1.4.2 any time."],
   ])("a phone number %s, inside any text, is refused", (_label, text) => {
     const data = resume((d) => {
       d.basics.summary = text;
@@ -144,38 +153,90 @@ describe("contact details that must stay private", () => {
     expect(check(data)).toEqual([]);
   });
 
-  test.each(["city", "address", "postalCode"])(
-    "a %s in the location is refused",
-    (key) => {
-      const data = resume((d) => {
-        d.basics.location[key] = "Sampletown";
-      });
-      expect(check(data)).toEqual([
-        `basics.location.${key}: the location holds a region and a country, nothing closer.`,
-      ]);
-    },
-  );
-
-  test("a region other than the agreed one is refused", () => {
+  test("a city may appear: in the location, and in a job's place", () => {
     const data = resume((d) => {
-      d.basics.location.region = "Sampletown, CA";
+      d.basics.location = {
+        city: "Sampletown",
+        region: "CA",
+        countryCode: "US",
+      };
+      d.work[0].location = "Sampletown, CA";
+      d.work[1].location = { city: "Sampletown", region: "CA" };
+    });
+    expect(check(data)).toEqual([]);
+  });
+
+  test.each([
+    ["address", "Suite B"],
+    ["postalCode", "00501"],
+  ])("a %s field in the location is refused", (key, value) => {
+    const data = resume((d) => {
+      d.basics.location[key] = value;
     });
     expect(check(data)).toEqual([
-      'basics.location.region: it must read "Example Region".',
+      `basics.location.${key}: a resume here holds no street address and no postal code.`,
     ]);
   });
 
-  test("a street address tucked into a work entry is refused", () => {
+  test("a street address and a postal code tucked into a job's place are refused, and its city is not", () => {
     const data = resume((d) => {
-      d.work[1].location = { city: "Sampletown", address: "1 Example Road" };
+      d.work[1].location = {
+        city: "Sampletown",
+        address: "Suite B",
+        postalCode: "00501",
+      };
     });
-    const problems = check(data);
-    expect(problems).toContain(
-      "work[1].location.city: the location holds a region and a country, nothing closer.",
-    );
-    expect(problems).toContain(
-      "work[1].location.address: the location holds a region and a country, nothing closer.",
-    );
+    expect(check(data)).toEqual([
+      "work[1].location.address: a resume here holds no street address and no postal code.",
+      "work[1].location.postalCode: a resume here holds no street address and no postal code.",
+    ]);
+  });
+
+  test.each([
+    ["in a job's place", "1 Example Road, Sampletown, CA"],
+    ["with a longer street name", "4521 North Sample Creek Blvd, Sampletown"],
+    ["with a short street word", "77 Example St"],
+  ])("a street address written out %s is refused", (_label, text) => {
+    const data = resume((d) => {
+      d.work[1].location = text;
+    });
+    expect(check(data)).toEqual([
+      "work[1].location: it holds what looks like a street address.",
+    ]);
+  });
+
+  test("a street address inside a sentence is refused", () => {
+    const data = resume((d) => {
+      d.basics.summary = "The office at 77 Example Street closed.";
+    });
+    expect(check(data)).toEqual([
+      "basics.summary: it holds what looks like a street address.",
+    ]);
+  });
+
+  test.each([
+    ["after a state", "Sampletown, CA 90000"],
+    ["after a state, with its four extra digits", "Sampletown, CA 90000-1234"],
+    ["with four extra digits and no state", "Mail it to 90000-1234 today."],
+  ])("a postal code %s is refused", (_label, text) => {
+    const data = resume((d) => {
+      d.work[1].location = text;
+    });
+    expect(check(data)).toEqual([
+      "work[1].location: it holds what looks like a postal code.",
+    ]);
+  });
+
+  test("a city and a state, and a resume's ordinary words, are not taken for an address", () => {
+    const data = resume((d) => {
+      d.work[0].location = "Lake Sample, CA";
+      d.work[0].highlights = [
+        "Built in 3 Weeks for 12 years of use by 17 Example stores.",
+        "Shipped the OpenAPI 3 REST API and moved 4 Sample Teams to Example Drive storage.",
+        "Served 1,500+ Dealers & Vendors from 2016-09 to 2025-02.",
+      ];
+    });
+    expect(check(data)).toEqual([]);
   });
 
   test("a report never repeats the private value", () => {
@@ -184,6 +245,7 @@ describe("contact details that must stay private", () => {
       d.basics.email = "ada.personal@mail.example";
       d.basics.summary =
         "Call 555-010-0142 or write ada.personal@mail.example.";
+      d.work[1].location = "1 Example Road, Sampletown, CA 90000";
     });
     const problems = check(data);
     // It has to find them first. A silent report would also "not repeat" them.
@@ -196,9 +258,17 @@ describe("contact details that must stay private", () => {
     expect(problems).toContain(
       "basics.summary: it holds what looks like a phone number.",
     );
+    expect(problems).toContain(
+      "work[1].location: it holds what looks like a street address.",
+    );
+    expect(problems).toContain(
+      "work[1].location: it holds what looks like a postal code.",
+    );
     const report = problems.join("\n");
     expect(report).not.toContain("0142");
     expect(report).not.toContain("mail.example");
+    expect(report).not.toContain("Example Road");
+    expect(report).not.toContain("90000");
   });
 });
 
@@ -409,7 +479,6 @@ describe("the resume file in this repo", () => {
     const script = readFileSync(join(root, "tools", "subset-fonts.sh"), "utf8");
     const problems = checkResumeData(data, {
       publicEmail: "me@jeremiahcarreon.com",
-      region: "Southern California",
       fontCharacters: fontCharactersFrom(script),
     });
     expect(problems).toEqual([]);

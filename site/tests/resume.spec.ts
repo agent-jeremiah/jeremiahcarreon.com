@@ -17,7 +17,7 @@ interface ResumeFile {
     email: string;
     url: string;
     summary: string;
-    location: { region: string };
+    location: { city?: string; region: string };
     profiles: { network: string; url: string }[];
     custom?: Record<string, { availability?: string }>;
   };
@@ -81,10 +81,11 @@ test.describe("the resume page", () => {
     await expect(page.getByText(basics.label, { exact: true })).toBeVisible();
     const availability = basics.custom?.[custom]?.availability ?? "";
     expect(availability).not.toBe("");
+    // A city and a region, as "City, CA", or the region alone.
+    const { city, region } = basics.location;
+    const place = city ? `${city}, ${region}` : region;
     await expect(
-      page.getByText(`${basics.location.region} (${availability})`, {
-        exact: true,
-      }),
+      page.getByText(`${place} (${availability})`, { exact: true }),
     ).toBeVisible();
   });
 
