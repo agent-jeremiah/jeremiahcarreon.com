@@ -2,6 +2,8 @@
 
 Status: accepted with pull request 30.
 
+Note, 4 December 2026: the list of files that get a line by line read grew. [Record 19](0019-ci-marks-every-pull-request-that-touches-a-guard-file.md) has it. The check, its tests, and the key file are on that list now. Where this record says that only the workflow is, it describes how things stood when it was written.
+
 ## Context
 
 The brief asks for a signed statement at `/proof.txt` that ties together the domain, my GitHub account, and my signing key.
