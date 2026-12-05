@@ -32,8 +32,36 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The whole history, so the address check can read every new commit.
+          # The whole history, so the two steps that read the new commits
+          # can read every one.
           fetch-depth: 0
+
+      # Says whether this change touches a file that guards the process, so
+      # that it gets the line by line read. The judge is main's copy of the
+      # tool, not the change's own, so a change can't alter the list it is
+      # judged by. Only where main has no copy yet, which is the change that
+      # adds the tool, does the change's own copy stand in.
+      #
+      # It comes right after the checkout, and runs on the Node.js that the
+      # runner comes with. The steps below it read files from the change,
+      # and one of them can be made to run a file from it. So this step
+      # has to come before them.
+      - name: Say whether a guard file is touched
+        env:
+          RANGE: >-
+            ${{ github.event_name == 'pull_request'
+            && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha)
+            || format('{0}..{1}', github.event.before, github.sha) }}
+        run: |
+          base="${RANGE%%..*}"
+          git worktree add --detach "$RUNNER_TEMP/judge" "$base"
+          if [ -f "$RUNNER_TEMP/judge/tools/check-guard-files.ts" ]; then
+            echo "The judge is the copy of the notice on main."
+            node "$RUNNER_TEMP/judge/tools/check-guard-files.ts" "$RANGE"
+          else
+            echo "Main has no copy of the notice yet, so the judge is the copy in this change."
+            node tools/check-guard-files.ts "$RANGE"
+          fi
 
       - name: Install pnpm, at the version in package.json
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
