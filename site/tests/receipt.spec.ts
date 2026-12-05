@@ -7,6 +7,10 @@ import { prepareZXingModule, readBarcodes } from "zxing-wasm/reader";
 // The build receipt has to be true. These tests compare what the page
 // prints with what git and the environment say, and scan the barcode
 // with a real reader.
+//
+// They read the strip at the bottom of the home page's label. The foot of
+// every page carries the same facts as a label of its own, and
+// footer-receipt.spec.ts holds that one.
 
 const repo = "https://github.com/jeremiahcarreon/jeremiahcarreon.com";
 
@@ -56,12 +60,11 @@ test.describe("the build receipt on the home page", () => {
       process.env.GITHUB_ACTIONS === "true" &&
       `https://github.com/${process.env.GITHUB_REPOSITORY ?? ""}` === repo;
     if (byThisRepo) {
-      await expect(page.getByRole("link", { name: runId })).toHaveAttribute(
-        "href",
-        `${repo}/actions/runs/${runId}`,
-      );
+      await expect(
+        page.locator(".strip").getByRole("link", { name: runId }),
+      ).toHaveAttribute("href", `${repo}/actions/runs/${runId}`);
     } else {
-      await expect(page.getByText("CI run")).toHaveCount(0);
+      await expect(page.locator(".strip").getByText("CI run")).toHaveCount(0);
     }
   });
 
@@ -71,7 +74,9 @@ test.describe("the build receipt on the home page", () => {
     await page.goto("/");
     const dirty = git("status", "--porcelain") !== "";
     await expect(
-      page.getByText("Built with changes that are not in this commit."),
+      page
+        .locator(".strip")
+        .getByText("Built with changes that are not in this commit."),
     ).toHaveCount(dirty ? 1 : 0);
   });
 });
@@ -90,7 +95,7 @@ test.describe("the barcode", () => {
       });
       const page = await context.newPage();
       await page.goto("/");
-      const picture = await page.locator(".barcode").screenshot();
+      const picture = await page.locator(".strip .barcode").screenshot();
       const found = await readBarcodes(new Uint8Array(picture), {
         formats: ["Code128"],
       });
@@ -103,7 +108,7 @@ test.describe("the barcode", () => {
     page,
   }) => {
     await page.goto("/");
-    const barcode = page.locator(".barcode");
+    const barcode = page.locator(".strip .barcode");
     // 7 characters take 112 modules. The quiet zones add 10 on each side.
     const modules = 7 * 11 + 35 + 2 * 10;
     await expect(barcode).toHaveAttribute("width", String(modules * 2));
@@ -125,7 +130,7 @@ test.describe("the barcode", () => {
 
   test("keeps its quiet zones clear of the label's rules", async ({ page }) => {
     await page.goto("/");
-    const box = await page.locator(".barcode").boundingBox();
+    const box = await page.locator(".strip .barcode").boundingBox();
     const cell = await page.locator(".strip .trk").boundingBox();
     expect(box).not.toBeNull();
     expect(cell).not.toBeNull();
@@ -140,7 +145,7 @@ test.describe("the barcode", () => {
   }) => {
     await page.goto("/");
     await expect(
-      page.getByRole("img", {
+      page.locator(".strip").getByRole("img", {
         name: `Barcode of the short commit ID, ${short}.`,
       }),
     ).toBeVisible();
