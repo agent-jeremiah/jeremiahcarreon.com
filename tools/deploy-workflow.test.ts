@@ -138,12 +138,13 @@ describe("the deploy workflow", () => {
   });
 
   describe("its jobs", () => {
-    test("are the gate, the checks, the publishing, and the deploy, in that order", () => {
+    test("are the gate, the checks, the publishing, the deploy, and the run of the printed commands, in that order", () => {
       expect(Object.keys(jobsOf("deploy.yml"))).toEqual([
         "gate",
         "checks",
         "publish",
         "deploy",
+        "commands",
       ]);
     });
 
@@ -162,7 +163,7 @@ describe("the deploy workflow", () => {
 
     test("no job has a condition, and none may fail quietly", () => {
       const jobs = Object.entries(jobsOf("deploy.yml"));
-      expect(jobs.length).toBe(4);
+      expect(jobs.length).toBe(5);
       for (const [name, value] of jobs) {
         const keys = Object.keys(record(value));
         expect(keys, name).not.toContain("if");
@@ -171,8 +172,9 @@ describe("the deploy workflow", () => {
       const steps = [
         ...stepsOf("deploy.yml", "publish"),
         ...stepsOf("deploy.yml", "deploy"),
+        ...stepsOf("deploy.yml", "commands"),
       ];
-      expect(steps.length).toBe(13);
+      expect(steps.length).toBe(17);
       for (const step of steps) {
         expect(Object.keys(step), text(step.name)).not.toContain("if");
         expect(Object.keys(step), text(step.name)).not.toContain(

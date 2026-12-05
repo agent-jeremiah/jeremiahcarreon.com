@@ -9,6 +9,7 @@ import {
   TOOLS,
   type Check,
 } from "../src/lib/verify-info";
+import { printedIn } from "../../tools/printed-commands.ts";
 import { FORBIDDEN, REVIEW } from "./truth-rules";
 
 // The verify page: six checks, each with what it proves, what it doesn't,
@@ -272,6 +273,49 @@ test.describe("the six checks on the page", () => {
     expect(await blocks.count()).toBeGreaterThanOrEqual(4);
     for (const block of await blocks.all()) {
       await expect(block).toHaveAttribute("tabindex", "0");
+    }
+  });
+});
+
+// After each deploy, a job reads this page's commands out of its HTML and
+// runs them. tools/printed-commands.ts is what reads them. This holds the
+// page and that tool together.
+test.describe("the marks on the page that a tool reads", () => {
+  test("the tool reads the page, as it is served, into exactly the commands and lines the site's code makes", async ({
+    request,
+  }) => {
+    const response = await request.get(PATH);
+    expect(response.status()).toBe(200);
+    const found = printedIn(await response.text());
+    if (!found.ok) throw new Error(found.why);
+    expect(found.printed).toEqual(
+      checks
+        .filter((check) => check.command !== undefined)
+        .map((check) => ({
+          id: check.id,
+          command: check.command,
+          expect: check.expect,
+        })),
+    );
+    // Two in every build. Six when the build is from the main line.
+    expect(found.printed).toHaveLength(merge === undefined ? 2 : 6);
+  });
+
+  test("each block carries its check's name once, and no other block carries a mark", async ({
+    page,
+  }) => {
+    await open(page);
+    const printed = checks.filter((check) => check.command !== undefined);
+    for (const mark of ["data-command", "data-expect"]) {
+      expect(
+        await page
+          .locator(`[${mark}]`)
+          .evaluateAll(
+            (found, name) =>
+              found.map((block) => [block.tagName, block.getAttribute(name)]),
+            mark,
+          ),
+      ).toEqual(printed.map((check) => ["PRE", check.id]));
     }
   });
 });
