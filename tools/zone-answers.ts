@@ -19,7 +19,7 @@ export interface Answer {
 
 /** One call to Cloudflare's API, for this zone. The path starts after the zone's ID. */
 export type Call = (
-  method: "GET" | "PATCH" | "PUT",
+  method: "GET" | "PATCH" | "PUT" | "POST",
   path: string,
   body?: unknown,
 ) => Promise<Answer>;

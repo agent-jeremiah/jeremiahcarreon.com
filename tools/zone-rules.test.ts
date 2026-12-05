@@ -64,7 +64,7 @@ const refused = (status: number, code: number, message: string): Answer => ({
   body: { success: false, errors: [{ code, message }], messages: [] },
 });
 
-type Method = "GET" | "PATCH" | "PUT";
+type Method = "GET" | "PATCH" | "PUT" | "POST";
 type Live = Record<string, unknown>;
 
 /** A rule as Cloudflare answers with it. */

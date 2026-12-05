@@ -31,6 +31,7 @@ import {
   type Call,
   type Value,
 } from "./zone-answers.ts";
+import type { Dns } from "./zone-dns.ts";
 import { checkPhases, readPhases, type Phase } from "./zone-rules.ts";
 
 // The tests, and the command, take these from here.
@@ -58,6 +59,7 @@ export interface Wanted {
   settings: Setting[];
   groups?: Group[];
   rules?: Phase[];
+  dns?: Dns;
 }
 
 export type Read = { ok: true; wanted: Wanted } | { ok: false; why: string };
