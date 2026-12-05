@@ -1,0 +1,135 @@
+# Runs on every push to main, which is every merge.
+#
+# 1. The review gate asks its four questions about every commit that has
+#    no package yet.
+# 2. Every check runs on the merged commit, and the built site is packed.
+# 3. The package is attested and published as a release named for the
+#    commit.
+#
+# The job that sends the package to Cloudflare is not here yet. It comes
+# in its own change.
+#
+# Only the last job may write anything, and it runs no code from this
+# repo. No job is handed a secret.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+# No job gets more than it asks for below.
+permissions: {}
+
+# One run at a time, and a run that has started is never cut short. If
+# merges pile up, the newest one waits and the ones between are dropped.
+# Their commits are still asked about, because the gate starts from the
+# last commit that has a package.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: Review gate
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/review-gate.yml
+
+  # The same checks a pull request gets, on the commit as it merged. The
+  # last step packs the built site, so the package holds the very files
+  # the tests ran against.
+  checks:
+    name: Checks
+    needs: gate
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+    with:
+      pack: true
+
+  publish:
+    name: Publish the package
+    needs: [gate, checks]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      # To make the release and its tag.
+      contents: write
+      # To get a signing certificate that names this workflow and commit.
+      id-token: write
+      # To store the attestation on GitHub.
+      attestations: write
+    steps:
+      # A commit gets one package. A second run of the whole workflow
+      # would build another one, with another build time in it. So this
+      # comes before anything is attested. The repo is public, so git can
+      # ask without a token. It ends with 2 when the tag is not there.
+      - name: Stop if this commit already has a package
+        run: |
+          status=0
+          git ls-remote --exit-code --tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/tags/site-$GITHUB_SHA" > /dev/null || status=$?
+          if [ "$status" = 0 ]; then
+            echo "::error::This commit already has a published package, and a commit gets one. To try a failed job again, re-run only the failed jobs."
+            exit 1
+          fi
+          if [ "$status" != 2 ]; then
+            echo "::error::GitHub did not say whether this commit has a package yet."
+            exit 1
+          fi
+
+      # Each action is pinned to a full commit. A tag can be moved. A commit can't.
+      - name: Fetch the package from the checks
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: package
+
+      - name: Check that it is this commit's package, and that its hash file is true
+        working-directory: package
+        run: |
+          package="jeremiahcarreon.com-$GITHUB_SHA.tar.gz"
+          shopt -s dotglob nullglob
+          found=(*)
+          if [ "${found[*]}" != "$package $package.sha256" ]; then
+            echo "::error::The job before should hand over this commit's package and its hash, and nothing else."
+            exit 1
+          fi
+          if [ "$(cat "$package.sha256")" != "$(sha256sum "$package" | cut -d " " -f 1)  $package" ]; then
+            echo "::error::The hash file does not hold the hash of the package."
+            exit 1
+          fi
+          echo "The package is $package, and its hash file holds its hash."
+
+      # The attestation says that this workflow, at this commit, made a
+      # file with this hash. It is signed with a short-lived certificate
+      # from Sigstore's public service.
+      - name: Attest the package
+        id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: package/jeremiahcarreon.com-${{ github.sha }}.tar.gz
+
+      # The attestation goes into the release too, so a check of the
+      # package needs nothing but the three files.
+      - name: Publish the package, its hash, and the attestation as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+          NOTES: |
+            The built site at commit ${{ github.sha }}, as CI packed it after every check passed.
+
+            - The `.tar.gz` file is the package. `SHA256SUMS` inside it lists the hash of every file.
+            - The `.sha256` file holds the hash of the package.
+            - The `.sigstore.json` file is the attestation. It says this repo's workflow built the package from that commit.
+        run: |
+          package="jeremiahcarreon.com-$GITHUB_SHA.tar.gz"
+          cp "$BUNDLE" "package/$package.sigstore.json"
+          gh release create "site-$GITHUB_SHA" \
+            "package/$package" \
+            "package/$package.sha256" \
+            "package/$package.sigstore.json" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "The site at ${GITHUB_SHA:0:7}" \
+            --notes "$NOTES"
