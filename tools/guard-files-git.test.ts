@@ -435,6 +435,101 @@ describe("the whole notice, from a range of commits", () => {
   });
 });
 
+// A link is one entry in git, under its own name, and so is a submodule.
+// guard-files.test.ts says that an entry with a guard folder's name
+// counts. These tests show, in a real repo, that git hands the notice
+// that entry.
+describe("a link or a submodule in the place of a guard folder", () => {
+  test("a change that adds a link named .claude gets the mark", () => {
+    const repo = new Repo();
+    repo.branch("change");
+    symlinkSync("docs/agent", join(repo.dir, ".claude"));
+    const head = repo.commit("Link .claude to an ordinary folder", {
+      "docs/agent/settings.json": "{}\n",
+    });
+    // The link is marked. The settings file is not, because its own path
+    // is an ordinary one. The notice does not follow links.
+    expect(guardNotice(repo.dir, `${repo.start}..${head}`)).toEqual({
+      exitCode: 0,
+      lines: [
+        "::warning title=Guard files::This change touches 1 guard file. It needs a line by line read before this change is approved. The list is in the log of this step.",
+        "::warning file=.claude,title=Guard file::A link or a file in the place of a guard folder. It needs a line by line read before this change is approved.",
+        "This change touches 1 guard file. It needs a line by line read before this change is approved.",
+        "- .claude (a link or a file in the place of a guard folder)",
+      ],
+    });
+  });
+
+  test("a guard folder swapped for a link: the link is found, and so is the file that left", () => {
+    const repo = new Repo();
+    repo.branch("change");
+    rmSync(join(repo.dir, "infra/agent-vm"), { recursive: true });
+    symlinkSync("../docs", join(repo.dir, "infra/agent-vm"));
+    const head = repo.commit("Point the machine's folder at the docs");
+    const both = ["infra/agent-vm", "infra/agent-vm/build.sh"];
+    expect(changes(repo, repo.start, head)).toEqual({
+      atTheEnd: both,
+      alongTheWay: both,
+    });
+  });
+
+  /**
+   * Adds a submodule the way git stores one: an entry that names a commit,
+   * and a few lines in .gitmodules. Nothing is cloned, and no network is
+   * used.
+   */
+  function addSubmodule(repo: Repo, path: string, more = ""): string {
+    repo.git(
+      "update-index",
+      "--add",
+      "--cacheinfo",
+      `160000,${repo.start},${path}`,
+    );
+    writeFileSync(
+      join(repo.dir, ".gitmodules"),
+      `[submodule "inner"]\n\tpath = ${path}\n\turl = https://example.invalid/inner.git\n${more}`,
+    );
+    repo.git("add", ".gitmodules");
+    repo.git("commit", "--quiet", "-m", `Add a submodule at ${path}`);
+    return repo.head();
+  }
+
+  test("a submodule at a guard folder's name is found", () => {
+    const repo = new Repo();
+    repo.branch("change");
+    const head = addSubmodule(repo, ".claude");
+    const both = [".claude", ".gitmodules"];
+    expect(changes(repo, repo.start, head)).toEqual({
+      atTheEnd: both,
+      alongTheWay: both,
+    });
+  });
+
+  // A control. It passes before any code is written, and shows that the
+  // next test is about something real: the change's own .gitmodules file
+  // can tell git to leave a submodule out of its lists.
+  test("the settings in .gitmodules really can hide a submodule from git's own list", () => {
+    const repo = new Repo();
+    repo.branch("change");
+    const head = addSubmodule(repo, ".claude", "\tignore = all\n");
+    expect(repo.git("ls-tree", "--name-only", head)).toContain(".claude");
+    expect(repo.git("diff", "--name-only", repo.start, head)).toBe(
+      ".gitmodules",
+    );
+  });
+
+  test("a submodule is still found when .gitmodules tells git to leave it out", () => {
+    const repo = new Repo();
+    repo.branch("change");
+    const head = addSubmodule(repo, ".claude", "\tignore = all\n");
+    const both = [".claude", ".gitmodules"];
+    expect(changes(repo, repo.start, head)).toEqual({
+      atTheEnd: both,
+      alongTheWay: both,
+    });
+  });
+});
+
 const tools = import.meta.dirname;
 const command = join(tools, "check-guard-files.ts");
 

@@ -22,6 +22,7 @@ const why = {
   github: "a file in the folder GitHub reads its settings from",
   installs: "a file that decides what CI installs and runs",
   runner: "the settings of a test runner",
+  standIn: "a link or a file in the place of a guard folder",
 };
 
 /** What the list says about some paths, one "path: why" line for each guard file. */
@@ -337,6 +338,80 @@ describe("the settings of the test runners, in any folder", () => {
     "site/playwright-config.ts",
   ])("a name that only looks like one of them: %s", (path) => {
     expect(guards(path)).toEqual([]);
+  });
+});
+
+// Git lists a link as one entry, under the link's own name. So a link
+// named .claude that points at an ordinary folder brings in a whole
+// settings folder, and no path in the change starts with ".claude/". A
+// plain file or a submodule at that name is one entry too. So an entry
+// that has a guard folder's own name counts, whatever kind it is.
+describe("a link or a file in the place of a guard folder", () => {
+  test.each([
+    ".claude",
+    "site/.claude",
+    "docs/adr/.claude",
+    ".github",
+    ".github/workflows",
+    ".github/rulesets",
+    "infra/agent-vm",
+    "tools",
+  ])("%s", (path) => {
+    expect(guards(path)).toEqual([`${path}: ${why.standIn}`]);
+  });
+
+  test("letter case does not get one past the list", () => {
+    expect(
+      guards(
+        ".Claude",
+        "site/.CLAUDE",
+        ".GitHub/Workflows",
+        "Infra/Agent-VM",
+        "TOOLS",
+      ),
+    ).toEqual([
+      `.Claude: ${why.standIn}`,
+      `site/.CLAUDE: ${why.standIn}`,
+      `.GitHub/Workflows: ${why.standIn}`,
+      `Infra/Agent-VM: ${why.standIn}`,
+      `TOOLS: ${why.standIn}`,
+    ]);
+  });
+
+  test.each([
+    ".claudex",
+    "claude",
+    "docs/claude",
+    ".githubx",
+    "site/.github",
+    "infra",
+    "infra/agent-vmx",
+    "docs/infra/agent-vm",
+    "tool",
+    "site/tools",
+  ])("a name that only looks like one: %s", (path) => {
+    expect(guards(path)).toEqual([]);
+  });
+});
+
+// One file gets one reason: the first rule that fits gives it. These pin
+// the order for a file that fits two rules.
+describe("a file that fits two rules", () => {
+  test.each([
+    // A guard folder's own name comes first, wherever it sits.
+    ["tools/.claude", why.standIn],
+    // A file that sets up an AI session keeps that reason in .github/
+    // and in tools/.
+    [".github/CLAUDE.md", why.session],
+    ["tools/AGENTS.md", why.session],
+    // Otherwise the folder a file sits in gives the reason, before the
+    // file's own name does.
+    [".github/package.json", why.github],
+    ["infra/agent-vm/package.json", why.machine],
+    [".claude/package.json", why.session],
+    ["tools/vitest.config.ts", why.tool],
+  ])("%s is listed once, as %s", (path, reason) => {
+    expect(guards(path)).toEqual([`${path}: ${reason}`]);
   });
 });
 
