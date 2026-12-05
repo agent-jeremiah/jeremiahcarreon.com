@@ -23,6 +23,7 @@ const why = {
   installs: "a file that decides what CI installs and runs",
   runner: "the settings of a test runner",
   standIn: "a link or a file in the place of a guard folder",
+  budget: "a file that sets or checks a budget",
 };
 
 /** What the list says about some paths, one "path: why" line for each guard file. */
@@ -413,6 +414,67 @@ describe("a file that fits two rules", () => {
     ["tools/vitest.config.ts", why.tool],
   ])("%s is listed once, as %s", (path, reason) => {
     expect(guards(path)).toEqual([`${path}: ${reason}`]);
+  });
+});
+
+// The owner's rule is that a budget is never loosened without asking him.
+// The two lighthouserc files hold the Lighthouse scores the home page
+// must reach, and site/lighthouse.ts holds the page to them. The page
+// weight test holds its own two budgets.
+describe("the files that set or check a budget", () => {
+  test.each([
+    "site/lighthouserc.desktop.json",
+    "site/lighthouserc.mobile.json",
+    "site/lighthouse.ts",
+    "site/tests/budgets.spec.ts",
+    // A settings file for one more screen would count as well.
+    "site/lighthouserc.tablet.json",
+    // Lighthouse CI's docs list names that it finds by itself, with or
+    // without a dot in front. These are three of them.
+    "site/lighthouserc.json",
+    "site/.lighthouserc.json",
+    "lighthouserc.yml",
+  ])("%s", (path) => {
+    expect(guards(path)).toEqual([`${path}: ${why.budget}`]);
+  });
+
+  test("letter case does not get a file past the list", () => {
+    expect(
+      guards(
+        "site/LighthouseRC.Desktop.JSON",
+        "Site/Lighthouse.TS",
+        "site/tests/Budgets.Spec.ts",
+      ),
+    ).toEqual([
+      `site/LighthouseRC.Desktop.JSON: ${why.budget}`,
+      `Site/Lighthouse.TS: ${why.budget}`,
+      `site/tests/Budgets.Spec.ts: ${why.budget}`,
+    ]);
+  });
+
+  test("a settings file for Lighthouse in tools/ is listed once, as a tool that CI runs", () => {
+    expect(guards("tools/lighthouserc.json")).toEqual([
+      `tools/lighthouserc.json: ${why.tool}`,
+    ]);
+  });
+
+  test.each([
+    "site/lighthouserc",
+    "site/my-lighthouserc.json",
+    "site/lighthouserc-notes.md",
+    "site/lighthouse.config.json",
+    // The script and the test count at their own paths only.
+    "lighthouse.ts",
+    "site/src/lighthouse.ts",
+    "site/lighthouse.test.ts",
+    "tests/budgets.spec.ts",
+    "site/src/budgets.spec.ts",
+    "site/tests/budget.spec.ts",
+    "site/tests/my-budgets.spec.ts",
+    // The record of how the budgets are measured is a doc.
+    "docs/adr/0014-how-the-budgets-are-measured.md",
+  ])("a name that only looks like one of them: %s", (path) => {
+    expect(guards(path)).toEqual([]);
   });
 });
 
