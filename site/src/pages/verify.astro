@@ -6,6 +6,10 @@
 // lib/verify-info.ts. This file decides only where they go on the page.
 // It prints each command and each expected line as they are, with nothing
 // added, because a visitor pastes them into a terminal.
+//
+// Each of those blocks carries its check's name, as data-command or
+// data-expect. After each deploy, tools/printed-commands.ts reads the
+// blocks by those marks and runs every command against the live site.
 import { profile } from "../data/profile";
 import Base from "../layouts/Base.astro";
 import { build } from "../lib/build";
@@ -106,13 +110,21 @@ const scanner = `https://developer.mozilla.org/en-US/observatory/analyze?host=${
               <p class="fl" id={`run-${check.id}`}>
                 Run this
               </p>
-              <pre class="cmd" tabindex="0"><code>{check.command}</code></pre>
+              <pre
+                class="cmd"
+                tabindex="0"
+                data-command={check.id}
+              ><code>{check.command}</code></pre>
             </div>
             <div class="block" role="group" aria-labelledby={`see-${check.id}`}>
               <p class="fl" id={`see-${check.id}`}>
                 You should see
               </p>
-              <pre class="out" tabindex="0">{check.expect.join("\n")}</pre>
+              <pre
+                class="out"
+                tabindex="0"
+                data-expect={check.id}
+              >{check.expect.join("\n")}</pre>
             </div>
           </>
         )}
