@@ -172,9 +172,35 @@ test.describe("what the built site must not hold", () => {
     expect(filesMatching(textFiles(), PHONE)).toEqual([]);
   });
 
-  test("the resume formats hold no ten digits either, however they are spaced", () => {
+  // The foot of the resume page carries the build's facts, as every
+  // page's does. One of them is the CI run, a number of eleven digits
+  // that GitHub hands out. It is there only when this repo's CI made the
+  // build. That one exact number is taken out before the page is scanned.
+  // Any other run of ten digits still fails, in the foot as anywhere.
+  test("the resume formats hold no ten digits either, however they are spaced, but for this build's own CI run number", () => {
     resumeIsBuilt();
-    expect(filesMatching(resumeFiles, TEN_DIGITS)).toEqual([]);
+    const run = process.env.GITHUB_RUN_ID ?? "";
+    const byThisRepo =
+      process.env.GITHUB_ACTIONS === "true" &&
+      process.env.GITHUB_REPOSITORY === "jeremiahcarreon/jeremiahcarreon.com" &&
+      /^[0-9]+$/.test(run);
+    const found = resumeFiles.filter((file) => {
+      const text = read(file);
+      return TEN_DIGITS.test(
+        byThisRepo && file === "resume.html" ? text.replaceAll(run, "") : text,
+      );
+    });
+    expect(found).toEqual([]);
+    // Taking one number out hides no other: a second number next to it
+    // is still found.
+    expect(
+      TEN_DIGITS.test("run 47518229052".replaceAll("47518229052", "")),
+    ).toBe(false);
+    expect(
+      TEN_DIGITS.test(
+        "run 47518229052, 5550100142".replaceAll("47518229052", ""),
+      ),
+    ).toBe(true);
   });
 
   test("no file holds anything shaped like a street address", () => {
