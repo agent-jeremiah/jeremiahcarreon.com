@@ -119,7 +119,7 @@ In:
 
 ## A later phase. The developer landing zone
 
-Status: proposed on 4 December 2026. I asked for it to be in the plan. Nothing below is approved yet, and its place in the order is not decided.
+Status: proposed on 4 December 2026. I asked for it to be in the plan. One thing is decided, and it is under "Decided" below. Nothing else is approved yet, and its place in the order is not decided.
 
 The one-liners will give a person a starting point from a URL. I want an agent to be able to get the same starting points. The site would run an MCP server that my own Claude, or any developer's agent, could connect to. On a new job I would describe the work. The server would ask a few setup questions: where the data comes from, where it goes, what shape it has, what has to change on the way, and how often it runs. Then the agent would get a template that fits, with my defaults already in it.
 
@@ -132,12 +132,16 @@ What I want from it:
 - **Counted.** I want to know how many times it is used.
 - **For other developers too.** Not only for people who are checking my work.
 
+### Decided
+
+- **4 December 2026. The MCP server is a second door to the same generator.** An agent gets the same bytes a person gets from the URL. It is not a separate product.
+
 ### What it would change in the plan above
 
-Each line is a proposal. None is decided, and I can refuse any of them.
+Each line is a proposal, and I can refuse any of them. The numbers stay as they are while this is a draft, so a decision can name one.
 
 1. **The registry in Phase 2a.** A template's manifest also holds its setup questions.
-2. **The endpoint in Phase 2a.** The MCP server is a second way in to the same generator. An agent gets the same bytes a person gets from the URL.
+2. **The endpoint in Phase 2a.** Decided: yes. It is the first line under "Decided" above.
 3. **New kinds of template.** The first example is a data workflow between two systems, with a model step in it, on a functions platform such as AWS Lambda, Azure Functions, or Cloudflare Workers. The approved `service` runs in a container.
 4. **More languages.** Rust and Go join TypeScript, Laravel, and Python. Each one waits for the release rule, like any other.
 5. **Phase 4 and Phase 5.** The plan already has an `mcp` scaffold and a read-only MCP server for the resume. This server is a third thing. The three have to be told apart or joined.
@@ -159,7 +163,7 @@ These are flagged, not settled.
 
 In the order I will take them:
 
-1. What it is, who the first user is, and which template comes first.
+1. What it is, who the first user is, and which template comes first. What it is has its first answer under "Decided". The rest is open.
 2. What makes a developer trust it.
 3. The developer experience, and how developers find it.
 4. How use is counted.
