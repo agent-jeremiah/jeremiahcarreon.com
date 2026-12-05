@@ -144,7 +144,7 @@ No workflow in the repo uses `pull_request_target` or `workflow_run`. Both can r
 
 Why a script and not Terraform: the Cloudflare provider's documented settings list is missing some of the ones this site has to pin, and its mail routing resources have open bugs. A state file would also hold my private forwarding address. With a script, the live zone is the only state. HCL still gets its place in the `service` template's cloud modules.
 
-The site makes two promises that Cloudflare's defaults would break. The bytes a visitor gets are the files CI built. The visitor's browser talks to no other host. Cloudflare turns on these features for a new free zone. The data file turns each one off, and the daily job keeps them off.
+The site makes two promises that Cloudflare's defaults would break. The bytes a visitor gets are the files CI built. The visitor's browser talks to no other host. Cloudflare turns on these features for a new free zone. The data file turns each one off but the first, and the daily job keeps them off.
 
 | Feature | On by default | What it would break |
 | --- | --- | --- |
@@ -155,11 +155,13 @@ The site makes two promises that Cloudflare's defaults would break. The bytes a 
 | Network error logging | Yes | It tells browsers to send reports to another host |
 | Speed Brain | Yes | It adds a response header the repo doesn't define |
 
-Bot Fight Mode, AI Labyrinth, the managed `robots.txt`, and the managed `security.txt` are pinned off too. Each would add a script, hidden links, or text the repo doesn't contain. The site ships its own `robots.txt`, and AI crawlers are allowed.
+Bot Fight Mode, AI Labyrinth, and the managed `robots.txt` are pinned off too. Each would add a script, hidden links, or text the repo doesn't contain. The site ships its own `robots.txt`, and AI crawlers are allowed.
 
 Cloudflare also cleans up a URL before the Worker sees it. That setting is pinned in the same file, so the one-liner checks can't change by surprise.
 
-Built so far: `infra/zone/settings.json` pins 26 settings, and decision record 24 says how. They are the ones behind Cloudflare's API for single zone settings. The web analytics beacon, the bot settings, the two managed files, and the URL clean-up are behind other parts of its API, and they come next.
+Built so far: `infra/zone/settings.json` pins 35 settings. 26 are behind Cloudflare's API for single zone settings, and decision record 24 says how. Nine more are in two groups, the bot settings and the URL clean-up, and decision record 31 says how.
+
+The web analytics beacon and the managed `security.txt` are not in the file. Reading the beacon's setting takes a token for the whole account, and the managed file can't be turned off by itself through the API. Each changes a file the site serves, and every deploy compares each live file with the package before the new version gets traffic. So while either is on, no deploy gets through. Turning them off is a step I do by hand. Record 31 has the rest.
 
 GitHub turns off scheduled jobs in a public repo after 60 days without activity. A weekly job turns them back on through GitHub's API. Each scheduled check also links to its run history, so a stopped job is easy to see.
 
