@@ -1,4 +1,6 @@
-# The resume data
+# The data files
+
+This folder holds two files: my resume as data, and my public signing key. Most of this note is about the resume. The key has its own part at the end.
 
 `resume.json` is the one file every resume format is built from: the page at `/resume`, the plain text at `/resume.txt`, and the copy at `/resume.json`. The copy at `/resume.json` is this file, byte for byte.
 
@@ -38,3 +40,11 @@ No test can check this, because the test would have to hold the name.
 2. Run `pnpm run format`, so the layout stays the same and a change shows up as a small diff.
 3. Run `pnpm run test`. It reports each problem by where it is in the file.
 4. If the text needs a character the site's font doesn't hold, the test names it. Add it to the list in `tools/subset-fonts.sh` and run that script.
+
+## The other file: my public signing key
+
+`signing-key.pub` is the public half of the key I sign my commits with. I signed the statement at `/proof.txt` with it too. It is a public key, so it is safe to publish. The agent has never had the private half.
+
+The copy here is not trusted on its own. On every pull request, CI asks GitHub whether it lists this key as a signing key on my account. The check fails unless GitHub says yes. Its rules are in `tools/signing-key.ts`, and decision record 17 says why it exists.
+
+Don't edit this file by hand. If I ever replace my signing key, the new public key is copied from GitHub's list for my account, and I sign the statement again with the new key. Both changes go in one pull request. Until that one arrives, CI fails on every pull request, and that is on purpose.
