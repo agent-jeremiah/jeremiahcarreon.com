@@ -163,6 +163,8 @@ Built so far: `infra/zone/settings.json` pins 35 settings. 26 are behind Cloudfl
 
 The same file holds the zone's rules, by phase. A phase the file names may hold the file's rules and no other. The first rule gives curl and wget the text card at the front door. Decision record 34 says how.
 
+The same file holds the zone's DNS records, in two lists. The tool makes and changes the records that are ours, which are text records only: the DMARC policy and the signing key's fingerprint. It only looks for the records Cloudflare keeps: the site's own record and the ones Email Routing adds. Any other record is a difference, and the tool never takes one out. Decision record 38 says how.
+
 The web analytics beacon and the managed `security.txt` are not in the file. Reading the beacon's setting takes a token for the whole account, and the managed file can't be turned off by itself through the API. Each changes a file the site serves, and every deploy compares each live file with the package before the new version gets traffic. So while either is on, no deploy gets through. Turning them off is a step I do by hand. Record 31 has the rest.
 
 GitHub turns off scheduled jobs in a public repo after 60 days without activity. A weekly job turns them back on through GitHub's API. Each scheduled check also links to its run history, so a stopped job is easy to see.
