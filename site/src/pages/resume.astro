@@ -1,0 +1,478 @@
+---
+// The resume as a page. Every word of it comes from data/resume.json.
+// This file decides only where the words go, and how they print on paper.
+import { resume } from "../data/resume";
+import { segmentsOf } from "../lib/inline";
+import { monthOf } from "../lib/resume";
+import Base from "../layouts/Base.astro";
+
+/** An address the way a resume prints it: no scheme, no www, no last slash. */
+const printed = (url: string) =>
+  url.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "");
+
+const place =
+  resume.availability === undefined
+    ? resume.location
+    : `${resume.location} (${resume.availability})`;
+
+const contact = [
+  { text: resume.email, href: `mailto:${resume.email}` },
+  { text: printed(resume.url), href: resume.url },
+  ...resume.profiles.map((profile) => ({
+    text: printed(profile.url),
+    href: profile.url,
+  })),
+];
+
+/** A skill group's keywords in one line, with its note in brackets. */
+const keywordsOf = (skill: (typeof resume.skills)[number]) =>
+  skill.keywords.join(", ") +
+  (skill.note === undefined ? "" : ` (${skill.note})`);
+
+/** A project's role and its note, joined by a bullet. */
+const aboutOf = (project: (typeof resume.jobs)[number]["projects"][number]) =>
+  [...project.roles, project.summary ?? ""]
+    .filter((part) => part !== "")
+    .join(" • ");
+---
+
+<Base
+  title={`${resume.name}, resume`}
+  description="My resume: summary, core technical stack, and professional experience. Also here as plain text and as JSON."
+>
+  <main class="wrap resume">
+    <section class="label head" aria-labelledby="name">
+      <div class="zone who">
+        <p class="fl">Resume</p>
+        <h1 id="name">{resume.name}</h1>
+        <p class="headline">{resume.label}</p>
+        <p class="sub">{place}</p>
+      </div>
+      <div class="zone">
+        <p class="fl" id="contact">
+          Contact
+        </p>
+        <ul class="links" aria-labelledby="contact">
+          {contact.map((link) => (
+            <li>
+              <a href={link.href}>{link.text}</a>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div class="zone formats">
+        <p class="fl" id="formats">
+          Other formats
+        </p>
+        <ul class="links" aria-labelledby="formats">
+          <li>
+            <a href="/resume.txt">Plain text</a>
+          </li>
+          <li>
+            <a href="/resume.json">JSON</a>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="part" aria-labelledby="summary">
+      <h2 id="summary">Summary</h2>
+      <p class="lead">{resume.summary}</p>
+    </section>
+
+    <section class="part" aria-labelledby="stack">
+      <h2 id="stack">Core technical stack</h2>
+      <dl class="stack">
+        {resume.skills.map((skill) => (
+          <div>
+            <dt>{skill.name}</dt>
+            <dd>{keywordsOf(skill)}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+
+    <section class="part" aria-labelledby="experience">
+      <h2 id="experience">Professional experience</h2>
+      {resume.jobs.map((job) => (
+        <article class="job">
+          <div class="job-head">
+            <h3>{job.name}</h3>
+            <p class="position">{job.position}</p>
+            <p class="dates">
+              <time datetime={job.start}>{monthOf(job.start)}</time>
+              {" to "}
+              {job.end === undefined ? (
+                "present"
+              ) : (
+                <time datetime={job.end}>{monthOf(job.end)}</time>
+              )}
+            </p>
+            {job.location !== undefined && <p class="place">{job.location}</p>}
+          </div>
+          <ul>
+            {job.highlights.map((highlight) => (
+              <li>
+                {segmentsOf(highlight).map((piece) =>
+                  piece.strong ? <strong>{piece.text}</strong> : piece.text,
+                )}
+              </li>
+            ))}
+          </ul>
+          {job.projects.map((project) => (
+            <div class="project">
+              <h4>{project.name}</h4>
+              {aboutOf(project) !== "" && (
+                <p class="about">{aboutOf(project)}</p>
+              )}
+              <ul>
+                {project.highlights.map((highlight) => (
+                  <li>
+                    {segmentsOf(highlight).map((piece) =>
+                      piece.strong ? <strong>{piece.text}</strong> : piece.text,
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </article>
+      ))}
+    </section>
+  </main>
+</Base>
+
+<style>
+  /* One column, narrow enough to read. The label at the top says who and
+     how to reach me. Below it the resume runs as a plain document, with a
+     heavy rule over each section. */
+  .resume {
+    max-width: 928px;
+    padding-bottom: 64px;
+  }
+
+  .head {
+    grid-template-columns: 1.7fr 1fr;
+    margin-top: 28px;
+  }
+
+  h1 {
+    font: 800 clamp(38px, 7.2vw, 72px) / 0.9 var(--sans);
+    font-stretch: 62%;
+    text-transform: uppercase;
+    margin: 0 0 10px;
+  }
+
+  .headline {
+    font: 600 19px/1.25 var(--sans);
+    font-stretch: 88%;
+    margin-bottom: 6px;
+  }
+
+  .links {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    font: 600 16px/1.2 var(--sans);
+    font-stretch: 90%;
+    overflow-wrap: anywhere;
+  }
+
+  .formats {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 28px;
+  }
+
+  .formats .fl {
+    margin: 0;
+  }
+
+  .formats .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 28px;
+  }
+
+  .part {
+    margin-top: 34px;
+    border-top: var(--heavy) solid var(--ink);
+    padding-top: 12px;
+  }
+
+  h2 {
+    font: 800 28px/1 var(--sans);
+    font-stretch: 66%;
+    margin: 0 0 14px;
+  }
+
+  .lead {
+    text-wrap: pretty;
+  }
+
+  /* The skills are a table of two columns: the group, then what is in it. */
+  .stack {
+    margin: 0;
+  }
+
+  .stack div {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    gap: 2px 20px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--soft);
+  }
+
+  .stack div:first-child {
+    border-top: 1px solid var(--soft);
+  }
+
+  .stack dt {
+    font: 700 13px/1.5 var(--sans);
+    font-stretch: 88%;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding-top: 3px;
+  }
+
+  .stack dd {
+    margin: 0;
+  }
+
+  /* A job: the company and the position on the left, the dates and the
+     place on the right. */
+  .job + .job {
+    margin-top: 22px;
+    border-top: 1px solid var(--ink);
+    padding-top: 18px;
+  }
+
+  .job-head {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "name dates"
+      "position place";
+    gap: 2px 24px;
+    align-items: baseline;
+    margin-bottom: 8px;
+  }
+
+  h3 {
+    grid-area: name;
+    font: 800 24px/1.1 var(--sans);
+    font-stretch: 66%;
+    margin: 0;
+  }
+
+  .position {
+    grid-area: position;
+    font: 600 17px/1.3 var(--sans);
+    font-stretch: 92%;
+  }
+
+  .dates {
+    grid-area: dates;
+    font-size: 15px;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .place {
+    grid-area: place;
+    font-size: 15px;
+    color: var(--carbon);
+    text-align: right;
+  }
+
+  .job ul {
+    list-style: square;
+    margin: 0;
+    padding-left: 20px;
+  }
+
+  .job li {
+    margin: 6px 0;
+    padding-left: 2px;
+    text-wrap: pretty;
+  }
+
+  /* A project sits inside its job, set in from a rule on the left. */
+  .project {
+    margin-top: 16px;
+    border-left: var(--mid) solid var(--ink);
+    padding-left: 16px;
+  }
+
+  h4 {
+    font: 700 18px/1.2 var(--sans);
+    font-stretch: 80%;
+    margin: 0 0 2px;
+  }
+
+  .about {
+    font-size: 15px;
+    color: var(--carbon);
+    margin-bottom: 6px;
+  }
+
+  @media (max-width: 720px) {
+    .head {
+      grid-template-columns: 1fr;
+      margin-top: 16px;
+    }
+
+    .stack div {
+      grid-template-columns: 1fr;
+    }
+
+    .job-head {
+      grid-template-columns: 1fr;
+      grid-template-areas:
+        "name"
+        "position"
+        "dates"
+        "place";
+    }
+
+    .dates,
+    .place {
+      text-align: left;
+    }
+
+    .project {
+      padding-left: 12px;
+    }
+  }
+
+  /* On paper: no label grid, no links to other formats, smaller type, and
+     no break in the middle of a sentence's block. */
+  @media print {
+    .resume {
+      max-width: none;
+      padding: 0;
+      font-size: 10pt;
+      line-height: 1.4;
+    }
+
+    .head {
+      display: block;
+      margin-top: 0;
+      border: 0;
+      background: none;
+    }
+
+    .head .zone {
+      padding: 0 0 6px;
+    }
+
+    .formats {
+      display: none;
+    }
+
+    h1 {
+      font-size: 30pt;
+      margin-bottom: 6px;
+    }
+
+    .headline {
+      font-size: 12pt;
+      margin-bottom: 2px;
+    }
+
+    .head .fl {
+      margin-bottom: 6px;
+    }
+
+    .head .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 20px;
+    }
+
+    .links a {
+      min-height: 0;
+      font-size: 10pt;
+      text-decoration: none;
+    }
+
+    .sub,
+    .dates,
+    .place,
+    .about {
+      font-size: 9.5pt;
+    }
+
+    .part {
+      margin-top: 12px;
+      border-top-width: var(--mid);
+      padding-top: 7px;
+    }
+
+    h2 {
+      font-size: 15pt;
+      margin-bottom: 7px;
+      break-after: avoid;
+    }
+
+    .stack div {
+      grid-template-columns: 180px 1fr;
+      padding: 4px 0;
+    }
+
+    .stack dt {
+      font-size: 8pt;
+    }
+
+    .job + .job {
+      margin-top: 10px;
+      padding-top: 9px;
+    }
+
+    .job-head {
+      margin-bottom: 4px;
+      break-after: avoid;
+      break-inside: avoid;
+    }
+
+    h3 {
+      font-size: 13pt;
+    }
+
+    .position {
+      font-size: 10.5pt;
+    }
+
+    .job li {
+      margin: 3px 0;
+      break-inside: avoid;
+    }
+
+    .project {
+      margin-top: 8px;
+      padding-left: 10px;
+    }
+
+    h4 {
+      font-size: 11pt;
+      break-after: avoid;
+    }
+
+    .about {
+      margin-bottom: 3px;
+      break-after: avoid;
+    }
+  }
+
+  @page {
+    margin: 14mm 16mm;
+  }
+</style>

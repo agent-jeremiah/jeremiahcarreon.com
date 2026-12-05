@@ -12,9 +12,10 @@
 # What it changes:
 #
 #   Archivo  Keeps weights 400 to 900 and widths 62 to 100, which is the
-#            range the design uses. Keeps basic Latin only. 90 KB becomes
-#            about 33 KB.
-#   OCR B    Keeps basic Latin only, and repacks it as WOFF2.
+#            range the design uses. Keeps only the characters listed
+#            below. 90 KB becomes about 33 KB.
+#   OCR B    Keeps only the characters listed below, and repacks it as
+#            WOFF2.
 #
 # Both licences allow changed copies. The licence files sit next to the
 # outputs.
@@ -31,8 +32,10 @@ trap 'rm -rf "$work"' EXIT
 python3 -m venv "$work/env"
 "$work/env/bin/pip" install --quiet fonttools==4.69.1 brotli==1.2.1
 
-# Basic Latin, plus the non-breaking space.
-characters='U+0020-007E,U+00A0'
+# Basic Latin, the non-breaking space, the em dash, and the bullet. The
+# resume uses the em dash. A test reads this line and fails if the resume
+# ever uses a character that is not on it.
+characters='U+0020-007E,U+00A0,U+2014,U+2022'
 
 "$work/env/bin/fonttools" varLib.instancer --quiet --no-recalc-timestamp \
   "$sources/archivo-latin-wdth-normal.woff2" wght=400:900 wdth=62:100 \
@@ -52,7 +55,7 @@ cp "$sources/LICENSE-archivo.txt" "$out/"
 {
   sed '$d' "$sources/LICENSE-ocr-b.txt"
   echo "The file ocr-b.woff2 here is a changed copy of OCRB.otf from that package."
-  echo "It keeps basic Latin only, and it is repacked as WOFF2."
+  echo "It keeps only the characters this site uses, and it is repacked as WOFF2."
 } >"$out/LICENSE-ocr-b.txt"
 
 cat >"$out/README.txt" <<'NOTE'
@@ -60,9 +63,10 @@ The two font files in this folder are changed copies, made by
 tools/subset-fonts.sh in this site's repo.
 
 archivo.woff2  From Archivo. Weights 400 to 900, widths 62 to 100, and
-               basic Latin only. Licence: LICENSE-archivo.txt.
-ocr-b.woff2    From OCR B. Basic Latin only, repacked as WOFF2.
-               Licence: LICENSE-ocr-b.txt.
+               only the characters this site uses: basic Latin, the em
+               dash, and the bullet. Licence: LICENSE-archivo.txt.
+ocr-b.woff2    From OCR B. The same characters, where OCR B has them,
+               repacked as WOFF2. Licence: LICENSE-ocr-b.txt.
 NOTE
 
 ls -l "$out"

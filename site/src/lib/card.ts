@@ -1,5 +1,7 @@
 // Builds the plain text card: the home page's label, for a terminal.
 
+import { wrap } from "./wrap";
+
 const WIDTH = 72;
 const INDENT = "  ";
 
@@ -13,22 +15,6 @@ interface CardFacts {
   linkedin: string;
   summary: string;
   repo: string;
-}
-
-/** Breaks text into lines no longer than the width, at spaces only. */
-function wrap(text: string, width: number): string[] {
-  const lines: string[] = [];
-  let line = "";
-  for (const word of text.split(" ")) {
-    if (line !== "" && line.length + 1 + word.length > width) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = line === "" ? word : `${line} ${word}`;
-    }
-  }
-  if (line !== "") lines.push(line);
-  return lines;
 }
 
 function zone(label: string, lines: string[]): string {

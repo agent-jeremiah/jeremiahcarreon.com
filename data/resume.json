@@ -1,0 +1,177 @@
+{
+  "$schema": "https://raw.githubusercontent.com/jsonresume/jsonresume.org/master/packages/schema/schema.json",
+  "basics": {
+    "name": "Jeremiah Carreon",
+    "label": "Founding Engineer | Senior Full-Stack & AI Systems Architect",
+    "email": "me@jeremiahcarreon.com",
+    "url": "https://jeremiahcarreon.com/",
+    "summary": "0-to-1 Founding Engineer and Senior Full-Stack Architect with 12 years of experience taking complex B2B, ERP, and AI-enabled systems from concept to production solo. Proven ability to own the entire technical lifecycle—from relational and NoSQL database architecture (PostgreSQL, SQL Server, MySQL, DynamoDB, MongoDB) and cloud infrastructure (AWS, Docker, Terraform, Caddy) to production AI agents (MCP, RAG, Claude Code). Seeking an equity-driven Founding Engineer or Senior Architect role to ship high-impact product fast.",
+    "location": {
+      "city": "Menifee",
+      "region": "CA",
+      "countryCode": "US"
+    },
+    "profiles": [
+      {
+        "network": "LinkedIn",
+        "username": "jeremiah-carreon",
+        "url": "https://www.linkedin.com/in/jeremiah-carreon"
+      },
+      {
+        "network": "GitHub",
+        "username": "jeremiahcarreon",
+        "url": "https://github.com/jeremiahcarreon"
+      }
+    ],
+    "custom": {
+      "jeremiahcarreon.com": {
+        "availability": "Open to Remote / SoCal Hybrid"
+      }
+    }
+  },
+  "skills": [
+    {
+      "name": "Languages & Frameworks",
+      "keywords": [
+        "PHP (Laravel)",
+        "Python (FastAPI)",
+        "C# (.NET 8)",
+        "VB.NET",
+        "TypeScript",
+        "Node.js",
+        "Vue 3",
+        "React"
+      ]
+    },
+    {
+      "name": "AI & Automation",
+      "keywords": [
+        "Model Context Protocol (MCP)",
+        "RAG",
+        "pgvector",
+        "OpenAI-compatible APIs",
+        "Claude Code",
+        "FHIR APIs"
+      ]
+    },
+    {
+      "name": "Databases & Search",
+      "keywords": [
+        "PostgreSQL",
+        "Microsoft SQL Server",
+        "MySQL/MariaDB",
+        "DynamoDB",
+        "MongoDB",
+        "Redis",
+        "Meilisearch"
+      ],
+      "custom": {
+        "jeremiahcarreon.com": {
+          "note": "Schema design, query tuning, zero-downtime migrations"
+        }
+      }
+    },
+    {
+      "name": "Cloud, Infra & DevOps",
+      "keywords": [
+        "AWS",
+        "Docker",
+        "Kubernetes",
+        "Terraform",
+        "Caddy",
+        "GitHub Actions (CI/CD)",
+        "PostHog",
+        "ACES/PIES"
+      ]
+    }
+  ],
+  "work": [
+    {
+      "name": "Carreon Partners",
+      "location": "Menifee, CA",
+      "position": "Principal Founding & Systems Engineer (Independent)",
+      "startDate": "2025-03",
+      "highlights": [
+        "**0-to-1 Product Ownership:** Partner directly with business owners and operations daily across warehouse, accounting, and leadership to translate raw operational problems into shipped, revenue-critical software with full on-call production ownership."
+      ]
+    },
+    {
+      "name": "Champion Cooling Systems",
+      "location": "Lake Elsinore, CA",
+      "position": "Lead Software Engineer",
+      "startDate": "2016-09",
+      "endDate": "2025-02",
+      "highlights": [
+        "**In-House Platform Replacement:** Brought the outsourced order management system in-house, saving $8,000/month ($96K/year) and cutting patch turnaround from weeks to same-day.",
+        "**Dealer API & Financial ETL:** Built a REST API on Classic ASP for real-time dealer ordering, tracking, and inventory checks; automated QuickBooks Desktop invoicing/POs and built a monthly commissions ETL pipeline (SSIS & PowerShell) saving 8 hrs/month.",
+        "**Engineering Leadership:** Wrote custom SQL reporting across departments and mentored junior developers through architectural code reviews and pair programming."
+      ]
+    },
+    {
+      "name": "Champion Cooling Systems",
+      "location": "Lake Elsinore, CA",
+      "position": "Senior Full-Stack & Full-Stack Developer",
+      "startDate": "2015-02",
+      "endDate": "2016-09",
+      "highlights": [
+        "**Custom Marketplace Automation:** Moved inventory automation to PHP, MySQL, and cron, saving $3,400/month ($40.8K/year) by replacing paid third-party subscriptions with automated eBay order, tracking, and listing pipelines.",
+        "**Internal Tooling & Mentorship:** Deployed help desk ticketing and product development tracking systems to replace email/spreadsheets and trained a non-technical support technician into a full-time developer."
+      ]
+    },
+    {
+      "name": "Champion Cooling Systems (Contract via AppleOne)",
+      "location": "Lake Elsinore, CA",
+      "position": "IT Infrastructure & Systems Support",
+      "startDate": "2014-10",
+      "endDate": "2015-02",
+      "highlights": [
+        "**Real-Time Multi-Store Sync:** Built an inventory sync in Microsoft Access with Visual Basic keeping 17 eBay stores updated in real time—ending daily out-of-stock sales and earning a promotion to developer—while rebuilding office PCs for $150 each against a $500 budget."
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "name": "Champion Cooling Systems ERP & B2B Portal",
+      "entity": "Carreon Partners",
+      "roles": ["Sole Engineer"],
+      "summary": "Serves 1,500+ Dealers & Vendors",
+      "highlights": [
+        "**Zero-Downtime Legacy Migration:** Re-architected and migrated a 20-year-old Classic ASP and SQL Server system onto a modern Laravel and PostgreSQL stack serving 1,500+ dealers and vendors with zero downtime.",
+        "**Production AI & MCP Architecture:** Built a custom 12-tool MCP server allowing staff and AI agents to work directly inside the ERP without copy-paste, alongside a production eBay support agent that drafts buyer replies from live order, tracking, and catalog data (83% sent unedited, saving 40+ hrs/week).",
+        "**Core Commerce & FinTech Sync:** Owned the full order-to-cash lifecycle (CardPointe, PayPal, split shipments, cancellations, RMAs) and automated two-way QuickBooks Desktop sync (deposit batching, reconciliation, AR/AP dashboards), letting accounting run with two people instead of three.",
+        "**External API & Integration Ecosystem:** Architected a versioned OpenAPI 3 REST API (scoped tokens, rate limiting, idempotent writes), signed real-time webhooks, a dealer testing sandbox, and automated email/FTP purchase-order intake (saving 12+ hrs/week).",
+        "**Database & Engineering Rigor:** Designed PostgreSQL schemas and indexes, managed ACES/PIES catalog data, and engineered 4,800+ automated tests (>90% coverage) running on every commit via GitHub Actions."
+      ]
+    },
+    {
+      "name": "Champion Cooling Systems D2C Storefront",
+      "entity": "Carreon Partners",
+      "roles": ["Sole Engineer"],
+      "summary": "Built in 3 Weeks",
+      "highlights": [
+        "**Full-Stack Storefront Unification:** Built a custom WordPress plugin making the Laravel ERP the single source of truth for the WooCommerce storefront (2,893 SKUs, dealer/retail pricing, live shipping quotes, orders, and RMAs).",
+        "**Performance & SEO Cutover:** Engineered a custom Vite-based theme merging three legacy platforms into one storefront, cutting mobile LCP from 34.7s to 3.2s, instrumenting analytics with PostHog, and migrating 9,000+ indexed URLs via Caddy with zero SEO loss."
+      ]
+    },
+    {
+      "name": "Healthcare AI Workflow (Dermatology Practice)",
+      "entity": "Carreon Partners",
+      "summary": "AI Automation & EHR Integration",
+      "highlights": [
+        "**Clinical AI & FHIR Integration:** Built an automated AI workflow integrating EMA EHR patient records via FHIR APIs to draft off-label medication prior authorization letters using previously approved letters as context."
+      ]
+    },
+    {
+      "name": "Database Security Audit",
+      "entity": "Carreon Partners",
+      "summary": "WMS Architecture & Vulnerability Review",
+      "highlights": [
+        "**PostgreSQL Security Hardening:** Ran a comprehensive security review of a warehouse management system's PostgreSQL schema, functions, and stored procedures, identifying 4 critical and 6 medium issues with reproducible test cases and concrete remediation steps."
+      ]
+    }
+  ],
+  "meta": {
+    "canonical": "https://jeremiahcarreon.com/resume.json",
+    "language": "en"
+  }
+}
