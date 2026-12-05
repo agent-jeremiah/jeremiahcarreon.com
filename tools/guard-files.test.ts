@@ -149,6 +149,42 @@ describe("proposed: the tools CI runs, and the copy of the public key", () => {
   });
 });
 
+// Other coding agents take their orders from AGENTS.md. Claude Code's
+// docs say it reads one too, in place of CLAUDE.md, when it finds no
+// CLAUDE.md in the folder it starts in or in a folder above.
+describe("AGENTS.md, in any folder", () => {
+  test.each([
+    "AGENTS.md",
+    "site/AGENTS.md",
+    "tools/AGENTS.md",
+    "docs/adr/AGENTS.md",
+  ])("%s", (path) => {
+    expect(guards(path)).toEqual([`${path}: ${why.session}`]);
+  });
+
+  test("letter case does not get it past the list", () => {
+    expect(guards("agents.md", "Agents.MD", "site/Agents.md")).toEqual([
+      `agents.md: ${why.session}`,
+      `Agents.MD: ${why.session}`,
+      `site/Agents.md: ${why.session}`,
+    ]);
+  });
+
+  test.each([
+    "AGENTS.md.bak",
+    "docs/agents.md.txt",
+    "MY-AGENTS.md",
+    "AGENT.md",
+    "docs/agents/guide.md",
+    // Claude Code's docs name these three as not read.
+    "AGENTS.local.md",
+    "AGENTS.override.md",
+    ".agents/rules.md",
+  ])("a name that only looks like it: %s", (path) => {
+    expect(guards(path)).toEqual([]);
+  });
+});
+
 describe("files that are not guard files", () => {
   test.each([
     "site/src/pages/index.astro",
