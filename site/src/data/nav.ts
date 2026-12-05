@@ -3,5 +3,6 @@
 
 export const nav = [
   { href: "/resume", text: "Resume" },
+  { href: "/verify", text: "Verify" },
   { href: "/how-this-was-built", text: "How this was built" },
 ] as const;

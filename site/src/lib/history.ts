@@ -6,8 +6,11 @@ import { profile } from "../data/profile";
 import { describeHistory } from "./history-info";
 import { readMainLine } from "./main-line";
 
+/** The main line itself, newest commit first. */
+export const mainLine = readMainLine(process.cwd());
+
 export const history = describeHistory({
-  ...readMainLine(process.cwd()),
+  ...mainLine,
   agent: profile.agent,
   repo: profile.repo,
 });

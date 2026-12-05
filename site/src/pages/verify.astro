@@ -1,0 +1,281 @@
+---
+// Six checks on this site. Each has a command a visitor can run, and says
+// what it proves and what it doesn't.
+//
+// The checks, their words, and their commands are made in
+// lib/verify-info.ts. This file decides only where they go on the page.
+// It prints each command and each expected line as they are, with nothing
+// added, because a visitor pastes them into a terminal.
+import { profile } from "../data/profile";
+import Base from "../layouts/Base.astro";
+import { build } from "../lib/build";
+import { checksFor, merge } from "../lib/verify";
+import { TOOLS } from "../lib/verify-info";
+
+if (!Astro.site) throw new Error("Set `site` in astro.config.mjs.");
+
+const name = `${profile.firstName} ${profile.lastName}`;
+const checks = checksFor(Astro.site);
+const scanner = `https://developer.mozilla.org/en-US/observatory/analyze?host=${Astro.site.host}`;
+---
+
+<Base
+  title={`Verify this site, ${name}`}
+  description="Six checks on this site, each with a command you can run: the source, the build, the live files, my identity, the review record, and the security headers."
+>
+  <main class="wrap verify">
+    <section class="label head" aria-labelledby="title">
+      <div class="zone what">
+        <p class="fl">Proof</p>
+        <h1 id="title">Verify this site</h1>
+        <p class="lede">
+          Six checks. Each one comes with a command you can run, and each says
+          what it proves and what it doesn't.
+        </p>
+        {merge === undefined ? (
+          <>
+            <p class="note">
+              This copy of the site was not built from a merge on the main line.
+            </p>
+            <p class="note">
+              Four checks need a package or a pull request, and this copy has
+              neither. The live site is built from the main line.
+            </p>
+          </>
+        ) : (
+          <p class="note">
+            This copy was built from the merge of{" "}
+            <a href={merge.url}>pull request {merge.number}</a>.
+          </p>
+        )}
+      </div>
+      <div class="zone" role="group" aria-labelledby="built">
+        <p class="fl" id="built">
+          Built from commit
+        </p>
+        <p class="sha">
+          <a href={build.commitUrl}>{build.commit}</a>
+        </p>
+        {build.dirty && (
+          <p class="sub">Built with changes that are not in this commit.</p>
+        )}
+      </div>
+      <div class="zone" role="group" aria-labelledby="before">
+        <p class="fl" id="before">
+          Before you start
+        </p>
+        <p>
+          Run the commands in one empty folder, in order. They use{" "}
+          {TOOLS.map((tool, at) => (
+            <>
+              {at > 0 && (at === TOOLS.length - 1 ? ", and " : ", ")}
+              <code>{tool}</code>
+            </>
+          ))}
+          , GitHub's command line tool. None of them needs a login.
+        </p>
+      </div>
+    </section>
+
+    {checks.map((check, at) => (
+      <section class="part" aria-labelledby={`check-${check.id}`}>
+        <h2 id={`check-${check.id}`}>
+          {at + 1}. {check.title}
+        </h2>
+        <dl>
+          <div>
+            <dt>What it proves</dt>
+            <dd>{check.proves}</dd>
+          </div>
+          <div>
+            <dt>What it doesn't</dt>
+            <dd>{check.doesNot}</dd>
+          </div>
+        </dl>
+        {check.command === undefined ? (
+          <p class="missing">{check.missing}</p>
+        ) : (
+          <>
+            {check.id === "live-files" && (
+              <p class="hint">
+                This one unpacks the package that check 2 fetched, so run that
+                one first.
+              </p>
+            )}
+            <div class="block" role="group" aria-labelledby={`run-${check.id}`}>
+              <p class="fl" id={`run-${check.id}`}>
+                Run this
+              </p>
+              <pre class="cmd" tabindex="0"><code>{check.command}</code></pre>
+            </div>
+            <div class="block" role="group" aria-labelledby={`see-${check.id}`}>
+              <p class="fl" id={`see-${check.id}`}>
+                You should see
+              </p>
+              <pre class="out" tabindex="0">{check.expect.join("\n")}</pre>
+            </div>
+          </>
+        )}
+        {check.id === "headers" && (
+          <p class="hint">
+            A public scanner gives a second opinion.{" "}
+            <a href={scanner}>Scan this site with Mozilla's HTTP Observatory</a>
+            .
+          </p>
+        )}
+      </section>
+    ))}
+  </main>
+</Base>
+
+<style>
+  /* One column, narrow enough to read. The label at the top says what the
+     page is, which commit this copy was built from, and what a visitor
+     needs. Below it each check is a section with a heavy rule over it. */
+  .verify {
+    max-width: 928px;
+    padding-bottom: 64px;
+  }
+
+  .head {
+    grid-template-columns: 1fr 1fr;
+    margin-top: 28px;
+  }
+
+  .what {
+    grid-column: 1 / -1;
+  }
+
+  h1 {
+    font: 800 clamp(38px, 7.2vw, 72px) / 0.9 var(--sans);
+    font-stretch: 62%;
+    text-transform: uppercase;
+    margin: 0 0 14px;
+  }
+
+  .lede {
+    font: 500 clamp(18px, 2.2vw, 22px) / 1.35 var(--sans);
+    font-stretch: 96%;
+    text-wrap: pretty;
+  }
+
+  .note {
+    margin-top: 10px;
+    color: var(--carbon);
+  }
+
+  .note + .note {
+    margin-top: 4px;
+  }
+
+  .sha {
+    font: 400 13px/1.5 var(--mono);
+    overflow-wrap: anywhere;
+  }
+
+  .sha a {
+    display: inline-block;
+    padding: 4px 0;
+  }
+
+  /* A tool's name in a sentence, a little smaller than the words around
+     it, because the code face runs wide. */
+  .zone code {
+    font-size: 0.88em;
+  }
+
+  .part {
+    margin-top: 34px;
+    border-top: var(--heavy) solid var(--ink);
+    padding-top: 12px;
+    min-width: 0;
+  }
+
+  h2 {
+    font: 800 28px/1 var(--sans);
+    font-stretch: 66%;
+    margin: 0 0 14px;
+  }
+
+  dl {
+    margin: 0;
+  }
+
+  dl div {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    gap: 2px 20px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--soft);
+  }
+
+  dl div:first-child {
+    border-top: 1px solid var(--soft);
+  }
+
+  dt {
+    font: 700 13px/1.5 var(--sans);
+    font-stretch: 88%;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding-top: 3px;
+  }
+
+  dd {
+    margin: 0;
+    text-wrap: pretty;
+  }
+
+  .missing,
+  .hint {
+    margin-top: 14px;
+    max-width: 44em;
+  }
+
+  .missing {
+    color: var(--carbon);
+  }
+
+  .block {
+    margin-top: 16px;
+    min-width: 0;
+  }
+
+  .block .fl {
+    margin-bottom: 6px;
+  }
+
+  /* A command is never wrapped or cut. A long line scrolls inside its own
+     block, and the keyboard can scroll it too. */
+  pre {
+    margin: 0;
+    padding: 12px 14px;
+    max-width: 100%;
+    overflow-x: auto;
+    white-space: pre;
+    font: 400 13px/1.55 var(--mono);
+    tab-size: 2;
+  }
+
+  /* Liner gray, with the signal color that marks something you can run. */
+  .cmd {
+    background: var(--liner);
+    border-left: var(--heavy) solid var(--signal);
+  }
+
+  .out {
+    border: 1px solid var(--soft);
+    border-left: var(--heavy) solid var(--ink);
+  }
+
+  @media (max-width: 720px) {
+    .head {
+      grid-template-columns: 1fr;
+      margin-top: 16px;
+    }
+
+    dl div {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
