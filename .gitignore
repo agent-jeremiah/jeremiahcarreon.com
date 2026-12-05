@@ -21,6 +21,9 @@ node_modules/
 dist/
 .astro/
 
+# What wrangler keeps while it serves the site on this machine
+.wrangler/
+
 # Browser test output
 test-results/
 playwright-report/
