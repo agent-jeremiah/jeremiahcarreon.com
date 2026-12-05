@@ -91,10 +91,13 @@ On `main`, after a merge.
 6. Compare that version with the package on the real domain, file by file. Cloudflare lets a request ask for one version by header. The other checks join this step as they are built.
 7. Send that version all the traffic, and compare the live site with the package again.
 8. If anything from step 5 on fails, give the old version all the traffic back and fail the run.
+9. Run every command the verify page prints, exactly as printed, against the live site. They run on a clean machine: one container with the five tools the page names, a plain user, and no login. If one fails, the run goes red and the new version stays live. Step 7 has already compared every file.
 
 A version reaches visitors only after it matched the package on the real domain.
 
-Two parts of this plan are not built yet. The check results will go up as one more file, for the inspection stamp. And every printed command will run, exactly as printed, against the live site from a clean container. That covers what a version header can't, such as the text card.
+Step 9 is a job of its own, with no Cloudflare token. GitHub allows 60 calls an hour to its API from one address with no login, and its runners share addresses. So when GitHub refuses a command three times for want of a login, the clean machine is given the run's own read-only token, for GitHub's API alone and for one try. The log says which commands needed it. Decision record 28 has the rest.
+
+One part of this plan is not built yet. The check results will go up as one more file, for the inspection stamp. And step 9 does not cover the text card yet, because the home page does not print its command yet.
 
 After the first deploy, nothing ships from a laptop. The Cloudflare token lives in a GitHub environment that only `main` can use, so a pull request can't read it. Only the last step of the deploy job is handed it. That job's log is public, and Cloudflare's tool can print my account's email address. So nothing that tool prints reaches the log before email addresses, the token, and the account's ID are taken out.
 
@@ -113,7 +116,9 @@ These are the page's own words. `site/src/lib/verify-info.ts` holds them, with t
 
 Each check is a command, printed on the page as plain sh. The commands use `curl`, `jq`, `tar`, `ssh-keygen`, and `gh`, and none needs a login. The tests run each one exactly as printed, in sh, bash, and zsh, with a stand-in for the network. All six together make four calls to GitHub's API, and GitHub allows 60 an hour without a login. Decision record 27 has the rest.
 
-Three things from the plan are not built yet. The identity check does not ask DNS for the key's fingerprint, because that record is not in code yet. The live site has no results file. And the run of each command from a clean container, against the real site, after every deploy, is still to come.
+After every deploy, a job runs each command exactly as printed against the real site, on a clean machine with no login. That is step 9 under "From commit to live".
+
+Two things from the plan are not built yet. The identity check does not ask DNS for the key's fingerprint, because that record is not in code yet. And the live site has no results file.
 
 ## The review record
 
