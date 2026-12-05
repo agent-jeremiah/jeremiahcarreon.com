@@ -155,6 +155,7 @@ describe("the command's own code", () => {
       "zone-command.ts",
       "zone.ts",
       "zone-answers.ts",
+      "zone-rules.ts",
       "cloudflare-api.ts",
       "hide-addresses.ts",
     ];
@@ -167,7 +168,7 @@ describe("the command's own code", () => {
       for (const name of imported) {
         imports += 1;
         expect(name, `${file} imports ${name}`).toMatch(
-          /^(node:[a-z_/]+|\.\/(zone-command|zone|zone-answers|cloudflare-api|hide-addresses)\.ts)$/,
+          /^(node:[a-z_/]+|\.\/(zone-command|zone|zone-answers|zone-rules|cloudflare-api|hide-addresses)\.ts)$/,
         );
       }
       expect(code).not.toMatch(/\brequire\s*\(/);

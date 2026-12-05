@@ -31,6 +31,7 @@ import {
   type Call,
   type Value,
 } from "./zone-answers.ts";
+import type { Phase } from "./zone-rules.ts";
 
 // The tests, and the command, take these from here.
 export { holds, type Answer, type Call, type Value };
@@ -56,6 +57,7 @@ export interface Wanted {
   zone: string;
   settings: Setting[];
   groups?: Group[];
+  rules?: Phase[];
 }
 
 export type Read = { ok: true; wanted: Wanted } | { ok: false; why: string };
