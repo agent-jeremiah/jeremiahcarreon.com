@@ -116,7 +116,7 @@ These are the page's own words. `site/src/lib/verify-info.ts` holds them, with t
 
 Each check is a command, printed on the page as plain sh. The commands use `curl`, `jq`, `tar`, `ssh-keygen`, and `gh`, and none needs a login. The tests run each one exactly as printed, in sh, bash, and zsh, with a stand-in for the network. All six together make four calls to GitHub's API, and GitHub allows 60 an hour without a login. Decision record 27 has the rest.
 
-After every deploy, a job runs each command exactly as printed against the real site, on a clean machine with no login. That is step 9 under "From commit to live".
+After every deploy, a job runs each command exactly as printed against the real site, on a clean machine with no login. That is step 9 under "From commit to live". A second job runs the same commands every day, so a change between deploys shows within a day. Decision record 32 has the rest.
 
 Two things from the plan are not built yet. The identity check does not ask DNS for the key's fingerprint, because that record is not in code yet. And the live site has no results file.
 
