@@ -362,7 +362,7 @@ export function describeChecks(input: VerifyInput): Check[] {
       title: "Review",
       proves:
         "The commit this site was built from is the merge of a pull request from the agent's account, and my account approved the exact commit that merged. CI asks the same of every merge before it deploys, and those runs are public.",
-      doesNot: `What I read. ${HOW_I_REVIEW} Who pressed approve. A second AI session on my workstation presses approve and merge with my login, on my word. Also, GitHub shows the rules on the main branch to everyone but hides the list of who may bypass them. The record for each change is the proof, not the rules.`,
+      doesNot: `What I read. ${HOW_I_REVIEW} Who pressed approve. Also, GitHub shows the rules on the main branch to everyone but hides the list of who may bypass them. The record for each change is the proof, not the rules.`,
       ...onMain((merged) => ({
         command: [
           `api=${api}`,

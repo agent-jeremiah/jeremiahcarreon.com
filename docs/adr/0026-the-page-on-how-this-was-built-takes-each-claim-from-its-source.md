@@ -10,7 +10,7 @@ A page like that is easy to get wrong over time. The rules change and the page s
 
 ## Decision
 
-- The page's words on review are the ones at the top of `CLAUDE.md`, word for word. Its words on when changes merge, and on who presses approve, are the rule from the same file. A test reads the file and the page, and fails if either moves without the other.
+- The page's words on review are the ones at the top of `CLAUDE.md`, word for word. Its words on when changes merge are the rule from the same file. A test reads the file and the page, and fails if either moves without the other.
 - A test holds the page against a list of claims the truth rules forbid: that I review every change, that I read every line, that the site was written by hand. The same test plants each claim to show the check finds it.
 - The count of merged pull requests is read from git when the site is built. It is the number of merges on the main line whose subject is the one GitHub's merge button writes for a pull request from the agent's account. The count links to GitHub's own list.
 - The count is read from the main line only. A merge on a side branch with the same words is not counted. A test builds a small repo to hold that.
@@ -25,7 +25,7 @@ A page like that is easy to get wrong over time. The rules change and the page s
 - A new decision record joins the page's list when its pull request merges. Nobody has to add it.
 - A change to the review words in `CLAUDE.md` fails a test until the page says the same.
 - The count on the live site is right for the commit it was built from. Each merge deploys a new build, so it keeps up.
-- If I later want the count of changes sent back, it needs a public source first. One way: the second session leaves each problem as a review on the pull request, with my login and on my word. Then GitHub holds the count, and the page can read it.
+- If I later want the count of changes sent back, it needs a public source first.
 
 ## What it can't do
 
