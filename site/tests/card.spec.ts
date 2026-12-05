@@ -3,6 +3,8 @@ import { expect, test } from "@playwright/test";
 // The card is what `curl https://jeremiahcarreon.com` will print. A
 // terminal shows it as is, so it has to be plain and narrow.
 
+const site = "https://jeremiahcarreon.com";
+
 test.describe("the plain text card", () => {
   test("is served as plain text", async ({ request }) => {
     const response = await request.get("/card.txt");
@@ -22,6 +24,17 @@ test.describe("the plain text card", () => {
     expect(card).toContain(
       "https://github.com/jeremiahcarreon/jeremiahcarreon.com",
     );
+  });
+
+  test("gives the resume's address as plain text and as JSON, and both are really there", async ({
+    request,
+  }) => {
+    const card = await (await request.get("/card.txt")).text();
+    for (const path of ["/resume.txt", "/resume.json"]) {
+      expect(card).toContain(`${site}${path}`);
+      const response = await request.get(path);
+      expect(response.status(), path).toBe(200);
+    }
   });
 
   test("carries the whole summary, word for word", async ({ request }) => {
@@ -59,28 +72,48 @@ test.describe("the plain text card", () => {
     expect(card.endsWith("\n\n")).toBe(false);
   });
 
-  test("lists the email address, then LinkedIn, in the contact zone", async ({
+  test("lists the resume, then the email address, then LinkedIn, in the documents and contact zone", async ({
     request,
   }) => {
     const card = await (await request.get("/card.txt")).text();
     const lines = card.split("\n");
-    const from = lines.indexOf("CONTACT");
+    const from = lines.indexOf("DOCUMENTS AND CONTACT");
     const to = lines.indexOf("ORIGIN");
+    expect(from).toBeGreaterThan(-1);
+    expect(to).toBeGreaterThan(from);
     const zone = lines
       .slice(from + 1, to)
       .map((line) => line.trim())
       .filter((line) => line !== "");
     expect(zone).toEqual([
+      `${site}/resume.txt`,
+      `${site}/resume.json`,
       "me@jeremiahcarreon.com",
       "https://www.linkedin.com/in/jeremiah-carreon",
     ]);
   });
 
   test("names each zone the way the home page's label does", async ({
+    page,
     request,
   }) => {
     const card = await (await request.get("/card.txt")).text();
-    const labels = card.split("\n").filter((line) => /^[A-Z]+$/.test(line));
-    expect(labels).toEqual(["FROM", "ROLES", "SUMMARY", "CONTACT", "ORIGIN"]);
+    // A zone's name is a line of capital letters. It may be several words.
+    const labels = card
+      .split("\n")
+      .filter((line) => /^[A-Z]+( [A-Z]+)*$/.test(line));
+    expect(labels).toEqual([
+      "FROM",
+      "ROLES",
+      "SUMMARY",
+      "DOCUMENTS AND CONTACT",
+      "ORIGIN",
+    ]);
+    // The home page shows the same names, in its own letter case.
+    await page.goto("/");
+    for (const label of labels) {
+      const shown = label.charAt(0) + label.slice(1).toLowerCase();
+      await expect(page.getByText(shown, { exact: true })).toBeVisible();
+    }
   });
 });
