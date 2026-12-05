@@ -1,0 +1,17 @@
+{
+  "branch": "main",
+  "environments": [
+    {
+      "name": "production",
+      "why": "It holds the Cloudflare token that puts a new version of the site live."
+    },
+    {
+      "name": "zone-report",
+      "why": "It holds a Cloudflare token that reads the zone's settings."
+    },
+    {
+      "name": "zone-apply",
+      "why": "It holds a Cloudflare token that can change the zone's settings."
+    }
+  ]
+}
