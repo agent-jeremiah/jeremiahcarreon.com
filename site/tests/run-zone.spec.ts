@@ -121,20 +121,20 @@ test.describe("the run zone on the home page", () => {
     await context.close();
   });
 
-  test("the page still ships no script: the control is the browser's own", async ({
+  test("the control is the browser's own, and no script is asked for it", async ({
     page,
   }) => {
-    const scripts: string[] = [];
-    page.on("request", (request) => {
-      if (request.resourceType() === "script") scripts.push(request.url());
+    // The page's one script is the build receipt's. It is blocked here,
+    // so nothing but the browser can be opening the card.
+    const blocked: string[] = [];
+    await page.route("**/*.js", async (route) => {
+      blocked.push(route.request().url());
+      await route.abort();
     });
     await page.goto("/");
     await control(page).click();
     await expect(output(page)).toBeVisible();
-    expect(scripts).toEqual([]);
-    expect(
-      await page.locator('script:not([type="application/ld+json"])').count(),
-    ).toBe(0);
+    expect(blocked).toHaveLength(1);
     expect(await control(page).evaluate((element) => element.tagName)).toBe(
       "SUMMARY",
     );

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expectOnlyTheReceiptScript } from "./one-script";
 import {
   describeChecks,
   keyFacts,
@@ -478,7 +479,7 @@ test.describe("the verify page on any screen", () => {
     });
   }
 
-  test("ships no JavaScript and no inline styles, and uses the site's fonts", async ({
+  test("ships one script, the build receipt's, no inline styles, and uses the site's fonts", async ({
     page,
   }) => {
     const scripts: string[] = [];
@@ -487,8 +488,9 @@ test.describe("the verify page on any screen", () => {
     });
     await open(page);
     await page.evaluate(() => document.fonts.ready);
-    expect(scripts).toEqual([]);
-    expect(await page.locator("script").count()).toBe(0);
+    await page.waitForLoadState("networkidle");
+    expect(scripts).toHaveLength(1);
+    await expectOnlyTheReceiptScript(page);
     expect(await page.locator("style").count()).toBe(0);
     expect(await page.locator("[style]").count()).toBe(0);
     const loaded = await page.evaluate(() =>

@@ -10,6 +10,7 @@ import {
 } from "@playwright/test";
 import { printedIn } from "../../tools/printed-commands.ts";
 import { describePrivacyCheck } from "../src/lib/privacy-info";
+import { expectOnlyTheReceiptScript } from "./one-script";
 
 // The privacy note says what this site knows about a visit. Each thing it
 // says about the pages is a sentence on the note and a test in this file.
@@ -23,7 +24,7 @@ const THIS_FILE = "site/tests/privacy-note.spec.ts";
 
 const SAYS = {
   cookies: "This site sets no cookies and keeps nothing in your browser.",
-  scripts: "Its pages run no script.",
+  scripts: "Its pages run one small script, from this site.",
   others: "A page asks no other site for anything.",
   counts: "The site counts no visits.",
   host: "Cloudflare serves this site. Like any host, it sees the address each request comes from.",
@@ -51,7 +52,12 @@ async function everyPage(request: APIRequestContext): Promise<string[]> {
 /** Opens a page and gives every response that came while it loaded. */
 async function load(page: Page, path: string) {
   const responses: { url: string; headers: Record<string, string> }[] = [];
-  const requests: { url: string; kind: string; method: string }[] = [];
+  const requests: {
+    url: string;
+    kind: string;
+    method: string;
+    sent: string | null;
+  }[] = [];
   page.on("response", (response) => {
     responses.push({ url: response.url(), headers: response.headers() });
   });
@@ -60,6 +66,7 @@ async function load(page: Page, path: string) {
       url: request.url(),
       kind: request.resourceType(),
       method: request.method(),
+      sent: request.postData(),
     });
   });
   await page.goto(path);
@@ -90,7 +97,7 @@ test.describe("the privacy note", () => {
       .locator('meta[name="description"]')
       .getAttribute("content");
     expect(description).toBe(
-      "What this site knows about a visit. It sets no cookies, runs no script, and asks no other site for anything.",
+      "What this site knows about a visit. It sets no cookies, counts no visits, and asks no other site for anything.",
     );
     expect(await everyPage(request)).toContain(PATH);
   });
@@ -139,15 +146,13 @@ test.describe("the privacy note", () => {
     expect(text).not.toMatch(/e-?mail|inbox|forward/i);
   });
 
-  test("ships no JavaScript and no inline styles, and uses the site's fonts", async ({
+  test("ships one script, the build receipt's, no inline styles, and uses the site's fonts", async ({
     page,
   }) => {
     const { requests } = await load(page, PATH);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy");
-    expect(requests.filter((one) => one.kind === "script")).toEqual([]);
-    expect(
-      await page.locator('script:not([type="application/ld+json"])').count(),
-    ).toBe(0);
+    expect(requests.filter((one) => one.kind === "script")).toHaveLength(1);
+    await expectOnlyTheReceiptScript(page);
     expect(await page.locator("style").count()).toBe(0);
     expect(await page.locator("[style]").count()).toBe(0);
     const loaded = await page.evaluate(() =>
@@ -274,21 +279,32 @@ test.describe("what the note says, held on every page", () => {
     }
   });
 
-  test(`"${SAYS.scripts}" No page loads one, holds one, or has one in a tag's own settings`, async ({
+  test(`"${SAYS.scripts}" A page with the build receipt's label loads that one file, and no page holds a script of its own`, async ({
     page,
     request,
+    baseURL,
   }) => {
+    const origin = new URL(baseURL ?? "").origin;
+    // Two pages have no label, so they have no script at all.
+    const bare = ["/short", "/link-preview"];
+    const files = new Set<string>();
     for (const path of await everyPage(request)) {
       const { requests } = await load(page, path);
-      expect(
-        requests.filter((one) => one.kind === "script"),
-        path,
-      ).toEqual([]);
-      // A data block is read, never run, so it is not counted.
-      expect(
-        await page.locator('script:not([type="application/ld+json"])').count(),
-        path,
-      ).toBe(0);
+      const scripts = requests.filter((one) => one.kind === "script");
+      expect(scripts, path).toHaveLength(bare.includes(path) ? 0 : 1);
+      for (const one of scripts) {
+        expect(new URL(one.url).origin, path).toBe(origin);
+        expect(new URL(one.url).pathname, path).toMatch(
+          /^\/_astro\/[A-Za-z0-9._-]+\.js$/,
+        );
+        files.add(new URL(one.url).pathname);
+      }
+      // Nothing that runs is written into a page. A data block is read,
+      // never run, so it is not counted.
+      const inline = await page
+        .locator('script:not([type="application/ld+json"]):not([src])')
+        .count();
+      expect(inline, path).toBe(0);
       const handlers = await page.evaluate(() =>
         [...document.querySelectorAll("*")].flatMap((element) =>
           element
@@ -305,6 +321,8 @@ test.describe("what the note says, held on every page", () => {
       );
       expect(handlers, path).toEqual([]);
     }
+    // It is one script for the whole site, and not one for each page.
+    expect([...files]).toHaveLength(1);
   });
 
   test(`"${SAYS.others}" Every request a page makes goes to this site`, async ({
@@ -367,20 +385,32 @@ test.describe("what the note says, held on every page", () => {
     }
   });
 
-  test(`"${SAYS.counts}" A page only fetches its own files, sends nothing, and no code of mine runs when it is served`, async ({
+  test(`"${SAYS.counts}" A page fetches its own files, its script asks once for the page's headers, nothing is sent along, and no code of mine runs when a page is served`, async ({
     page,
     request,
+    baseURL,
   }) => {
+    const origin = new URL(baseURL ?? "").origin;
     for (const path of await everyPage(request)) {
       const { requests } = await load(page, path);
+      const asked = requests.filter((one) => one.method !== "GET");
       for (const one of requests) {
-        expect(one.method, `${path}: ${one.url}`).toBe("GET");
         expect(
-          ["document", "stylesheet", "font", "image"],
+          ["document", "stylesheet", "font", "image", "script", "fetch"],
           `${path}: ${one.url}`,
         ).toContain(one.kind);
         expect(new URL(one.url).search, `${path}: ${one.url}`).toBe("");
+        expect(one.sent, `${path}: ${one.url}`).toBeNull();
       }
+      // The only request that is not a plain fetch of a file is the
+      // script's: the headers of this very page, and nothing else.
+      const scripted = requests.filter((one) => one.kind === "fetch");
+      expect(scripted, path).toEqual(asked);
+      for (const one of scripted) {
+        expect(one.method, path).toBe("HEAD");
+        expect(one.url, path).toBe(`${origin}${path}`);
+      }
+      expect(scripted.length, path).toBeLessThanOrEqual(1);
       // No link reports a click, and no picture is a counter.
       expect(await page.locator("a[ping]").count(), path).toBe(0);
     }

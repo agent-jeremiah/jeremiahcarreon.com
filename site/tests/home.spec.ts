@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { expectOnlyTheReceiptScript } from "./one-script";
 
 const widths = [
   { name: "phone", width: 375, height: 812 },
@@ -92,17 +93,17 @@ test("asks no other host for anything", async ({ page, baseURL }) => {
   expect(outside).toEqual([]);
 });
 
-test("ships no JavaScript", async ({ page }) => {
+test("ships one script, the build receipt's, and nothing else that runs", async ({
+  page,
+}) => {
   const scripts: string[] = [];
   page.on("request", (request) => {
     if (request.resourceType() === "script") scripts.push(request.url());
   });
   await page.goto("/");
-  expect(scripts).toEqual([]);
-  // A data block is read, never run, so it is not counted.
-  expect(
-    await page.locator('script:not([type="application/ld+json"])').count(),
-  ).toBe(0);
+  await page.waitForLoadState("networkidle");
+  expect(scripts).toHaveLength(1);
+  await expectOnlyTheReceiptScript(page);
 });
 
 test("has no inline styles, so a strict policy can allow styles by file", async ({
