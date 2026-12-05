@@ -414,15 +414,20 @@ test.describe("the resume as plain text", () => {
 });
 
 test.describe("the home page", () => {
-  test("links to the resume, in the zone for documents and contact", async ({
+  test("links to the resume page from the top bar, and to the PDF from the zone for documents and contact", async ({
     page,
   }) => {
     await page.goto("/");
     await expect(
+      page
+        .getByRole("banner")
+        .getByRole("link", { name: "Resume", exact: true }),
+    ).toHaveAttribute("href", "/resume");
+    await expect(
       page.getByText("Documents and contact", { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Resume", exact: true }),
-    ).toHaveAttribute("href", "/resume");
+      page.getByRole("main").getByRole("link", { name: "Resume (PDF)" }),
+    ).toHaveAttribute("href", "/resume.pdf");
   });
 });

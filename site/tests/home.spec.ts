@@ -163,10 +163,15 @@ test("the keyboard reaches every link in page order, and focus is visible", asyn
 }) => {
   await page.goto("/");
   const links = await page.getByRole("link").allTextContents();
-  expect(links.slice(0, 3)).toEqual([
-    "jeremiahcarreon.com",
-    "Resume",
+  // The site's name comes first. The top bar's own links follow it, and
+  // top-bar.spec.ts holds which those are. Then the label's three.
+  expect(links[0]).toBe("jeremiahcarreon.com");
+  const first = links.indexOf("Resume (PDF)");
+  expect(first).toBeGreaterThan(0);
+  expect(links.slice(first, first + 3)).toEqual([
+    "Resume (PDF)",
     "me@jeremiahcarreon.com",
+    "Short version",
   ]);
   expect(links.at(-1)).toBe("github.com/jeremiahcarreon/jeremiahcarreon.com");
 
