@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
-import { FORBIDDEN, REVIEW } from "../../tests/truth-rules";
+import { FORBIDDEN, PRESSES, REVIEW } from "../../tests/truth-rules";
 import {
   describeChecks,
   headersIn,
@@ -313,10 +313,10 @@ describe("what the checks say about review", () => {
     expect(checkOf(onMain, "review").doesNot).toContain(REVIEW);
   });
 
-  test("the review check says it can't show who pressed approve, and who does", () => {
-    expect(checkOf(onMain, "review").doesNot).toContain(
-      "Who pressed approve. A second AI session on my workstation presses approve and merge with my login, on my word.",
-    );
+  test("the review check says it can't show who pressed approve, and names nobody", () => {
+    const doesNot = checkOf(onMain, "review").doesNot;
+    expect(doesNot).toContain("Who pressed approve. Also, GitHub shows");
+    expect(doesNot).not.toMatch(PRESSES);
   });
 
   test("no check claims that I review every change, read every line, or wrote the site by hand", () => {

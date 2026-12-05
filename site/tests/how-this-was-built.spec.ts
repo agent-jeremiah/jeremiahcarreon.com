@@ -4,7 +4,7 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { expectOnlyTheReceiptScript } from "./one-script";
-import { FORBIDDEN, MERGE, PLANTED, REVIEW } from "./truth-rules";
+import { FORBIDDEN, MERGE, PLANTED, PRESSES, REVIEW } from "./truth-rules";
 
 // The page that says how this site gets built. Its claims have to be
 // true, so these tests hold each one against its source: the rules file,
@@ -78,6 +78,7 @@ test.describe("what the page says about review", () => {
     const first = rules().split(" ## ")[0];
     expect(first).toContain(REVIEW);
     expect(rules()).toContain(MERGE);
+    expect(rules()).not.toMatch(PRESSES);
   });
 
   test("it uses the words at the top of the rules file, word for word", async ({
@@ -87,11 +88,12 @@ test.describe("what the page says about review", () => {
     expect(await wordsOf(page)).toContain(REVIEW);
   });
 
-  test("it says when changes merge and who presses the button, in the rules' own words", async ({
+  test("it says when changes merge, in the rules' own words, and holds none of the words taken out", async ({
     page,
   }) => {
     await open(page);
     expect(await wordsOf(page)).toContain(MERGE);
+    expect(await wordsOf(page)).not.toMatch(PRESSES);
   });
 
   test("it says an AI coding agent writes the code, before anything else", async ({
