@@ -7,7 +7,11 @@ import Base from "../layouts/Base.astro";
 const name = `${profile.firstName} ${profile.lastName}`;
 ---
 
-<Base title={`${name}, short version`} description={profile.description}>
+<Base
+  title={`${name}, short version`}
+  description={profile.description}
+  receipt="line"
+>
   <main class="wrap">
     <section class="label short" aria-labelledby="name">
       <div class="zone who">
@@ -17,6 +21,9 @@ const name = `${profile.firstName} ${profile.lastName}`;
         <ul class="links">
           <li>
             <a href={`mailto:${profile.email}`}>{profile.email}</a>
+          </li>
+          <li>
+            <a href="/resume.pdf">Resume, as a PDF</a>
           </li>
           <li>
             <a href="/">See the full site</a>

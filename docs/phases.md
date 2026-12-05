@@ -43,7 +43,7 @@ In:
 - The plain text card for curl.
 - `/verify` with six checks, each command tested from a clean container: source, build, live files, identity, review, and security headers.
 - `/proof.txt`, signed, plus the DNS record with the key fingerprint.
-- `/how-this-was-built`, with counts of agent changes and changes sent back.
+- `/how-this-was-built`, with a count of agent changes. A count of changes sent back waits for a public source.
 - Link previews, structured data, a sitemap, `robots.txt`, `security.txt`, and a 404 page.
 - Page view counts with no cookies, and a short privacy note.
 - Budgets enforced in CI: Lighthouse, JavaScript and page weight, accessibility, headers, and no third-party requests.

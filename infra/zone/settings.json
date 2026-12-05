@@ -137,5 +137,62 @@
       "value": "on",
       "why": "The newest version of TLS is allowed."
     }
+  ],
+  "groups": [
+    {
+      "name": "bot_management",
+      "settings": [
+        {
+          "id": "fight_mode",
+          "value": false,
+          "why": "Bot Fight Mode adds a script to every page, and it challenges requests from cloud machines, which is where CI checks the live site from."
+        },
+        {
+          "id": "enable_js",
+          "value": false,
+          "why": "It adds a script to every page."
+        },
+        {
+          "id": "crawler_protection",
+          "value": "disabled",
+          "why": "AI Labyrinth adds hidden links to a page."
+        },
+        {
+          "id": "is_robots_txt_managed",
+          "value": false,
+          "why": "It puts lines of Cloudflare's in front of the site's own robots.txt."
+        },
+        {
+          "id": "bot_preference_sync_enabled",
+          "value": false,
+          "why": "With it on, Cloudflare can put lines of its own in front of the site's robots.txt."
+        },
+        {
+          "id": "ai_bots_protection",
+          "value": "disabled",
+          "why": "It blocks AI crawlers, and the site's robots.txt lets them in."
+        },
+        {
+          "id": "content_bots_protection",
+          "value": "disabled",
+          "why": "It blocks automated traffic, and this site is made to be read with curl too."
+        }
+      ]
+    },
+    {
+      "name": "url_normalization",
+      "settings": [
+        {
+          "id": "scope",
+          "value": "incoming",
+          "why": "This is Cloudflare's default, held so the address that a rule or the Worker sees can't change by surprise."
+        },
+        {
+          "id": "type",
+          "value": "rfc3986",
+          "why": "This is Cloudflare's default, held for the same reason as the scope."
+        }
+      ]
+    }
   ]
 }

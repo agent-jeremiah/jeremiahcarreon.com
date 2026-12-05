@@ -1,5 +1,8 @@
 ---
 import "../styles/global.css";
+import Receipt from "../components/Receipt.astro";
+import ReceiptLine from "../components/ReceiptLine.astro";
+import { nav } from "../data/nav";
 import { profile } from "../data/profile";
 import { picture, pictureAlt } from "../lib/link-preview";
 
@@ -12,6 +15,11 @@ interface Props {
   structuredData?: Record<string, unknown>;
   /** Leave out the bar at the top. The page in the link preview picture does. */
   bare?: boolean;
+  /**
+   * How the build receipt shows at the foot of the page. A page that has
+   * to stay one screen takes it as one line.
+   */
+  receipt?: "label" | "line";
 }
 
 const {
@@ -20,6 +28,7 @@ const {
   noindex = false,
   structuredData,
   bare = false,
+  receipt = "label",
 } = Astro.props;
 
 // The address search engines should file this page under. A page that
@@ -48,6 +57,9 @@ const preview = canonical && {
 // so a "<" is written as an escape and can't end the block early.
 const dataBlock =
   structuredData && JSON.stringify(structuredData).replaceAll("<", "\\u003c");
+
+// The bar marks the link to the page it is on.
+const current = (href: string) => (href === path ? "page" : undefined);
 ---
 
 <!doctype html>
@@ -87,12 +99,36 @@ const dataBlock =
     {!bare && (
       <header class="bar">
         <div class="wrap bar-in">
-          <a class="site" href="/">
+          <a class="site" href="/" aria-current={current("/")}>
             jeremiahcarreon.com
           </a>
+          <nav aria-label="Site">
+            {/* A phone has no room for the site's name. There, every page
+                but the home page gets a link named Home in its place. */}
+            {path !== "/" && (
+              <a class="home" href="/">
+                Home
+              </a>
+            )}
+            {nav.map((link) => (
+              <a href={link.href} aria-current={current(link.href)}>
+                {link.text}
+              </a>
+            ))}
+          </nav>
         </div>
       </header>
     )}
     <slot />
+    {!bare &&
+      (receipt === "line" ? (
+        <footer class="foot slim">
+          <ReceiptLine />
+        </footer>
+      ) : (
+        <footer class="foot">
+          <Receipt />
+        </footer>
+      ))}
   </body>
 </html>

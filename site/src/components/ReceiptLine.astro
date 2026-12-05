@@ -1,0 +1,27 @@
+---
+// The build receipt as one line, for a page that has to stay one screen.
+// It names the commit and the build time, and points at the verify page.
+import { build } from "../lib/build";
+---
+
+<p class="wrap line">
+  Built from commit <a href={build.commitUrl}>{build.short}</a> on{" "}
+  <time datetime={build.builtAt}>
+    {build.shipDate}, {build.shipTime}
+  </time>
+  . <a href="/verify">Verify this site</a>.
+  {build.dirty && " Built with changes that are not in this commit."}
+</p>
+
+<style>
+  .line {
+    font-size: 14px;
+    color: var(--carbon);
+  }
+
+  .line a {
+    display: inline-block;
+    padding: 6px 0;
+    color: var(--ink);
+  }
+</style>

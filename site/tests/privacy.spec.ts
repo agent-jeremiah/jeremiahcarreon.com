@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { EMAIL, PHONE, POSTAL, STREET, TEN_DIGITS } from "./private-shapes";
 
 // The last line of defence for what must stay private. These tests read
 // the built site, file by file, the way a visitor could.
@@ -18,27 +19,6 @@ const resumeFiles = ["resume.html", "resume.txt", "resume.json"];
 // Files a browser or a terminal would show as text. A file with no dot in
 // its name, such as _headers, counts too.
 const TEXT_FILE = /(\.(html|txt|json|xml|css|svg|js|mjs|map)|^[^.]+)$/;
-
-// Ten digits grouped 3-3-4, with at least one space, dot, or dash between
-// the groups, or brackets around the first group. Used on every file.
-const PHONE =
-  /(?<!\d)(?:\(\d{3}\)\s?|\d{3}[\s.-])\d{3}[\s.-]?\d{4}(?!\d)|(?<!\d)\d{6}[\s.-]\d{4}(?!\d)/;
-
-// Ten or eleven digits with nothing between them but spaces, dots, dashes,
-// or brackets, wherever those fall. This also matches a CI run number or a
-// run of digits in a commit ID, so it is used on the resume's own files
-// only.
-const TEN_DIGITS = /(?<!\d)(?:\d[\s.()-]{0,3}){9,10}\d(?!\d)/;
-
-// A number, one to three capitalized words, and a street word.
-const STREET =
-  /\b\d{1,6} (?:[A-Z][A-Za-z]+ ){1,3}(?:Street|St|Road|Rd|Avenue|Ave|Boulevard|Blvd|Drive|Dr|Lane|Ln|Way|Court|Ct|Place|Pl|Highway|Hwy)\b/;
-
-// A US ZIP code after a state's two letters, or one with its four extra
-// digits. Five digits alone are too common to refuse.
-const POSTAL = /\b[A-Z]{2} \d{5}(?:-\d{4})?\b|(?<!\d)\d{5}-\d{4}(?!\d)/;
-
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 
 /** Every text file in the built site, as a path from its root. */
 function textFiles(folder = ""): string[] {
@@ -192,9 +172,35 @@ test.describe("what the built site must not hold", () => {
     expect(filesMatching(textFiles(), PHONE)).toEqual([]);
   });
 
-  test("the resume formats hold no ten digits either, however they are spaced", () => {
+  // The foot of the resume page carries the build's facts, as every
+  // page's does. One of them is the CI run, a number of eleven digits
+  // that GitHub hands out. It is there only when this repo's CI made the
+  // build. That one exact number is taken out before the page is scanned.
+  // Any other run of ten digits still fails, in the foot as anywhere.
+  test("the resume formats hold no ten digits either, however they are spaced, but for this build's own CI run number", () => {
     resumeIsBuilt();
-    expect(filesMatching(resumeFiles, TEN_DIGITS)).toEqual([]);
+    const run = process.env.GITHUB_RUN_ID ?? "";
+    const byThisRepo =
+      process.env.GITHUB_ACTIONS === "true" &&
+      process.env.GITHUB_REPOSITORY === "jeremiahcarreon/jeremiahcarreon.com" &&
+      /^[0-9]+$/.test(run);
+    const found = resumeFiles.filter((file) => {
+      const text = read(file);
+      return TEN_DIGITS.test(
+        byThisRepo && file === "resume.html" ? text.replaceAll(run, "") : text,
+      );
+    });
+    expect(found).toEqual([]);
+    // Taking one number out hides no other: a second number next to it
+    // is still found.
+    expect(
+      TEN_DIGITS.test("run 47518229052".replaceAll("47518229052", "")),
+    ).toBe(false);
+    expect(
+      TEN_DIGITS.test(
+        "run 47518229052, 5550100142".replaceAll("47518229052", ""),
+      ),
+    ).toBe(true);
   });
 
   test("no file holds anything shaped like a street address", () => {

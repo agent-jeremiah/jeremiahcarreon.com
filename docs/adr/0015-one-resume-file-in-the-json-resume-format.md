@@ -21,3 +21,5 @@ The brief asks for one data file and four outputs: a page, a PDF, plain text, an
 - The words were compared with my own file by a script, in both directions. My file is not in the repo, so CI can't repeat that. The agent has to run it again whenever the data file changes. It should find one difference, the client's name that record 16 leaves out.
 - My resume uses the em dash, and the page puts a bullet between a project's role and its note. Both were added to the site's font. A test fails if the resume ever uses a character the font lacks.
 - The PDF is not built yet. It comes in its own pull request.
+
+Note, 5 December 2026: the PDF is built. Record 25 says how.

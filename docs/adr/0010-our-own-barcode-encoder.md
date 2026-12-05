@@ -2,6 +2,8 @@
 
 Status: accepted with pull request 16.
 
+Note, 5 December 2026: the QR code on the build receipt has its own encoder and the same kind of test. [Record 29](0029-the-build-receipt-is-at-the-foot-of-every-page-and-our-code-draws-its-qr-code.md) has it.
+
 ## Context
 
 The design plan says every barcode on the site must scan. A barcode is drawn from the standard's patterns. The encoder holds 105 of them: a table of 103, one for each value from 0 to 102, plus one start pattern and one stop pattern. One wrong pattern draws bars that look right and don't scan.

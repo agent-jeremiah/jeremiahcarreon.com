@@ -112,13 +112,38 @@ pre {
   padding: 16px 0;
 }
 
+.bar nav {
+  display: flex;
+  gap: 30px;
+  font: 600 15px/1 var(--sans);
+  font-stretch: 90%;
+}
+
+.bar nav a {
+  text-decoration-thickness: 1px;
+  padding: 16px 0;
+  white-space: nowrap;
+}
+
+/* The link to the page you are on carries a bar, not an underline. */
+.bar nav a[aria-current] {
+  text-decoration: none;
+  box-shadow: inset 0 -4px 0 var(--stock);
+}
+
+/* A wide screen shows the site's name, and that is the way home. */
+.bar nav .home {
+  display: none;
+}
+
 .bar :focus-visible {
   outline-color: var(--stock);
 }
 
-/* Paper has no use for the site's top bar. */
+/* Paper has no use for the site's top bar or the build receipt. */
 @media print {
-  .bar {
+  .bar,
+  .foot {
     display: none;
   }
 }
@@ -219,16 +244,18 @@ pre {
   text-wrap: pretty;
 }
 
-/* Footer */
+/* The foot of a page: the build receipt, under a heavy rule. */
 .foot {
-  margin-top: 64px;
-  padding-top: 20px;
-  padding-bottom: 48px;
+  margin-top: 80px;
+  border-top: var(--heavy) solid var(--ink);
+  padding: 40px 0 64px;
 }
 
-.foot p:last-child {
-  font: 400 13px/1.5 var(--mono);
-  overflow-wrap: anywhere;
+/* The receipt as one line, on a page that has to stay one screen. */
+.foot.slim {
+  margin-top: 14px;
+  border-top: 0;
+  padding: 0 0 12px;
 }
 
 /* Short laptop screens: keep the whole hero label above the fold */
@@ -238,6 +265,10 @@ pre {
   }
 
   .site {
+    padding: 13px 0;
+  }
+
+  .bar nav a {
     padding: 13px 0;
   }
 
@@ -304,6 +335,27 @@ pre {
 
   .wrap {
     padding: 0 16px;
+  }
+
+  /* A phone has one row for the bar. The links take it, and the site's
+     name gives way to a link named Home. */
+  .site {
+    display: none;
+  }
+
+  .bar nav {
+    width: 100%;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+  }
+
+  .bar nav a {
+    padding: 17px 0;
+  }
+
+  .bar nav .home {
+    display: inline;
   }
 
   .hero {

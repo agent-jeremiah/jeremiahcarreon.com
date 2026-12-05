@@ -66,6 +66,9 @@ const aboutOf = (project: (typeof resume.jobs)[number]["projects"][number]) =>
         </p>
         <ul class="links" aria-labelledby="formats">
           <li>
+            <a href="/resume.pdf">PDF</a>
+          </li>
+          <li>
             <a href="/resume.txt">Plain text</a>
           </li>
           <li>
@@ -361,6 +364,31 @@ const aboutOf = (project: (typeof resume.jobs)[number]["projects"][number]) =>
       padding: 0;
       font-size: 10pt;
       line-height: 1.4;
+    }
+
+    /* The PDF is read by software too. It puts words back together from
+       the gaps between letters. A pair of letters that is pushed apart to
+       look even can come back as two words. The font shorthand puts that
+       back on wherever a rule uses it, so this has to win over each one. */
+    .resume,
+    .resume * {
+      font-kerning: none !important;
+    }
+
+    /* Spaced-out letters come back as broken words, for the same reason. */
+    .fl,
+    .stack dt {
+      letter-spacing: normal;
+    }
+
+    /* The headings are set narrow, and so is the space between their
+       words. At paper sizes two words nearly touch. A little more room
+       keeps them apart for the eye. */
+    h1,
+    h2,
+    h3,
+    h4 {
+      word-spacing: 0.12em;
     }
 
     .head {
