@@ -268,5 +268,9 @@
         "why": "Email Routing adds it. It holds the key that signs the mail it passes on. Cloudflare picks the key, so the file does not name it."
       }
     ]
+  },
+  "mail": {
+    "address": "me@jeremiahcarreon.com",
+    "why": "It is the site's one public address. Its mail goes on to my own inbox, whose address is a secret of the job and is never in the repo."
   }
 }

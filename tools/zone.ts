@@ -32,7 +32,7 @@ import {
   type Value,
 } from "./zone-answers.ts";
 import { checkRecords, readDns, type Dns } from "./zone-dns.ts";
-import type { Mail } from "./zone-mail.ts";
+import { checkMail, readMail, type Mail } from "./zone-mail.ts";
 import { checkPhases, readPhases, type Phase } from "./zone-rules.ts";
 
 // The tests, and the command, take these from here.
@@ -151,17 +151,19 @@ export function readWanted(text: string): Read {
     return refused;
   }
   if (!isRecord(file)) return refused;
-  // A file may leave the groups out, the rules, and the DNS records. It
-  // may hold nothing else.
+  // A file may leave the groups out, the rules, the DNS records, and the
+  // mail. It may hold nothing else.
   const hasGroups = Object.hasOwn(file, "groups");
   const hasRules = Object.hasOwn(file, "rules");
   const hasDns = Object.hasOwn(file, "dns");
+  const hasMail = Object.hasOwn(file, "mail");
   const keys = [
     "zone",
     "settings",
     ...(hasGroups ? ["groups"] : []),
     ...(hasRules ? ["rules"] : []),
     ...(hasDns ? ["dns"] : []),
+    ...(hasMail ? ["mail"] : []),
   ];
   if (!sameKeys(file, keys)) return refused;
 
@@ -184,6 +186,11 @@ export function readWanted(text: string): Read {
     const dns = readDns(file.dns, zone);
     if (dns === undefined) return refused;
     wanted.dns = dns;
+  }
+  if (hasMail) {
+    const mail = readMail(file.mail, zone);
+    if (mail === undefined) return refused;
+    wanted.mail = mail;
   }
   return { ok: true, wanted };
 }
@@ -448,8 +455,49 @@ export async function checkZone(input: ZoneInput): Promise<number> {
       }
     }
   }
+  // Mail comes last, with sentences of its own.
+  let mail = { differing: 0, extra: 0, unread: false, changed: 0 };
+  if (wanted.mail !== undefined) {
+    mail = await checkMail({
+      mail: wanted.mail,
+      mode,
+      mailTo: input.mailTo,
+      read,
+      call,
+      say,
+    });
+    const { differing: off, changed: made } = mail;
+    if (made > 0) {
+      parts.push(
+        `${String(made)} mail ${made === 1 ? "setting was" : "settings were"} changed.`,
+      );
+    }
+    if (off > 0) {
+      const one = off === 1;
+      parts.push(
+        `${String(off)} ${one ? "thing" : "things"} about mail forwarding ${mode === "apply" ? "still " : ""}${one ? "differs" : "differ"} from the file.`,
+      );
+      if (mail.extra > 0) {
+        parts.push(
+          "This tool never takes a mail rule out. A person does that, or writes it into the file.",
+        );
+      }
+    }
+    if (mail.unread) {
+      parts.push(
+        "Mail forwarding could not be fully checked, so the zone was not fully checked.",
+      );
+    } else if (off === 0) {
+      parts.push(
+        `Mail forwarding is ${made > 0 ? "now " : ""}as the file says.`,
+      );
+    }
+  }
   say(parts.join(" "));
 
-  if (unread > 0 || rules.unread > 0 || records.unread) return 2;
-  return differing > 0 || rules.differing > 0 || records.differing > 0 ? 1 : 0;
+  if (unread > 0 || rules.unread > 0 || records.unread || mail.unread) {
+    return 2;
+  }
+  const off = differing + rules.differing + records.differing + mail.differing;
+  return off > 0 ? 1 : 0;
 }
