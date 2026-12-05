@@ -19,6 +19,7 @@ const why = {
   session: "a file that sets up an AI session",
   tool: "a tool that CI runs",
   key: "the copy of the owner's public signing key",
+  github: "a file in the folder GitHub reads its settings from",
 };
 
 /** What the list says about some paths, one "path: why" line for each guard file. */
@@ -185,6 +186,47 @@ describe("AGENTS.md, in any folder", () => {
   });
 });
 
+// GitHub reads more from .github/ than workflows. A file there can say
+// who is asked to review, or open pull requests by itself, and a workflow
+// can run an action that is kept there. So every file in that folder
+// counts. The workflows and the repo rules keep their own reasons, as the
+// tests above say.
+describe("everything else in .github/, at the top of the repo", () => {
+  test.each([
+    ".github/CODEOWNERS",
+    ".github/dependabot.yml",
+    ".github/actions/setup/action.yml",
+    ".github/copilot-instructions.md",
+    ".github/ISSUE_TEMPLATE/bug.md",
+    ".github/FUNDING.yml",
+    // These four were in the list of names that only look like a guard
+    // file. They sit in .github/, so now they count.
+    ".github/workflows.md",
+    ".github/workflow/ci.yml",
+    ".github/workflowsx/ci.yml",
+    ".github/rulesets.json",
+  ])("%s", (path) => {
+    expect(guards(path)).toEqual([`${path}: ${why.github}`]);
+  });
+
+  test("letter case does not get a file past the list", () => {
+    expect(guards(".GitHub/CODEOWNERS", ".GITHUB/Dependabot.YML")).toEqual([
+      `.GitHub/CODEOWNERS: ${why.github}`,
+      `.GITHUB/Dependabot.YML: ${why.github}`,
+    ]);
+  });
+
+  test.each([
+    "site/.github/CODEOWNERS",
+    "docs/.github/dependabot.yml",
+    ".githubx/CODEOWNERS",
+    ".github.md",
+    "github/CODEOWNERS",
+  ])("a folder that only looks like it: %s", (path) => {
+    expect(guards(path)).toEqual([]);
+  });
+});
+
 describe("files that are not guard files", () => {
   test.each([
     "site/src/pages/index.astro",
@@ -203,12 +245,8 @@ describe("files that are not guard files", () => {
 
   test.each([
     // Near the workflows, but not in the folder GitHub reads.
-    ".github/workflows.md",
-    ".github/workflow/ci.yml",
-    ".github/workflowsx/ci.yml",
     "site/.github/workflows/ci.yml",
     "docs/.github/rulesets/main.json",
-    ".github/rulesets.json",
     // Near CLAUDE.md, but another name.
     "CLAUDE.md.bak",
     "MY-CLAUDE.md",
