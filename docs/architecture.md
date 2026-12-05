@@ -98,6 +98,8 @@ Two parts of this plan are not built yet. The check results will go up as one mo
 
 After the first deploy, nothing ships from a laptop. The Cloudflare token lives in a GitHub environment that only `main` can use, so a pull request can't read it. Only the last step of the deploy job is handed it. That job's log is public, and Cloudflare's tool can print my account's email address. So nothing that tool prints reaches the log before email addresses, the token, and the account's ID are taken out.
 
+A daily job asks GitHub two things. Does each environment that holds a token still let only `main` use it? And is the newest package's release locked? GitHub makes an environment with no rule the first time a job names one that is not there, so a missing one fails that job too.
+
 ## The six checks on /verify
 
 | Check | What it proves | What it doesn't |
@@ -195,7 +197,7 @@ These can't live in code, or shouldn't.
 3. I create my signing key and add it to my GitHub account.
 4. On both accounts I turn on GitHub's two email privacy settings, so no commit or merge can carry a personal address.
 5. I make the repo with my own first commit: a README in my words and the license.
-6. I apply the repo rules from the JSON file.
+6. I apply the repo rules from the JSON file. I make each GitHub environment by hand, with a rule that lets only `main` use it, before a workflow that names it merges.
 7. I create a free Cloudflare account, add the domain, and change the nameservers at the registrar. DNSSEC goes on after the move.
 8. I click the link Cloudflare emails to confirm my inbox.
 9. I run the first Worker deploy, from the package CI published. Creating a Worker and its custom domain needs wider rights than CI's token gets.
