@@ -73,9 +73,9 @@ describe("the guard files, as CLAUDE.md lists them", () => {
   );
 });
 
-// CLAUDE.md does not list these two. They have to count all the same. A
-// change to the list is judged by the list as it stood before the change,
-// and that only works if the list guards itself.
+// These two have to count. A change to the list is judged by the list as
+// it stood before the change, and that only works if the list guards
+// itself.
 describe("the notice's own code", () => {
   test.each(["tools/guard-files.ts", "tools/check-guard-files.ts"])(
     "%s is a guard file",
@@ -85,11 +85,10 @@ describe("the notice's own code", () => {
   );
 });
 
-// PROPOSED. CLAUDE.md does not list these. Any AI session opened in this
-// repo reads them and takes orders from them, and some can make it run
-// commands. That includes the session on the owner's workstation. Strike
-// this block if they should not count.
-describe("proposed: files that set up an AI session", () => {
+// Any AI session opened in this repo reads these files and takes orders
+// from them, and some can make it run commands. That includes the session
+// on the owner's workstation.
+describe("files that set up an AI session", () => {
   test.each([
     "site/CLAUDE.md",
     "tools/CLAUDE.md",
@@ -110,11 +109,9 @@ describe("proposed: files that set up an AI session", () => {
   });
 });
 
-// PROPOSED. CLAUDE.md does not list these either. They are the checks CI
-// runs on the process itself, their tests, and the copy of the owner's
-// public key that one of them reads. Strike this block if they should not
-// count.
-describe("proposed: the tools CI runs, and the copy of the public key", () => {
+// These are the checks CI runs on the process itself, their tests, and
+// the copy of the owner's public key that one of them reads.
+describe("the tools CI runs, and the copy of the public key", () => {
   test.each([
     "tools/review-gate.ts",
     "tools/check-review-gate.ts",

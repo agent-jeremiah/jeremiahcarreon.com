@@ -694,8 +694,8 @@ describe("the CI workflow", () => {
       runOf(step).includes("check-guard-files"),
     );
     expect(at).toBeGreaterThan(0);
-    // Everything before it is a pinned action: the checkout, and the two
-    // that install pnpm and Node. No "run" step, so nothing the change
+    // Everything before it is a pinned action, with no "run" step. The
+    // next test holds it to the checkout alone, so nothing the change
     // wrote has been run yet.
     for (const step of all.slice(0, at)) {
       expect(Object.keys(step)).toContain("uses");
@@ -703,15 +703,12 @@ describe("the CI workflow", () => {
     }
   });
 
-  // PROPOSED. It is not one of the three holes in the review note. Strike
-  // this test if the step should stay after the two installs.
-  //
   // The step that installs Node.js prints the versions of node, npm, and
   // yarn, and it runs them in the change's own folder. The Yarn on the
   // runner obeys a .yarnrc file in that folder, and that file can name a
-  // file for Yarn to run. So a change could get its own code run before
-  // the judge. With the judge right after the checkout, nothing but git
-  // has read the change's files yet.
+  // file for Yarn to run. So if the judge came after that step, a change
+  // could get its own code run before the judge. With the judge right
+  // after the checkout, nothing but git has read the change's files yet.
   test("the only step before it is the checkout, with nothing more asked of it", () => {
     const all = steps();
     expect(
