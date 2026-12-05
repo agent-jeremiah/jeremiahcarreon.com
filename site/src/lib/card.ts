@@ -11,6 +11,8 @@ interface CardFacts {
   location: string;
   roles: readonly string[];
   terms: string;
+  /** The resume's addresses, in the formats a terminal can show. */
+  documents: readonly string[];
   email: string;
   linkedin: string;
   summary: string;
@@ -28,7 +30,11 @@ export function renderCard(facts: CardFacts): string {
     zone("FROM", [`${facts.firstName} ${facts.lastName}`, facts.location]),
     zone("ROLES", [...facts.roles, facts.terms]),
     zone("SUMMARY", [facts.summary]),
-    zone("CONTACT", [facts.email, facts.linkedin]),
+    zone("DOCUMENTS AND CONTACT", [
+      ...facts.documents,
+      facts.email,
+      facts.linkedin,
+    ]),
     zone("ORIGIN", [facts.repo]),
   ];
   return [rule, zones.join("\n\n"), rule].join("\n") + "\n";
