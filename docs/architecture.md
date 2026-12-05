@@ -197,6 +197,8 @@ Mail:
 - A tool request is counted inside the Worker: which tool, which language, which clouds, and whether a script, a page, or a tarball was asked for. The site can't know whether anyone ran the script, and it doesn't try to find out. The name someone picks is never stored.
 - With JavaScript off, a visit isn't counted. The page still reads the same.
 
+None of this is built yet. Until it is, the site counts nothing, and the privacy note at `/privacy` says so. Each sentence of that note has a test that runs on every page. Decision record 35 has the rest.
+
 ## Done by hand, once
 
 These can't live in code, or shouldn't.
