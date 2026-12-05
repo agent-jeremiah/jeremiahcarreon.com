@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -449,5 +450,83 @@ describe("the CI workflow", () => {
     expect(step?.env ?? token).toEqual(token);
     expect(Object.keys(job())).not.toContain("if");
     expect(Object.keys(job())).not.toContain("continue-on-error");
+  });
+});
+
+// CI asks GitHub about the key on every pull request. When the repo is
+// quiet, nothing asks. So a second workflow asks once a day.
+describe("the daily workflow", () => {
+  type Json = Record<string, unknown>;
+  const isRecord = (value: unknown): value is Json =>
+    typeof value === "object" && value !== null && !Array.isArray(value);
+
+  const path = join(
+    import.meta.dirname,
+    "..",
+    ".github",
+    "workflows",
+    "signing-key.yml",
+  );
+  const workflow = (): Json => {
+    const parsed: unknown = existsSync(path)
+      ? parse(readFileSync(path, "utf8"))
+      : undefined;
+    return isRecord(parsed) ? parsed : {};
+  };
+  const jobs = (): Json[] => {
+    const all = workflow().jobs;
+    return isRecord(all) ? Object.values(all).filter(isRecord) : [];
+  };
+  const steps = (): Json[] => {
+    const all = jobs()[0]?.steps;
+    return (Array.isArray(all) ? all : []).filter(isRecord);
+  };
+
+  test("runs once a day, and can be started by hand", () => {
+    const { on } = workflow();
+    expect(isRecord(on) ? Object.keys(on).sort() : []).toEqual([
+      "schedule",
+      "workflow_dispatch",
+    ]);
+    const schedule = isRecord(on) ? on.schedule : undefined;
+    const times = (Array.isArray(schedule) ? schedule : [])
+      .filter(isRecord)
+      .map((entry) => entry.cron);
+    // One time of day, every day of every month.
+    expect(times).toHaveLength(1);
+    expect(times[0]).toMatch(/^\d{1,2} \d{1,2} \* \* \*$/);
+  });
+
+  test("its token can read the repo and do nothing else", () => {
+    expect(workflow().permissions).toEqual({ contents: "read" });
+    for (const job of jobs()) {
+      expect(Object.keys(job)).not.toContain("permissions");
+    }
+  });
+
+  test("has one job, and its last step runs the check", () => {
+    expect(jobs()).toHaveLength(1);
+    expect(steps().at(-1)?.run).toBe("node tools/check-signing-key.ts");
+    expect(steps().filter((step) => typeof step.run === "string")).toHaveLength(
+      1,
+    );
+  });
+
+  test("the check can't be skipped, and it can't fail quietly", () => {
+    const step = steps().at(-1);
+    expect(step, "the step that runs the check").toBeDefined();
+    const extra = Object.keys(step ?? {}).filter(
+      (key) => !["name", "run", "env"].includes(key),
+    );
+    expect(extra).toEqual([]);
+    expect(step?.env).toEqual({ GITHUB_TOKEN: "${{ github.token }}" });
+    for (const job of jobs()) {
+      expect(Object.keys(job)).not.toContain("if");
+      expect(Object.keys(job)).not.toContain("continue-on-error");
+    }
+    for (const each of steps()) {
+      expect(Object.keys(each)).not.toContain("if");
+      expect(Object.keys(each)).not.toContain("continue-on-error");
+    }
   });
 });
