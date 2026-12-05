@@ -5,7 +5,7 @@ import {
   type ServerResponse,
 } from "node:http";
 import { afterEach, describe, expect, test } from "vitest";
-import { requestWithin } from "./request.ts";
+import { requestBytesWithin, requestWithin } from "./request.ts";
 
 // The check that asks GitHub hands each request to one small function.
 // These tests run that function for real, against a server that the test
@@ -185,6 +185,68 @@ describe("a request that gets no answer", () => {
     const port = base.split(":").at(-1) ?? "";
     expect(await failure(get(`http://localhost:${port}/`, {}))).toMatch(
       /^connect ECONNREFUSED (127\.0\.0\.1|::1):\d+$/,
+    );
+  });
+});
+
+// The check of the live files compares the hash of each answer, so it
+// needs the bytes as they came. A font or a picture is not text.
+describe("a request for bytes", () => {
+  const getBytes = requestBytesWithin(5000);
+
+  test("gives the body byte for byte, also when it is not text", async () => {
+    const every = Buffer.from(Array.from({ length: 256 }, (_, at) => at));
+    const base = await serve((_request, response) => {
+      response.writeHead(200, { "Content-Type": "font/woff2" });
+      response.end(every);
+    });
+    const answer = await getBytes(`${base}/a.woff2`, {});
+    expect(answer.status).toBe(200);
+    expect(Buffer.from(answer.body).equals(every)).toBe(true);
+  });
+
+  test("asks the address it was given, once, with the headers it was given", async () => {
+    const asked: [string | undefined, string | undefined][] = [];
+    const base = await serve((request, response) => {
+      asked.push([request.url, request.headers["x-version"]?.toString()]);
+      response.writeHead(200);
+      response.end("ok");
+    });
+    await getBytes(`${base}/short`, { "X-Version": 'a-site="1234"' });
+    expect(asked).toEqual([["/short", 'a-site="1234"']]);
+  });
+
+  test("a redirect comes back as it is, and the other address is never asked", async () => {
+    const asked: (string | undefined)[] = [];
+    const base = await serve((request, response) => {
+      asked.push(request.url);
+      if (request.url === "/short/") {
+        response.writeHead(307, { Location: "/short" });
+        response.end();
+      } else {
+        response.writeHead(200);
+        response.end("The page.");
+      }
+    });
+    const answer = await getBytes(`${base}/short/`, {});
+    expect(answer.status).toBe(307);
+    expect(asked).toEqual(["/short/"]);
+  });
+
+  test("gives up when nothing comes back within the limit, and says so plainly", async () => {
+    const base = await serve(() => {
+      // The server takes the request and never answers.
+    });
+    expect(await failure(requestBytesWithin(300)(`${base}/`, {}))).toBe(
+      "It took longer than 0.3 seconds.",
+    );
+  });
+
+  test("says why when nothing listens at the address", async () => {
+    const base = await serve(() => undefined);
+    await stop();
+    expect(await failure(getBytes(`${base}/`, {}))).toBe(
+      `connect ECONNREFUSED ${base.replace("http://", "")}`,
     );
   });
 });

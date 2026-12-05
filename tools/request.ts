@@ -4,6 +4,7 @@
 // It hands back whatever answer came, with any status. It fails only when
 // no answer came, and then it gives the plain reason.
 
+import type { GetBytes } from "./live-files.ts";
 import type { Get } from "./signing-key.ts";
 
 /** Why a request got no answer, in plain words. */
@@ -42,4 +43,10 @@ export function requestWithin(milliseconds: number): Get {
       throw new Error(reasonOf(error, milliseconds), { cause: error });
     }
   };
+}
+
+/** The same, for an answer whose bytes matter. Not written yet. */
+export function requestBytesWithin(milliseconds: number): GetBytes {
+  return () =>
+    Promise.reject(new Error(`Not written yet (${String(milliseconds)}).`));
 }
