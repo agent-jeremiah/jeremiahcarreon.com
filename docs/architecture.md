@@ -139,7 +139,7 @@ No workflow in the repo uses `pull_request_target` or `workflow_run`. Both can r
 
 - `infra/` holds the wanted state as data: DNS records, zone settings, the rules above, and the mail forwarding rules.
 - One TypeScript script reads that data and calls Cloudflare's API. It runs in two modes. One applies the data. The other only reports differences.
-- The apply job runs on `main` when that data changes. The report job runs every day and fails on any difference. That's how "no dashboard-only settings" gets enforced and not just promised.
+- The report job runs every day and fails on any difference. That's how "no dashboard-only settings" gets enforced and not just promised. The apply runs only when I start it by hand, so a change to the data never changes the zone by itself. Running it on every change to the data can come later, once the script has run for real.
 - The script never prints the forwarding address. It compares a hash of it, so a public job log can't leak it.
 
 Why a script and not Terraform: the Cloudflare provider's documented settings list is missing some of the ones this site has to pin, and its mail routing resources have open bugs. A state file would also hold my private forwarding address. With a script, the live zone is the only state. HCL still gets its place in the `service` template's cloud modules.
@@ -158,6 +158,8 @@ The site makes two promises that Cloudflare's defaults would break. The bytes a 
 Bot Fight Mode, AI Labyrinth, the managed `robots.txt`, and the managed `security.txt` are pinned off too. Each would add a script, hidden links, or text the repo doesn't contain. The site ships its own `robots.txt`, and AI crawlers are allowed.
 
 Cloudflare also cleans up a URL before the Worker sees it. That setting is pinned in the same file, so the one-liner checks can't change by surprise.
+
+Built so far: `infra/zone/settings.json` pins 26 settings, and decision record 24 says how. They are the ones behind Cloudflare's API for single zone settings. The web analytics beacon, the bot settings, the two managed files, and the URL clean-up are behind other parts of its API, and they come next.
 
 GitHub turns off scheduled jobs in a public repo after 60 days without activity. A weekly job turns them back on through GitHub's API. Each scheduled check also links to its run history, so a stopped job is easy to see.
 
