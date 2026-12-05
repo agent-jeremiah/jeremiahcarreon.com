@@ -118,7 +118,7 @@ After the first deploy, nothing ships from a laptop. The Cloudflare token lives 
 
 These are the page's own words. `site/src/lib/verify-info.ts` holds them, with the command for each check.
 
-Each check is a command, printed on the page as plain sh. The commands use `curl`, `jq`, `tar`, `ssh-keygen`, and `gh`, and none needs a login. The tests run each one exactly as printed, in sh, bash, and zsh, with a stand-in for the network. All six together make four calls to GitHub's API, and GitHub allows 60 an hour without a login. Decision record 27 has the rest.
+Each check is a command, printed on the page as plain sh. The commands use `curl`, `jq`, `tar`, `ssh-keygen`, and `gh`, and none needs a login. The tests run each one exactly as printed, in sh, bash, and zsh, with a stand-in for the network. All six together make four calls to GitHub's API, and GitHub allows 60 an hour without a login. The live files command asks for HTML with every request, so at the site's front door it gets the page and not the text card. The tests' stand-in plays that rule. Decision record 27 has the rest.
 
 After every deploy, a job runs each command exactly as printed against the real site, on a clean machine with no login. That is step 9 under "From commit to live". A second job runs the same commands every day, so a change between deploys shows within a day. Decision record 32 has the rest.
 
