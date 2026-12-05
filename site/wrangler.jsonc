@@ -1,0 +1,20 @@
+// How Cloudflare serves this site. The deploy reads this file. So do the
+// browser tests, which serve the built files with Cloudflare's own
+// runtime on the machine they run on.
+{
+  "name": "jeremiahcarreon-com",
+  "compatibility_date": "2026-11-19",
+  // Every page is a static file. There is no Worker script.
+  "assets": {
+    "directory": "./dist",
+    // A page is built as short.html and served at /short. The addresses
+    // /short/ and /short.html are sent on to /short.
+    "html_handling": "drop-trailing-slash",
+    // An address with no file gets 404.html, with the status 404.
+    "not_found_handling": "404-page",
+  },
+  // The site is served at the bare domain and nowhere else.
+  "routes": [{ "pattern": "jeremiahcarreon.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+}

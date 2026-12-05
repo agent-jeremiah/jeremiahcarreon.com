@@ -3,9 +3,11 @@ import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 // Cloudflare reads the _headers file and sends its headers with every
-// static file. The test server here does not, so these tests read the
-// file and send the headers themselves. Then a real browser shows whether
-// the policy lets the pages work and blocks everything else.
+// static file. The test server is Cloudflare's own runtime, so it sends
+// them too, and serving.spec.ts checks that it does. These tests still
+// read the file and set the headers themselves. That lets some of them
+// try a page under a policy that is not the real one. A real browser then
+// shows whether the policy lets the pages work and blocks everything else.
 
 const built = join(import.meta.dirname, "..", "dist");
 const file = readFileSync(join(built, "_headers"), "utf8");

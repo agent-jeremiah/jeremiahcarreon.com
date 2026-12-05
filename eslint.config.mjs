@@ -4,7 +4,13 @@ import astro from "eslint-plugin-astro";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
-  globalIgnores(["**/dist/", "**/.astro/", "docs/design/mocks/"]),
+  globalIgnores([
+    "**/dist/",
+    "**/.astro/",
+    // Working files that wrangler leaves while it serves the site.
+    "**/.wrangler/",
+    "docs/design/mocks/",
+  ]),
 
   js.configs.recommended,
 
