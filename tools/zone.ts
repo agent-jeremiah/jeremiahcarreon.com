@@ -31,7 +31,7 @@ import {
   type Call,
   type Value,
 } from "./zone-answers.ts";
-import type { Phase } from "./zone-rules.ts";
+import { checkPhases, readPhases, type Phase } from "./zone-rules.ts";
 
 // The tests, and the command, take these from here.
 export { holds, type Answer, type Call, type Value };
@@ -145,22 +145,34 @@ export function readWanted(text: string): Read {
     return refused;
   }
   if (!isRecord(file)) return refused;
-  // A file may leave the groups out. It may hold nothing else.
+  // A file may leave the groups out, and the rules. It may hold nothing
+  // else.
   const hasGroups = Object.hasOwn(file, "groups");
-  const keys = hasGroups
-    ? ["zone", "settings", "groups"]
-    : ["zone", "settings"];
+  const hasRules = Object.hasOwn(file, "rules");
+  const keys = [
+    "zone",
+    "settings",
+    ...(hasGroups ? ["groups"] : []),
+    ...(hasRules ? ["rules"] : []),
+  ];
   if (!sameKeys(file, keys)) return refused;
 
   const { zone } = file;
   if (typeof zone !== "string" || !DOMAIN.test(zone)) return refused;
   const settings = readSettings(file.settings);
   if (settings === undefined) return refused;
-  if (!hasGroups) return { ok: true, wanted: { zone, settings } };
-
-  const groups = readGroups(file.groups);
-  if (groups === undefined) return refused;
-  return { ok: true, wanted: { zone, settings, groups } };
+  const wanted: Wanted = { zone, settings };
+  if (hasGroups) {
+    const groups = readGroups(file.groups);
+    if (groups === undefined) return refused;
+    wanted.groups = groups;
+  }
+  if (hasRules) {
+    const rules = readPhases(file.rules);
+    if (rules === undefined) return refused;
+    wanted.rules = rules;
+  }
+  return { ok: true, wanted };
 }
 
 const count = (n: number, total: number) =>
@@ -364,8 +376,35 @@ export async function checkZone(input: ZoneInput): Promise<number> {
         : `All ${String(total)} settings are as the file says.`,
     );
   }
+
+  // The rules come last, and get sentences of their own.
+  let rules = { total: 0, differing: 0, unread: 0, changed: 0 };
+  if (wanted.rules !== undefined) {
+    rules = await checkPhases({ phases: wanted.rules, mode, read, call, say });
+    if (rules.changed > 0) {
+      parts.push(
+        `The rules of ${String(rules.changed)} ${rules.changed === 1 ? "phase" : "phases"} were changed.`,
+      );
+    }
+    if (rules.differing > 0) {
+      const one = rules.differing === 1;
+      parts.push(
+        `${String(rules.differing)} ${one ? "thing" : "things"} about the rules ${mode === "apply" ? "still " : ""}${one ? "differs" : "differ"} from the file.`,
+      );
+    }
+    if (rules.unread > 0) {
+      parts.push(
+        `${String(rules.unread)} of ${String(rules.total)} rules could not be read, so the zone was not fully checked.`,
+      );
+    }
+    if (rules.differing === 0 && rules.unread === 0) {
+      parts.push(
+        `All ${String(rules.total)} rules are ${rules.changed > 0 ? "now " : ""}as the file says.`,
+      );
+    }
+  }
   say(parts.join(" "));
 
-  if (unread > 0) return 2;
-  return differing > 0 ? 1 : 0;
+  if (unread > 0 || rules.unread > 0) return 2;
+  return differing > 0 || rules.differing > 0 ? 1 : 0;
 }
