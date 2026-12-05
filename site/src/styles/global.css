@@ -140,9 +140,10 @@ pre {
   outline-color: var(--stock);
 }
 
-/* Paper has no use for the site's top bar. */
+/* Paper has no use for the site's top bar or the build receipt. */
 @media print {
-  .bar {
+  .bar,
+  .foot {
     display: none;
   }
 }
@@ -243,16 +244,18 @@ pre {
   text-wrap: pretty;
 }
 
-/* Footer */
+/* The foot of a page: the build receipt, under a heavy rule. */
 .foot {
-  margin-top: 64px;
-  padding-top: 20px;
-  padding-bottom: 48px;
+  margin-top: 80px;
+  border-top: var(--heavy) solid var(--ink);
+  padding: 40px 0 64px;
 }
 
-.foot p:last-child {
-  font: 400 13px/1.5 var(--mono);
-  overflow-wrap: anywhere;
+/* The receipt as one line, on a page that has to stay one screen. */
+.foot.slim {
+  margin-top: 14px;
+  border-top: 0;
+  padding: 0 0 12px;
 }
 
 /* Short laptop screens: keep the whole hero label above the fold */

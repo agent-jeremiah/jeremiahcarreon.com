@@ -2,38 +2,13 @@
 // The bottom strip of the hero label: this build, in short form.
 // Every value is measured when the site is built. See lib/build-info.ts.
 import { build } from "../lib/build";
-import { barsOf, encodeCode128, QUIET_MODULES } from "../lib/code128";
-
-// Each module is a whole number of pixels, so every bar has sharp edges.
-// The picture is never scaled.
-const MODULE = 2;
-const HEIGHT = 34;
-
-const modules = encodeCode128(build.short);
-const width = (modules.length + 2 * QUIET_MODULES) * MODULE;
-const bars = barsOf(modules).map((bar) => ({
-  x: (bar.at + QUIET_MODULES) * MODULE,
-  width: bar.width * MODULE,
-}));
+import Barcode from "./Barcode.astro";
 ---
 
 <div class="zone strip">
   <div class="trk">
     <p class="fl">Tracking number (commit)</p>
-    <svg
-      class="barcode"
-      role="img"
-      aria-label={`Barcode of the short commit ID, ${build.short}.`}
-      width={width}
-      height={HEIGHT}
-      viewBox={`0 0 ${String(width)} ${String(HEIGHT)}`}
-      shape-rendering="crispEdges"
-    >
-      <rect width={width} height={HEIGHT} fill="#ffffff"></rect>
-      {bars.map((bar) => (
-        <rect x={bar.x} width={bar.width} height={HEIGHT} fill="#000000" />
-      ))}
-    </svg>
+    <Barcode />
     <p class="hri">
       <a href={build.commitUrl}>
         {build.shortGroups.map((group) => (
@@ -84,13 +59,6 @@ const bars = barsOf(modules).map((bar) => ({
     background: var(--stock);
     padding: 10px 18px 11px;
     min-width: 0;
-  }
-
-  /* The picture holds its own quiet zones, 10 modules on each side, so
-     the bars sit a little to the right of the field label. */
-  .barcode {
-    display: block;
-    max-width: none;
   }
 
   .hri {

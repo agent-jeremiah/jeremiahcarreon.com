@@ -1,0 +1,43 @@
+---
+// A QR code, drawn as one SVG path. lib/qr.ts makes the modules.
+import { encodeQr, pathOf, QR_QUIET_MODULES } from "../lib/qr";
+
+interface Props {
+  /** What the code holds, such as an address. */
+  text: string;
+  /** What the picture is, for a visitor who can't see it. */
+  label: string;
+}
+
+// Each module is three whole pixels. The picture carries its own quiet
+// zone of four modules on every side, and it is never scaled.
+const MODULE = 3;
+const { text, label } = Astro.props;
+
+const modules = encodeQr(text);
+const side = modules.length + 2 * QR_QUIET_MODULES;
+---
+
+<svg
+  class="qr"
+  role="img"
+  aria-label={label}
+  width={side * MODULE}
+  height={side * MODULE}
+  viewBox={`0 0 ${String(side)} ${String(side)}`}
+  shape-rendering="crispEdges"
+>
+  <rect width={side} height={side} fill="#ffffff"></rect>
+  <path
+    transform={`translate(${String(QR_QUIET_MODULES)} ${String(QR_QUIET_MODULES)})`}
+    d={pathOf(modules)}
+    fill="#000000"
+  ></path>
+</svg>
+
+<style>
+  .qr {
+    display: block;
+    max-width: none;
+  }
+</style>
