@@ -42,7 +42,7 @@ const REVIEW =
 
 // The rule on when changes merge, and who presses the button.
 const MERGE =
-  "Nothing merges until the phase ends. Then I get one rundown and give one yes for the whole phase. On that word, a second AI session on my workstation presses approve and merge with my login. It never does that without my word.";
+  "Nothing merges without my yes. I give one yes for a whole phase, at its end, after one rundown. Or I give an earlier yes for pull requests I name. On that yes, a second AI session on my workstation presses approve and merge with my login. It never does that without my word.";
 
 // What the truth rules forbid a page to claim or imply.
 const FORBIDDEN = [
