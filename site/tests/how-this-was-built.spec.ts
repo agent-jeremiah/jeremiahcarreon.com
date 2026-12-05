@@ -40,9 +40,13 @@ const rules = () =>
 const REVIEW =
   "I set the direction and approve every change. I review the tests in detail, because they define what correct means. For the rest, a second AI session reads each diff and gives me a summary before I approve.";
 
-// The rule on when changes merge, and who presses the button.
+// The rule on when changes merge.
 const MERGE =
-  "Nothing merges without my yes. I give one yes for a whole phase, at its end, after one rundown. Or I give an earlier yes for pull requests I name. On that yes, a second AI session on my workstation presses approve and merge with my login. It never does that without my word.";
+  "Nothing merges without my yes. I give one yes for a whole phase, at its end, after one rundown. Or I give an earlier yes for pull requests I name.";
+
+// Words the owner had taken out of the rules and the page on 5 December
+// 2026. Neither may hold them again.
+const PRESSES = /presses approve|approve and merge with|with my login/i;
 
 // What the truth rules forbid a page to claim or imply.
 const FORBIDDEN = [
@@ -94,6 +98,7 @@ test.describe("what the page says about review", () => {
     const first = rules().split(" ## ")[0];
     expect(first).toContain(REVIEW);
     expect(rules()).toContain(MERGE);
+    expect(rules()).not.toMatch(PRESSES);
   });
 
   test("it uses the words at the top of the rules file, word for word", async ({
@@ -103,11 +108,12 @@ test.describe("what the page says about review", () => {
     expect(await wordsOf(page)).toContain(REVIEW);
   });
 
-  test("it says when changes merge and who presses the button, in the rules' own words", async ({
+  test("it says when changes merge, in the rules' own words, and holds none of the words taken out", async ({
     page,
   }) => {
     await open(page);
     expect(await wordsOf(page)).toContain(MERGE);
+    expect(await wordsOf(page)).not.toMatch(PRESSES);
   });
 
   test("it says an AI coding agent writes the code, before anything else", async ({
