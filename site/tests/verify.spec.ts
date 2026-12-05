@@ -109,7 +109,9 @@ test.describe("the verify page", () => {
   test("the page on how this was built points to it", async ({ page }) => {
     await page.goto("/how-this-was-built");
     await expect(
-      page.getByRole("main").getByRole("link", { name: "the verify page" }),
+      page
+        .getByRole("main")
+        .getByRole("link", { name: "the verify page", exact: true }),
     ).toHaveAttribute("href", PATH);
   });
 
