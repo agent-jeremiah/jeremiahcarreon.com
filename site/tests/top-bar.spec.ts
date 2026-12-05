@@ -10,7 +10,10 @@ import {
 // site's main pages. A page gets a link here when it exists, and not
 // before. Each pull request that adds such a page adds its line below.
 
-const LINKS = [{ name: "Resume", href: "/resume" }];
+const LINKS = [
+  { name: "Resume", href: "/resume" },
+  { name: "How this was built", href: "/how-this-was-built" },
+];
 
 const NAME = "jeremiahcarreon.com";
 
