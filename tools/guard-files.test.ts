@@ -24,6 +24,7 @@ const why = {
   runner: "the settings of a test runner",
   standIn: "a link or a file in the place of a guard folder",
   budget: "a file that sets or checks a budget",
+  hidesDiff: "a file that can hide a diff on GitHub",
 };
 
 /** What the list says about some paths, one "path: why" line for each guard file. */
@@ -474,6 +475,52 @@ describe("the files that set or check a budget", () => {
     // The record of how the budgets are measured is a doc.
     "docs/adr/0014-how-the-budgets-are-measured.md",
   ])("a name that only looks like one of them: %s", (path) => {
+    expect(guards(path)).toEqual([]);
+  });
+});
+
+// GitHub's docs say that a file marked linguist-generated in
+// .gitattributes is "hidden by default in diffs". The owner reads tests
+// on GitHub. So this file can fold a test's diff away from him. The docs
+// name the top of the repo. Git reads a .gitattributes file in any
+// folder, so each one counts.
+describe(".gitattributes, in any folder", () => {
+  test.each([
+    ".gitattributes",
+    "site/.gitattributes",
+    "site/tests/.gitattributes",
+    "docs/adr/.gitattributes",
+  ])("%s", (path) => {
+    expect(guards(path)).toEqual([`${path}: ${why.hidesDiff}`]);
+  });
+
+  test("letter case does not get it past the list", () => {
+    expect(guards(".GitAttributes", "site/.GITATTRIBUTES")).toEqual([
+      `.GitAttributes: ${why.hidesDiff}`,
+      `site/.GITATTRIBUTES: ${why.hidesDiff}`,
+    ]);
+  });
+
+  // The reader has to know that a diff may be folded away, whatever
+  // folder the file sits in. So its own reason comes before the folder's.
+  test.each([
+    "tools/.gitattributes",
+    ".github/workflows/.gitattributes",
+    "infra/agent-vm/.gitattributes",
+    ".claude/.gitattributes",
+  ])("it keeps its own reason in a guard folder: %s", (path) => {
+    expect(guards(path)).toEqual([`${path}: ${why.hidesDiff}`]);
+  });
+
+  test.each([
+    ".gitattributes.bak",
+    "gitattributes",
+    ".gitattribute",
+    "docs/gitattributes.md",
+    "site/my.gitattributes",
+    // Another of git's own files. It does not change what GitHub shows.
+    ".gitignore",
+  ])("a name that only looks like it: %s", (path) => {
     expect(guards(path)).toEqual([]);
   });
 });
