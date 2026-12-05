@@ -3,11 +3,18 @@
 //
 //   node tools/check-guard-files.ts <from commit>..<to commit>
 //
-// Not written yet. The tests in guard-files-git.test.ts say what it must
-// do.
+// For each guard file it prints a command that puts a yellow note on the
+// pull request, and it lists them all. It exits with 0 whenever it could
+// tell, with a guard file or without one. It exits with 2 and says why if
+// it could not read the commits.
+//
+// The list and the words are in guard-files.ts.
 
 import { guardNotice } from "./guard-files.ts";
 
 const notice = guardNotice(process.cwd(), process.argv[2] ?? "");
-for (const line of notice.lines) console.log(line);
-process.exit(notice.exitCode);
+for (const line of notice.lines) {
+  if (notice.exitCode === 0) console.log(line);
+  else console.error(line);
+}
+process.exitCode = notice.exitCode;
