@@ -1,5 +1,6 @@
 ---
 import "../styles/global.css";
+import { nav } from "../data/nav";
 import { profile } from "../data/profile";
 import { picture, pictureAlt } from "../lib/link-preview";
 
@@ -48,6 +49,9 @@ const preview = canonical && {
 // so a "<" is written as an escape and can't end the block early.
 const dataBlock =
   structuredData && JSON.stringify(structuredData).replaceAll("<", "\\u003c");
+
+// The bar marks the link to the page it is on.
+const current = (href: string) => (href === path ? "page" : undefined);
 ---
 
 <!doctype html>
@@ -87,9 +91,23 @@ const dataBlock =
     {!bare && (
       <header class="bar">
         <div class="wrap bar-in">
-          <a class="site" href="/">
+          <a class="site" href="/" aria-current={current("/")}>
             jeremiahcarreon.com
           </a>
+          <nav aria-label="Site">
+            {/* A phone has no room for the site's name. There, every page
+                but the home page gets a link named Home in its place. */}
+            {path !== "/" && (
+              <a class="home" href="/">
+                Home
+              </a>
+            )}
+            {nav.map((link) => (
+              <a href={link.href} aria-current={current(link.href)}>
+                {link.text}
+              </a>
+            ))}
+          </nav>
         </div>
       </header>
     )}

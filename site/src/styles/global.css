@@ -112,6 +112,30 @@ pre {
   padding: 16px 0;
 }
 
+.bar nav {
+  display: flex;
+  gap: 30px;
+  font: 600 15px/1 var(--sans);
+  font-stretch: 90%;
+}
+
+.bar nav a {
+  text-decoration-thickness: 1px;
+  padding: 16px 0;
+  white-space: nowrap;
+}
+
+/* The link to the page you are on carries a bar, not an underline. */
+.bar nav a[aria-current] {
+  text-decoration: none;
+  box-shadow: inset 0 -4px 0 var(--stock);
+}
+
+/* A wide screen shows the site's name, and that is the way home. */
+.bar nav .home {
+  display: none;
+}
+
 .bar :focus-visible {
   outline-color: var(--stock);
 }
@@ -241,6 +265,10 @@ pre {
     padding: 13px 0;
   }
 
+  .bar nav a {
+    padding: 13px 0;
+  }
+
   .hero {
     margin-top: 10px;
   }
@@ -304,6 +332,27 @@ pre {
 
   .wrap {
     padding: 0 16px;
+  }
+
+  /* A phone has one row for the bar. The links take it, and the site's
+     name gives way to a link named Home. */
+  .site {
+    display: none;
+  }
+
+  .bar nav {
+    width: 100%;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+  }
+
+  .bar nav a {
+    padding: 17px 0;
+  }
+
+  .bar nav .home {
+    display: inline;
   }
 
   .hero {
