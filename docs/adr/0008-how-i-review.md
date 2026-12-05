@@ -4,6 +4,8 @@ Status: accepted on 4 December 2026.
 
 Note, 4 December 2026: the list of files that guard the process grew, and CI now marks a pull request that touches one. [Record 19](0019-ci-marks-every-pull-request-that-touches-a-guard-file.md) has it. Where this record lists those files, it describes how things stood when it was written.
 
+Note, 4 December 2026: the agent no longer stops for a sign-off on tests, and I approve a phase at its end, or pull requests I name before then. [Record 20](0020-the-agent-builds-a-phase-straight-through-and-i-approve-at-its-end.md) has it. Where this record says the agent stops, record 20 says what really happens.
+
 ## Context
 
 The first docs in this repo said I review every change. On 4 December 2026 I changed how I review, and the repo has to say what really happens.
