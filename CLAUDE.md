@@ -35,8 +35,9 @@ In this repo, agent-written work is always marked. This instruction comes from m
 - The agent pushes only to its own fork. It has no access to this repo.
 - The agent never uses my GitHub login, my SSH keys, or my signing key.
 - Every change reaches `main` through a pull request that I approve. The agent never approves or merges its own work.
+- Nothing merges until the phase ends. Then I get one rundown and give one yes for the whole phase. On that word, a second AI session on my workstation presses approve and merge with my login. It never does that without my word.
 - A second AI session on my workstation reads every change to a file that guards the process, line by line. Those files are: everything in `.github/`, this file and every other file that sets up an AI session, everything in `infra/agent-vm/` and in `tools/`, `data/signing-key.pub`, the files that decide what CI installs and runs, the files that set or check the Lighthouse, JavaScript, and page weight budgets, and `.gitattributes`. A link or a file in the place of one of those folders counts too. CI marks every pull request that touches one, and `tools/guard-files.ts` holds the exact list. Say so at the top of any pull request that touches one.
-- When the words in a change are mine, the commit names me as co-author.
+- Every commit the agent writes names me as co-author, in the line above the one that names the model. I direct the work. The line does not say I wrote it. When the words in a change are mine, the commit message says so.
 - Merge commits only. No squash merges and no rebase merges.
 - Every commit uses a GitHub noreply address, for my account and for the agent's. No personal or work address goes into history.
 - No workflow uses `pull_request_target` or `workflow_run`.
@@ -44,13 +45,17 @@ In this repo, agent-written work is always marked. This instruction comes from m
 ## How to work
 
 - Tests first for anything with logic.
-- For anything serious, write the tests, push them, and stop. I sign off on the tests, and then you implement.
+- For anything serious, write the tests first, in their own commit, and go straight on to the code. Don't stop for a sign-off. I look at the serious tests when the phase ends.
 - Say in each pull request which tests are serious and which are routine. Call out any test you remove or loosen, and say why.
 - Never write a test that passes no matter what the code does.
 - Every pull request description has a short section named "How it is built": the approach, the main files, and where to start looking if it misbehaves later.
 - One feature per pull request. Small commits with clear messages.
+- A pull request may build on one that is still open. It says so at the top, and names the commits that are its own.
+- The second AI session reads each pull request as it lands. When it sends a problem back, fix it in a new commit. Don't rewrite a commit that is already pushed.
+- A small gap doesn't stop the work. Write it down as a follow-up in the pull request and keep going, unless it makes the change wrong.
 - Budgets fail the build. Never loosen one without asking me.
 - Check current stable versions and docs before you install anything.
 - No secrets in the repo. Tell me before adding anything that costs money.
 - Record real decisions in `docs/adr/`.
+- Inside a phase, stop only for these: a fact about me that you don't have, anything that costs money, and a secret.
 - Stop at the end of each phase and wait for me.
