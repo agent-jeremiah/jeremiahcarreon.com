@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
   addressOf,
   checkLiveFiles,
+  inputProblem,
   type GetBytes,
   type LiveCheckInput,
 } from "./live-files.ts";
@@ -403,6 +404,52 @@ describe("a list or an address that can't be used", () => {
       input(get, { origin: "http://127.0.0.1:4321" }),
     );
     expect(result.exitCode).toBe(0);
+  });
+});
+
+// The deploy asks this before it changes anything at Cloudflare, so a bad
+// list or address is found at the start and not half-way.
+describe("asking up front whether a list and an origin can be used", () => {
+  const badList = "The list of hashes is not in the shape the packager writes.";
+  const badOrigin =
+    "Give the site as an origin, like https://example.com, with no path.";
+
+  test("a good list and a good origin: nothing is wrong", () => {
+    expect(inputProblem(sumsFor(site), origin)).toBeUndefined();
+    expect(
+      inputProblem(sumsFor(site), "http://127.0.0.1:4321"),
+    ).toBeUndefined();
+  });
+
+  test.each([
+    ["an empty list", ""],
+    ["a list with a path that climbs out", `${hash("a")}  ../secret.txt\n`],
+    ["a list with no line break at the end", `${hash("a")}  index.html`],
+  ])("%s: the reason the check itself gives", (_label, sums) => {
+    expect(inputProblem(sums, origin)).toBe(badList);
+  });
+
+  test.each([
+    ["an origin with a path", "https://example.test/site"],
+    ["an origin with no scheme", "example.test"],
+    ["nothing", ""],
+  ])("%s: the reason the check itself gives", (_label, bad) => {
+    expect(inputProblem(sumsFor(site), bad)).toBe(badOrigin);
+  });
+
+  test("it says what the check says, for each of these", async () => {
+    const cases: [string, string][] = [
+      ["", origin],
+      [sumsFor(site), "https://example.test/"],
+      ["", ""],
+      [`${hash("a")} index.html\n`, origin],
+    ];
+    for (const [sums, where] of cases) {
+      const { get } = serving(site);
+      const checked = await checkLiveFiles(input(get, { sums, origin: where }));
+      expect(checked.exitCode).toBe(2);
+      expect([inputProblem(sums, where)]).toEqual(checked.lines);
+    }
   });
 });
 

@@ -97,6 +97,11 @@ function isOrigin(text: string): boolean {
   return ["https:", "http:"].includes(url.protocol) && url.origin === text;
 }
 
+/** What is wrong with a list and an origin, if anything. Not written yet. */
+export function inputProblem(sums: string, origin: string): string | undefined {
+  return `Not written yet (${String(sums.length)}, ${origin}).`;
+}
+
 /**
  * Compares the site with the list. It asks for each file once, at the
  * address Cloudflare serves it, and never follows a redirect. It stops at
