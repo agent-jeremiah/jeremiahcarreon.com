@@ -1,5 +1,5 @@
 // Makes one real request, with a time limit. The check that asks GitHub
-// about the signing key uses it.
+// about the signing key uses it, and so does the check of the live files.
 //
 // It hands back whatever answer came, with any status. It fails only when
 // no answer came, and then it gives the plain reason.
@@ -45,8 +45,21 @@ export function requestWithin(milliseconds: number): Get {
   };
 }
 
-/** The same, for an answer whose bytes matter. Not written yet. */
+/** The same, for an answer whose bytes matter. The body comes back as it was sent. */
 export function requestBytesWithin(milliseconds: number): GetBytes {
-  return () =>
-    Promise.reject(new Error(`Not written yet (${String(milliseconds)}).`));
+  return async (url, headers) => {
+    try {
+      const response = await fetch(url, {
+        headers,
+        redirect: "manual",
+        signal: AbortSignal.timeout(milliseconds),
+      });
+      return {
+        status: response.status,
+        body: new Uint8Array(await response.arrayBuffer()),
+      };
+    } catch (error) {
+      throw new Error(reasonOf(error, milliseconds), { cause: error });
+    }
+  };
 }
