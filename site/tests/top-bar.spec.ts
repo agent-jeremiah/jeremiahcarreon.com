@@ -12,6 +12,7 @@ import {
 
 const LINKS = [
   { name: "Resume", href: "/resume" },
+  { name: "Verify", href: "/verify" },
   { name: "How this was built", href: "/how-this-was-built" },
 ];
 

@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { FORBIDDEN, MERGE, PLANTED, REVIEW } from "./truth-rules";
 
 // The page that says how this site gets built. Its claims have to be
 // true, so these tests hold each one against its source: the rules file,
@@ -34,24 +35,6 @@ async function wordsOf(page: Page): Promise<string> {
 
 const rules = () =>
   readFileSync(join(top, "CLAUDE.md"), "utf8").replace(/\s+/g, " ");
-
-// The rules file says: "A page that says how changes are reviewed uses
-// the words at the top of this file." These are those words.
-const REVIEW =
-  "I set the direction and approve every change. I review the tests in detail, because they define what correct means. For the rest, a second AI session reads each diff and gives me a summary before I approve.";
-
-// The rule on when changes merge, and who presses the button.
-const MERGE =
-  "Nothing merges without my yes. I give one yes for a whole phase, at its end, after one rundown. Or I give an earlier yes for pull requests I name. On that yes, a second AI session on my workstation presses approve and merge with my login. It never does that without my word.";
-
-// What the truth rules forbid a page to claim or imply.
-const FORBIDDEN = [
-  /\bI (?:have |had |personally )?(?:review|reviewed|read|check|checked|inspect|inspected) (?:each|every|all)\b/i,
-  /\bevery (?:single )?line\b/i,
-  /\bby hand\b/i,
-  /\bhand[- ]?(?:written|typed|coded)\b/i,
-  /\bI (?:typed|wrote|coded) (?:this|the|every|all|each)\b/i,
-];
 
 test.describe("the page on how this site was built", () => {
   test("has its own address, a title, and a description", async ({ page }) => {
@@ -123,20 +106,7 @@ test.describe("what the page says about review", () => {
   });
 
   test("the check for forbidden claims finds each kind when one is planted", () => {
-    for (const planted of [
-      "I review every change before it merges.",
-      "I reviewed each commit.",
-      "I read every diff.",
-      "I have read all of the code.",
-      "I personally checked every pull request.",
-      "I stand behind every line.",
-      "Every single line was checked.",
-      "This site was built by hand.",
-      "A hand-written site.",
-      "Handcoded and handwritten.",
-      "I wrote the code for this site.",
-      "I typed all of it.",
-    ]) {
+    for (const planted of PLANTED) {
       expect(
         FORBIDDEN.some((pattern) => pattern.test(planted)),
         planted,
