@@ -10,9 +10,51 @@ test.describe("robots.txt", () => {
     const response = await request.get("/robots.txt");
     expect(response.status()).toBe(200);
     expect(response.headers()["content-type"]).toMatch(/^text\/plain/);
+    // The whole file. The lines that start with # are for a reader. A
+    // crawler skips them.
     expect(await response.text()).toBe(
-      `User-agent: *\nAllow: /\n\nSitemap: ${site}/sitemap.xml\n`,
+      [
+        "# AI assistants and crawlers are welcome here.",
+        `# My resume as plain text: ${site}/resume.txt`,
+        `# My resume as JSON: ${site}/resume.json`,
+        "",
+        "User-agent: *",
+        "Allow: /",
+        "",
+        `Sitemap: ${site}/sitemap.xml`,
+        "",
+      ].join("\n"),
     );
+  });
+
+  test("gives a crawler the same three rules as before, whatever the notes say", async ({
+    request,
+  }) => {
+    const text = await (await request.get("/robots.txt")).text();
+    const rules = text
+      .split("\n")
+      .filter((line) => line.trim() !== "" && !line.startsWith("#"));
+    expect(rules).toEqual([
+      "User-agent: *",
+      "Allow: /",
+      `Sitemap: ${site}/sitemap.xml`,
+    ]);
+  });
+
+  test("points a reader at my resume as plain text and as JSON, and both are really there", async ({
+    request,
+  }) => {
+    const text = await (await request.get("/robots.txt")).text();
+    const named = [...text.matchAll(/^# .*?(https:\/\/\S+)$/gm)].map(
+      (match) => match[1],
+    );
+    expect(named).toEqual([`${site}/resume.txt`, `${site}/resume.json`]);
+    const kinds = ["text/plain", "application/json"];
+    for (const [at, address] of named.entries()) {
+      const response = await request.get(new URL(address).pathname);
+      expect(response.status(), address).toBe(200);
+      expect(response.headers()["content-type"], address).toContain(kinds[at]);
+    }
   });
 });
 

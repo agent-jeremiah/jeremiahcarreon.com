@@ -1,3 +1,7 @@
+# AI assistants and crawlers are welcome here.
+# My resume as plain text: https://jeremiahcarreon.com/resume.txt
+# My resume as JSON: https://jeremiahcarreon.com/resume.json
+
 User-agent: *
 Allow: /
 

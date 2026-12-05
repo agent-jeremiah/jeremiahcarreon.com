@@ -1,7 +1,8 @@
 import { defineConfig } from "@playwright/test";
 
 // The tests run against the built site, served the way a visitor gets it.
-// Run `pnpm run build` first.
+// Run `pnpm run build` and then `pnpm run print` first. The print adds the
+// link preview picture, and the tests for it fail without it.
 export default defineConfig({
   testDir: "tests",
   outputDir: "test-results",

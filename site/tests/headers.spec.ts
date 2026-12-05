@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -7,10 +7,24 @@ import { expect, test, type Page } from "@playwright/test";
 // file and send the headers themselves. Then a real browser shows whether
 // the policy lets the pages work and blocks everything else.
 
-const file = readFileSync(
-  join(import.meta.dirname, "..", "dist", "_headers"),
-  "utf8",
-);
+const built = join(import.meta.dirname, "..", "dist");
+const file = readFileSync(join(built, "_headers"), "utf8");
+
+// Every page in the built site, by the address a visitor uses. A new page
+// joins the policy tests below without anyone having to add it.
+const pages = readdirSync(built, { recursive: true, encoding: "utf8" })
+  .filter((name) => name.endsWith(".html"))
+  .map((name) => `/${name.replace(/\.html$/, "")}`)
+  .map((path) => {
+    if (path === "/index") return "/";
+    // The 404 page is what any address that doesn't exist gets.
+    if (path === "/404") return "/no-such-page";
+    return path;
+  })
+  .sort();
+
+// The one page with no bar at the top.
+const BARE = new Set(["/link-preview"]);
 
 /** The headers under one path in a _headers file. */
 function headersFor(path: string): Map<string, string> {
@@ -127,7 +141,19 @@ test.describe("the Content Security Policy", () => {
     expect(policy).not.toMatch(/\b(https?|data|blob):/);
   });
 
-  for (const path of ["/", "/no-such-page"]) {
+  test("is tried on every page of the built site", () => {
+    expect(pages).toEqual(
+      expect.arrayContaining([
+        "/",
+        "/link-preview",
+        "/no-such-page",
+        "/resume",
+        "/short",
+      ]),
+    );
+  });
+
+  for (const path of pages) {
     test(`lets ${path} work in full, with nothing blocked`, async ({
       page,
     }) => {
@@ -140,7 +166,14 @@ test.describe("the Content Security Policy", () => {
           .sort(),
       );
       expect(fonts).toEqual(["Archivo", "OCR B"]);
-      // The stylesheet applied: the top bar is the label's ink, not the default.
+      // The stylesheet applied: the text is the label's ink, not the
+      // browser's own black.
+      const ink = await page
+        .locator("body")
+        .evaluate((element) => getComputedStyle(element).color);
+      expect(ink).toBe("rgb(11, 11, 12)");
+      if (BARE.has(path)) return;
+      // The top bar is the label's ink too, not the default.
       const bar = await page
         .locator(".bar")
         .evaluate((element) => getComputedStyle(element).backgroundColor);
