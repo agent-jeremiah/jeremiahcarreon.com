@@ -131,10 +131,11 @@ const two = (value: number) => String(value).padStart(2, "0");
           problems back. The agent fixes them in new commits.
         </li>
         <li>
-          Nothing merges until the phase ends. Then I get one rundown and give
-          one yes for the whole phase. On that word, a second AI session on my
-          workstation presses approve and merge with my login. It never does
-          that without my word. I look at the serious tests in that rundown.
+          Nothing merges without my yes. I give one yes for a whole phase, at
+          its end, after one rundown. Or I give an earlier yes for pull requests
+          I name. On that yes, a second AI session on my workstation presses
+          approve and merge with my login. It never does that without my word. I
+          look at the serious tests in the rundown at the end of the phase.
         </li>
         <li>
           Before any deploy, CI asks four things about each new commit on the
