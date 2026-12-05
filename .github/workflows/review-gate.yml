@@ -1,16 +1,19 @@
-# Runs the review gate on every push to main, which is every merge.
+# The review gate. The deploy workflow calls it first, on every push to
+# main, which is every merge. A failed gate stops the deploy.
 #
-# The gate asks four questions about each new commit on the main line. Is
-# it the merge of a pull request from the agent's fork? Did the owner
-# approve that pull request's last commit? Is every commit signed and
-# verified? Does the merge add nothing of its own?
+# The gate asks four questions about each commit on the main line. Is it
+# the merge of a pull request from the agent's fork? Did the owner approve
+# that pull request's last commit? Is every commit signed and verified?
+# Does the merge add nothing of its own?
 #
-# Run by hand, it checks the whole history after the owner's first commit.
+# Before a deploy, it asks about every commit after the last one that has
+# a package. So a merge whose own run failed, or was dropped, is asked
+# about by the next run. Run by hand, it checks the whole history after
+# the owner's first commit.
 name: Review gate
 
 on:
-  push:
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -23,6 +26,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      # The whole history brings the tags with it. A commit's package is
+      # published under a tag named for the commit, and the range below is
+      # worked out from those tags.
       - name: Check out the code, with the whole history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,16 +42,16 @@ jobs:
           package-manager-cache: false
 
       # The token only reads public data. It is here because GitHub allows
-      # few API calls an hour without one.
-      - name: Ask the four questions about each new commit on main
+      # few API calls an hour without one. When the deploy workflow calls
+      # this one, the event is the push that started the deploy.
+      - name: Ask the four questions about each commit in the range
         env:
           GITHUB_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
         run: |
           if [ "$EVENT" = push ]; then
-            from=$BEFORE
+            range=$(node tools/gate-range.ts)
           else
-            from=$(git rev-list --max-parents=0 HEAD)
+            range=$(node tools/gate-range.ts --all)
           fi
-          node tools/check-review-gate.ts "$from..$(git rev-parse HEAD)"
+          node tools/check-review-gate.ts "$range"
