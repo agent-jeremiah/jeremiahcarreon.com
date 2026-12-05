@@ -703,6 +703,36 @@ describe("the CI workflow", () => {
     }
   });
 
+  // PROPOSED. It is not one of the three holes in the review note. Strike
+  // this test if the step should stay after the two installs.
+  //
+  // The step that installs Node.js prints the versions of node, npm, and
+  // yarn, and it runs them in the change's own folder. The Yarn on the
+  // runner obeys a .yarnrc file in that folder, and that file can name a
+  // file for Yarn to run. So a change could get its own code run before
+  // the judge. With the judge right after the checkout, nothing but git
+  // has read the change's files yet.
+  test("the only step before it is the checkout, with nothing more asked of it", () => {
+    const all = steps();
+    expect(
+      all.findIndex((step) => runOf(step).includes("check-guard-files")),
+    ).toBe(1);
+    const [checkout] = all;
+    expect(Object.keys(checkout ?? {}).sort()).toEqual([
+      "name",
+      "uses",
+      "with",
+    ]);
+    expect(checkout?.uses).toMatch(/^actions\/checkout@[0-9a-f]{40}$/);
+    // The whole history, so the judge can read every commit of the
+    // change. No token is left on disk. No submodules and no large file
+    // storage, which would have git fetch and run more.
+    expect(checkout?.with).toEqual({
+      "persist-credentials": false,
+      "fetch-depth": 0,
+    });
+  });
+
   /**
    * A repo where main may hold a copy of the tool and a change holds
    * another. Each copy is a stand-in that says which one it is.
