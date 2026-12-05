@@ -57,6 +57,14 @@ jobs:
             || format('{0}..{1}', github.event.before, github.sha) }}
         run: node tools/check-commit-addresses.ts "$RANGE"
 
+      # Asks GitHub's public API whether the key in data/signing-key.pub is
+      # a signing key on the owner's account. The token only reads public
+      # data. It is here because GitHub allows few calls an hour without one.
+      - name: Check that GitHub lists the signing key
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/check-signing-key.ts
+
       - name: Check formatting
         run: pnpm run format:check
 

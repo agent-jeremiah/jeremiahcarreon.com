@@ -1,0 +1,10 @@
+This statement ties three things together.
+
+The site: https://jeremiahcarreon.com
+My GitHub account: https://github.com/jeremiahcarreon
+My signing key: SHA256:SuuneNPeQmJe0nsBtMMH+DXvgL9VG8NtfD8kREsXCyY
+
+I am Jeremiah Carreon. I own all three. I sign my commits in
+github.com/jeremiahcarreon/jeremiahcarreon.com with this key.
+
+Signed on 4 December 2026.
