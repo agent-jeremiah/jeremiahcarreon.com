@@ -97,9 +97,14 @@ function isOrigin(text: string): boolean {
   return ["https:", "http:"].includes(url.protocol) && url.origin === text;
 }
 
-/** What is wrong with a list and an origin, if anything. Not written yet. */
+/**
+ * What is wrong with a list and an origin, if anything. The deploy asks
+ * this before it changes anything, so a bad one is found at the start.
+ */
 export function inputProblem(sums: string, origin: string): string | undefined {
-  return `Not written yet (${String(sums.length)}, ${origin}).`;
+  if (!isOrigin(origin)) return BAD_ORIGIN;
+  if (!filesIn(sums)) return BAD_LIST;
+  return undefined;
 }
 
 /**
@@ -110,9 +115,11 @@ export function inputProblem(sums: string, origin: string): string | undefined {
 export async function checkLiveFiles(
   input: LiveCheckInput,
 ): Promise<LiveCheckResult> {
-  if (!isOrigin(input.origin)) return { exitCode: 2, lines: [BAD_ORIGIN] };
+  const problem = inputProblem(input.sums, input.origin);
   const files = filesIn(input.sums);
-  if (!files) return { exitCode: 2, lines: [BAD_LIST] };
+  if (problem !== undefined || !files) {
+    return { exitCode: 2, lines: [problem ?? BAD_LIST] };
+  }
 
   const tries: string[] = [];
 
