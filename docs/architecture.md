@@ -103,6 +103,8 @@ One part of this plan is not built yet. The check results will go up as one more
 
 After the first deploy, nothing ships from a laptop. The Cloudflare token lives in a GitHub environment that only `main` can use, so a pull request can't read it. Only the last step of the deploy job is handed it. That job's log is public, and Cloudflare's tool can print my account's email address. So nothing that tool prints reaches the log before email addresses, the token, and the account's ID are taken out.
 
+A daily job asks GitHub two things. Does each environment that holds a token still let only `main` use it? And is the newest package's release locked? GitHub makes an environment with no rule the first time a job names one that is not there, so a missing one fails that job too.
+
 ## The six checks on /verify
 
 | Check | What it proves | What it doesn't |
@@ -118,7 +120,7 @@ These are the page's own words. `site/src/lib/verify-info.ts` holds them, with t
 
 Each check is a command, printed on the page as plain sh. The commands use `curl`, `jq`, `tar`, `ssh-keygen`, and `gh`, and none needs a login. The tests run each one exactly as printed, in sh, bash, and zsh, with a stand-in for the network. All six together make four calls to GitHub's API, and GitHub allows 60 an hour without a login. Decision record 27 has the rest.
 
-After every deploy, a job runs each command exactly as printed against the real site, on a clean machine with no login. That is step 9 under "From commit to live".
+After every deploy, a job runs each command exactly as printed against the real site, on a clean machine with no login. That is step 9 under "From commit to live". A second job runs the same commands every day, so a change between deploys shows within a day. Decision record 32 has the rest.
 
 Two things from the plan are not built yet. The identity check does not ask DNS for the key's fingerprint, because that record is not in code yet. And the live site has no results file.
 
@@ -150,12 +152,12 @@ No workflow in the repo uses `pull_request_target` or `workflow_run`. Both can r
 
 - `infra/` holds the wanted state as data: DNS records, zone settings, the rules above, and the mail forwarding rules.
 - One TypeScript script reads that data and calls Cloudflare's API. It runs in two modes. One applies the data. The other only reports differences.
-- The apply job runs on `main` when that data changes. The report job runs every day and fails on any difference. That's how "no dashboard-only settings" gets enforced and not just promised.
+- The report job runs every day and fails on any difference. That's how "no dashboard-only settings" gets enforced and not just promised. The apply runs only when I start it by hand, so a change to the data never changes the zone by itself. Running it on every change to the data can come later, once the script has run for real.
 - The script never prints the forwarding address. It compares a hash of it, so a public job log can't leak it.
 
 Why a script and not Terraform: the Cloudflare provider's documented settings list is missing some of the ones this site has to pin, and its mail routing resources have open bugs. A state file would also hold my private forwarding address. With a script, the live zone is the only state. HCL still gets its place in the `service` template's cloud modules.
 
-The site makes two promises that Cloudflare's defaults would break. The bytes a visitor gets are the files CI built. The visitor's browser talks to no other host. Cloudflare turns on these features for a new free zone. The data file turns each one off, and the daily job keeps them off.
+The site makes two promises that Cloudflare's defaults would break. The bytes a visitor gets are the files CI built. The visitor's browser talks to no other host. Cloudflare turns on these features for a new free zone. The data file turns each one off but the first, and the daily job keeps them off.
 
 | Feature | On by default | What it would break |
 | --- | --- | --- |
@@ -166,9 +168,13 @@ The site makes two promises that Cloudflare's defaults would break. The bytes a 
 | Network error logging | Yes | It tells browsers to send reports to another host |
 | Speed Brain | Yes | It adds a response header the repo doesn't define |
 
-Bot Fight Mode, AI Labyrinth, the managed `robots.txt`, and the managed `security.txt` are pinned off too. Each would add a script, hidden links, or text the repo doesn't contain. The site ships its own `robots.txt`, and AI crawlers are allowed.
+Bot Fight Mode, AI Labyrinth, and the managed `robots.txt` are pinned off too. Each would add a script, hidden links, or text the repo doesn't contain. The site ships its own `robots.txt`, and AI crawlers are allowed.
 
 Cloudflare also cleans up a URL before the Worker sees it. That setting is pinned in the same file, so the one-liner checks can't change by surprise.
+
+Built so far: `infra/zone/settings.json` pins 35 settings. 26 are behind Cloudflare's API for single zone settings, and decision record 24 says how. Nine more are in two groups, the bot settings and the URL clean-up, and decision record 31 says how.
+
+The web analytics beacon and the managed `security.txt` are not in the file. Reading the beacon's setting takes a token for the whole account, and the managed file can't be turned off by itself through the API. Each changes a file the site serves, and every deploy compares each live file with the package before the new version gets traffic. So while either is on, no deploy gets through. Turning them off is a step I do by hand. Record 31 has the rest.
 
 GitHub turns off scheduled jobs in a public repo after 60 days without activity. A weekly job turns them back on through GitHub's API. Each scheduled check also links to its run history, so a stopped job is easy to see.
 
@@ -204,7 +210,7 @@ These can't live in code, or shouldn't.
 3. I create my signing key and add it to my GitHub account.
 4. On both accounts I turn on GitHub's two email privacy settings, so no commit or merge can carry a personal address.
 5. I make the repo with my own first commit: a README in my words and the license.
-6. I apply the repo rules from the JSON file.
+6. I apply the repo rules from the JSON file. I make each GitHub environment by hand, with a rule that lets only `main` use it, before a workflow that names it merges.
 7. I create a free Cloudflare account, add the domain, and change the nameservers at the registrar. DNSSEC goes on after the move.
 8. I click the link Cloudflare emails to confirm my inbox.
 9. I run the first Worker deploy, from the package CI published. Creating a Worker and its custom domain needs wider rights than CI's token gets.
