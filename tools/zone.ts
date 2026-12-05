@@ -32,6 +32,7 @@ import {
   type Value,
 } from "./zone-answers.ts";
 import { checkRecords, readDns, type Dns } from "./zone-dns.ts";
+import type { Mail } from "./zone-mail.ts";
 import { checkPhases, readPhases, type Phase } from "./zone-rules.ts";
 
 // The tests, and the command, take these from here.
@@ -60,6 +61,7 @@ export interface Wanted {
   groups?: Group[];
   rules?: Phase[];
   dns?: Dns;
+  mail?: Mail;
 }
 
 export type Read = { ok: true; wanted: Wanted } | { ok: false; why: string };
@@ -73,6 +75,8 @@ export interface ZoneInput {
   wait: (milliseconds: number) => Promise<void>;
   /** Prints one line. */
   say: (line: string) => void;
+  /** Where the site's mail goes: a secret of the job. */
+  mailTo?: string | undefined;
 }
 
 // A setting's name goes into an address, so it is held to plain
