@@ -196,7 +196,10 @@ test.describe("the picture", () => {
     request,
   }) => {
     const bytes = await servedPicture(request);
-    await page.goto("/");
+    // The pixels are read on an empty page. A page of the site would
+    // refuse the picture in this form, because the site's policy allows
+    // pictures from the site's own addresses only.
+    await page.goto("about:blank");
     const share = await page.evaluate(async (base64) => {
       const image = new Image();
       image.src = `data:image/png;base64,${base64}`;
@@ -234,7 +237,10 @@ test.describe("the picture", () => {
       animations: "disabled",
       scale: "css",
     });
-    const result = await page.evaluate(
+    // The two are compared on an empty page, for the same reason as in
+    // the test above.
+    const empty = await page.context().newPage();
+    const result = await empty.evaluate(
       async ([first, second]) => {
         const read = async (base64: string | undefined) => {
           const image = new Image();
