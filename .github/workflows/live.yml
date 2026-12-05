@@ -1,0 +1,45 @@
+# Runs every command the verify page prints, every day, against the live
+# site, on a clean machine with no login.
+#
+# The deploy runs the same four steps once, after each deploy. This run
+# finds what changes between deploys: a feature turned on at Cloudflare
+# that rewrites a page, a deploy made by hand, a key taken off my GitHub
+# account. tools/live-workflow.test.ts holds the steps to the deploy's.
+#
+# It holds no Cloudflare token and uses no environment.
+name: Live site
+
+on:
+  schedule:
+    - cron: "53 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  commands:
+    name: Run the printed commands
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Node.js, at the version in .node-version
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      # The base image is named by its digest, and the two tools it adds
+      # are each held to a hash. tools/clean-machine/Dockerfile has both.
+      - name: Build the clean machine
+        run: docker build --tag printed-commands tools/clean-machine
+
+      - name: Run each command the verify page prints, and compare what it prints
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/run-printed-commands.ts https://jeremiahcarreon.com/verify 6
