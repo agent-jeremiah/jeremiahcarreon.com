@@ -2,7 +2,7 @@
 
 `resume.json` is the one file every resume format is built from: the page at `/resume`, the plain text at `/resume.txt`, and the copy at `/resume.json`. The copy at `/resume.json` is this file, byte for byte.
 
-Its wording comes from my own resume file. That file is not in this repo. If the two ever disagree, my file wins, and this one gets fixed.
+Its wording comes from my own resume file. That file is not in this repo. If the two ever disagree, my file wins, and this one gets fixed. There is one exception, and it is named below.
 
 ## The format
 
@@ -25,6 +25,12 @@ My city is in this file, as it is on my own copy. It shows in the three resume f
 Two tests hold this. The first reads this file and refuses each of the three, as a field or inside any sentence. Its rules are in `tools/resume-data.ts`. The second scans every text file of the built site for the same shapes, and checks that no file but the resume names the city. It is `site/tests/privacy.spec.ts`.
 
 Both tests know general shapes only. Neither can name my real phone number, because the test would then publish it. A value in a shape they don't know would get past them.
+
+## One name left out on purpose
+
+The database security audit entry does not name its client. My own file does. I decided on 4 December 2026 that the public copy leaves the name out. So on this one point the two files differ, and this one is right. Don't put the name back.
+
+No test can check this, because the test would have to hold the name.
 
 ## How to change it
 

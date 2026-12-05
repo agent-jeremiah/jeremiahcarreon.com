@@ -18,6 +18,6 @@ The brief asks for one data file and four outputs: a page, a PDF, plain text, an
 
 - A change to the resume is a change to one file, and every format follows.
 - A file the formats can't be drawn from stops the build. The message names the place in the file.
-- The words were compared with my own file by a script, in both directions. My file is not in the repo, so CI can't repeat that. The agent has to run it again whenever the data file changes.
+- The words were compared with my own file by a script, in both directions. My file is not in the repo, so CI can't repeat that. The agent has to run it again whenever the data file changes. It should find one difference, the client's name that record 16 leaves out.
 - My resume uses the em dash, and the page puts a bullet between a project's role and its note. Both were added to the site's font. A test fails if the resume ever uses a character the font lacks.
 - The PDF is not built yet. It comes in its own pull request.
