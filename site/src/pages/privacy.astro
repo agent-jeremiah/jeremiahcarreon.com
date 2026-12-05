@@ -7,11 +7,21 @@
 import { profile } from "../data/profile";
 import Base from "../layouts/Base.astro";
 import { build } from "../lib/build";
+import { pagePaths } from "../lib/pages";
+import { describePrivacyCheck } from "../lib/privacy-info";
 
 const name = `${profile.firstName} ${profile.lastName}`;
 const tests = "site/tests/privacy-note.spec.ts";
 // The tests as they were at the commit this site was built from.
 const testsUrl = `${profile.repo}/blob/${build.commit}/${tests}`;
+
+if (!Astro.site) throw new Error("Set `site` in astro.config.mjs.");
+// The check for the live site: one command, and the line it prints when
+// every page is as this note says.
+const live = describePrivacyCheck({
+  site: Astro.site.origin,
+  pages: pagePaths,
+});
 ---
 
 <Base
@@ -72,6 +82,33 @@ const testsUrl = `${profile.repo}/blob/${build.commit}/${tests}`;
         against every page on each change. They are in{" "}
         <a href={testsUrl}>{tests}</a>.
       </p>
+      <p>
+        Those tests run where the site is built. They can't see what Cloudflare
+        adds to an answer on the live site. So this command asks the live site
+        for each page, and looks for a cookie and for a header that tells a
+        browser where to send reports. CI runs it after every deploy and every
+        day, exactly as printed. You can run it too.
+      </p>
+      <div class="block" role="group" aria-labelledby="run-privacy">
+        <p class="fl" id="run-privacy">
+          Run this
+        </p>
+        <pre
+          class="cmd"
+          tabindex="0"
+          data-command="privacy"
+        ><code>{live.command}</code></pre>
+      </div>
+      <div class="block" role="group" aria-labelledby="see-privacy">
+        <p class="fl" id="see-privacy">
+          You should see
+        </p>
+        <pre
+          class="out"
+          tabindex="0"
+          data-expect="privacy"
+        >{live.expect.join("\n")}</pre>
+      </div>
     </section>
   </main>
 </Base>
@@ -128,6 +165,36 @@ const testsUrl = `${profile.repo}/blob/${build.commit}/${tests}`;
   li {
     margin: 10px 0;
     padding-left: 4px;
+  }
+
+  /* A command, and the line it prints. On a narrow screen a long line
+     scrolls inside its own block, and the keyboard can reach the block. */
+  .block {
+    margin-top: 16px;
+  }
+
+  pre {
+    margin: 0;
+    padding: 13px 16px;
+    font: 400 13.5px/1.55 var(--mono);
+    overflow-x: auto;
+  }
+
+  .cmd {
+    background: var(--liner);
+  }
+
+  /* The line the command prints is a sentence, so it wraps. */
+  .out {
+    border: var(--mid) solid var(--ink);
+    white-space: pre-wrap;
+  }
+
+  @media (max-width: 720px) {
+    pre {
+      font-size: 12px;
+      padding: 11px 12px;
+    }
   }
 
   /* A link in a line of words is tall enough to tap. */
