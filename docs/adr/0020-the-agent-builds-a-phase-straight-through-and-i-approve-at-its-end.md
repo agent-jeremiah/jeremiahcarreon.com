@@ -15,7 +15,7 @@ On 4 December 2026 I decided that was too slow.
 - A second AI session on my workstation reads each pull request as it lands and sends problems back to the agent. The agent fixes them in new commits.
 - At the end of the phase I get one rundown from that session, and I give one yes for the whole phase. I look at the serious tests then.
 - The decision to approve is mine. The session presses approve and merge with my login, and only on my word. Until now that word was for one named pull request at a time. From now on it is for a whole phase.
-- Inside a phase the agent stops only for a fact about me that it doesn't have, for anything that costs money, and for a secret.
+- Inside a phase the agent stops only for a fact about me that it doesn't have, for anything that costs money, for a secret, and before it loosens a budget.
 - Every commit the agent writes names me as co-author, because I direct the work. The line does not say I wrote it. When the words in a change are mine, the commit message says so.
 
 ## What follows

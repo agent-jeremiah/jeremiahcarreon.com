@@ -57,5 +57,5 @@ In this repo, agent-written work is always marked. This instruction comes from m
 - Check current stable versions and docs before you install anything.
 - No secrets in the repo. Tell me before adding anything that costs money.
 - Record real decisions in `docs/adr/`.
-- Inside a phase, stop only for these: a fact about me that you don't have, anything that costs money, and a secret.
+- Inside a phase, stop only for these: a fact about me that you don't have, anything that costs money, a secret, and a budget that would have to be loosened.
 - Stop at the end of each phase and wait for me.
