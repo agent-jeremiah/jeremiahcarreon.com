@@ -20,6 +20,8 @@ const why = {
   tool: "a tool that CI runs",
   key: "the copy of the owner's public signing key",
   github: "a file in the folder GitHub reads its settings from",
+  installs: "a file that decides what CI installs and runs",
+  runner: "the settings of a test runner",
 };
 
 /** What the list says about some paths, one "path: why" line for each guard file. */
@@ -223,6 +225,117 @@ describe("everything else in .github/, at the top of the repo", () => {
     ".github.md",
     "github/CODEOWNERS",
   ])("a folder that only looks like it: %s", (path) => {
+    expect(guards(path)).toEqual([]);
+  });
+});
+
+// These files decide what "run the tests" means. A package.json names the
+// command behind each CI step. pnpm-workspace.yaml names the packages
+// whose tests run, and it holds pnpm's settings. CI installs exactly what
+// pnpm-lock.yaml lists. A change to one of them can drop tests while CI
+// stays green.
+describe("the files that decide what CI installs and runs, in any folder", () => {
+  test.each([
+    "package.json",
+    "site/package.json",
+    "docs/package.json",
+    "pnpm-workspace.yaml",
+    "pnpm-lock.yaml",
+    // pnpm reads the workspace file nearest to the folder a command
+    // starts in, and CI starts one pnpm command in site/.
+    "site/pnpm-workspace.yaml",
+    "site/pnpm-lock.yaml",
+    // pnpm's docs say it reads a package from these two names as well.
+    "site/package.json5",
+    "site/package.yaml",
+    // pnpm's docs say it reads hooks from these two names. One kind of
+    // hook can change pnpm's settings.
+    ".pnpmfile.cjs",
+    ".pnpmfile.mjs",
+    "site/.pnpmfile.mjs",
+  ])("%s", (path) => {
+    expect(guards(path)).toEqual([`${path}: ${why.installs}`]);
+  });
+
+  test("letter case does not get a file past the list", () => {
+    expect(
+      guards(
+        "PACKAGE.JSON",
+        "site/Package.Json",
+        "Pnpm-Workspace.Yaml",
+        "PNPM-LOCK.YAML",
+        ".Pnpmfile.CJS",
+      ),
+    ).toEqual([
+      `PACKAGE.JSON: ${why.installs}`,
+      `site/Package.Json: ${why.installs}`,
+      `Pnpm-Workspace.Yaml: ${why.installs}`,
+      `PNPM-LOCK.YAML: ${why.installs}`,
+      `.Pnpmfile.CJS: ${why.installs}`,
+    ]);
+  });
+
+  test.each([
+    "package.json.bak",
+    "package-lock.json",
+    "site/my-package.json",
+    "docs/package.json.md",
+    "pnpm-workspace.yml",
+    "pnpm-lock.yaml.orig",
+    "docs/pnpm-lock.md",
+    ".pnpmfile.js",
+    "pnpmfile.cjs",
+  ])("a name that only looks like one of them: %s", (path) => {
+    expect(guards(path)).toEqual([]);
+  });
+});
+
+// Each test runner reads its settings from a file with a fixed name. The
+// settings say which test files it runs. Vitest's docs say it looks for
+// vitest.config.* first and vite.config.* second. Playwright's docs name
+// playwright.config.* with the same endings.
+describe("the settings of the test runners, in any folder", () => {
+  test.each([
+    "site/vitest.config.ts",
+    "site/playwright.config.ts",
+    "vitest.config.ts",
+    "site/vitest.config.mts",
+    "site/vitest.config.js",
+    "site/vite.config.ts",
+    "vite.config.mjs",
+    "playwright.config.js",
+    "site/playwright.config.mts",
+    "docs/playwright.config.cjs",
+    // Whatever comes after the fixed start of the name, it counts.
+    "site/vitest.config.e2e.ts",
+  ])("%s", (path) => {
+    expect(guards(path)).toEqual([`${path}: ${why.runner}`]);
+  });
+
+  test("letter case does not get a file past the list", () => {
+    expect(
+      guards(
+        "site/Vitest.Config.TS",
+        "site/PLAYWRIGHT.CONFIG.TS",
+        "Vite.Config.Mjs",
+      ),
+    ).toEqual([
+      `site/Vitest.Config.TS: ${why.runner}`,
+      `site/PLAYWRIGHT.CONFIG.TS: ${why.runner}`,
+      `Vite.Config.Mjs: ${why.runner}`,
+    ]);
+  });
+
+  test.each([
+    "vitest.config",
+    "site/vitest.configs.ts",
+    "site/my-vitest.config.ts",
+    "docs/vitest-config.md",
+    "site/src/vitest.setup.ts",
+    "playwright.config",
+    "site/playwright/config.ts",
+    "site/playwright-config.ts",
+  ])("a name that only looks like one of them: %s", (path) => {
     expect(guards(path)).toEqual([]);
   });
 });
