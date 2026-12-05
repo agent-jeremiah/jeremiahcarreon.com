@@ -1,5 +1,7 @@
 ---
 import "../styles/global.css";
+import { profile } from "../data/profile";
+import { picture, pictureAlt } from "../lib/link-preview";
 
 interface Props {
   title: string;
@@ -8,9 +10,17 @@ interface Props {
   noindex?: boolean;
   /** Facts about the page's subject, in schema.org's words. */
   structuredData?: Record<string, unknown>;
+  /** Leave out the bar at the top. The page in the link preview picture does. */
+  bare?: boolean;
 }
 
-const { title, description, noindex = false, structuredData } = Astro.props;
+const {
+  title,
+  description,
+  noindex = false,
+  structuredData,
+  bare = false,
+} = Astro.props;
 
 // The address search engines should file this page under. A page that
 // asks not to be listed has none.
@@ -18,6 +28,21 @@ const { title, description, noindex = false, structuredData } = Astro.props;
 // Visitors get it at /short or at /, so that is the address given here.
 const path = Astro.url.pathname.replace(/\.html$/, "").replace(/\/index$/, "/");
 const canonical = noindex ? undefined : new URL(path, Astro.site);
+
+// What another app shows when this page's address is pasted into it: the
+// page's own title and description, and the site's one picture. A page
+// that asks not to be listed offers none.
+const preview = canonical && {
+  url: canonical.href,
+  image: new URL(picture.path, Astro.site).href,
+  alt: pictureAlt({
+    name: `${profile.firstName} ${profile.lastName}`,
+    location: profile.location,
+    roles: profile.roles,
+    terms: profile.terms,
+    host: canonical.host,
+  }),
+};
 
 // The data block is read, never run. Its text goes into the page as is,
 // so a "<" is written as an escape and can't end the block early.
@@ -35,6 +60,20 @@ const dataBlock =
     {noindex && <meta name="robots" content="noindex" />}
     {canonical && <link rel="canonical" href={canonical.href} />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {preview && (
+      <>
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta property="og:url" content={preview.url} />
+        <meta property="og:image" content={preview.image} />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:width" content={String(picture.width)} />
+        <meta property="og:image:height" content={String(picture.height)} />
+        <meta property="og:image:alt" content={preview.alt} />
+        <meta name="twitter:card" content="summary_large_image" />
+      </>
+    )}
     {dataBlock && <script type="application/ld+json" set:html={dataBlock} />}
     <link
       rel="preload"
@@ -45,13 +84,15 @@ const dataBlock =
     />
   </head>
   <body>
-    <header class="bar">
-      <div class="wrap bar-in">
-        <a class="site" href="/">
-          jeremiahcarreon.com
-        </a>
-      </div>
-    </header>
+    {!bare && (
+      <header class="bar">
+        <div class="wrap bar-in">
+          <a class="site" href="/">
+            jeremiahcarreon.com
+          </a>
+        </div>
+      </header>
+    )}
     <slot />
   </body>
 </html>

@@ -1,11 +1,13 @@
 import type { APIRoute } from "astro";
+import { picture } from "../lib/link-preview";
 
 // Every page file in this folder, found at build time. A new page joins
 // the sitemap without anyone having to remember to add it.
 const pageFiles = Object.keys(import.meta.glob("./**/*.astro"));
 
-// The page for addresses that don't exist is not a place to send anyone.
-const LEFT_OUT = new Set(["/404"]);
+// Two pages are not places to send anyone: the page for addresses that
+// don't exist, and the page the link preview picture is a photo of.
+const LEFT_OUT = new Set<string>(["/404", picture.page]);
 
 function toPath(file: string): string {
   const path = file.replace(/^\./, "").replace(/\.astro$/, "");
