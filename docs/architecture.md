@@ -86,15 +86,17 @@ On `main`, after a merge.
 1. The review gate, described below. If it fails, nothing else runs.
 2. Run every check again, on the commit as it merged. Then pack the built site into one tarball with a list of hashes. The package holds the very files the tests ran against. The Worker bundle joins it when there is a Worker.
 3. Attest the package. Publish the package, its hash, and the attestation file as a GitHub release named for the commit. The job that does this is the only one that may write, and it runs no code from this repo.
-4. Upload the package to Cloudflare as a new version that gets no traffic.
-5. Run the six checks against that version on the real domain. Cloudflare lets a request ask for one version by header.
-6. Upload the same files again with one more file, the check results. Send that version all traffic.
-7. Run every printed command, exactly as printed, against the live site from a clean container.
-8. If step 7 fails, roll back to the last version and fail the run.
+4. Take that package back from the release, with no login. Check it against its hash and its attestation, and unpack it. The folder that gets uploaded has to hold exactly the files the package lists.
+5. Upload the package to Cloudflare as a new version, and add it to the deployment with no traffic.
+6. Compare that version with the package on the real domain, file by file. Cloudflare lets a request ask for one version by header. The other checks join this step as they are built.
+7. Send that version all the traffic, and compare the live site with the package again.
+8. If anything from step 5 on fails, give the old version all the traffic back and fail the run.
 
-A version reaches visitors only after its checks passed on the real domain. Step 7 covers what a version header can't, such as the text card.
+A version reaches visitors only after it matched the package on the real domain.
 
-After the first deploy, nothing ships from a laptop. The Cloudflare token lives in a GitHub environment that only `main` can use, so a pull request can't read it.
+Two parts of this plan are not built yet. The check results will go up as one more file, for the inspection stamp. And every printed command will run, exactly as printed, against the live site from a clean container. That covers what a version header can't, such as the text card.
+
+After the first deploy, nothing ships from a laptop. The Cloudflare token lives in a GitHub environment that only `main` can use, so a pull request can't read it. Only the last step of the deploy job is handed it. That job's log is public, and Cloudflare's tool can print my account's email address. So nothing that tool prints reaches the log before email addresses, the token, and the account's ID are taken out.
 
 ## The six checks on /verify
 
@@ -194,8 +196,8 @@ These can't live in code, or shouldn't.
 6. I apply the repo rules from the JSON file.
 7. I create a free Cloudflare account, add the domain, and change the nameservers at the registrar. DNSSEC goes on after the move.
 8. I click the link Cloudflare emails to confirm my inbox.
-9. I create the Cloudflare API tokens and store them as secrets in the GitHub environment.
-10. I run the first Worker deploy. Creating a Worker needs wider rights than CI's token gets.
+9. I run the first Worker deploy, from the package CI published. Creating a Worker and its custom domain needs wider rights than CI's token gets.
+10. I create the Cloudflare API tokens and store them as secrets in the GitHub environment. The deploy's token is for that one Worker only. Cloudflare can't make such a token before the Worker is there, so this comes after the first deploy.
 
 ## Cost
 
@@ -215,5 +217,10 @@ Each of these gets tested in Phase 1 before the site claims it.
 6. That forwarded mail lands in my inbox and not in spam.
 7. The weekly job that keeps scheduled jobs turned on.
 8. Uploading a version without traffic for a Worker that has a Durable Object. Cloudflare's docs disagree with each other here. This one waits for the labs.
+
+Where two of these stood on 5 December 2026:
+
+- **Item 2.** The deploy is built on it, and the tests play it against a stand-in for Cloudflare. Only the first real deploy can show that Cloudflare does what its docs say. If it doesn't, the deploy fails before the new version gets any traffic.
+- **Item 5.** It works on another project's release: the attestation file on disk is enough, and no login is needed. It still has to run on this site's own package, and from a clean container.
 
 The network filter on the agent's machine was tested in Phase 0. The last test there, with the port rule installed, passed on 3 December 2026. The results are in [agent-machine.md](agent-machine.md).
