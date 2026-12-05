@@ -6,8 +6,6 @@
 // Mozilla's pdf.js. A PDF holds letters at places on a page, and the
 // reader puts the words back together from the gaps between them.
 
-import { getDocument, VerbosityLevel } from "pdfjs-dist/legacy/build/pdf.mjs";
-
 export interface PdfPage {
   /** The page's size in points. US Letter is 612 by 792. */
   width: number;
@@ -26,8 +24,36 @@ export interface PdfFacts {
   hasXmp: boolean;
 }
 
+type PdfJs = typeof import("pdfjs-dist/legacy/build/pdf.mjs");
+
+// What pdf.js says when it loads and finds no package to draw with. This
+// reader draws nothing, so these three are kept out of every log. Any
+// other warning still shows.
+const CAN_NOT_DRAW =
+  /^Warning: Cannot (load "@napi-rs\/canvas" package|polyfill `(DOMMatrix|Path2D)`)/;
+
+let loaded: Promise<PdfJs> | undefined;
+
+/** pdf.js, loaded once, the first time a PDF is read. */
+function pdfJs(): Promise<PdfJs> {
+  loaded ??= (async () => {
+    const warn = console.warn;
+    console.warn = (...said: unknown[]) => {
+      if (typeof said[0] === "string" && CAN_NOT_DRAW.test(said[0])) return;
+      warn(...said);
+    };
+    try {
+      return await import("pdfjs-dist/legacy/build/pdf.mjs");
+    } finally {
+      console.warn = warn;
+    }
+  })();
+  return loaded;
+}
+
 /** Reads a PDF's facts. A file that is not a PDF fails, and gives no empty answer. */
 export async function readPdf(bytes: Uint8Array): Promise<PdfFacts> {
+  const { getDocument, VerbosityLevel } = await pdfJs();
   // pdf.js takes the bytes it is handed for itself, so it gets a copy.
   const loading = getDocument({
     data: bytes.slice(),
