@@ -176,14 +176,14 @@ My rule: I don't ship a change I can't explain.
 
 - I plan and decide. The agent brings each decision with its reasoning and a recommendation.
 - The agent prefers technology I already know. Nothing new goes public until I can explain it.
-- Tests come first for anything with logic. For anything serious, the agent writes the tests, pushes them, and stops. I sign off on the tests before it writes the code.
+- Tests come first for anything with logic. For anything serious, the agent writes the tests first, in their own commit, and goes straight on to the code. I look at the serious tests when I approve the phase.
 - The agent looks at its own work before I see it: screenshots at three widths, and every one-liner run in a clean container.
 - Before a phase is done, a second agent session with fresh context checks it against this brief and the truth rules.
 - Small commits, clear messages, and one feature per pull request.
-- Each phase ends with a walkthrough: what was built, why, how to change it, and the ten questions a skeptical engineer is most likely to ask, with honest answers. I read it before I merge.
+- Each phase ends with a walkthrough: what was built, why, how to change it, and the ten questions a skeptical engineer is most likely to ask, with honest answers. I read it before I approve the phase.
 - Real decisions get short records in `docs/adr/`.
 
-My approval is on the record. The agent works under its own GitHub account, with its own key, on a machine that holds no GitHub login of mine. It can't push to this repo. Every change arrives as a pull request from its fork, and I approve it or send it back. I review the tests in detail, because they define what correct means. For the rest, a second AI session reads each diff and gives me a summary before I approve. Each commit the agent writes ends with a co-author line that names the model. The rules it works under are in [CLAUDE.md](../CLAUDE.md), and the machine is described in [agent-machine.md](agent-machine.md).
+My approval is on the record. The agent works under its own GitHub account, with its own key, on a machine that holds no GitHub login of mine. It can't push to this repo. Every change arrives as a pull request from its fork. A second AI session on my workstation reads each one as it lands and sends problems back. Nothing merges until the phase ends. Then I get one rundown and give one yes, and on that word the session presses approve and merge with my login. I review the tests in detail, because they define what correct means. For the rest, that session reads each diff and gives me a summary before I approve. Each commit the agent writes names me as co-author, because I direct the work, and ends with a co-author line that names the model. The rules it works under are in [CLAUDE.md](../CLAUDE.md), and the machine is described in [agent-machine.md](agent-machine.md).
 
 ## Decisions from planning
 
@@ -196,7 +196,7 @@ My approval is on the record. The agent works under its own GitHub account, with
 - **License.** MIT for the code and the templates. A generated project belongs to whoever generated it. The site's text, its design, and my resume stay all rights reserved.
 - **AI assistants and crawlers.** Allowed, and pointed at `/resume.txt` and `/resume.json`.
 - **The first "Run it here".** Until the first one-liner ships, it runs `curl https://jeremiahcarreon.com`.
-- **One path for changes.** After my first commit, every change is an agent pull request that I approve. When the words in a change are mine, the commit credits me.
+- **One path for changes.** After my first commit, every change is an agent pull request that I approve. Every commit the agent writes credits me as co-author, because I direct the work. When the words in a change are mine, the commit message says so.
 
 ## Phases
 
