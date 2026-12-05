@@ -31,7 +31,7 @@ import {
   type Call,
   type Value,
 } from "./zone-answers.ts";
-import type { Dns } from "./zone-dns.ts";
+import { checkRecords, readDns, type Dns } from "./zone-dns.ts";
 import { checkPhases, readPhases, type Phase } from "./zone-rules.ts";
 
 // The tests, and the command, take these from here.
@@ -147,15 +147,17 @@ export function readWanted(text: string): Read {
     return refused;
   }
   if (!isRecord(file)) return refused;
-  // A file may leave the groups out, and the rules. It may hold nothing
-  // else.
+  // A file may leave the groups out, the rules, and the DNS records. It
+  // may hold nothing else.
   const hasGroups = Object.hasOwn(file, "groups");
   const hasRules = Object.hasOwn(file, "rules");
+  const hasDns = Object.hasOwn(file, "dns");
   const keys = [
     "zone",
     "settings",
     ...(hasGroups ? ["groups"] : []),
     ...(hasRules ? ["rules"] : []),
+    ...(hasDns ? ["dns"] : []),
   ];
   if (!sameKeys(file, keys)) return refused;
 
@@ -173,6 +175,11 @@ export function readWanted(text: string): Read {
     const rules = readPhases(file.rules);
     if (rules === undefined) return refused;
     wanted.rules = rules;
+  }
+  if (hasDns) {
+    const dns = readDns(file.dns, zone);
+    if (dns === undefined) return refused;
+    wanted.dns = dns;
   }
   return { ok: true, wanted };
 }
@@ -405,8 +412,40 @@ export async function checkZone(input: ZoneInput): Promise<number> {
       );
     }
   }
+  // The DNS records come after the rules, with sentences of their own.
+  let records = { total: 0, differing: 0, extra: 0, unread: false, changed: 0 };
+  if (wanted.dns !== undefined) {
+    records = await checkRecords({ dns: wanted.dns, mode, read, call, say });
+    const { total, differing: off, changed: made } = records;
+    if (records.unread) {
+      parts.push(
+        "The DNS records could not be read, so the zone was not fully checked.",
+      );
+    } else {
+      if (made > 0) {
+        parts.push(
+          `${String(made)} DNS ${made === 1 ? "record was" : "records were"} made or changed.`,
+        );
+      }
+      if (off > 0) {
+        const one = off === 1;
+        parts.push(
+          `${String(off)} ${one ? "thing" : "things"} about the DNS records ${mode === "apply" ? "still " : ""}${one ? "differs" : "differ"} from the file.`,
+        );
+        if (records.extra > 0) {
+          parts.push(
+            "This tool never takes a record out. A person does that, or writes the record into the file.",
+          );
+        }
+      } else {
+        parts.push(
+          `All ${String(total)} DNS records are ${made > 0 ? "now " : ""}as the file says, and the zone holds no other.`,
+        );
+      }
+    }
+  }
   say(parts.join(" "));
 
-  if (unread > 0 || rules.unread > 0) return 2;
-  return differing > 0 || rules.differing > 0 ? 1 : 0;
+  if (unread > 0 || rules.unread > 0 || records.unread) return 2;
+  return differing > 0 || rules.differing > 0 || records.differing > 0 ? 1 : 0;
 }
