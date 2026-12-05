@@ -138,11 +138,12 @@ describe("the deploy workflow", () => {
   });
 
   describe("its jobs", () => {
-    test("are the gate, the checks, and the publishing, in that order", () => {
+    test("are the gate, the checks, the publishing, and the deploy, in that order", () => {
       expect(Object.keys(jobsOf("deploy.yml"))).toEqual([
         "gate",
         "checks",
         "publish",
+        "deploy",
       ]);
     });
 
@@ -161,14 +162,17 @@ describe("the deploy workflow", () => {
 
     test("no job has a condition, and none may fail quietly", () => {
       const jobs = Object.entries(jobsOf("deploy.yml"));
-      expect(jobs.length).toBe(3);
+      expect(jobs.length).toBe(4);
       for (const [name, value] of jobs) {
         const keys = Object.keys(record(value));
         expect(keys, name).not.toContain("if");
         expect(keys, name).not.toContain("continue-on-error");
       }
-      const steps = stepsOf("deploy.yml", "publish");
-      expect(steps.length).toBeGreaterThan(0);
+      const steps = [
+        ...stepsOf("deploy.yml", "publish"),
+        ...stepsOf("deploy.yml", "deploy"),
+      ];
+      expect(steps.length).toBe(13);
       for (const step of steps) {
         expect(Object.keys(step), text(step.name)).not.toContain("if");
         expect(Object.keys(step), text(step.name)).not.toContain(
@@ -204,7 +208,7 @@ describe("the deploy workflow", () => {
       expect(job("checks").permissions).toEqual({ contents: "read" });
     });
 
-    test("the last job may write a release and an attestation, and no more", () => {
+    test("the publish job may write a release and an attestation, and no more", () => {
       expect(job("publish").permissions).toEqual({
         contents: "write",
         "id-token": "write",
@@ -221,16 +225,38 @@ describe("the deploy workflow", () => {
       expect(workflow("ci.yml").permissions).toEqual(job("checks").permissions);
     });
 
-    test("no job is handed a secret, and none names an environment", () => {
+    test("the deploy job may read the code, and no more", () => {
+      expect(job("deploy").permissions).toEqual({ contents: "read" });
+    });
+
+    test("only the deploy job names an environment, and it is the one named production", () => {
+      const named = Object.entries(jobsOf("deploy.yml"))
+        .filter(([, value]) => "environment" in record(value))
+        .map(([name]) => name);
+      expect(named).toEqual(["deploy"]);
+      expect(job("deploy").environment).toEqual({
+        name: "production",
+        url: "https://jeremiahcarreon.com",
+      });
+    });
+
+    test("the workflow reads two secrets, both in the last step of the deploy job, and nowhere else", () => {
       const source = existsSync(join(workflows, "deploy.yml"))
         ? readFileSync(join(workflows, "deploy.yml"), "utf8")
         : "";
-      expect(source).not.toBe("");
-      // No expression reads a secret. A comment may still use the word.
-      expect(source).not.toMatch(/\$\{\{[^}]*\bsecrets\b/);
+      // An expression that reads a secret. A comment may still use the word.
+      const reads = source.match(/\$\{\{[^}]*\bsecrets\b[^}]*\}\}/g) ?? [];
+      expect(reads).toEqual([
+        "${{ secrets.CLOUDFLARE_API_TOKEN }}",
+        "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}",
+      ]);
+      const last = stepsOf("deploy.yml", "deploy").at(-1);
+      expect(record(last).env).toEqual({
+        CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}",
+        CLOUDFLARE_ACCOUNT_ID: "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}",
+      });
       for (const value of Object.values(jobsOf("deploy.yml"))) {
         expect(Object.keys(record(value))).not.toContain("secrets");
-        expect(Object.keys(record(value))).not.toContain("environment");
       }
     });
   });
@@ -650,6 +676,347 @@ describe("the deploy workflow", () => {
         expect(notes).toContain(ending);
       }
       expect(notes).toContain("SHA256SUMS");
+    });
+  });
+});
+
+// The job that deploys is the one job that holds the Cloudflare token. It
+// takes the package from the public release, checks it the way a visitor
+// can, and only then runs the one step that is handed the token.
+describe("the job that deploys", () => {
+  const job = () => jobOf("deploy.yml", "deploy");
+  const steps = () => stepsOf("deploy.yml", "deploy");
+
+  /** The settings in site/wrangler.jsonc. See serving-config.test.ts in the site. */
+  const settings = (): Json => {
+    const path = join(import.meta.dirname, "..", "site", "wrangler.jsonc");
+    if (!existsSync(path)) return {};
+    const parsed: unknown = JSON.parse(
+      readFileSync(path, "utf8")
+        .split("\n")
+        .filter((line) => !line.trimStart().startsWith("//"))
+        .join("\n")
+        .replace(/,(\s*[}\]])/g, "$1"),
+    );
+    return record(parsed);
+  };
+
+  /**
+   * A stand-in for a program, first on the path. It writes down each
+   * call, and ends the call numbered FAIL_AT with a failure.
+   */
+  function standIn(name: string) {
+    const bin = mkdtempSync(join(folder, "bin-"));
+    const asked = join(bin, "asked");
+    const count = join(bin, "count");
+    writeFileSync(
+      join(bin, name),
+      [
+        "#!/usr/bin/env bash",
+        `printf '%s\\0' "$@" >> "${asked}"`,
+        `printf '\\0' >> "${asked}"`,
+        `calls=$(( $(cat "${count}" 2> /dev/null || echo 0) + 1 ))`,
+        `echo "$calls" > "${count}"`,
+        'if [ "${FAIL_AT:-0}" = "$calls" ]; then exit 22; fi',
+        "exit 0",
+        "",
+      ].join("\n"),
+    );
+    chmodSync(join(bin, name), 0o755);
+    return {
+      path: `${bin}:${process.env.PATH ?? ""}`,
+      /** Each call's arguments. */
+      calls: (): string[][] =>
+        existsSync(asked)
+          ? readFileSync(asked, "utf8")
+              .split("\0\0")
+              .slice(0, -1)
+              .map((call) => call.split("\0"))
+          : [],
+    };
+  }
+
+  test("waits for the gate, the checks, and the published package", () => {
+    expect(needsOf(job())).toEqual(["gate", "checks", "publish"]);
+  });
+
+  test("runs on a pinned image, with a time limit", () => {
+    expect(job()["runs-on"]).toBe("ubuntu-24.04");
+    expect(job()["timeout-minutes"]).toBe(15);
+  });
+
+  test("has eight steps: check out, three installs, fetch, verify, unpack, deploy", () => {
+    const kinds = steps().map((step) => {
+      const uses = text(step.uses);
+      const run = text(step.run);
+      if (uses.startsWith("actions/checkout@")) return "check out";
+      if (uses.startsWith("pnpm/action-setup@")) return "install pnpm";
+      if (uses.startsWith("actions/setup-node@")) return "install Node.js";
+      if (run === "pnpm install --frozen-lockfile") return "install packages";
+      if (run.includes("curl ")) return "fetch";
+      if (run.includes("gh attestation verify")) return "verify";
+      if (run.includes("tools/unpack-site.ts")) return "unpack";
+      if (run.includes("tools/deploy-site.ts")) return "deploy";
+      return "something else";
+    });
+    expect(kinds).toEqual([
+      "check out",
+      "install pnpm",
+      "install Node.js",
+      "install packages",
+      "fetch",
+      "verify",
+      "unpack",
+      "deploy",
+    ]);
+  });
+
+  test("sets up its tools with the same pinned actions as CI, and leaves no token on disk", () => {
+    const pinOf = (all: Json[], action: string) =>
+      text(all.find((step) => text(step.uses).startsWith(`${action}@`))?.uses);
+    for (const action of [
+      "actions/checkout",
+      "pnpm/action-setup",
+      "actions/setup-node",
+    ]) {
+      expect(pinOf(steps(), action)).toMatch(pinned(action));
+      expect(pinOf(steps(), action)).toBe(
+        pinOf(stepsOf("ci.yml", "ci"), action),
+      );
+    }
+    expect(record(steps()[0]).with).toEqual({ "persist-credentials": false });
+    expect(record(steps()[2]).with).toEqual({
+      "node-version-file": ".node-version",
+      "package-manager-cache": false,
+    });
+  });
+
+  test("no step before the last is handed a token of any kind", () => {
+    const before = steps().slice(0, -1);
+    expect(before.length).toBe(7);
+    for (const step of before) {
+      const whole = JSON.stringify(step);
+      expect(whole, text(step.name)).not.toContain("secrets");
+      expect(whole, text(step.name)).not.toContain("github.token");
+      expect(whole, text(step.name)).not.toContain("TOKEN");
+      expect(Object.keys(step), text(step.name)).not.toContain("env");
+    }
+  });
+
+  test("no value is written into a script: each one comes through the environment", () => {
+    const scripts = steps()
+      .map((step) => text(step.run))
+      .filter((run) => run !== "");
+    expect(scripts.length).toBe(5);
+    for (const script of scripts) expect(script).not.toContain("${{");
+  });
+
+  test("the last step is one command: the deploy tool, with the package's list and the site", () => {
+    const last = record(steps().at(-1));
+    expect(last.run).toBe(
+      'node tools/deploy-site.ts "$RUNNER_TEMP/SHA256SUMS" https://jeremiahcarreon.com',
+    );
+    expect(Object.keys(last).sort()).toEqual(["env", "name", "run"]);
+  });
+
+  test("the step that unpacks is one command: the unpack tool, with the fetched package", () => {
+    const unpack = scriptStep("deploy.yml", "deploy", "tools/unpack-site.ts");
+    expect(unpack.run).toBe(
+      'node tools/unpack-site.ts "$RUNNER_TEMP/release/jeremiahcarreon.com-$GITHUB_SHA.tar.gz" site/dist "$RUNNER_TEMP/SHA256SUMS"',
+    );
+    expect(Object.keys(unpack).sort()).toEqual(["name", "run"]);
+  });
+
+  test("it unpacks into the folder the settings file uploads, and compares the site that file serves", () => {
+    const routes = list(settings().routes).map(record);
+    expect(routes.length).toBe(1);
+    const site = `https://${text(routes[0]?.pattern)}`;
+    expect(text(record(steps().at(-1)).run).endsWith(` ${site}`)).toBe(true);
+    expect(record(job().environment).url).toBe(site);
+    const uploads = join("site", text(record(settings().assets).directory));
+    expect(uploads).toBe("site/dist");
+    expect(
+      text(scriptStep("deploy.yml", "deploy", "tools/unpack-site.ts").run),
+    ).toContain(` ${uploads} `);
+  });
+
+  // The same three files anyone can download, from the same public
+  // address, with no login.
+  describe("the step that fetches the package", () => {
+    const step = () => scriptStep("deploy.yml", "deploy", "curl ");
+
+    const script = [
+      'package="jeremiahcarreon.com-$GITHUB_SHA.tar.gz"',
+      'mkdir "$RUNNER_TEMP/release"',
+      'for file in "$package" "$package.sha256" "$package.sigstore.json"; do',
+      '  curl --fail --silent --show-error --location --proto "=https" --proto-redir "=https" \\',
+      "    --retry 5 --retry-delay 2 --retry-all-errors \\",
+      '    --output "$RUNNER_TEMP/release/$file" \\',
+      '    "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/site-$GITHUB_SHA/$file"',
+      "done",
+      "",
+    ].join("\n");
+
+    test("its script is exactly this one, so any change to it must change this test too", () => {
+      expect(step().run).toBe(script);
+      expect(Object.keys(step()).sort()).toEqual(["name", "run"]);
+    });
+
+    function run(more: Record<string, string> = {}, leftOver = false) {
+      const temp = mkdtempSync(join(folder, "runner-temp-"));
+      if (leftOver) mkdirSync(join(temp, "release"));
+      const curl = standIn("curl");
+      const result = runScript(text(step().run), temp, {
+        PATH: curl.path,
+        RUNNER_TEMP: temp,
+        GITHUB_SERVER_URL: "https://github.example",
+        GITHUB_REPOSITORY: "owner/repo",
+        GITHUB_SHA: commit,
+        ...more,
+      });
+      return { status: result.status, calls: curl.calls(), temp };
+    }
+
+    test("it asks for the three files of this commit's release, over https only", () => {
+      const { status, calls, temp } = run();
+      expect(status).toBe(0);
+      const from = `https://github.example/owner/repo/releases/download/${tagFor(commit)}`;
+      expect(calls).toEqual(
+        [
+          packageName,
+          `${packageName}.sha256`,
+          `${packageName}.sigstore.json`,
+        ].map((file) => [
+          "--fail",
+          "--silent",
+          "--show-error",
+          "--location",
+          "--proto",
+          "=https",
+          "--proto-redir",
+          "=https",
+          "--retry",
+          "5",
+          "--retry-delay",
+          "2",
+          "--retry-all-errors",
+          "--output",
+          `${temp}/release/${file}`,
+          `${from}/${file}`,
+        ]),
+      );
+    });
+
+    test("if one file can't be fetched, the step fails and asks for no more", () => {
+      const { status, calls } = run({ FAIL_AT: "2" });
+      expect(status).toBe(22);
+      expect(calls.length).toBe(2);
+    });
+
+    test("a folder left from before is not reused: the step fails and fetches nothing", () => {
+      const { status, calls } = run({}, true);
+      expect(status).not.toBe(0);
+      expect(calls).toEqual([]);
+    });
+  });
+
+  // The check a visitor can make: the hash file, and then the attestation
+  // file from the release, with no login.
+  describe("the step that checks the package before anything is uploaded", () => {
+    const step = () =>
+      scriptStep("deploy.yml", "deploy", "gh attestation verify");
+
+    const script = [
+      'package="jeremiahcarreon.com-$GITHUB_SHA.tar.gz"',
+      'if [ "$(cat "$package.sha256")" != "$(sha256sum "$package" | cut -d " " -f 1)  $package" ]; then',
+      '  echo "::error::The published hash file does not hold the hash of the published package."',
+      "  exit 1",
+      "fi",
+      'gh attestation verify "$package" \\',
+      '  --repo "$GITHUB_REPOSITORY" \\',
+      '  --bundle "$package.sigstore.json" \\',
+      '  --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/deploy.yml" \\',
+      "  --source-ref refs/heads/main \\",
+      '  --source-digest "$GITHUB_SHA" \\',
+      "  --deny-self-hosted-runners",
+      'echo "The package is the one this workflow attested, on main, at this commit."',
+      "",
+    ].join("\n");
+
+    test("its script is exactly this one, so any change to it must change this test too", () => {
+      expect(step().run).toBe(script);
+    });
+
+    test("it runs in the folder the files were fetched into, with no token", () => {
+      expect(step()["working-directory"]).toBe("${{ runner.temp }}/release");
+      expect(Object.keys(step()).sort()).toEqual([
+        "name",
+        "run",
+        "working-directory",
+      ]);
+    });
+
+    const sha256 = (data: string) =>
+      createHash("sha256").update(data).digest("hex");
+
+    function run(hashOf: string, more: Record<string, string> = {}) {
+      const dir = mkdtempSync(join(folder, "release-"));
+      writeFileSync(join(dir, packageName), "the package's bytes");
+      writeFileSync(
+        join(dir, `${packageName}.sha256`),
+        `${sha256(hashOf)}  ${packageName}\n`,
+      );
+      writeFileSync(join(dir, `${packageName}.sigstore.json`), "{}\n");
+      const gh = standIn("gh");
+      const result = runScript(text(step().run), dir, {
+        PATH: gh.path,
+        GITHUB_REPOSITORY: "owner/repo",
+        GITHUB_SHA: commit,
+        ...more,
+      });
+      return { ...result, calls: gh.calls() };
+    }
+
+    test("it asks for the attestation to be checked against the file from the release, this repo, this workflow, main, and this commit", () => {
+      const { status, lines, calls } = run("the package's bytes");
+      expect(status).toBe(0);
+      expect(calls).toEqual([
+        [
+          "attestation",
+          "verify",
+          packageName,
+          "--repo",
+          "owner/repo",
+          "--bundle",
+          `${packageName}.sigstore.json`,
+          "--signer-workflow",
+          "owner/repo/.github/workflows/deploy.yml",
+          "--source-ref",
+          "refs/heads/main",
+          "--source-digest",
+          commit,
+          "--deny-self-hosted-runners",
+        ],
+      ]);
+      expect(lines).toEqual([
+        "The package is the one this workflow attested, on main, at this commit.",
+      ]);
+    });
+
+    test("a hash file that does not hold the package's hash: the step fails before the attestation is looked at", () => {
+      expect(run("other bytes")).toEqual({
+        status: 1,
+        lines: [
+          "::error::The published hash file does not hold the hash of the published package.",
+        ],
+        calls: [],
+      });
+    });
+
+    test("an attestation that does not hold: the step fails", () => {
+      const { status, lines } = run("the package's bytes", { FAIL_AT: "1" });
+      expect(status).toBe(22);
+      expect(lines).toEqual([]);
     });
   });
 });

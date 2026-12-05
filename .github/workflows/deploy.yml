@@ -5,12 +5,12 @@
 # 2. Every check runs on the merged commit, and the built site is packed.
 # 3. The package is attested and published as a release named for the
 #    commit.
+# 4. That package is sent to Cloudflare. It gets traffic only after it
+#    has been compared with the package on the real domain, and it is
+#    compared again once it is live.
 #
-# The job that sends the package to Cloudflare is not here yet. It comes
-# in its own change.
-#
-# Only the last job may write anything, and it runs no code from this
-# repo. No job is handed a secret.
+# Only the third job may write to this repo, and it runs no code from it.
+# Only the fourth job is handed a secret, and only in its last step.
 name: Deploy
 
 on:
@@ -133,3 +133,88 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "The site at ${GITHUB_SHA:0:7}" \
             --notes "$NOTES"
+
+  # The one job that holds the Cloudflare token. It takes the package from
+  # the public release, checks it the way anyone can, and unpacks it. Only
+  # then does the one step run that is handed the token.
+  deploy:
+    name: Deploy to Cloudflare
+    needs: [gate, checks, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # The token lives in this environment. Its branch rule lets only main
+    # use it.
+    environment:
+      name: production
+      url: https://jeremiahcarreon.com
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm, at the version in package.json
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Install Node.js, at the version in .node-version
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      # This brings wrangler, Cloudflare's tool. No package may run a
+      # script of its own when it is installed.
+      - name: Install packages, exactly as the lockfile lists them
+        run: pnpm install --frozen-lockfile
+
+      # The same three files anyone can download, from the same public
+      # address, with no login. The release was published a moment ago,
+      # so a first miss is tried again.
+      - name: Fetch this commit's package from its release
+        run: |
+          package="jeremiahcarreon.com-$GITHUB_SHA.tar.gz"
+          mkdir "$RUNNER_TEMP/release"
+          for file in "$package" "$package.sha256" "$package.sigstore.json"; do
+            curl --fail --silent --show-error --location --proto "=https" --proto-redir "=https" \
+              --retry 5 --retry-delay 2 --retry-all-errors \
+              --output "$RUNNER_TEMP/release/$file" \
+              "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/site-$GITHUB_SHA/$file"
+          done
+
+      # The check a visitor can make. The attestation file from the
+      # release has to say that this workflow, on main, at this commit,
+      # made a file with the package's hash. It needs no login.
+      - name: Check the package against its hash and its attestation
+        working-directory: ${{ runner.temp }}/release
+        run: |
+          package="jeremiahcarreon.com-$GITHUB_SHA.tar.gz"
+          if [ "$(cat "$package.sha256")" != "$(sha256sum "$package" | cut -d " " -f 1)  $package" ]; then
+            echo "::error::The published hash file does not hold the hash of the published package."
+            exit 1
+          fi
+          gh attestation verify "$package" \
+            --repo "$GITHUB_REPOSITORY" \
+            --bundle "$package.sigstore.json" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/deploy.yml" \
+            --source-ref refs/heads/main \
+            --source-digest "$GITHUB_SHA" \
+            --deny-self-hosted-runners
+          echo "The package is the one this workflow attested, on main, at this commit."
+
+      # The folder is made fresh, and it has to hold exactly the files the
+      # package lists. The list goes next to it, for the comparisons.
+      - name: Unpack the package into the folder that gets uploaded
+        run: node tools/unpack-site.ts "$RUNNER_TEMP/release/jeremiahcarreon.com-$GITHUB_SHA.tar.gz" site/dist "$RUNNER_TEMP/SHA256SUMS"
+
+      # Upload, add the new version with no traffic, compare it with the
+      # package, send it all the traffic, and compare again. On a failure
+      # the old version gets all the traffic back. tools/deploy.ts holds
+      # the steps. Nothing wrangler prints reaches this log before email
+      # addresses have been taken out of it.
+      - name: Deploy, and compare the site with the package before and after it gets traffic
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node tools/deploy-site.ts "$RUNNER_TEMP/SHA256SUMS" https://jeremiahcarreon.com
