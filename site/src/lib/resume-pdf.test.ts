@@ -59,6 +59,18 @@ describe("the check before the file is written", () => {
     ]);
   });
 
+  test.each([
+    ["a little too wide", 620, 792],
+    ["a little too narrow", 604, 792],
+    ["a little too tall", 612, 800],
+    ["a little too short", 612, 784],
+  ])("a page that is %s is not Letter", (_label, width, height) => {
+    const off: PdfPage = { ...letter(), width, height };
+    expect(pdfProblems(facts([off, letter()]))).toEqual([
+      `Page 1 is ${String(width)} by ${String(height)} points. US Letter is 612 by 792.`,
+    ]);
+  });
+
   test("a size that is off by less than a point is still Letter", () => {
     const close: PdfPage = { ...letter(), width: 612.2, height: 791.9 };
     expect(pdfProblems(facts([close, letter()]))).toEqual([]);

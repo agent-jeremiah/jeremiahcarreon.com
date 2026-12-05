@@ -1,4 +1,13 @@
-import { existsSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { readPdf } from "../src/lib/pdf";
@@ -182,12 +191,113 @@ test.describe("the PDF's words, as software reads them", () => {
     expect([...new Set(onPaper)]).toEqual(["normal none"]);
   });
 
+  // The headings are set narrow, and so is the space between their
+  // words. At paper sizes two words nearly touched, in my first print.
+  test("on paper, the headings get more room between their words than on screen", async ({
+    page,
+  }) => {
+    await page.goto("/resume");
+    /** Each heading's space between words, as a share of its type size. */
+    const room = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll(".resume :is(h1, h2, h3, h4)")].map(
+          (heading) => {
+            const style = getComputedStyle(heading);
+            const added =
+              style.wordSpacing === "normal"
+                ? 0
+                : Number.parseFloat(style.wordSpacing);
+            return added / Number.parseFloat(style.fontSize);
+          },
+        ),
+      );
+    const onScreen = await room();
+    expect(onScreen.length).toBeGreaterThan(8);
+    expect([...new Set(onScreen)]).toEqual([0]);
+    await page.emulateMedia({ media: "print" });
+    for (const share of await room()) expect(share).toBeCloseTo(0.12, 2);
+  });
+
   test("every typeface in it carries a map from its shapes back to letters", () => {
     const raw = Buffer.from(bytes()).toString("latin1");
     const typefaces = raw.match(/\/Type \/Font\b(?!Descriptor)/g) ?? [];
     const maps = raw.match(/\/ToUnicode /g) ?? [];
     expect(typefaces.length).toBeGreaterThan(0);
     expect(maps.length).toBe(typefaces.length);
+  });
+});
+
+// I asked for two pages, with nothing cut. So a resume that has grown to
+// a third page stops the build. It is a thing to see and decide on.
+test.describe("a resume that no longer fits two pages", () => {
+  test("stops the print, says how many pages came out, and writes neither file", () => {
+    const copy = mkdtempSync(join(tmpdir(), "print-test-"));
+    try {
+      cpSync(dist, copy, { recursive: true });
+      rmSync(join(copy, "resume.pdf"));
+      rmSync(join(copy, "link-preview.png"));
+      // The same page, with sixty more lines at its end.
+      const page = readFileSync(join(copy, "resume.html"), "utf8");
+      expect(page).toContain("</main>");
+      writeFileSync(
+        join(copy, "resume.html"),
+        page.replace(
+          "</main>",
+          `${"<p>One more line that the resume did not have before.</p>".repeat(60)}</main>`,
+        ),
+      );
+      const print = spawnSync(
+        process.execPath,
+        [join(import.meta.dirname, "..", "print.ts"), copy],
+        { encoding: "utf8" },
+      );
+      expect(print.status).toBe(1);
+      expect(print.stderr).toMatch(
+        /^The resume came out as \d+ pages\. It should be 2\.\nSo no resume PDF was written\.\n$/,
+      );
+      expect(existsSync(join(copy, "resume.pdf"))).toBe(false);
+      expect(existsSync(join(copy, "link-preview.png"))).toBe(false);
+    } finally {
+      rmSync(copy, { recursive: true, force: true });
+    }
+  });
+
+  test("the same folder, left as it was built, prints both files", () => {
+    const copy = mkdtempSync(join(tmpdir(), "print-test-"));
+    try {
+      cpSync(dist, copy, { recursive: true });
+      rmSync(join(copy, "resume.pdf"));
+      rmSync(join(copy, "link-preview.png"));
+      const print = spawnSync(
+        process.execPath,
+        [join(import.meta.dirname, "..", "print.ts"), copy],
+        { encoding: "utf8" },
+      );
+      expect(print.status).toBe(0);
+      expect(print.stdout).toMatch(
+        /\nPrinted \/resume\.pdf: 2 pages of US Letter, \d+ bytes\.\n$/,
+      );
+      expect(existsSync(join(copy, "resume.pdf"))).toBe(true);
+      expect(existsSync(join(copy, "link-preview.png"))).toBe(true);
+    } finally {
+      rmSync(copy, { recursive: true, force: true });
+    }
+  });
+});
+
+test.describe("the PDF for someone who does not read it by eye", () => {
+  test("it carries tags that say what each part is, and a list of its sections", () => {
+    const raw = Buffer.from(bytes()).toString("latin1");
+    // The tree of tags a screen reader walks, and the mark that says the
+    // file has one.
+    expect(raw).toContain("/StructTreeRoot");
+    expect(raw).toMatch(/\/MarkInfo\s*<<\s*\/Type \/MarkInfo\s*\/Marked true/);
+    // The outline: the sections, as a list a reader can jump through.
+    expect(raw).toContain("/Type /Outlines");
+  });
+
+  test("it says which language it is in", async () => {
+    expect((await facts()).info.Language).toBe("en");
   });
 });
 
