@@ -149,10 +149,12 @@ test("links to the short version, right after the email address", async ({
   page,
 }) => {
   await page.goto("/");
+  // The label's own link. The build receipt at the foot has one too.
+  const main = page.getByRole("main");
   await expect(
-    page.getByRole("link", { name: "Short version", exact: true }),
+    main.getByRole("link", { name: "Short version", exact: true }),
   ).toHaveAttribute("href", "/short");
-  const links = await page.getByRole("link").allTextContents();
+  const links = await main.getByRole("link").allTextContents();
   expect(links.indexOf("Short version")).toBe(
     links.indexOf("me@jeremiahcarreon.com") + 1,
   );
@@ -163,12 +165,25 @@ test("the keyboard reaches every link in page order, and focus is visible", asyn
 }) => {
   await page.goto("/");
   const links = await page.getByRole("link").allTextContents();
-  expect(links.slice(0, 3)).toEqual([
-    "jeremiahcarreon.com",
-    "Resume",
+  // The site's name comes first. The top bar's own links follow it, and
+  // top-bar.spec.ts holds which those are. Then the label's three.
+  expect(links[0]).toBe("jeremiahcarreon.com");
+  const first = links.indexOf("Resume (PDF)");
+  expect(first).toBeGreaterThan(0);
+  expect(links.slice(first, first + 3)).toEqual([
+    "Resume (PDF)",
     "me@jeremiahcarreon.com",
+    "Short version",
   ]);
-  expect(links.at(-1)).toBe("github.com/jeremiahcarreon/jeremiahcarreon.com");
+  // The page ends with the build receipt's own links.
+  expect(links.slice(-6)).toEqual([
+    "Resume",
+    "Verify",
+    "How this was built",
+    "GitHub",
+    "LinkedIn",
+    "Short version",
+  ]);
 
   const seen: string[] = [];
   for (let step = 0; step < links.length; step++) {

@@ -112,7 +112,10 @@ test.describe("the resume page", () => {
 
   test("has the resume's three sections, in order", async ({ page }) => {
     await page.goto("/resume");
-    await expect(page.getByRole("heading", { level: 2 })).toHaveText([
+    // The resume's own headings. The foot of the page has one more.
+    await expect(
+      page.getByRole("main").getByRole("heading", { level: 2 }),
+    ).toHaveText([
       "Summary",
       "Core technical stack",
       "Professional experience",
@@ -148,7 +151,8 @@ test.describe("the resume page", () => {
   }) => {
     const { work } = data();
     await page.goto("/resume");
-    const jobs = page.getByRole("article");
+    // The resume's own blocks. The build receipt at the foot is one more.
+    const jobs = page.getByRole("main").getByRole("article");
     await expect(jobs).toHaveCount(work.length);
     for (const [index, job] of work.entries()) {
       const block = jobs.nth(index);
@@ -179,7 +183,7 @@ test.describe("the resume page", () => {
   }) => {
     const resume = data();
     await page.goto("/resume");
-    const jobs = page.getByRole("article");
+    const jobs = page.getByRole("main").getByRole("article");
     let seen = 0;
     for (const [index, job] of resume.work.entries()) {
       const wanted = [
@@ -201,7 +205,7 @@ test.describe("the resume page", () => {
   }) => {
     const resume = data();
     await page.goto("/resume");
-    const jobs = page.getByRole("article");
+    const jobs = page.getByRole("main").getByRole("article");
     let seen = 0;
     for (const [index, job] of resume.work.entries()) {
       const projects = projectsOf(resume, job.name);
@@ -225,7 +229,10 @@ test.describe("the resume page", () => {
   }) => {
     const resume = data();
     await page.goto("/resume");
-    const items = page.getByRole("article").getByRole("listitem");
+    const items = page
+      .getByRole("main")
+      .getByRole("article")
+      .getByRole("listitem");
     let bold = 0;
     for (const highlight of allHighlights(resume)) {
       const item = items.filter({ hasText: plain(highlight) });
@@ -241,7 +248,7 @@ test.describe("the resume page", () => {
     await expect(page.getByText("**")).toHaveCount(0);
   });
 
-  test("links to the other two formats", async ({ page }) => {
+  test("links to the plain text and to the JSON", async ({ page }) => {
     await page.goto("/resume");
     const formats = page.getByRole("list", { name: "Other formats" });
     await expect(
@@ -414,15 +421,20 @@ test.describe("the resume as plain text", () => {
 });
 
 test.describe("the home page", () => {
-  test("links to the resume, in the zone for documents and contact", async ({
+  test("links to the resume page from the top bar, and to the PDF from the zone for documents and contact", async ({
     page,
   }) => {
     await page.goto("/");
     await expect(
+      page
+        .getByRole("banner")
+        .getByRole("link", { name: "Resume", exact: true }),
+    ).toHaveAttribute("href", "/resume");
+    await expect(
       page.getByText("Documents and contact", { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Resume", exact: true }),
-    ).toHaveAttribute("href", "/resume");
+      page.getByRole("main").getByRole("link", { name: "Resume (PDF)" }),
+    ).toHaveAttribute("href", "/resume.pdf");
   });
 });

@@ -85,7 +85,7 @@ Phase 1 differs in two places. The run zone holds the text card, because the fir
   [ build receipt: a 4 x 6 label ]   What each field means. Site links.
 ```
 
-Phone. Zones stack. A recruiter gets name, roles, resume, and email on the first screen.
+Phone. Zones stack. A recruiter gets name, roles, resume, and email on the first screen. The bar has one row, so it drops the site's name. Every page but the home page gets a link named Home in its place.
 
 ```text
  Resume   Verify   How this was built

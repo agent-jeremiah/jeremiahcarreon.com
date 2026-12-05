@@ -7,3 +7,9 @@ packages:
 allowBuilds:
   esbuild: false
   workerd: false
+
+# pdfjs-dist reads the resume PDF in the tests. It asks for a drawing
+# package with a program built for each kind of machine. Reading text
+# needs no drawing, so that package is left out.
+overrides:
+  "@napi-rs/canvas": "-"

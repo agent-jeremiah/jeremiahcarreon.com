@@ -1,10 +1,10 @@
 ---
 import HeroLabel from "../components/HeroLabel.astro";
+import SignOff from "../components/SignOff.astro";
 import { profile } from "../data/profile";
 import Base from "../layouts/Base.astro";
 
 const name = `${profile.firstName} ${profile.lastName}`;
-const [host, owner, repo] = profile.repo.replace("https://", "").split("/");
 
 // The same facts the page shows, for search engines.
 const person = {
@@ -21,15 +21,6 @@ const person = {
 <Base title={name} description={profile.description} structuredData={person}>
   <main class="wrap">
     <HeroLabel />
+    <SignOff />
   </main>
-  <footer class="wrap foot">
-    <p class="fl">Origin</p>
-    <p>
-      {/* A narrow screen may break the line after the second slash. */}
-      <a href={profile.repo}>
-        {host}/{owner}/<wbr />
-        {repo}
-      </a>
-    </p>
-  </footer>
 </Base>
