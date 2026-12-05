@@ -98,6 +98,16 @@ function isOrigin(text: string): boolean {
 }
 
 /**
+ * What is wrong with a list and an origin, if anything. The deploy asks
+ * this before it changes anything, so a bad one is found at the start.
+ */
+export function inputProblem(sums: string, origin: string): string | undefined {
+  if (!isOrigin(origin)) return BAD_ORIGIN;
+  if (!filesIn(sums)) return BAD_LIST;
+  return undefined;
+}
+
+/**
  * Compares the site with the list. It asks for each file once, at the
  * address Cloudflare serves it, and never follows a redirect. It stops at
  * the first address that gives no clear answer after three tries.
@@ -105,9 +115,11 @@ function isOrigin(text: string): boolean {
 export async function checkLiveFiles(
   input: LiveCheckInput,
 ): Promise<LiveCheckResult> {
-  if (!isOrigin(input.origin)) return { exitCode: 2, lines: [BAD_ORIGIN] };
+  const problem = inputProblem(input.sums, input.origin);
   const files = filesIn(input.sums);
-  if (!files) return { exitCode: 2, lines: [BAD_LIST] };
+  if (problem !== undefined || !files) {
+    return { exitCode: 2, lines: [problem ?? BAD_LIST] };
+  }
 
   const tries: string[] = [];
 

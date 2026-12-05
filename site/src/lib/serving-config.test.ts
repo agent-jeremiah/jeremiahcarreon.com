@@ -36,11 +36,18 @@ describe("how Cloudflare is told to serve the site", () => {
     expect(Object.keys(settings()).sort()).toEqual([
       "assets",
       "compatibility_date",
+      "dependencies_instrumentation",
       "name",
       "preview_urls",
       "routes",
       "workers_dev",
     ]);
+  });
+
+  // Wrangler would otherwise send Cloudflare the names and versions of
+  // this folder's packages with every upload.
+  test("an upload sends the site's files and no list of the repo's packages", () => {
+    expect(settings().dependencies_instrumentation).toEqual({ enabled: false });
   });
 
   test("every page is a static file, served with no slash at the end, and a missing one gets the 404 page", () => {
