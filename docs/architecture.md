@@ -102,14 +102,18 @@ After the first deploy, nothing ships from a laptop. The Cloudflare token lives 
 
 | Check | What it proves | What it doesn't |
 | --- | --- | --- |
-| Source | The page names its commit. That commit is in the public repo, with its CI run. | That the code is good. |
-| Build | The package was built by this repo's workflow at that commit. The check uses the attestation file published next to the package, so it needs no GitHub login. | That someone else can rebuild it bit for bit. |
-| Live files | Every static file in the package matches what the live site serves. The results file is the one live file that isn't in the package. | Anything about the Worker's code, which Cloudflare doesn't expose. An endpoint's output can be compared with the generator run from the repo. |
-| Identity | `/proof.txt` is signed by a key on my GitHub account. A DNS record on the domain carries the same fingerprint. | That the key holder is me in person. |
-| Review | The commit this page was built from is the merge of a pull request from the agent's account, and my account approved the exact commit that merged. CI ran the same check on every merge before it, and those runs are public. | What I read. I review the tests in detail. For the rest, a second AI session reads each diff and gives me a summary before I approve. Who pressed approve. That session presses approve and merge with my login, on my word. Also, GitHub shows the rules on `main` to everyone but hides the list of who may bypass them. The record for each change is the proof, not the rules. |
-| Headers | Which security headers the site sends, with a link to rerun a public scanner. | That the site has no bugs. |
+| Source | This site names the commit it was built from, and that commit is on the main line of the public repo. | That the code is good. |
+| Build | The package for that commit was built by this repo's own workflow, on the main branch, at that commit, on a machine that GitHub runs. The check uses the attestation file published next to the package, so it needs no GitHub login. | That someone else can rebuild it bit for bit. |
+| Live files | Every file in the package is what the live site serves, byte for byte. | That the site serves nothing more. The check asks only for the files the package holds. |
+| Identity | The statement at `/proof.txt` is signed by a key that GitHub lists as a signing key on my account. The statement ties together this site, my GitHub account, and my signing key. | That the key holder is me in person. |
+| Review | The commit this site was built from is the merge of a pull request from the agent's account, and my account approved the exact commit that merged. CI asks the same of every merge before it deploys, and those runs are public. | What I read. I set the direction and approve every change. I review the tests in detail, because they define what correct means. For the rest, a second AI session reads each diff and gives me a summary before I approve. Who pressed approve. A second AI session on my workstation presses approve and merge with my login, on my word. Also, GitHub shows the rules on the main branch to everyone but hides the list of who may bypass them. The record for each change is the proof, not the rules. |
+| Headers | Which security headers this site sends with a page. | That the site has no bugs. |
 
-Each check is a command. Each command is tested from a clean container before it's printed, and it runs again on every deploy. GitHub allows 60 API calls an hour without a login, so no check needs more than a few.
+These are the page's own words. `site/src/lib/verify-info.ts` holds them, with the command for each check.
+
+Each check is a command, printed on the page as plain sh. The commands use `curl`, `jq`, `tar`, `ssh-keygen`, and `gh`, and none needs a login. The tests run each one exactly as printed, in sh, bash, and zsh, with a stand-in for the network. All six together make four calls to GitHub's API, and GitHub allows 60 an hour without a login. Decision record 27 has the rest.
+
+Three things from the plan are not built yet. The identity check does not ask DNS for the key's fingerprint, because that record is not in code yet. The live site has no results file. And the run of each command from a clean container, against the real site, after every deploy, is still to come.
 
 ## The review record
 
