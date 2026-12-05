@@ -64,6 +64,13 @@ describe("the list of decision records", () => {
     );
   });
 
+  test("drops spaces left at the end of a heading", () => {
+    const found = describeRecords([
+      file("0006-spaces.md", "# 6. Spaces after the title  \t \n\nWords.\n"),
+    ]);
+    expect(found[0].title).toBe("Spaces after the title");
+  });
+
   test("reads a file saved with Windows line ends", () => {
     const found = describeRecords([
       file("0004-windows.md", "# 4. Saved on Windows\r\n\r\nWords.\r\n"),
