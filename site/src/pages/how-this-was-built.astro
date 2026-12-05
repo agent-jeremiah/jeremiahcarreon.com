@@ -1,0 +1,389 @@
+---
+// How this site gets built, and what the record of it shows.
+//
+// Every claim here has a source. The words on review are the ones at the
+// top of CLAUDE.md, and the words on merging are from the same file. The
+// count is read from git and the list of records from docs/adr, both when
+// the site is built. Tests hold each one against its source.
+import { profile } from "../data/profile";
+import Base from "../layouts/Base.astro";
+import { build } from "../lib/build";
+import { history } from "../lib/history";
+import { records } from "../lib/records";
+
+const name = `${profile.firstName} ${profile.lastName}`;
+
+/** A file in the repo, as it was at the commit this site was built from. */
+const fileUrl = (path: string) =>
+  `${profile.repo}/blob/${build.commit}/${path}`;
+
+const merged = history?.merged.length;
+const two = (value: number) => String(value).padStart(2, "0");
+---
+
+<Base
+  title={`How this was built, ${name}`}
+  description="How this site gets built. An AI coding agent writes most of the code, and I approve every change. Here are the count and the decision records."
+>
+  <main class="wrap built">
+    <section class="label head" aria-labelledby="title">
+      <div class="zone what">
+        <p class="fl">Process</p>
+        <h1 id="title">How this was built</h1>
+        <p class="lede">
+          An AI coding agent writes most of the code. I set the direction and
+          approve every change. I review the tests in detail, because they
+          define what correct means. For the rest, a second AI session reads
+          each diff and gives me a summary before I approve.
+        </p>
+      </div>
+      {history !== undefined && merged !== undefined && (
+        <div class="zone count" role="group" aria-labelledby="merged">
+          <p class="fl" id="merged">
+            Pull requests merged
+          </p>
+          <p class="big">
+            <a
+              href={history.listUrl}
+              aria-label={`${String(merged)} pull requests, listed on GitHub`}
+            >
+              {merged}
+            </a>
+          </p>
+          <p class="sub">Every one came from the agent's account.</p>
+        </div>
+      )}
+      <div class="zone count" role="group" aria-labelledby="recorded">
+        <p class="fl" id="recorded">
+          Decision records
+        </p>
+        <p class="big">
+          <a
+            href="#records"
+            aria-label={`${String(records.length)} decision records, listed below`}
+          >
+            {records.length}
+          </a>
+        </p>
+        <p class="sub">One short page for each decision.</p>
+      </div>
+    </section>
+
+    <section class="part" aria-labelledby="who">
+      <h2 id="who">Who does what</h2>
+      <dl class="roles">
+        <div>
+          <dt>Me</dt>
+          <dd>
+            I plan and decide. The agent brings each decision with its reasoning
+            and a recommendation. My rule: I don't ship a change I can't
+            explain.
+          </dd>
+        </div>
+        <div>
+          <dt>The agent</dt>
+          <dd>
+            It works under its own GitHub account,{" "}
+            <a href={`https://github.com/${profile.agent}`}>{profile.agent}</a>,
+            with its own key, on{" "}
+            <a href={fileUrl("docs/agent-machine.md")}>
+              a machine that holds no GitHub login of mine
+            </a>
+            . It can't push to this repo. Every change arrives as a pull request
+            from its fork. The rules it works under are in{" "}
+            <a href={fileUrl("CLAUDE.md")}>CLAUDE.md</a>.
+          </dd>
+        </div>
+        <div>
+          <dt>CI</dt>
+          <dd>
+            Every pull request runs the same checks: the tests, the budgets for
+            speed and page weight, the accessibility rules, and the security
+            headers. A pull request can't merge until they pass.
+          </dd>
+        </div>
+        <div>
+          <dt>A second AI session</dt>
+          <dd>
+            It runs on my workstation. It reads each pull request as it lands
+            and sends problems back to the agent. It reads every change to a
+            file that guards the process line by line.
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="part" aria-labelledby="path">
+      <h2 id="path">The path of one change</h2>
+      <ol class="steps">
+        <li>
+          Tests come first for anything with logic. For anything serious, the
+          agent writes the tests first, in their own commit, and goes straight
+          on to the code.
+        </li>
+        <li>
+          The agent opens a pull request from its fork. Each one says which
+          tests are serious and which are routine, and calls out any test it
+          removes or loosens.
+        </li>
+        <li>
+          CI runs. The second AI session reads the pull request and sends
+          problems back. The agent fixes them in new commits.
+        </li>
+        <li>
+          Nothing merges until the phase ends. Then I get one rundown and give
+          one yes for the whole phase. On that word, a second AI session on my
+          workstation presses approve and merge with my login. It never does
+          that without my word. I look at the serious tests in that rundown.
+        </li>
+        <li>
+          Before any deploy, CI asks four things about each new commit on the
+          main line. Is it the merge of a pull request from the agent's fork?
+          Did my account approve that pull request's final commit? Is every
+          commit in it signed and verified? Does the merge add nothing of its
+          own? One no stops the deploy.
+        </li>
+      </ol>
+    </section>
+
+    <section class="part" aria-labelledby="check">
+      <h2 id="check">What you can check</h2>
+      {history !== undefined && (
+        <p>
+          The count at the top is read from this repo's own history when the
+          site is built. It is the number of merges on the main line that name a
+          pull request from the agent's account. The main line starts from{" "}
+          <a href={history.first.url}>my first commit</a>, which holds the
+          README and the license.
+        </p>
+      )}
+      <p>
+        What you can check is who opened each pull request, which account
+        approved it, and on which commit. The record can't show who pressed the
+        button, or what I read.
+      </p>
+      <p>
+        I can't show a count of the changes I sent back. Problems go back to the
+        agent through the second AI session, and not through a review on GitHub.
+        So GitHub holds no count of them, and a number I can't back up doesn't
+        go on this page.
+      </p>
+      <p>
+        How the whole thing fits together is in{" "}
+        <a href={fileUrl("docs/architecture.md")}>the architecture note</a>.
+      </p>
+    </section>
+
+    <section class="part" aria-labelledby="records">
+      <h2 id="records">Decision records</h2>
+      <p>
+        Real decisions get short records in the repo. The agent drafts each one,
+        and I approve it.
+      </p>
+      <table aria-labelledby="records">
+        <thead>
+          <tr>
+            <th scope="col">No.</th>
+            <th scope="col">Decision</th>
+          </tr>
+        </thead>
+        <tbody>
+          {records.map((record) => (
+            <tr>
+              <td>{two(record.number)}</td>
+              <th scope="row">
+                <a href={fileUrl(record.file)}>{record.title}</a>
+              </th>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="label offer" aria-labelledby="offer">
+      <div class="zone">
+        <p class="fl" id="offer">
+          Open offer
+        </p>
+        <p class="lede">
+          Pick any file in <a href={profile.repo}>the repo</a>, and I'll walk
+          you through it on a call.
+        </p>
+        <p class="mail">
+          <a href={`mailto:${profile.email}`}>{profile.email}</a>
+        </p>
+      </div>
+    </section>
+  </main>
+</Base>
+
+<style>
+  /* One column, narrow enough to read. The label at the top says what the
+     page is and gives its two counts. Below it the page runs as a plain
+     document, with a heavy rule over each section, like the resume. */
+  .built {
+    max-width: 928px;
+    padding-bottom: 64px;
+  }
+
+  .head {
+    grid-template-columns: 1fr 1fr;
+    margin-top: 28px;
+  }
+
+  .what {
+    grid-column: 1 / -1;
+  }
+
+  h1 {
+    font: 800 clamp(38px, 7.2vw, 72px) / 0.9 var(--sans);
+    font-stretch: 62%;
+    text-transform: uppercase;
+    margin: 0 0 14px;
+  }
+
+  .lede {
+    font: 500 clamp(18px, 2.2vw, 22px) / 1.35 var(--sans);
+    font-stretch: 96%;
+    text-wrap: pretty;
+  }
+
+  /* A count is a large value under its field name, as on a label. */
+  .big {
+    font: 800 clamp(44px, 8vw, 64px) / 1 var(--sans);
+    font-stretch: 62%;
+    margin-bottom: 6px;
+  }
+
+  .big a {
+    display: inline-block;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 6px;
+  }
+
+  .part {
+    margin-top: 34px;
+    border-top: var(--heavy) solid var(--ink);
+    padding-top: 12px;
+  }
+
+  h2 {
+    font: 800 28px/1 var(--sans);
+    font-stretch: 66%;
+    margin: 0 0 14px;
+  }
+
+  .part p {
+    max-width: 44em;
+    text-wrap: pretty;
+  }
+
+  .part p + p {
+    margin-top: 12px;
+  }
+
+  /* Who does what: a table of two columns, the name and then the part. */
+  .roles {
+    margin: 0;
+  }
+
+  .roles div {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    gap: 2px 20px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--soft);
+  }
+
+  .roles div:first-child {
+    border-top: 1px solid var(--soft);
+  }
+
+  .roles dt {
+    font: 700 13px/1.5 var(--sans);
+    font-stretch: 88%;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding-top: 3px;
+  }
+
+  .roles dd {
+    margin: 0;
+    text-wrap: pretty;
+  }
+
+  .steps {
+    margin: 0;
+    padding-left: 26px;
+    max-width: 44em;
+  }
+
+  .steps li {
+    margin: 10px 0;
+    padding-left: 4px;
+    text-wrap: pretty;
+  }
+
+  .steps li::marker {
+    font-weight: 800;
+  }
+
+  table {
+    width: 100%;
+    margin-top: 16px;
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    text-align: left;
+    vertical-align: baseline;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--soft);
+  }
+
+  thead th {
+    font: 600 11px/1 var(--sans);
+    font-stretch: 88%;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--ink);
+  }
+
+  td {
+    width: 3.5em;
+    font: 400 13px/1.5 var(--mono);
+  }
+
+  tbody th {
+    font-weight: 500;
+  }
+
+  .offer {
+    margin-top: 44px;
+  }
+
+  .mail {
+    margin-top: 12px;
+    font: 700 17px/1.2 var(--sans);
+    font-stretch: 90%;
+  }
+
+  .mail a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 720px) {
+    .head {
+      grid-template-columns: 1fr;
+      margin-top: 16px;
+    }
+
+    .roles div {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
