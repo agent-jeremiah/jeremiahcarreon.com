@@ -35,7 +35,7 @@ In this repo, agent-written work is always marked. This instruction comes from m
 - The agent pushes only to its own fork. It has no access to this repo.
 - The agent never uses my GitHub login, my SSH keys, or my signing key.
 - Every change reaches `main` through a pull request that I approve. The agent never approves or merges its own work.
-- A second AI session on my workstation reads every change to a file that guards the process, line by line: the workflows, this file, the scripts in `infra/agent-vm/`, and the repo rules. Say so at the top of any pull request that touches one.
+- A second AI session on my workstation reads every change to a file that guards the process, line by line. Those files are: everything in `.github/`, this file and every other file that sets up an AI session, everything in `infra/agent-vm/` and in `tools/`, `data/signing-key.pub`, the files that decide what CI installs and runs, the files that set or check the Lighthouse, JavaScript, and page weight budgets, and `.gitattributes`. A link or a file in the place of one of those folders counts too. CI marks every pull request that touches one, and `tools/guard-files.ts` holds the exact list. Say so at the top of any pull request that touches one.
 - When the words in a change are mine, the commit names me as co-author.
 - Merge commits only. No squash merges and no rebase merges.
 - Every commit uses a GitHub noreply address, for my account and for the agent's. No personal or work address goes into history.
