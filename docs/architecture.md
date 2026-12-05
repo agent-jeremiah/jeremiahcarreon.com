@@ -93,7 +93,7 @@ On `main`, after a merge.
 6. Compare that version with the package on the real domain, file by file. Cloudflare lets a request ask for one version by header. The other checks join this step as they are built.
 7. Send that version all the traffic, and compare the live site with the package again.
 8. If anything from step 5 on fails, give the old version all the traffic back and fail the run.
-9. Run every command the verify page and the home page print, exactly as printed, against the live site. They run on a clean machine: one container with the five tools the page names, a plain user, and no login. If one fails, the run goes red and the new version stays live. Step 7 has already compared every file.
+9. Run every command the verify page, the home page, and the privacy note print, exactly as printed, against the live site. They run on a clean machine: one container with the five tools the page names, a plain user, and no login. If one fails, the run goes red and the new version stays live. Step 7 has already compared every file.
 
 A version reaches visitors only after it matched the package on the real domain.
 
@@ -198,6 +198,8 @@ Mail:
 - With JavaScript off, a visit isn't counted. The page still reads the same.
 
 None of this is built yet. Until it is, the site counts nothing, and the privacy note at `/privacy` says so. Each sentence of that note has a test that runs on every page. Decision record 35 has the rest.
+
+Those tests run where the site is built. On the live site Cloudflare could add a cookie, or a header that tells a browser where to send reports, and no comparison of files would see it. So the note prints one command that asks the live site for each page and fails on such a header. Step 9 under "From commit to live" runs it, and so does the daily run. Decision record 36 has the rest.
 
 ## Done by hand, once
 
