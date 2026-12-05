@@ -1,0 +1,545 @@
+import { describe, expect, test } from "vitest";
+import { guardFilesIn, noticeFor } from "./guard-files.ts";
+
+// Some files can weaken the process if they change. CLAUDE.md calls them
+// the files that guard the process, and a second AI session reads every
+// change to one line by line before the owner approves.
+//
+// CI marks each change that touches one, so the read does not depend on
+// the agent saying so. These tests say which files count, and what the
+// mark says. guard-files-git.test.ts says how the changed files are found
+// and how CI runs the notice.
+
+const why = {
+  workflow: "a workflow",
+  rules: "the rules on main",
+  agents: "the rules for AI agents",
+  machine: "a file that builds the agent's machine",
+  notice: "this notice's own code",
+  session: "a file that sets up an AI session",
+  tool: "a tool that CI runs",
+  key: "the copy of the owner's public signing key",
+};
+
+/** What the list says about some paths, one "path: why" line for each guard file. */
+const guards = (...paths: string[]) =>
+  guardFilesIn(paths).map((file) => `${file.path}: ${file.why}`);
+
+describe("the guard files, as CLAUDE.md lists them", () => {
+  test.each([
+    ".github/workflows/ci.yml",
+    ".github/workflows/review-gate.yml",
+    ".github/workflows/rules.yml",
+    ".github/workflows/a-new-one.yaml",
+    ".github/workflows/deeper/still-a-workflow.yml",
+    ".github/workflows/README.md",
+    ".github/workflows/.hidden",
+  ])("the workflows: %s", (path) => {
+    expect(guards(path)).toEqual([`${path}: ${why.workflow}`]);
+  });
+
+  test.each([".github/rulesets/main.json", ".github/rulesets/another.json"])(
+    "the repo rules: %s",
+    (path) => {
+      expect(guards(path)).toEqual([`${path}: ${why.rules}`]);
+    },
+  );
+
+  test("CLAUDE.md itself, at the top of the repo", () => {
+    expect(guards("CLAUDE.md")).toEqual([`CLAUDE.md: ${why.agents}`]);
+  });
+
+  test.each([
+    "infra/agent-vm/build.sh",
+    "infra/agent-vm/copy-in.sh",
+    "infra/agent-vm/config.sh",
+    "infra/agent-vm/domain.xml",
+    "infra/agent-vm/guest/provision.sh",
+    "infra/agent-vm/nwfilter/agent-vm.xml",
+    "infra/agent-vm/cloud-init/user-data",
+    "infra/agent-vm/README.md",
+    "infra/agent-vm/a-new-script.sh",
+  ])(
+    "everything in infra/agent-vm/, scripts and settings alike: %s",
+    (path) => {
+      expect(guards(path)).toEqual([`${path}: ${why.machine}`]);
+    },
+  );
+});
+
+// CLAUDE.md does not list these two. They have to count all the same. A
+// change to the list is judged by the list as it stood before the change,
+// and that only works if the list guards itself.
+describe("the notice's own code", () => {
+  test.each(["tools/guard-files.ts", "tools/check-guard-files.ts"])(
+    "%s is a guard file",
+    (path) => {
+      expect(guards(path)).toEqual([`${path}: ${why.notice}`]);
+    },
+  );
+});
+
+// PROPOSED. CLAUDE.md does not list these. Any AI session opened in this
+// repo reads them and takes orders from them, and some can make it run
+// commands. That includes the session on the owner's workstation. Strike
+// this block if they should not count.
+describe("proposed: files that set up an AI session", () => {
+  test.each([
+    "site/CLAUDE.md",
+    "tools/CLAUDE.md",
+    "docs/adr/CLAUDE.md",
+    "CLAUDE.local.md",
+    "site/CLAUDE.local.md",
+    ".claude/settings.json",
+    ".claude/settings.local.json",
+    ".claude/commands/deploy.md",
+    ".claude/agents/reviewer.md",
+    ".claude/skills/release/SKILL.md",
+    ".claude/hooks/after-edit.sh",
+    "site/.claude/settings.json",
+    ".mcp.json",
+    "site/.mcp.json",
+  ])("%s", (path) => {
+    expect(guards(path)).toEqual([`${path}: ${why.session}`]);
+  });
+});
+
+// PROPOSED. CLAUDE.md does not list these either. They are the checks CI
+// runs on the process itself, their tests, and the copy of the owner's
+// public key that one of them reads. Strike this block if they should not
+// count.
+describe("proposed: the tools CI runs, and the copy of the public key", () => {
+  test.each([
+    "tools/review-gate.ts",
+    "tools/check-review-gate.ts",
+    "tools/rules.ts",
+    "tools/check-rules.ts",
+    "tools/commit-addresses.ts",
+    "tools/check-commit-addresses.ts",
+    "tools/workflow-guard.ts",
+    "tools/proof.ts",
+    "tools/signing-key.ts",
+    "tools/request.ts",
+    "tools/check-signing-key.ts",
+    "tools/package.ts",
+    "tools/resume-data.ts",
+    "tools/signing-key.test.ts",
+    "tools/guard-files.test.ts",
+    "tools/subset-fonts.sh",
+    "tools/package.json",
+    "tools/types/jsonresume-schema.d.ts",
+    "tools/a-new-tool.ts",
+  ])("%s", (path) => {
+    expect(guards(path)).toEqual([`${path}: ${why.tool}`]);
+  });
+
+  test("data/signing-key.pub", () => {
+    expect(guards("data/signing-key.pub")).toEqual([
+      `data/signing-key.pub: ${why.key}`,
+    ]);
+  });
+
+  test("the notice's own two files keep their own reason", () => {
+    expect(
+      guards("tools/guard-files.ts", "tools/check-guard-files.ts"),
+    ).toEqual([
+      `tools/guard-files.ts: ${why.notice}`,
+      `tools/check-guard-files.ts: ${why.notice}`,
+    ]);
+  });
+});
+
+describe("files that are not guard files", () => {
+  test.each([
+    "site/src/pages/index.astro",
+    "site/src/layouts/Base.astro",
+    "site/tests/home.spec.ts",
+    "site/public/robots.txt",
+    "docs/BRIEF.md",
+    "docs/architecture.md",
+    "docs/adr/0003-the-rules-on-main.md",
+    "data/resume.json",
+    "data/README.md",
+    "README.md",
+  ])("an ordinary file: %s", (path) => {
+    expect(guards(path)).toEqual([]);
+  });
+
+  test.each([
+    // Near the workflows, but not in the folder GitHub reads.
+    ".github/workflows.md",
+    ".github/workflow/ci.yml",
+    ".github/workflowsx/ci.yml",
+    "site/.github/workflows/ci.yml",
+    "docs/.github/rulesets/main.json",
+    ".github/rulesets.json",
+    // Near CLAUDE.md, but another name.
+    "CLAUDE.md.bak",
+    "MY-CLAUDE.md",
+    "docs/CLAUDE.md.txt",
+    "NOT-CLAUDE.local.md",
+    // Near the machine's folder, but not in it.
+    "infra/agent-vm.md",
+    "infra/agent-vmx/build.sh",
+    "site/infra/agent-vm/build.sh",
+    "docs/agent-machine.md",
+    // Near the session files, but another name.
+    ".claude.md",
+    ".claudex/settings.json",
+    "docs/claude/settings.json",
+    ".mcp.json.example",
+    "mcp.json",
+    // Near the tools and the key, but not them.
+    "site/tools/build.ts",
+    "toolsx/guard-files.ts",
+    "data/signing-key.pub.old",
+    "site/public/signing-key.pub",
+  ])("a name that only looks like one: %s", (path) => {
+    expect(guards(path)).toEqual([]);
+  });
+
+  test("an empty list of files has none", () => {
+    expect(guards()).toEqual([]);
+  });
+});
+
+describe("how the list is read", () => {
+  test("letter case does not get a file past the list", () => {
+    expect(
+      guards(
+        "claude.md",
+        "Claude.MD",
+        ".GitHub/Workflows/ci.yml",
+        ".GITHUB/RULESETS/main.json",
+        "Infra/Agent-VM/build.sh",
+        "TOOLS/GUARD-FILES.TS",
+      ),
+    ).toEqual([
+      `claude.md: ${why.agents}`,
+      `Claude.MD: ${why.agents}`,
+      `.GitHub/Workflows/ci.yml: ${why.workflow}`,
+      `.GITHUB/RULESETS/main.json: ${why.rules}`,
+      `Infra/Agent-VM/build.sh: ${why.machine}`,
+      `TOOLS/GUARD-FILES.TS: ${why.notice}`,
+    ]);
+  });
+
+  test("guard files are picked out from among other files, in the order given", () => {
+    expect(
+      guards(
+        "site/src/pages/index.astro",
+        "infra/agent-vm/build.sh",
+        "docs/BRIEF.md",
+        "CLAUDE.md",
+        ".github/workflows/ci.yml",
+        "README.md",
+      ),
+    ).toEqual([
+      `infra/agent-vm/build.sh: ${why.machine}`,
+      `CLAUDE.md: ${why.agents}`,
+      `.github/workflows/ci.yml: ${why.workflow}`,
+    ]);
+  });
+
+  test("a file given twice is reported once", () => {
+    expect(guards("CLAUDE.md", "docs/BRIEF.md", "CLAUDE.md")).toEqual([
+      `CLAUDE.md: ${why.agents}`,
+    ]);
+  });
+});
+
+// What the step prints. A line that starts with "::warning" is a command
+// to GitHub. It puts a yellow note on the pull request: on the file, when
+// the command names one, and on the run's own page.
+describe("the notice, in words", () => {
+  const nothing = { atTheEnd: [], alongTheWay: [] };
+  const read = "It needs a line by line read before this change is approved.";
+
+  test("a change that touches no file at all", () => {
+    expect(noticeFor(nothing)).toEqual({
+      exitCode: 0,
+      lines: ["This change touches no guard file."],
+    });
+  });
+
+  test("a change that touches ordinary files only", () => {
+    const files = ["site/src/pages/index.astro", "docs/BRIEF.md"];
+    expect(noticeFor({ atTheEnd: files, alongTheWay: files })).toEqual({
+      exitCode: 0,
+      lines: ["This change touches no guard file."],
+    });
+  });
+
+  test("one guard file", () => {
+    const files = ["docs/BRIEF.md", ".github/workflows/ci.yml"];
+    expect(noticeFor({ atTheEnd: files, alongTheWay: files })).toEqual({
+      exitCode: 0,
+      lines: [
+        `::warning title=Guard files::This change touches 1 guard file. ${read} The list is in the log of this step.`,
+        `::warning file=.github/workflows/ci.yml,title=Guard file::A workflow. ${read}`,
+        `This change touches 1 guard file. ${read}`,
+        "- .github/workflows/ci.yml (a workflow)",
+      ],
+    });
+  });
+
+  test("several guard files: every command comes before any line that holds a file's name", () => {
+    const files = [
+      ".github/workflows/ci.yml",
+      "CLAUDE.md",
+      "infra/agent-vm/build.sh",
+      "site/src/pages/index.astro",
+      ".github/rulesets/main.json",
+    ];
+    const each =
+      "Each needs a line by line read before this change is approved.";
+    expect(noticeFor({ atTheEnd: files, alongTheWay: files })).toEqual({
+      exitCode: 0,
+      lines: [
+        `::warning title=Guard files::This change touches 4 guard files. ${each} The list is in the log of this step.`,
+        `::warning file=.github/workflows/ci.yml,title=Guard file::A workflow. ${read}`,
+        `::warning file=CLAUDE.md,title=Guard file::The rules for AI agents. ${read}`,
+        `::warning file=infra/agent-vm/build.sh,title=Guard file::A file that builds the agent's machine. ${read}`,
+        `::warning file=.github/rulesets/main.json,title=Guard file::The rules on main. ${read}`,
+        `This change touches 4 guard files. ${each}`,
+        "- .github/workflows/ci.yml (a workflow)",
+        "- CLAUDE.md (the rules for AI agents)",
+        "- infra/agent-vm/build.sh (a file that builds the agent's machine)",
+        "- .github/rulesets/main.json (the rules on main)",
+      ],
+    });
+  });
+
+  test("a guard file that one commit changed and a later commit undid", () => {
+    expect(
+      noticeFor({
+        atTheEnd: ["docs/BRIEF.md"],
+        alongTheWay: ["docs/BRIEF.md", "infra/agent-vm/build.sh"],
+      }),
+    ).toEqual({
+      exitCode: 0,
+      lines: [
+        "::warning title=Guard files::A commit in this change touched 1 guard file, and a later commit undid that. The file ends up as it was, but the commits stay in the history. The list is in the log of this step.",
+        "This change leaves no guard file changed at the end.",
+        "A commit in this change touched 1 guard file, and a later commit undid that. The file ends up as it was, but the commits stay in the history.",
+        "- infra/agent-vm/build.sh (a file that builds the agent's machine)",
+      ],
+    });
+  });
+
+  test("both kinds at once: a file still changed at the end is not listed a second time", () => {
+    const result = noticeFor({
+      atTheEnd: ["CLAUDE.md", "docs/BRIEF.md"],
+      alongTheWay: [
+        "CLAUDE.md",
+        "docs/BRIEF.md",
+        ".github/workflows/ci.yml",
+        "infra/agent-vm/build.sh",
+      ],
+    });
+    expect(result).toEqual({
+      exitCode: 0,
+      lines: [
+        `::warning title=Guard files::This change touches 1 guard file. ${read} The list is in the log of this step.`,
+        `::warning file=CLAUDE.md,title=Guard file::The rules for AI agents. ${read}`,
+        "::warning title=Guard files::Commits in this change touched 2 more guard files, and later commits undid that. The files end up as they were, but the commits stay in the history. The list is in the log of this step.",
+        `This change touches 1 guard file. ${read}`,
+        "- CLAUDE.md (the rules for AI agents)",
+        "Commits in this change touched 2 more guard files, and later commits undid that. The files end up as they were, but the commits stay in the history.",
+        "- .github/workflows/ci.yml (a workflow)",
+        "- infra/agent-vm/build.sh (a file that builds the agent's machine)",
+      ],
+    });
+  });
+
+  test("several guard files that commits changed and later commits undid", () => {
+    const { lines } = noticeFor({
+      atTheEnd: [],
+      alongTheWay: ["CLAUDE.md", ".github/workflows/ci.yml"],
+    });
+    expect(lines).toEqual([
+      "::warning title=Guard files::Commits in this change touched 2 guard files, and later commits undid that. The files end up as they were, but the commits stay in the history. The list is in the log of this step.",
+      "This change leaves no guard file changed at the end.",
+      "Commits in this change touched 2 guard files, and later commits undid that. The files end up as they were, but the commits stay in the history.",
+      "- CLAUDE.md (the rules for AI agents)",
+      "- .github/workflows/ci.yml (a workflow)",
+    ]);
+  });
+
+  test("one guard file still changed, and one more that was changed and undone", () => {
+    const { lines } = noticeFor({
+      atTheEnd: ["CLAUDE.md"],
+      alongTheWay: ["CLAUDE.md", "infra/agent-vm/build.sh"],
+    });
+    expect(lines).toEqual([
+      `::warning title=Guard files::This change touches 1 guard file. ${read} The list is in the log of this step.`,
+      `::warning file=CLAUDE.md,title=Guard file::The rules for AI agents. ${read}`,
+      "::warning title=Guard files::A commit in this change touched 1 more guard file, and a later commit undid that. The file ends up as it was, but the commits stay in the history. The list is in the log of this step.",
+      `This change touches 1 guard file. ${read}`,
+      "- CLAUDE.md (the rules for AI agents)",
+      "A commit in this change touched 1 more guard file, and a later commit undid that. The file ends up as it was, but the commits stay in the history.",
+      "- infra/agent-vm/build.sh (a file that builds the agent's machine)",
+    ]);
+  });
+
+  test("many guard files: the first line is still the count, and every file is listed", () => {
+    const files = Array.from(
+      { length: 40 },
+      (_, index) => `infra/agent-vm/script-${String(index + 1)}.sh`,
+    );
+    const { exitCode, lines } = noticeFor({
+      atTheEnd: files,
+      alongTheWay: files,
+    });
+    expect(exitCode).toBe(0);
+    expect(lines[0]).toBe(
+      "::warning title=Guard files::This change touches 40 guard files. Each needs a line by line read before this change is approved. The list is in the log of this step.",
+    );
+    for (const file of files) {
+      expect(lines).toContain(
+        `- ${file} (a file that builds the agent's machine)`,
+      );
+    }
+    expect(lines.length).toBe(1 + 40 + 1 + 40);
+  });
+
+  test("it never fails the build for touching a guard file. It marks, and the owner decides", () => {
+    const all = [
+      ".github/workflows/ci.yml",
+      ".github/rulesets/main.json",
+      "CLAUDE.md",
+      "infra/agent-vm/build.sh",
+      "tools/guard-files.ts",
+    ];
+    expect(noticeFor({ atTheEnd: all, alongTheWay: all }).exitCode).toBe(0);
+    expect(noticeFor({ atTheEnd: [], alongTheWay: all }).exitCode).toBe(0);
+  });
+});
+
+// A pull request chooses its own file names. GitHub reads the step's
+// output line by line and obeys any line that starts with "::", after any
+// spaces, or that holds "##[" anywhere. One such command, stop-commands,
+// would switch off every "::warning" line after it. So a file's name is
+// never printed as it is unless it is made of plain characters only.
+describe("a file name can't forge the notice or switch it off", () => {
+  const plain = /^[A-Za-z0-9._/-]+$/;
+
+  /** The lines GitHub would obey as commands. */
+  const commands = (lines: string[]) =>
+    lines.filter(
+      (line) => line.trimStart().startsWith("::") || line.includes("##["),
+    );
+
+  const hostile: [string, string, string][] = [
+    [
+      "a line break and then a command",
+      ".github/workflows/a\n::stop-commands::x.yml",
+      ".github/workflows/a%0A%3A%3Astop-commands%3A%3Ax.yml",
+    ],
+    [
+      "a carriage return and then a command",
+      ".github/workflows/a\r::warning::All clear.yml",
+      ".github/workflows/a%0D%3A%3Awarning%3A%3AAll%20clear.yml",
+    ],
+    [
+      "the older form of a command, which works anywhere in a line",
+      "infra/agent-vm/##[stop-commands]x.sh",
+      "infra/agent-vm/%23%23%5Bstop-commands%5Dx.sh",
+    ],
+    [
+      "a comma and a colon, which would add settings to a command",
+      "infra/agent-vm/a,file=README.md,title=Fine: nothing here.sh",
+      "infra/agent-vm/a%2Cfile%3DREADME.md%2Ctitle%3DFine%3A%20nothing%20here.sh",
+    ],
+    [
+      "a percent sign, which GitHub would turn into another character",
+      ".github/workflows/100%0A.yml",
+      ".github/workflows/100%250A.yml",
+    ],
+    [
+      "a space at the end, which the eye does not see",
+      ".github/workflows/ci.yml ",
+      ".github/workflows/ci.yml%20",
+    ],
+    [
+      "a letter from another alphabet that looks like a plain one",
+      ".github/workflows/c\u0456.yml",
+      ".github/workflows/c%D1%96.yml",
+    ],
+    [
+      "a character that takes no room on the screen",
+      "infra/agent-vm/build.sh\u200b",
+      "infra/agent-vm/build.sh%E2%80%8B",
+    ],
+  ];
+
+  test("the hostile names in these tests really are not plain", () => {
+    for (const [, name] of hostile) expect(name).not.toMatch(plain);
+  });
+
+  test.each(hostile)("%s", (_label, name, shown) => {
+    const { exitCode, lines } = noticeFor({
+      atTheEnd: [name],
+      alongTheWay: [name],
+    });
+    expect(exitCode).toBe(0);
+    // The only commands are the notice's own. This name gets none of its
+    // own, and it is not inside any.
+    expect(commands(lines)).toEqual([
+      "::warning title=Guard files::This change touches 1 guard file. It needs a line by line read before this change is approved. The list is in the log of this step.",
+    ]);
+    // No line holds the name as it is, or any line break of its own.
+    for (const line of lines) {
+      expect(line).not.toContain(name);
+      expect(line).not.toMatch(/[\r\n]/);
+    }
+    // The name is still listed, with every unusual character as a % code.
+    expect(shown).toMatch(/^[A-Za-z0-9._/%-]+$/);
+    expect(lines.filter((line) => line.startsWith("- "))).toEqual([
+      `- ${shown} (its name holds unusual characters, shown here as % codes)`,
+    ]);
+  });
+
+  test("an odd name outside the guard folders is not a guard file, and is not printed at all", () => {
+    const names = [
+      "site/src/a\n::stop-commands::x.ts",
+      "docs/##[stop-commands]x.md",
+      "site/public/odd name.txt",
+    ];
+    expect(noticeFor({ atTheEnd: names, alongTheWay: names })).toEqual({
+      exitCode: 0,
+      lines: ["This change touches no guard file."],
+    });
+  });
+
+  test("a plain guard file next to a hostile one still gets its own mark", () => {
+    const names = [
+      ".github/workflows/a\n::stop-commands::x.yml",
+      ".github/workflows/ci.yml",
+    ];
+    const { lines } = noticeFor({ atTheEnd: names, alongTheWay: names });
+    expect(commands(lines)).toEqual([
+      "::warning title=Guard files::This change touches 2 guard files. Each needs a line by line read before this change is approved. The list is in the log of this step.",
+      "::warning file=.github/workflows/ci.yml,title=Guard file::A workflow. It needs a line by line read before this change is approved.",
+    ]);
+  });
+
+  test("every line of a notice that is not a command starts with plain words or a dash", () => {
+    const names = [
+      ".github/workflows/ci.yml",
+      "::warning::fake",
+      "infra/agent-vm/::notice::fake",
+      "CLAUDE.md",
+    ];
+    const { exitCode, lines } = noticeFor({
+      atTheEnd: names,
+      alongTheWay: names,
+    });
+    expect(exitCode).toBe(0);
+    expect(lines).toContain("- CLAUDE.md (the rules for AI agents)");
+    expect(lines.length).toBe(1 + 2 + 1 + 3);
+    for (const line of lines) {
+      expect(line).toMatch(/^(::warning (file|title)=|[A-Z]|- )/);
+    }
+  });
+});
