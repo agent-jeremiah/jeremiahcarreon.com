@@ -187,7 +187,7 @@ My approval is on the record. The agent works under its own GitHub account, with
 
 ## Decisions from planning
 
-- **Contact.** `me@jeremiahcarreon.com`, forwarded to my inbox. No phone number and no photo. My location reads "Southern California".
+- **Contact.** `me@jeremiahcarreon.com`, forwarded to my inbox. No phone number and no photo. My location reads "Southern California". Only my resume names my city, as my own copy does.
 - **Roles.** Senior full-stack engineer, forward deployed engineer, and AI or solutions engineer. Remote, Pacific time, full time or contract.
 - **Resume.** One general version is public.
 - **Links.** The site links to my GitHub profile, not to single repos.
