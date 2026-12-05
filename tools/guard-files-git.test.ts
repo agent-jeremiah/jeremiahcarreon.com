@@ -645,6 +645,9 @@ describe("the CI workflow", () => {
   // has no copy yet, which is the one run that adds it, does the change's
   // own copy stand in.
   const script = [
+    'if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then',
+    '  RANGE="$(git rev-parse --verify "refs/remotes/origin/$GITHUB_BASE_REF")..${RANGE##*..}"',
+    "fi",
     'base="${RANGE%%..*}"',
     'git worktree add --detach "$RUNNER_TEMP/judge" "$base"',
     'if [ -f "$RUNNER_TEMP/judge/tools/check-guard-files.ts" ]; then',
@@ -771,7 +774,16 @@ describe("the CI workflow", () => {
     const temp = mkdtempSync(join(folder, "runner-temp-"));
     const result = spawnSync("bash", ["-e", "-c", runOf(noticeSteps()[0])], {
       cwd: repo.dir,
-      env: { ...env, RANGE: range, RUNNER_TEMP: temp, ...more },
+      // The tests themselves may run inside a pull request's CI. So the
+      // kind of event is always set here, and never taken from outside.
+      env: {
+        ...env,
+        GITHUB_EVENT_NAME: "push",
+        GITHUB_BASE_REF: "",
+        RANGE: range,
+        RUNNER_TEMP: temp,
+        ...more,
+      },
       encoding: "utf8",
     });
     return { status: result.status, lines: result.stdout.trim().split("\n") };
@@ -819,6 +831,75 @@ describe("the CI workflow", () => {
     expect(
       runStep(first.repo, first.range, { STAND_IN_EXIT: "2" }).status,
     ).toBe(2);
+  });
+
+  // GitHub hands a pull request's CI a base commit. For pull request 34
+  // that was main as it stood when the pull request was opened, and it
+  // stayed there while main moved on. The checkout fetches main as it
+  // stands now, and on a pull request the step uses that.
+  describe("on a pull request", () => {
+    const asAPullRequest = {
+      GITHUB_EVENT_NAME: "pull_request",
+      GITHUB_BASE_REF: "main",
+    };
+
+    /**
+     * A pull request opened while main had no copy of the tool. Main gains
+     * one later. The change merges main in, and edits the copy.
+     */
+    function openedBeforeMainHadTheTool() {
+      const standIn = (who: string) =>
+        [
+          `console.log("judge: ${who}");`,
+          'console.log("range: " + process.argv[2]);',
+          "",
+        ].join("\n");
+      const repo = new Repo();
+      const opened = repo.start;
+      repo.branch("change");
+      repo.commit("The change", { "docs/BRIEF.md": "New.\n" });
+      repo.switch("main");
+      const now = repo.commit("Main gains the tool", {
+        "tools/check-guard-files.ts": standIn("main's copy"),
+      });
+      repo.switch("change");
+      repo.git("merge", "--quiet", "--no-edit", "main");
+      const head = repo.commit("The change edits the tool", {
+        "tools/check-guard-files.ts": standIn("the change's own copy"),
+      });
+      return { repo, opened, now, head };
+    }
+
+    test("the judge is main's copy as main stands now, not as it stood when the pull request was opened", () => {
+      const { repo, opened, now, head } = openedBeforeMainHadTheTool();
+      repo.git("update-ref", "refs/remotes/origin/main", now);
+      const result = runStep(repo, `${opened}..${head}`, asAPullRequest);
+      expect(result.status).toBe(0);
+      expect(result.lines).toContain("judge: main's copy");
+      expect(result.lines).not.toContain("judge: the change's own copy");
+    });
+
+    test("the judge is handed the range from main as it stands now", () => {
+      const { repo, opened, now, head } = openedBeforeMainHadTheTool();
+      repo.git("update-ref", "refs/remotes/origin/main", now);
+      const result = runStep(repo, `${opened}..${head}`, asAPullRequest);
+      expect(result.lines).toContain(`range: ${now}..${head}`);
+    });
+
+    test("if main as it stands now can't be found, the step fails", () => {
+      const { repo, opened, head } = openedBeforeMainHadTheTool();
+      const result = runStep(repo, `${opened}..${head}`, asAPullRequest);
+      expect(result.status).not.toBe(0);
+      expect(result.lines).not.toContain("judge: the change's own copy");
+    });
+
+    // A control. It shows what the three tests above are about: with the
+    // commit GitHub hands over, this change would be its own judge.
+    test("on a push, the same range makes the change's own copy the judge", () => {
+      const { repo, opened, head } = openedBeforeMainHadTheTool();
+      const result = runStep(repo, `${opened}..${head}`);
+      expect(result.lines).toContain("judge: the change's own copy");
+    });
   });
 
   test("if neither main nor the change has the tool, the step fails", () => {
