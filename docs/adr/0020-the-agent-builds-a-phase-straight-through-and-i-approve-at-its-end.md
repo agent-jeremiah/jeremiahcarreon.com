@@ -11,10 +11,11 @@ On 4 December 2026 I decided that was too slow.
 ## Decision
 
 - The agent builds each phase straight through. For anything serious it still writes the tests first, in their own commit. It does not stop for a sign-off.
-- Nothing merges until the phase ends. The agent keeps opening pull requests as it goes, one feature each. One may build on another that is still open.
+- Nothing merges without my yes. By default a pull request waits for the end of its phase. The agent keeps opening pull requests as it goes, one feature each. One may build on another that is still open.
 - A second AI session on my workstation reads each pull request as it lands and sends problems back to the agent. The agent fixes them in new commits.
 - At the end of the phase I get one rundown from that session, and I give one yes for the whole phase. I look at the serious tests then.
-- The decision to approve is mine. The session presses approve and merge with my login, and only on my word. Until now that word was for one named pull request at a time. From now on it is for a whole phase.
+- I can also give an earlier yes for pull requests I name. Pull request 34 merged that way, while Phase 1 was still being built.
+- The decision to approve is mine. The session presses approve and merge with my login, and only on my word. Until now that word was for one named pull request at a time. From now on it is for a whole phase, or for the pull requests I name before the phase ends.
 - Inside a phase the agent stops only for a fact about me that it doesn't have, for anything that costs money, for a secret, and before it loosens a budget.
 - Every commit the agent writes names me as co-author, because I direct the work. The line does not say I wrote it. When the words in a change are mine, the commit message says so.
 
