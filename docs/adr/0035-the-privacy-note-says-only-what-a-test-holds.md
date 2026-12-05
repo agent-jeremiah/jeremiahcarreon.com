@@ -2,6 +2,8 @@
 
 Status: proposed with the pull request that adds it. Its number is 35 because records 30, 31, and 34 are in pull requests 52, 53, and 57.
 
+Note, 5 December 2026: the first script arrived, and the note's sentence on scripts changed with it, as this record said it would. It now reads "Its pages run one small script, from this site." [Record 37](0037-the-sites-one-script-fills-in-two-fields-of-the-build-receipt.md) has it. Where this record says the site runs no script, it describes how things stood when it was written.
+
 ## Context
 
 The brief asks for a short privacy note, next to the counts of page views. The counts need a Worker, and the site has none yet.

@@ -63,11 +63,11 @@ Rules in front of the Worker are kept in `infra/`: a redirect from `www` to the 
 
 Every page ends with the build receipt: a label with the origin, the ship date, the CI run, the commit as a barcode, and a QR code that opens `/verify`. The short version takes it as one line. Decision record 29 has the rest.
 
-Three more things on the build receipt can't be in the HTML, because they aren't known when the HTML is built. The page will fill them in. They are not built yet.
+Three more things on the build receipt can't be in the HTML, because they aren't known when the HTML is built. The page fills in the first two, with the site's one small script. They sit in one row of the receipt at the foot of the page. Decision record 37 has the rest.
 
-- **Routing.** The page makes one `HEAD` request for itself and reads the `cf-ray` header. Cloudflare ends that header with the airport code of the data center that handled the request.
-- **Weight.** The page adds up the transfer sizes the browser recorded for the page and its files.
-- **The inspection stamp.** The page reads a small results file that CI writes after the checks run. The stamp is drawn only if that file names the page's own commit and every check passed.
+- **Routing.** The page makes one `HEAD` request for itself and reads the `cf-ray` header. Cloudflare ends that header with the airport code of the data center that handled the request. Only Cloudflare sends that header, so this field first shows on the live site.
+- **Weight.** The page adds up the transfer sizes the browser recorded for the page and its files. It does that before it makes its own request, so that request is not part of the sum.
+- **The inspection stamp.** Not built yet. The page will read a small results file that CI writes after the checks run. The stamp is drawn only if that file names the page's own commit and every check passed.
 
 With JavaScript off, those three don't render. Everything else on the receipt is in the HTML, and so is the link to `/verify`.
 
@@ -184,7 +184,7 @@ Mail:
 ## Headers and budgets
 
 - Static pages get their headers from one `_headers` file: HSTS without preload, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, and the whole Content Security Policy. The policy goes in a header and not a meta tag, so `curl -I` and any scanner can read it.
-- A build step hashes every inline script and style block in the built pages and writes those hashes into the policy. No `unsafe-inline` and no `unsafe-eval`. No `style` attributes in the markup. The build fails if the policy outgrows Cloudflare's limit of 2,000 characters for one header line.
+- No style and no script that runs is written into a page. Each is a file of this site, so the policy needs no hashes. The policy starts from nothing allowed. It then allows styles, fonts, images, and scripts from this site only, and lets a script ask this site, and no other, for something. No `unsafe-inline` and no `unsafe-eval`. No `style` attributes in the markup. A test fails if the policy outgrows Cloudflare's limit of 2,000 characters for one header line. Decision records 11 and 37 have the rest.
 - Worker responses set the same headers in code. A test compares the two sets.
 - The home page ships at most 30 KB of compressed JavaScript before the visitor does anything. Vue would take most or all of that by itself once it loads, so the scaffold run loads Vue only after the click on "Run it here".
 - The home page transfers at most 200 KB, fonts included. Archivo gets cut down to the characters and widths the site uses.

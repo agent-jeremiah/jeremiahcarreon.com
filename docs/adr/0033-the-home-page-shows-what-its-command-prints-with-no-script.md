@@ -2,6 +2,8 @@
 
 Status: proposed with the pull request that adds it. Its number is 33 because records 30 and 31 are in pull requests 52 and 53.
 
+Note, 5 December 2026: the site has its first script now. It fills in two fields of the build receipt. The control on the home page works as before, with that script or without it, and with JavaScript off. [Record 37](0037-the-sites-one-script-fills-in-two-fields-of-the-build-receipt.md) has it. Where this record says the page ships no script, it describes how things stood when it was written.
+
 ## Context
 
 The brief gives the home page one command with a "Run it here" button. Until the first one-liner ships, that command is `curl https://jeremiahcarreon.com`, which prints the plain text card.
