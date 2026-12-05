@@ -1,0 +1,44 @@
+# Asks GitHub every day about two settings that no file in this repo can
+# hold.
+#
+# Each environment that holds a secret has to let only main use it. If one
+# is opened, a branch in this repo could read its secret. And the newest
+# published package has to be locked, so its release can't be changed.
+#
+# infra/github/environments.json lists the environments. This job uses
+# none of them and holds no secret. What it reads is public.
+name: Environments and releases
+
+on:
+  schedule:
+    - cron: "41 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Only main may use the environments, and the newest package is locked
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # Each action is pinned to a full commit. A tag can be moved. A commit can't.
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Node.js, at the version in .node-version
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      # The tool needs no packages. The token is this run's own and may
+      # only read. It is here because GitHub allows few API calls an hour
+      # without one.
+      - name: Ask GitHub about the environments and the newest release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/check-environments.ts

@@ -1,0 +1,46 @@
+---
+// The short commit ID as a Code 128 barcode. The hero's bottom strip and
+// the build receipt both draw it.
+import { build } from "../lib/build";
+import { barsOf, encodeCode128, QUIET_MODULES } from "../lib/code128";
+
+interface Props {
+  /** How tall the bars are, in pixels. */
+  height?: number;
+}
+
+// Each module is a whole number of pixels, so every bar has sharp edges.
+// The picture is never scaled.
+const MODULE = 2;
+const { height = 34 } = Astro.props;
+
+const modules = encodeCode128(build.short);
+const width = (modules.length + 2 * QUIET_MODULES) * MODULE;
+const bars = barsOf(modules).map((bar) => ({
+  x: (bar.at + QUIET_MODULES) * MODULE,
+  width: bar.width * MODULE,
+}));
+---
+
+<svg
+  class="barcode"
+  role="img"
+  aria-label={`Barcode of the short commit ID, ${build.short}.`}
+  width={width}
+  height={height}
+  viewBox={`0 0 ${String(width)} ${String(height)}`}
+  shape-rendering="crispEdges"
+>
+  <rect width={width} height={height} fill="#ffffff"></rect>
+  {bars.map((bar) => (
+    <rect x={bar.x} width={bar.width} height={height} fill="#000000" />
+  ))}
+</svg>
+
+<style>
+  /* The picture holds its own quiet zones, 10 modules on each side. */
+  .barcode {
+    display: block;
+    max-width: none;
+  }
+</style>
