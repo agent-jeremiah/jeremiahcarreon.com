@@ -27,10 +27,18 @@ export interface Setting {
   why: string;
 }
 
+/** Settings that Cloudflare keeps together, behind one address. */
+export interface Group {
+  /** Cloudflare's name for the group: the end of its address. */
+  name: string;
+  settings: Setting[];
+}
+
 export interface Wanted {
   /** The domain, such as jeremiahcarreon.com. */
   zone: string;
   settings: Setting[];
+  groups?: Group[];
 }
 
 export type Read = { ok: true; wanted: Wanted } | { ok: false; why: string };
@@ -43,7 +51,7 @@ export interface Answer {
 
 /** One call to Cloudflare's API, for this zone. The path starts after the zone's ID. */
 export type Call = (
-  method: "GET" | "PATCH",
+  method: "GET" | "PATCH" | "PUT",
   path: string,
   body?: unknown,
 ) => Promise<Answer>;

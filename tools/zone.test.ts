@@ -69,7 +69,7 @@ class Zone {
 
   private tries = new Map<string, number>();
 
-  call = (method: "GET" | "PATCH", path: string, body?: unknown) => {
+  call = (method: "GET" | "PATCH" | "PUT", path: string, body?: unknown) => {
     this.calls.push(
       body === undefined
         ? `${method} ${path}`
