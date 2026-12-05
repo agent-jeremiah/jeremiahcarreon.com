@@ -6,6 +6,7 @@
     "dev": "astro dev",
     "check": "astro check",
     "build": "astro build",
+    "print": "node print.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "lighthouse": "node lighthouse.ts"
