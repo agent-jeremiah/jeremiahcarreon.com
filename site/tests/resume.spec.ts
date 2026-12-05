@@ -241,7 +241,7 @@ test.describe("the resume page", () => {
     await expect(page.getByText("**")).toHaveCount(0);
   });
 
-  test("links to the other two formats", async ({ page }) => {
+  test("links to the plain text and to the JSON", async ({ page }) => {
     await page.goto("/resume");
     const formats = page.getByRole("list", { name: "Other formats" });
     await expect(
