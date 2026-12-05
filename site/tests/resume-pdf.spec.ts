@@ -274,6 +274,10 @@ test.describe("a resume that no longer fits two pages", () => {
         { encoding: "utf8" },
       );
       expect(print.status).toBe(0);
+      // A good run says what it printed, and nothing else. The library
+      // that reads the PDF back warns that it can't draw. It is never
+      // asked to draw, so that warning must not reach the log.
+      expect(print.stderr).toBe("");
       expect(print.stdout).toMatch(
         /\nPrinted \/resume\.pdf: 2 pages of US Letter, \d+ bytes\.\n$/,
       );

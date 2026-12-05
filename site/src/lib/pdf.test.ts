@@ -1,3 +1,6 @@
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, test } from "vitest";
 import { readPdf } from "./pdf";
 
@@ -134,6 +137,33 @@ describe("reading a PDF's properties", () => {
     expect(facts.info.Title).toBeUndefined();
     expect(facts.info.Author).toBeUndefined();
     expect(facts.hasXmp).toBe(false);
+  });
+});
+
+// pdf.js looks for a drawing package when it loads, and warns three times
+// that it found none. This reader only reads. On a fresh install, such as
+// CI's, those warnings would be in every log that the print step and the
+// tests write.
+describe("what reading a PDF writes to the log", () => {
+  test("nothing, in a program of its own that has loaded nothing before", () => {
+    const reader = pathToFileURL(join(import.meta.dirname, "pdf.ts")).href;
+    const program = [
+      `import { readPdf } from ${JSON.stringify(reader)};`,
+      'const bytes = Buffer.from(process.argv[1], "base64");',
+      "const facts = await readPdf(new Uint8Array(bytes));",
+      'console.log("pages: " + facts.pages.length + ", words: " + facts.pages[0].text);',
+    ].join("\n");
+    const pdf = Buffer.from(pdfOf([{ text: "Hello there" }])).toString(
+      "base64",
+    );
+    const ran = spawnSync(
+      process.execPath,
+      ["--input-type=module", "--eval", program, pdf],
+      { encoding: "utf8" },
+    );
+    expect(ran.stdout).toBe("pages: 1, words: Hello there\n");
+    expect(ran.stderr).toBe("");
+    expect(ran.status).toBe(0);
   });
 });
 
