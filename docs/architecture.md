@@ -153,7 +153,7 @@ No workflow in the repo uses `pull_request_target` or `workflow_run`. Both can r
 - `infra/` holds the wanted state as data: DNS records, zone settings, the rules above, and the mail forwarding rules.
 - One TypeScript script reads that data and calls Cloudflare's API. It runs in two modes. One applies the data. The other only reports differences.
 - The report job runs every day and fails on any difference. That's how "no dashboard-only settings" gets enforced and not just promised. The apply runs only when I start it by hand, so a change to the data never changes the zone by itself. Running it on every change to the data can come later, once the script has run for real.
-- The script never prints the forwarding address. It compares a hash of it, so a public job log can't leak it.
+- The script never prints the forwarding address. It compares the live rule with a secret of the job, and stores no hash of the address, so neither the repo nor a public job log can leak it.
 
 Why a script and not Terraform: the Cloudflare provider's documented settings list is missing some of the ones this site has to pin, and its mail routing resources have open bugs. A state file would also hold my private forwarding address. With a script, the live zone is the only state. HCL still gets its place in the `service` template's cloud modules.
 
@@ -186,6 +186,8 @@ Mail:
 
 - Cloudflare Email Routing forwards the public address to my inbox. It adds its own MX, SPF, and DKIM records and locks them. The script turns routing on and checks those records exist.
 - The forwarding address is a CI secret. It never appears in the repo.
+- The catch-all rule is off, so mail to any other address on the domain is refused, and its sender is told.
+- A rule the file does not name is a difference, and the script never takes one out. Decision record 39 has the rest.
 - The domain sends no mail, so its DMARC policy is `reject`. Nobody can send as this domain, including me.
 - Replies come from my own inbox address. Sending as the domain would need a paid service, so it's left out for now.
 
