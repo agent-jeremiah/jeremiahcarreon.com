@@ -72,7 +72,7 @@ describe("the daily run of the printed commands", () => {
   });
 
   test("uses no environment and no secret, so it can't reach a Cloudflare token", () => {
-    expect(steps()).toHaveLength(5);
+    expect(steps()).toHaveLength(6);
     expect(job().environment).toBeUndefined();
     const all = read(".github/workflows/live.yml");
     expect(all).not.toContain("secrets.");
@@ -83,12 +83,12 @@ describe("the daily run of the printed commands", () => {
     const theirs = list(
       record(record(workflow("deploy.yml").jobs).commands).steps,
     ).map(record);
-    expect(theirs).toHaveLength(5);
+    expect(theirs).toHaveLength(6);
     expect(steps()).toEqual(theirs);
   });
 
   test("no step may fail quietly, and none has a condition", () => {
-    expect(steps()).toHaveLength(5);
+    expect(steps()).toHaveLength(6);
     for (const step of steps()) {
       expect(Object.keys(step)).not.toContain("continue-on-error");
       expect(Object.keys(step)).not.toContain("if");
@@ -97,7 +97,7 @@ describe("the daily run of the printed commands", () => {
   });
 
   test("only the step for the verify page is handed a token, and it is this run's own, which may only read", () => {
-    expect(steps()).toHaveLength(5);
+    expect(steps()).toHaveLength(6);
     for (const step of [...steps().slice(0, 3), ...steps().slice(4)]) {
       expect(step.env).toBeUndefined();
     }
@@ -107,6 +107,9 @@ describe("the daily run of the printed commands", () => {
     );
     expect(text(steps()[4]?.run)).toBe(
       "node tools/run-printed-commands.ts https://jeremiahcarreon.com/ 1",
+    );
+    expect(text(steps()[5]?.run)).toBe(
+      "node tools/run-printed-commands.ts https://jeremiahcarreon.com/privacy 1",
     );
   });
 });

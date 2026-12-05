@@ -8,6 +8,8 @@ import {
   type APIRequestContext,
   type Page,
 } from "@playwright/test";
+import { printedIn } from "../../tools/printed-commands.ts";
+import { describePrivacyCheck } from "../src/lib/privacy-info";
 
 // The privacy note says what this site knows about a visit. Each thing it
 // says about the pages is a sentence on the note and a test in this file.
@@ -163,12 +165,25 @@ test.describe("the privacy note", () => {
     await page.goto(PATH);
     const links = await page.getByRole("link").allTextContents();
     expect(links).toContain("Cloudflare's privacy policy");
+    // Two stops on the way are not links: the command and the line it
+    // prints. The keyboard can reach both, to scroll them on a phone.
     const seen: string[] = [];
-    for (let step = 0; step < links.length; step++) {
+    const blocks: string[] = [];
+    for (let step = 0; step < links.length + 2; step++) {
       await page.keyboard.press("Tab");
       const focused = page.locator(":focus-visible");
       await expect(focused).toHaveCount(1);
-      seen.push((await focused.textContent()) ?? "");
+      if (await focused.evaluate((element) => element.tagName === "A")) {
+        seen.push((await focused.textContent()) ?? "");
+      } else {
+        blocks.push(
+          (await focused.getAttribute("data-command")) !== null
+            ? "the command"
+            : (await focused.getAttribute("data-expect")) !== null
+              ? "its line"
+              : "something else",
+        );
+      }
       expect(
         await focused.evaluate(
           (element) => getComputedStyle(element).outlineStyle,
@@ -176,6 +191,7 @@ test.describe("the privacy note", () => {
       ).toBe("solid");
     }
     expect(seen).toEqual(links);
+    expect(blocks).toEqual(["the command", "its line"]);
   });
 
   for (const { name, width, height } of widths) {
@@ -298,7 +314,7 @@ test.describe("what the note says, held on every page", () => {
   }) => {
     const origin = new URL(baseURL ?? "").origin;
     for (const path of await everyPage(request)) {
-      const { requests } = await load(page, path);
+      const { requests, responses } = await load(page, path);
       expect(requests.length, path).toBeGreaterThan(1);
       expect(
         requests.filter((one) => new URL(one.url).origin !== origin),
@@ -328,6 +344,15 @@ test.describe("what the note says, held on every page", () => {
           ),
       );
       expect(elsewhere, path).toEqual([]);
+      // No answer tells the browser where to send reports.
+      for (const response of responses) {
+        for (const name of ["report-to", "reporting-endpoints", "nel"]) {
+          expect(
+            Object.keys(response.headers),
+            `${path}: ${response.url}`,
+          ).not.toContain(name);
+        }
+      }
       // Nothing warms up a line to another site either.
       const hints = await page
         .locator(
@@ -363,6 +388,121 @@ test.describe("what the note says, held on every page", () => {
     const settings = readFileSync(join(top, "site", "wrangler.jsonc"), "utf8");
     expect(settings).toContain('"assets"');
     expect(settings).not.toMatch(/"main"\s*:/);
+  });
+});
+
+// The tests above run where the site is built. They can't see what
+// Cloudflare adds to an answer on the live site. So the note prints one
+// command, and CI runs it against the live site after each deploy and
+// every day. src/lib/privacy-info.test.ts runs it as printed, with a
+// stand-in for curl. These hold the page to that code.
+test.describe("the command the note prints for the live site", () => {
+  const command = (page: Page) =>
+    note(page).locator('[data-command="privacy"]');
+  const lines = (page: Page) => note(page).locator('[data-expect="privacy"]');
+
+  /** The check as the site's code makes it for the pages in the sitemap. */
+  async function made(request: APIRequestContext) {
+    const sitemap = await (await request.get("/sitemap.xml")).text();
+    const pages = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(
+      ([, address = ""]) => new URL(address).pathname,
+    );
+    expect(pages).toContain(PATH);
+    return {
+      pages,
+      check: describePrivacyCheck({
+        site: "https://jeremiahcarreon.com",
+        pages,
+      }),
+    };
+  }
+
+  test("is on the page letter for letter as the code makes it, with the line it prints", async ({
+    page,
+    request,
+  }) => {
+    const { check } = await made(request);
+    await page.goto(PATH);
+    expect(await command(page).evaluate((block) => block.textContent)).toBe(
+      check.command,
+    );
+    expect(await lines(page).evaluate((block) => block.textContent)).toBe(
+      check.expect.join("\n"),
+    );
+    await expect(note(page)).toContainText(
+      "CI runs it after every deploy and every day, exactly as printed.",
+    );
+  });
+
+  test("asks for every page in the sitemap, so a new page joins by itself", async ({
+    page,
+    request,
+  }) => {
+    const { pages } = await made(request);
+    await page.goto(PATH);
+    const text = (await command(page).textContent()) ?? "";
+    const list = /for page in ([^;]+); do/.exec(text.replaceAll("\\\n", " "));
+    expect(list?.[1]?.trim().split(/\s+/)).toEqual(pages);
+    expect(pages.length).toBeGreaterThan(4);
+    // In the sitemap's own order, which is sorted, so the log of a run
+    // reads the same from day to day.
+    expect([...pages].sort()).toEqual(pages);
+  });
+
+  test("the tool CI runs reads the page, as it is served, into this one command and its line", async ({
+    request,
+  }) => {
+    const { check } = await made(request);
+    const response = await request.get(PATH);
+    expect(response.status()).toBe(200);
+    const found = printedIn(await response.text());
+    if (!found.ok) throw new Error(found.why);
+    expect(found.printed).toEqual([
+      { id: "privacy", command: check.command, expect: check.expect },
+    ]);
+  });
+
+  test("each mark is on the page once, on a block the keyboard can reach", async ({
+    page,
+  }) => {
+    await page.goto(PATH);
+    for (const mark of ["data-command", "data-expect"]) {
+      expect(
+        await page
+          .locator(`[${mark}]`)
+          .evaluateAll(
+            (found, name) =>
+              found.map((block) => [
+                block.tagName,
+                block.getAttribute(name),
+                block.getAttribute("tabindex"),
+              ]),
+            mark,
+          ),
+      ).toEqual([["PRE", "privacy", "0"]]);
+    }
+  });
+
+  test("on a phone the command scrolls inside its own block, and the page does not scroll sideways", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width: 375, height: 812 },
+    });
+    const page = await context.newPage();
+    await page.goto(PATH);
+    const [inner, outer] = await command(page).evaluate((block) => [
+      block.scrollWidth,
+      block.clientWidth,
+    ]);
+    expect(inner).toBeGreaterThan(outer);
+    const overflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    );
+    expect(overflow).toBe(0);
+    await context.close();
   });
 });
 

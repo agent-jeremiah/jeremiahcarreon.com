@@ -56,14 +56,14 @@ describe("the job that runs the printed commands", () => {
 
   test("uses no environment, so it can't reach the Cloudflare token", () => {
     // The job is there, so the lines below have something to read.
-    expect(steps()).toHaveLength(5);
+    expect(steps()).toHaveLength(6);
     expect(job().environment).toBeUndefined();
     const all = JSON.stringify(job());
     expect(all).not.toContain("secrets.");
     expect(all).not.toContain("CLOUDFLARE");
   });
 
-  test("has five steps: check out, install Node.js, build the clean machine, and run each of the two pages' commands", () => {
+  test("has six steps: check out, install Node.js, build the clean machine, and run each of the three pages' commands", () => {
     const kinds = steps().map((step) => {
       const uses = text(step.uses);
       const run = text(step.run);
@@ -77,6 +77,7 @@ describe("the job that runs the printed commands", () => {
       "check out",
       "install Node.js",
       "build the clean machine",
+      "run",
       "run",
       "run",
     ]);
@@ -99,7 +100,7 @@ describe("the job that runs the printed commands", () => {
   });
 
   test("installs no packages: the tool runs on Node.js alone", () => {
-    expect(steps()).toHaveLength(5);
+    expect(steps()).toHaveLength(6);
     const all = steps()
       .map((step) => text(step.run))
       .join("\n");
@@ -125,9 +126,16 @@ describe("the job that runs the printed commands", () => {
     );
   });
 
+  test("the sixth step is one command: the tool, the privacy note on the real domain, and one", () => {
+    expect(text(steps()[5]?.run)).toBe(
+      "node tools/run-printed-commands.ts https://jeremiahcarreon.com/privacy 1",
+    );
+  });
+
   test("only the step for the verify page is handed a token, and it is this run's own, which may only read", () => {
-    expect(steps()).toHaveLength(5);
-    // The home page's command asks GitHub nothing, so its step gets none.
+    expect(steps()).toHaveLength(6);
+    // The other two pages' commands ask GitHub nothing, so their steps
+    // get none.
     for (const step of [...steps().slice(0, 3), ...steps().slice(4)]) {
       expect(step.env).toBeUndefined();
       expect(JSON.stringify(step)).not.toContain("token");
@@ -140,6 +148,7 @@ describe("the job that runs the printed commands", () => {
     expect(url).toBe("https://jeremiahcarreon.com");
     expect(text(steps()[3]?.run)).toContain(` ${url}/verify `);
     expect(text(steps()[4]?.run)).toContain(` ${url}/ `);
+    expect(text(steps()[5]?.run)).toContain(` ${url}/privacy `);
   });
 });
 

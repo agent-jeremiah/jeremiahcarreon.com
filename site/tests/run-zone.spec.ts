@@ -256,7 +256,7 @@ test.describe("the marks on the home page that a tool reads", () => {
     }
   });
 
-  test("no other page but the verify page prints a command for the tool", async ({
+  test("the only other pages that print a command for the tool are the verify page and the privacy note", async ({
     request,
   }) => {
     const sitemap = await (await request.get("/sitemap.xml")).text();
@@ -271,7 +271,7 @@ test.describe("the marks on the home page that a tool reads", () => {
       const html = await (await request.get(path)).text();
       if (/data-(command|expect)=/.test(html)) marked.push(path);
     }
-    expect(marked.sort()).toEqual(["/", "/verify"]);
+    expect(marked.sort()).toEqual(["/", "/privacy", "/verify"]);
   });
 });
 
