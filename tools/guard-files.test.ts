@@ -190,10 +190,10 @@ describe("AGENTS.md, in any folder", () => {
 });
 
 // GitHub reads more from .github/ than workflows. A file there can say
-// who is asked to review, or open pull requests by itself, and a workflow
-// can run an action that is kept there. So every file in that folder
-// counts. The workflows and the repo rules keep their own reasons, as the
-// tests above say.
+// who is asked to review, or have GitHub open pull requests by itself,
+// and a workflow can run an action that is kept there. So every file in
+// that folder counts. The workflows and the repo rules keep their own
+// reasons, as the tests above say.
 describe("everything else in .github/, at the top of the repo", () => {
   test.each([
     ".github/CODEOWNERS",
@@ -382,6 +382,7 @@ describe("a link or a file in the place of a guard folder", () => {
     ".claudex",
     "claude",
     "docs/claude",
+    "docs/notes.claude",
     ".githubx",
     "site/.github",
     "infra",
