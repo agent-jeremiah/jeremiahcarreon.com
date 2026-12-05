@@ -61,7 +61,9 @@ Pages skip the Worker for one reason. The free plan allows 100,000 Worker reques
 
 Rules in front of the Worker are kept in `infra/`: a redirect from `www` to the bare domain, a firewall rule that drops common scanner paths, and a rate limit per address. The last two cut the noise. They can't stop someone determined from using up the Worker's daily limit. The Worker has no `workers.dev` address, so nothing reaches it around these rules.
 
-Three things on the build receipt can't be in the HTML, because they aren't known when the HTML is built. The page fills them in.
+Every page ends with the build receipt: a label with the origin, the ship date, the CI run, the commit as a barcode, and a QR code that opens `/verify`. The short version takes it as one line. Decision record 29 has the rest.
+
+Three more things on the build receipt can't be in the HTML, because they aren't known when the HTML is built. The page will fill them in. They are not built yet.
 
 - **Routing.** The page makes one `HEAD` request for itself and reads the `cf-ray` header. Cloudflare ends that header with the airport code of the data center that handled the request.
 - **Weight.** The page adds up the transfer sizes the browser recorded for the page and its files.
