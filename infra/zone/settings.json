@@ -1,0 +1,141 @@
+{
+  "zone": "jeremiahcarreon.com",
+  "settings": [
+    {
+      "id": "email_obfuscation",
+      "value": "off",
+      "why": "It rewrites every email address in a page and adds a script."
+    },
+    {
+      "id": "automatic_https_rewrites",
+      "value": "off",
+      "why": "It rewrites addresses inside the pages."
+    },
+    {
+      "id": "rocket_loader",
+      "value": "off",
+      "why": "It rewrites the script tags in a page and loads a script of its own."
+    },
+    {
+      "id": "replace_insecure_js",
+      "value": "off",
+      "why": "It rewrites the addresses of scripts in a page."
+    },
+    {
+      "id": "webmcp_enabled",
+      "value": "off",
+      "why": "It adds a script to every page."
+    },
+    {
+      "id": "mirage",
+      "value": "off",
+      "why": "It changes how the pictures in a page load."
+    },
+    {
+      "id": "server_side_exclude",
+      "value": "off",
+      "why": "It can cut parts out of a page for visitors Cloudflare does not trust."
+    },
+    {
+      "id": "content_converter",
+      "value": "off",
+      "why": "It answers some requests with Markdown that Cloudflare makes from the page."
+    },
+    {
+      "id": "pre_render",
+      "value": "off",
+      "why": "It answers some crawlers with HTML that Cloudflare renders, and not with the built file."
+    },
+    {
+      "id": "redirects_for_ai_training",
+      "value": "off",
+      "why": "It sends some crawlers to another address than the one they asked for."
+    },
+    {
+      "id": "search_for_agents",
+      "value": "off",
+      "why": "It adds a search address to the site that the repo does not hold."
+    },
+    {
+      "id": "always_online",
+      "value": "off",
+      "why": "It can answer with an old copy of a page from an archive."
+    },
+    {
+      "id": "polish",
+      "value": "off",
+      "why": "It compresses pictures again, so their bytes change."
+    },
+    {
+      "id": "webp",
+      "value": "off",
+      "why": "It can serve a picture in another format than the built file."
+    },
+    {
+      "id": "avif",
+      "value": "off",
+      "why": "It can serve a picture in another format than the built file."
+    },
+    {
+      "id": "image_resizing",
+      "value": "off",
+      "why": "It serves changed pictures at addresses the repo does not hold."
+    },
+    {
+      "id": "transformations",
+      "value": "off",
+      "why": "It serves changed pictures and video at addresses the repo does not hold."
+    },
+    {
+      "id": "hotlink_protection",
+      "value": "off",
+      "why": "It refuses a picture when the request comes from a page on another site."
+    },
+    {
+      "id": "nel",
+      "value": {
+        "enabled": false
+      },
+      "why": "It adds a header that tells browsers to send reports to another host."
+    },
+    {
+      "id": "speed_brain",
+      "value": "off",
+      "why": "It adds a header to every page that tells browsers to load other pages ahead."
+    },
+    {
+      "id": "early_hints",
+      "value": "off",
+      "why": "It sends early answers with headers that Cloudflare picks."
+    },
+    {
+      "id": "opportunistic_onion",
+      "value": "off",
+      "why": "It adds a header that points Tor browsers at another address."
+    },
+    {
+      "id": "security_header",
+      "value": {
+        "strict_transport_security": {
+          "enabled": false
+        }
+      },
+      "why": "The site sends this header itself, from one file in the repo."
+    },
+    {
+      "id": "always_use_https",
+      "value": "on",
+      "why": "A request over plain http is sent on to https."
+    },
+    {
+      "id": "min_tls_version",
+      "value": "1.2",
+      "why": "Older versions of TLS are no longer safe."
+    },
+    {
+      "id": "tls_1_3",
+      "value": "on",
+      "why": "The newest version of TLS is allowed."
+    }
+  ]
+}
