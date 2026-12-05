@@ -42,6 +42,11 @@ jobs:
       # judged by. Only where main has no copy yet, which is the change that
       # adds the tool, does the change's own copy stand in.
       #
+      # On a pull request, main is the branch as the checkout has just
+      # fetched it. The base that GitHub hands over in RANGE is main as it
+      # stood when the pull request was opened, and that can be older. So
+      # the script takes only the change's tip from RANGE.
+      #
       # It comes right after the checkout, and runs on the Node.js that the
       # runner comes with. The steps below it read files from the change,
       # and one of them can be made to run a file from it. So this step
@@ -53,6 +58,9 @@ jobs:
             && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha)
             || format('{0}..{1}', github.event.before, github.sha) }}
         run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            RANGE="$(git rev-parse --verify "refs/remotes/origin/$GITHUB_BASE_REF")..${RANGE##*..}"
+          fi
           base="${RANGE%%..*}"
           git worktree add --detach "$RUNNER_TEMP/judge" "$base"
           if [ -f "$RUNNER_TEMP/judge/tools/check-guard-files.ts" ]; then
