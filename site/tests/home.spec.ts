@@ -178,12 +178,13 @@ test("the keyboard reaches every link in page order, and focus is visible", asyn
     "Short version",
   ]);
   // The page ends with the build receipt's own links.
-  expect(links.slice(-6)).toEqual([
+  expect(links.slice(-7)).toEqual([
     "Resume",
     "Verify",
     "How this was built",
     "GitHub",
     "LinkedIn",
+    "Privacy",
     "Short version",
   ]);
 
