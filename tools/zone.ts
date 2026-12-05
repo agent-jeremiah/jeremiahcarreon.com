@@ -7,6 +7,10 @@
 // setting has to be. A report reads and compares. An apply also changes
 // what differs.
 //
+// Most settings are one address each. Some are kept in a group: one
+// address that answers with all of the group's settings at once. The
+// file can name settings of the groups listed below, and of no other.
+//
 // This file holds the rules and no more. zone-command.ts hands it a way
 // to call Cloudflare's API.
 //
@@ -73,6 +77,16 @@ const SETTING_ID = /^[a-z0-9_]+$/;
 const DOMAIN =
   /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 
+// The groups this tool knows. A group's name is the end of its address,
+// so the file can't point a change at any other address.
+const GROUPS: Record<string, { whole: boolean } | undefined> = {
+  // The bot settings. A change may name only the settings it changes.
+  bot_management: { whole: false },
+  // How Cloudflare cleans up an address before anything else sees it.
+  // Its reference gives both of its settings as needed in a change.
+  url_normalization: { whole: true },
+};
+
 // A read is tried three times, with these waits between the tries.
 const WAITS = [2000, 4000];
 
@@ -88,6 +102,45 @@ function isValue(value: unknown): value is Value {
   return ["string", "number", "boolean"].includes(typeof value);
 }
 
+/** A list of settings from the file, or nothing when it is not in shape. */
+function readSettings(list: unknown): Setting[] | undefined {
+  // An empty list is refused. The check can't pass on nothing.
+  if (!Array.isArray(list) || list.length === 0) return undefined;
+  const read: Setting[] = [];
+  for (const one of list as unknown[]) {
+    if (!isRecord(one) || !sameKeys(one, ["id", "value", "why"])) {
+      return undefined;
+    }
+    const { id, value, why } = one;
+    if (typeof id !== "string" || !SETTING_ID.test(id)) return undefined;
+    if (!isValue(value)) return undefined;
+    if (typeof why !== "string" || why.trim() === "") return undefined;
+    if (read.some((earlier) => earlier.id === id)) return undefined;
+    read.push({ id, value, why });
+  }
+  return read;
+}
+
+/** The groups from the file, or nothing when they are not in shape. */
+function readGroups(list: unknown): Group[] | undefined {
+  if (!Array.isArray(list) || list.length === 0) return undefined;
+  const read: Group[] = [];
+  for (const one of list as unknown[]) {
+    if (!isRecord(one) || !sameKeys(one, ["name", "settings"])) {
+      return undefined;
+    }
+    const { name } = one;
+    if (typeof name !== "string" || !Object.hasOwn(GROUPS, name)) {
+      return undefined;
+    }
+    const settings = readSettings(one.settings);
+    if (settings === undefined) return undefined;
+    if (read.some((earlier) => earlier.name === name)) return undefined;
+    read.push({ name, settings });
+  }
+  return read;
+}
+
 /** Reads the file of wanted settings. Anything it does not know is refused. */
 export function readWanted(text: string): Read {
   const refused: Read = {
@@ -101,24 +154,23 @@ export function readWanted(text: string): Read {
   } catch {
     return refused;
   }
-  if (!isRecord(file) || !sameKeys(file, ["zone", "settings"])) return refused;
-  const { zone, settings } = file;
-  if (typeof zone !== "string" || !DOMAIN.test(zone)) return refused;
-  // An empty list is refused. The check can't pass on nothing.
-  if (!Array.isArray(settings) || settings.length === 0) return refused;
+  if (!isRecord(file)) return refused;
+  // A file may leave the groups out. It may hold nothing else.
+  const hasGroups = Object.hasOwn(file, "groups");
+  const keys = hasGroups
+    ? ["zone", "settings", "groups"]
+    : ["zone", "settings"];
+  if (!sameKeys(file, keys)) return refused;
 
-  const read: Setting[] = [];
-  for (const one of settings as unknown[]) {
-    if (!isRecord(one) || !sameKeys(one, ["id", "value", "why"]))
-      return refused;
-    const { id, value, why } = one;
-    if (typeof id !== "string" || !SETTING_ID.test(id)) return refused;
-    if (!isValue(value)) return refused;
-    if (typeof why !== "string" || why.trim() === "") return refused;
-    if (read.some((earlier) => earlier.id === id)) return refused;
-    read.push({ id, value, why });
-  }
-  return { ok: true, wanted: { zone, settings: read } };
+  const { zone } = file;
+  if (typeof zone !== "string" || !DOMAIN.test(zone)) return refused;
+  const settings = readSettings(file.settings);
+  if (settings === undefined) return refused;
+  if (!hasGroups) return { ok: true, wanted: { zone, settings } };
+
+  const groups = readGroups(file.groups);
+  if (groups === undefined) return refused;
+  return { ok: true, wanted: { zone, settings, groups } };
 }
 
 /**
@@ -271,7 +323,90 @@ export async function checkZone(input: ZoneInput): Promise<number> {
     }
   }
 
-  const total = wanted.settings.length;
+  for (const group of wanted.groups ?? []) {
+    const path = `/${group.name}`;
+    const answer = await read(path);
+    const result = resultOf(answer);
+    const size = group.settings.length;
+    if (result === undefined) {
+      unread += size;
+      say(
+        `UNKNOWN  ${group.name} and its ${String(size)} ${size === 1 ? "setting" : "settings"} could not be read. Cloudflare ${refusal(answer).replace(/^It /, "")}`,
+      );
+      continue;
+    }
+
+    // One line for each setting, in the file's order. A setting that
+    // differs gets its line once it is known whether it was changed.
+    const lines: string[] = [];
+    const differ: { at: number; setting: Setting; live: string }[] = [];
+    const differs = (one: { setting: Setting; live: string }) =>
+      `DIFFERS  ${group.name}.${one.setting.id} is ${one.live}. It should be ${show(one.setting.value)}.`;
+    let unreadHere = 0;
+    for (const setting of group.settings) {
+      const { id, value } = setting;
+      const name = `${group.name}.${id}`;
+      // A name that every object answers to is not a setting.
+      if (!Object.hasOwn(result, id)) {
+        unreadHere += 1;
+        lines.push(
+          `UNKNOWN  ${name} could not be read. Cloudflare's answer does not name it.`,
+        );
+      } else if (holds(result[id], value)) {
+        lines.push(`ok       ${name} is ${show(value)}`);
+      } else {
+        // Of a live value, only the parts the file names are kept.
+        const live = show(partOf(result[id], value));
+        differ.push({ at: lines.length, setting, live });
+        lines.push("");
+      }
+    }
+    unread += unreadHere;
+
+    const whole = GROUPS[group.name]?.whole === true;
+    if (mode === "report") {
+      for (const one of differ) {
+        differing += 1;
+        lines[one.at] = `${differs(one)} ${one.setting.why}`;
+      }
+    } else if (whole && unreadHere > 0) {
+      for (const one of differ) {
+        differing += 1;
+        lines[one.at] =
+          `${differs(one)} It was not changed, because Cloudflare takes this group only whole, and part of it could not be read.`;
+      }
+    } else if (differ.length > 0) {
+      // One change for the group, sent once. It names the settings that
+      // differ, or every setting of a group that is taken only whole.
+      const send = whole ? group.settings : differ.map((one) => one.setting);
+      const sent = await call(
+        "PUT",
+        path,
+        Object.fromEntries(send.map((one) => [one.id, one.value])),
+      );
+      const now = resultOf(sent);
+      for (const one of differ) {
+        const { id, value } = one.setting;
+        if (now !== undefined && holds(now[id], value)) {
+          changed += 1;
+          lines[one.at] =
+            `CHANGED  ${group.name}.${id} was ${one.live}. It is now ${show(value)}.`;
+        } else {
+          differing += 1;
+          lines[one.at] =
+            `${differs(one)} The change was not made. Cloudflare ${refusal(sent).replace(/^It /, "")}`;
+        }
+      }
+    }
+    for (const line of lines) say(line);
+  }
+
+  const total =
+    wanted.settings.length +
+    (wanted.groups ?? []).reduce(
+      (sum, group) => sum + group.settings.length,
+      0,
+    );
   const parts: string[] = [];
   if (changed > 0) {
     parts.push(
