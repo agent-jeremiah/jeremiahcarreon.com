@@ -75,6 +75,12 @@ jobs:
       - name: Install the browser for the tests
         run: pnpm --filter site exec playwright install --with-deps chromium
 
+      # The link preview picture is a photo of one built page, taken with
+      # the browser installed above. It goes into the built site, so the
+      # browser tests get it the way a visitor would.
+      - name: Print the link preview picture
+        run: pnpm run print
+
       - name: Run the browser tests on the built site
         run: pnpm run test:e2e
 
