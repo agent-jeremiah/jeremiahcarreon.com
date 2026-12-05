@@ -14,7 +14,7 @@ Pull request 34 holds the evidence for what this record says about git, pnpm, Ya
 
 - One CI step finds the files a change touches and holds them against a list. It puts a yellow note on each guard file, and one more that gives the count. Its log lists them all.
 - It marks, and I decide. Touching a guard file never fails the build. A check that goes red on purpose would teach everyone to ignore red. The step fails only when it can't read the commits, because a quiet pass would look the same as "no guard file".
-- The judge is `main`'s copy of the tool, not the copy in the change. So a change can't alter the list it is judged by. The step takes `main`'s copy from the commit GitHub records as the pull request's base.
+- The judge is `main`'s copy of the tool, not the copy in the change. So a change can't alter the list it is judged by. On a pull request the step takes `main` as it stands when CI runs. It does not use the base GitHub hands over, which was `main` as it stood when pull request 34 was opened, and stayed there while `main` moved on.
 - The step runs right after the checkout, on the Node.js the runner comes with. One of the install steps after it runs a program in the change's own folder, and a file there can make that program run another file. With the step first, nothing but git has read the change's files.
 - A file's name is printed as it is only when it is made of plain characters. GitHub obeys certain lines in a step's output, and a pull request picks its own file names.
 - The exact list is one table in `tools/guard-files.ts`, and its tests pin it. By kind, the guard files are:
@@ -36,8 +36,7 @@ Pull request 34 holds the evidence for what this record says about git, pnpm, Ya
 - The notice does not follow a link, and it does not follow what a guard file names, such as a file that `CLAUDE.md` imports or a script that a workflow runs. A link at a guard folder's name should be refused at review.
 - A pull request's CI runs that pull request's own code. A change that sets out to fake a green run has many ways to do it. The notice can only run before any of that code does.
 - A change to the list is judged by the old list. It takes effect once it is on `main`.
-- GitHub sets a pull request's base when the pull request is opened. In pull request 34 it stayed there when `main` moved on. So a pull request is judged by the list as `main` had it when it was opened. One that was opened before `main` had the tool is judged by its own copy for as long as it stays open.
-- If a branch merges a newer `main` in, the notice also marks the guard files that `main` changed in between. It marks too many then, and never too few.
+- Only a change that arrives while `main` has no copy of the tool is judged by its own. That is pull request 34.
 - If a later runner image comes with a Node.js that can't run the tool, the step fails, and the log shows why.
 - The second session made three smaller calls while it checked the tests, and I have not ruled on them. `.node-version` is not on the list. A link in a guard folder's place gets a reason of its own. `AGENTS.local.md`, `AGENTS.override.md`, and `.agents/` are not on the list.
 - Still open: whether the browser tests that hold the accessibility, header, and third-party budgets should count.
