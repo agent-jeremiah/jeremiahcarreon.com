@@ -26,7 +26,7 @@ const live = describePrivacyCheck({
 
 <Base
   title={`Privacy, ${name}`}
-  description="What this site knows about a visit. It sets no cookies, runs no script, and asks no other site for anything."
+  description="What this site knows about a visit. It sets no cookies, counts no visits, and asks no other site for anything."
 >
   <main class="wrap note">
     <section class="label head" aria-labelledby="title">
@@ -35,7 +35,8 @@ const live = describePrivacyCheck({
         <h1 id="title">Privacy</h1>
         <p class="lede">
           This site sets no cookies and keeps nothing in your browser. Its pages
-          run no script. A page asks no other site for anything.
+          run one small script, from this site. A page asks no other site for
+          anything.
         </p>
       </div>
     </section>
@@ -48,8 +49,11 @@ const live = describePrivacyCheck({
           site sets a cookie, and no page writes anything into your browser.
         </li>
         <li>
-          <strong>No script.</strong> The pages are HTML and styles. The control
-          that opens the text card on the home page is the browser's own.
+          <strong>One small script.</strong> It fills in two fields of the build
+          receipt at the foot of a page: how much your browser downloaded for
+          the page, and which Cloudflare location answered. For that it asks
+          this site once more for the page's own headers. It keeps nothing. The
+          short version has no script at all.
         </li>
         <li>
           <strong>No other site.</strong> The fonts, the styles, and the
@@ -58,7 +62,8 @@ const live = describePrivacyCheck({
         </li>
         <li>
           <strong>No count.</strong> The site counts no visits. A page fetches
-          its own files and sends nothing back.
+          its own files, and its script asks for the page's headers once.
+          Neither sends anything along.
         </li>
       </ul>
     </section>
