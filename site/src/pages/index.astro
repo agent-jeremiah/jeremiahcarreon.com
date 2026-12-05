@@ -1,5 +1,6 @@
 ---
 import HeroLabel from "../components/HeroLabel.astro";
+import SignOff from "../components/SignOff.astro";
 import { profile } from "../data/profile";
 import Base from "../layouts/Base.astro";
 
@@ -20,5 +21,6 @@ const person = {
 <Base title={name} description={profile.description} structuredData={person}>
   <main class="wrap">
     <HeroLabel />
+    <SignOff />
   </main>
 </Base>

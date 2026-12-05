@@ -1,0 +1,84 @@
+---
+// The sign-off under the home page's label: who packed this build, who
+// checked it, and who released it. lib/sign-off.ts decides which lines
+// this build has.
+import { profile } from "../data/profile";
+import { build } from "../lib/build";
+import { signOff } from "../lib/sign-off";
+import { merge } from "../lib/verify";
+
+const lines = signOff({
+  agent: profile.agent,
+  owner: `${profile.firstName} ${profile.lastName}`,
+  run: build.run,
+  merge,
+});
+---
+
+<div class="signoff" role="group" aria-label="Sign-off">
+  <dl>
+    {lines.map((line) => (
+      <div>
+        <dt>{line.step}</dt>
+        <dd>
+          {line.who}
+          <small>
+            <a href={line.proof.href}>{line.proof.text}</a>
+          </small>
+        </dd>
+      </div>
+    ))}
+  </dl>
+</div>
+
+<style>
+  /* Three cells in a row, with the gaps between them as the rules. A
+     build with fewer facts has fewer cells, and they share the row. */
+  dl {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: var(--mid);
+    margin: 20px 0 0;
+    background: var(--ink);
+    border: var(--mid) solid var(--ink);
+  }
+
+  dl div {
+    background: var(--stock);
+    padding: 10px 14px 12px;
+    min-width: 0;
+  }
+
+  dt {
+    font: 600 11px/1 var(--sans);
+    font-stretch: 88%;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  dd {
+    margin: 0;
+    font: 700 18px/1.25 var(--sans);
+    font-stretch: 86%;
+  }
+
+  small {
+    display: block;
+    font: 400 12px/1.6 var(--mono);
+    color: var(--carbon);
+    overflow-wrap: anywhere;
+  }
+
+  small a {
+    display: inline-block;
+    padding: 4px 0;
+  }
+
+  @media (max-width: 720px) {
+    dl {
+      grid-auto-flow: row;
+    }
+  }
+</style>
