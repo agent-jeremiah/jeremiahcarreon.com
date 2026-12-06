@@ -391,6 +391,28 @@ const {
     visibility: hidden;
   }
 
+  /* At rest on the home page there is nothing to play yet. The monitor is
+     only as tall as its title card, with no title bar, no strip, and no
+     player bar, so the drawer's folders are in view under it. A pick
+     gives the monitor its full size. */
+  :global([data-home]:not(.started)) .bezel-top,
+  :global([data-home]:not(.started)) .strip,
+  :global([data-home]:not(.started)) .band,
+  :global([data-home]:not(.started)) .caption,
+  :global([data-home]:not(.started)) .bar-room {
+    display: none;
+  }
+
+  :global([data-home]:not(.started)) .picture {
+    display: block;
+    aspect-ratio: auto;
+  }
+
+  :global([data-home]:not(.started)) .title-card {
+    position: relative;
+    padding: 36px 24px 40px;
+  }
+
   /* Watch and Code, as tabs in the monitor's title bar, next to the
      job's name. Logs, Deploy, and Build join them later. They keep their
      room before the script shows them. */
