@@ -4,8 +4,16 @@ import { describe, expect, test } from "vitest";
 import { demo } from "../lib/prior-auth-demo";
 import { STATIONS } from "../jobs/prior-authorization";
 import { script } from "../jobs/prior-authorization.script";
+import type { Frame } from "../lib/stage";
 import { KIT, STATES, type KitObject } from "./kit";
-import { compile, layout, VERBS, type Script } from "./script";
+import {
+  compile,
+  layout,
+  VERBS,
+  type JobVerb,
+  type Script,
+  type VerbContext,
+} from "./script";
 
 // The kit and the script, from direction/07. Scenes are made from a kit
 // of drawn objects that know how to behave, and a script of beats with a
@@ -85,11 +93,6 @@ describe("the verbs", () => {
       "wait",
       "ask",
       "look",
-      "reply",
-      "arrive",
-      "inspect",
-      "consult",
-      "notify",
     ]);
   });
 
@@ -165,5 +168,268 @@ describe("a visitor's script", () => {
     } as unknown as Script;
     expect(() => compile(withPoses, { visitor: true })).toThrow(/poses/);
     expect(() => compile(withPoses)).not.toThrow();
+  });
+});
+
+// Each job drawn from the kit lives in its own folder, src/jobs/<id>/.
+// Its folder can add verbs of its own, change a shared verb for its own
+// objects, and add objects and a job kind of its own, all without a
+// change to this engine. Decision record 48 says why.
+
+/** Prior authorization's script, with one beat changed. */
+const withBeat = (at: number, beat: Record<string, unknown>): Script => ({
+  ...script,
+  beats: script.beats.map((one, index) =>
+    index === at ? { ...one, ...beat } : one,
+  ),
+});
+const stepAt = (id: string) => script.beats.findIndex((one) => one.id === id);
+
+describe("a job's own verbs", () => {
+  test("a verb that is neither shared nor the job's own is refused", () => {
+    const dance = withBeat(0, { verb: "dance" });
+    expect(() => compile(dance)).toThrow(/dance/);
+    expect(() =>
+      compile(dance, { verbs: { dance: (_beat, _now, ctx) => [ctx.hold(1)] } }),
+    ).not.toThrow();
+  });
+
+  test("a job's own verb plays the frames it returns, from where the beats before left everything", () => {
+    const seen: { station: string; job: number }[] = [];
+    const dance: JobVerb = (_beat, now, ctx) => {
+      seen.push({ station: now.station, job: now.poses.job.o });
+      return [ctx.f({ job: { dx: 5 } }, 300, "out")];
+    };
+    const scene = compile(withBeat(stepAt("request"), { verb: "dance" }), {
+      verbs: { dance },
+    });
+    expect(scene.steps[stepAt("request")]?.frames).toEqual([
+      { pose: { job: { dx: 5 } }, duration: 300, ease: "out" },
+    ]);
+    // The press before it left the job showing, at the front desk.
+    expect(seen).toEqual([{ station: "desk", job: 1 }]);
+  });
+
+  test("base is the shared verb, so a job can wrap one for its own objects", () => {
+    const plain = compile(script);
+    const wrapped = compile(script, {
+      verbs: {
+        deliver: (beat, now, ctx) => [...ctx.base(beat, now), ctx.hold(100)],
+      },
+    });
+    const at = stepAt("request");
+    expect(wrapped.steps[at]?.frames).toEqual([
+      ...(plain.steps[at]?.frames ?? []),
+      { pose: {}, duration: 100 },
+    ]);
+    // The other beats are as they were.
+    expect(wrapped.steps.filter((_, index) => index !== at)).toEqual(
+      plain.steps.filter((_, index) => index !== at),
+    );
+  });
+
+  test("a job's verb can give its beat a pose, and the stations it also lights, or keep the shared ones", () => {
+    const at = stepAt("request");
+    const own = compile(withBeat(at, { verb: "dance" }), {
+      verbs: {
+        dance: {
+          frames: (_beat, _now, ctx) => [ctx.hold(1)],
+          pose: () => ({ camera: { dx: 1 } }),
+          also: () => ["ehr", "agent"],
+        },
+      },
+    });
+    expect(own.steps[at]).toMatchObject({
+      pose: { camera: { dx: 1 } },
+      also: ["ehr", "agent"],
+    });
+    // A wrap with no pose or also of its own keeps the shared verb's.
+    const press = stepAt("press");
+    const kept = compile(script, {
+      verbs: { press: { frames: (beat, now, ctx) => ctx.base(beat, now) } },
+    });
+    expect(kept.steps[press]).toEqual(compile(script).steps[press]);
+  });
+
+  test("a job's verb's pose sees where everything is before its beat, so it can cut to a later step", () => {
+    const at = stepAt("sign");
+    const scene = compile(withBeat(at, { verb: "dance" }), {
+      verbs: {
+        dance: {
+          frames: () => [],
+          // The pose takes the job to where it is at the end of the run.
+          pose: (_beat, now, ctx) => ({
+            job: { dx: now.poses.job.dx + ctx.born.x },
+          }),
+        },
+      },
+    });
+    const plain = compile(script);
+    const before = plain.steps
+      .slice(0, at)
+      .flatMap((step) => [
+        step.pose ?? {},
+        ...(step.frames ?? []).map((one) => one.pose),
+      ])
+      .reduce<number>(
+        (dx, pose) => (Object.hasOwn(pose, "job") ? (pose.job.dx ?? dx) : dx),
+        0,
+      );
+    expect(scene.steps[at]?.pose).toEqual({
+      job: { dx: before + STATIONS.desk - 65 },
+    });
+  });
+
+  test("ctx holds the helpers inside compile, and base, so a job's verb needs no change to the engine", () => {
+    let ctx: VerbContext | undefined;
+    compile(withBeat(0, { verb: "dance" }), {
+      verbs: {
+        dance: (_beat, _now, given) => {
+          ctx = given;
+          return [];
+        },
+      },
+    });
+    expect(Object.keys(ctx ?? {}).sort()).toEqual(
+      [
+        "arc",
+        "base",
+        "baseAlso",
+        "basePose",
+        "before",
+        "born",
+        "CLOSE",
+        "close",
+        "each",
+        "f",
+        "first",
+        "formOf",
+        "forms",
+        "hold",
+        "jobOf",
+        "kind",
+        "kit",
+        "kitOf",
+        "pairShot",
+        "placeOf",
+        "places",
+        "point",
+        "remaining",
+        "REST",
+        "restFrom",
+        "script",
+        "sendFrom",
+        "shotAt",
+        "span",
+        "to",
+        "travel",
+        "TWIN",
+        "twoShot",
+        "WIDE",
+      ].sort(),
+    );
+  });
+
+  test("the helpers on ctx are the engine's own: where the cast stands, its kit, and the job's form", () => {
+    let ctx: VerbContext | undefined;
+    const scene = compile(withBeat(stepAt("letter"), { verb: "dance" }), {
+      verbs: {
+        dance: (_beat, now, given) => {
+          ctx = given;
+          expect(given.formOf(now)).toBe("record");
+          return [];
+        },
+      },
+    });
+    if (ctx === undefined) throw new Error("The verb was never played.");
+    expect(ctx.placeOf("agent").x).toBe(STATIONS.agent);
+    expect(ctx.kitOf(ctx.placeOf("agent"))).toBe(KIT.robot);
+    expect(ctx.kind).toBe("sheet");
+    expect(ctx.forms[0]).toBe("slip");
+    expect(ctx.places.map((one) => one.id)).toEqual(
+      script.cast.map((one) => one.id),
+    );
+    expect(ctx.WIDE).toEqual(scene.opening?.camera);
+    expect(ctx.shotAt(ctx.placeOf("letter"))).toEqual({
+      ...KIT["writing-desk"].shot,
+      dx: STATIONS.letter + KIT["writing-desk"].shot.dx,
+    });
+    // The job is drawn at the first station's way in.
+    expect(ctx.point(ctx.placeOf("desk"), "in")).toEqual({ dx: 0, dy: 0 });
+    // Where everything was before a step of the main run.
+    expect(ctx.before("press").poses.job.o).toBe(0);
+    expect(ctx.before("letter").poses.record.o).toBe(1);
+  });
+
+  test("the shared verbs keep the same list for every job: reply is the eBay store agent's own", () => {
+    expect(VERBS).not.toContain("reply");
+  });
+});
+
+describe("a job's own objects and job kind", () => {
+  const box: KitObject = {
+    line: "A plain box, for this test.",
+    width: 200,
+    anchor: 100,
+    height: 200,
+    points: { in: { x: 0, y: 400 }, out: { x: 0, y: 400 } },
+    parts: { lid: { o: 0 } },
+    states: {
+      rest: {},
+      receiving: { lid: { o: 1 } },
+      working: {},
+      sending: {},
+      failed: {},
+      dimmed: {},
+    },
+    slots: [],
+  };
+  const boxes: Script = {
+    ...script,
+    cast: [...script.cast, { id: "box", object: "test-box", label: "Box" }],
+  };
+
+  test("join the shared kit for that job's script only", () => {
+    expect(() => compile(boxes)).toThrow(/test-box/);
+    const scene = compile(boxes, { objects: { "test-box": box } });
+    expect(scene.parts.lid).toEqual({ o: 0 });
+    const places = layout(boxes.cast, { ...KIT, "test-box": box });
+    expect(places.at(-1)).toMatchObject({ id: "box", width: 200 });
+    expect(() => layout(boxes.cast)).toThrow(/test-box/);
+  });
+
+  test("a job kind of its own gives the job its forms, and where its parts start, from what the engine knows", () => {
+    const crates: Script = { ...script, job: "crate" };
+    expect(() => compile(crates)).toThrow(/crate/);
+    const kinds = {
+      crate: {
+        line: "A crate, for this test.",
+        forms: ["crate", "lid-off"],
+        parts: (ctx: VerbContext) => ({
+          job: { o: 0 },
+          crate: { o: 0, dx: ctx.born.x },
+          "lid-off": { o: 0 },
+        }),
+      },
+    };
+    const scene = compile(crates, { kinds });
+    expect(scene.parts.crate).toEqual({ o: 0, dx: STATIONS.desk - 65 });
+    expect(scene.parts["lid-off"]).toEqual({ o: 0 });
+    // A kind of its own has none of the sheet's chips.
+    expect(Object.hasOwn(scene.parts, "chip1")).toBe(false);
+    let forms: readonly string[] = [];
+    compile(
+      { ...crates, beats: [{ ...script.beats[0], verb: "dance" }] },
+      {
+        kinds,
+        verbs: {
+          dance: (_beat, _now, ctx): Frame[] => {
+            forms = ctx.forms;
+            return [];
+          },
+        },
+      },
+    );
+    expect(forms).toEqual(["crate", "lid-off"]);
   });
 });

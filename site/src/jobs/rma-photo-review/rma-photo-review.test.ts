@@ -1,9 +1,11 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { buildItems } from "../data/build-items";
-import { FLOOR, JOBS, KIT, PHOTO_PARTS } from "../kit/kit";
-import { compile, layout } from "../kit/script";
+import { buildItems } from "../../data/build-items";
+import { FOLDERS, stillOf } from "../../kit/folders";
+import { FLOOR, KIT as SHARED } from "../../kit/kit";
+import { compileJob, kitFor, layout, VERBS } from "../../kit/script";
+import { pictureFor } from "../../lib/link-preview";
 import {
   durationOf,
   HOLD,
@@ -12,10 +14,11 @@ import {
   troubleOf,
   type Frame,
   type Pose,
-} from "../lib/stage";
-import { isOn } from "../switches";
-import { KIT_SCENES } from "./kit-scenes";
-import { JOB_ID, script } from "./rma-photo-review.script";
+} from "../../lib/stage";
+import { SWITCHES } from "../../switches";
+import job from "./job";
+import { CARDS as ITEMS, KINDS, OBJECTS, PHOTO_PARTS } from "./objects";
+import { JOB_ID, script } from "./script";
 
 // RMA photo review, as a script: the storyboard in direction/02, section
 // "03. RMA photo review". A suggested scene. He has not described this
@@ -25,7 +28,9 @@ import { JOB_ID, script } from "./rma-photo-review.script";
 // chute. The printer feeds out a note, and the phone shows a tick.
 // "Break it" has a blurry photo, and a stack the agent is not sure of.
 
-const scene = compile(script);
+const scene = compileJob(job);
+/** The full kit for its script: the shared kit, and its own objects. */
+const KIT = { ...SHARED, ...OBJECTS };
 const ids = scene.steps.map((step) => step.id);
 const index = (id: string) => ids.indexOf(id);
 const pose = (id: string) => poseAt(scene, index(id));
@@ -38,7 +43,7 @@ const part = (poses: Record<string, Pose>, name: string): Pose => {
 };
 const framesOf = (id: string): Frame[] =>
   scene.steps.find((step) => step.id === id)?.frames ?? [];
-const places = layout(script.cast);
+const places = layout(script.cast, kitFor(job));
 const placeOf = (id: string) => {
   const place = places.find((one) => one.id === id);
   if (place === undefined) throw new Error(`No station ${id}.`);
@@ -103,6 +108,7 @@ const captions = [
   ),
 ];
 
+// Each object it added, and its drawing. All four are in its own folder.
 const NEW_OBJECTS = {
   "customer-phone": "CustomerPhone",
   "robot-bench": "RobotBench",
@@ -115,11 +121,56 @@ describe("the job", () => {
     expect(JOB_ID).toBe("rma-photo-review");
     const item = buildItems.find((one) => one.id === JOB_ID);
     expect(item?.title).toBe("RMA photo review");
-    expect(KIT_SCENES[JOB_ID]).toBe(script);
+    expect(job.id).toBe(JOB_ID);
+    expect(job.script).toBe(script);
+    // The build finds it in its own folder.
+    expect(FOLDERS).toContain(job);
   });
 
-  test("its switch is on", () => {
-    expect(isOn("rmaPhotoScene")).toBe(true);
+  test("its switch is on, and it is in its own folder, not in src/switches.ts", () => {
+    expect(job.on).toBe(true);
+    expect(Object.hasOwn(SWITCHES, "rmaPhotoScene")).toBe(false);
+  });
+
+  test("compiles to the scene it was before it moved into its own folder, value for value", () => {
+    // Frozen from the scene-rma branch at 33d4b5b, before the job folders.
+    const before = JSON.parse(
+      readFileSync(join(import.meta.dirname, "scene.before.json"), "utf8"),
+    ) as unknown;
+    expect(JSON.parse(JSON.stringify(scene)) as unknown).toEqual(before);
+  });
+
+  test("its folder holds the objects, the job kind, and the verbs only it uses", () => {
+    expect(Object.keys(job.objects ?? {}).sort()).toEqual(
+      Object.keys(NEW_OBJECTS).sort(),
+    );
+    // The label printer stays shared: the eBay store agent uses it too.
+    expect(Object.keys(SHARED)).toContain("label-printer");
+    for (const name of Object.keys(job.objects ?? {})) {
+      expect(Object.keys(SHARED), name).not.toContain(name);
+    }
+    expect(Object.keys(job.kinds ?? {})).toEqual(["photos"]);
+    // Arrive, inspect, consult, and notify are its own verbs. It changes
+    // one shared verb for its own objects: send, down a chute.
+    expect(Object.keys(job.verbs ?? {}).sort()).toEqual(
+      ["arrive", "consult", "inspect", "notify", "send"].sort(),
+    );
+    for (const verb of ["arrive", "inspect", "consult", "notify"]) {
+      expect(VERBS, verb).not.toContain(verb);
+    }
+  });
+
+  test("its link preview picture stops as the agent looks at each photo, step 2", () => {
+    expect(job.preview).toBe("look");
+    expect(pictureFor(JOB_ID)).toMatchObject({
+      path: "/link-preview/rma-photo-review.png",
+      from: "/job/rma-photo-review",
+      step: { number: 2, caption: "The agent looks at each photo." },
+    });
+  });
+
+  test("its still is the one in its folder", () => {
+    expect(stillOf(JOB_ID)).toMatch(/rma-photo-review\/still\.webp$/);
   });
 
   test("says it is a scripted demo with sample data, and how it ends", () => {
@@ -183,7 +234,7 @@ describe("the cast", () => {
     expect([...xs].sort((a, b) => a - b)).toEqual(xs);
   });
 
-  test("each object it adds is in the kit with the whole contract, and has its own drawing", () => {
+  test("each object it adds is in its folder with the whole contract, and has its own drawing", () => {
     for (const [id, file] of Object.entries(NEW_OBJECTS)) {
       const object = KIT[id as keyof typeof KIT];
       expect(object, id).toBeDefined();
@@ -214,25 +265,23 @@ describe("the cast", () => {
       }
       expect(object.line.length, id).toBeGreaterThan(20);
       expect(Array.isArray(object.slots), id).toBe(true);
-      expect(
-        existsSync(join(import.meta.dirname, "..", "kit", `${file}.astro`)),
-        file,
-      ).toBe(true);
+      expect(existsSync(join(import.meta.dirname, `${file}.astro`)), file).toBe(
+        true,
+      );
     }
   });
 
-  test("the job is a stack of three photos, a kind of job in the kit with its own drawing", () => {
+  test("the job is a stack of three photos, a kind of job in its folder with its own drawing", () => {
     expect(script.job).toBe("photos");
-    expect(JOBS.photos.forms).toEqual(["photos", "note", "reply"]);
-    expect(JOBS.photos.items).toEqual(CARDS);
+    expect(KINDS.photos.forms).toEqual(["photos", "note", "reply"]);
+    expect(KINDS.photos.parts).toBe(PHOTO_PARTS);
+    expect(ITEMS).toEqual(CARDS);
     for (const card of CARDS) {
       expect(Object.keys(PHOTO_PARTS)).toContain(card);
       expect(Object.keys(PHOTO_PARTS)).toContain(`${card}-blur`);
       expect(Object.keys(PHOTO_PARTS)).toContain(`${card}-ring`);
     }
-    expect(
-      existsSync(join(import.meta.dirname, "..", "kit", "PhotoJob.astro")),
-    ).toBe(true);
+    expect(existsSync(join(import.meta.dirname, "PhotoJob.astro"))).toBe(true);
   });
 
   test("the chutes say Approve, Deny, and Ask a person", () => {
@@ -491,8 +540,7 @@ describe("the motion", () => {
         bottom: camera.dy + camera.sx / 2,
       };
       const place = placeOf(beat.station);
-      const object = KIT[place.object];
-      const height = "height" in object ? object.height : 0;
+      const height = kitFor(job)[place.object].height ?? 0;
       expect(box.left, beat.name).toBeLessThanOrEqual(place.left + 10);
       expect(box.right, beat.name).toBeGreaterThanOrEqual(
         place.left + place.width - 10,

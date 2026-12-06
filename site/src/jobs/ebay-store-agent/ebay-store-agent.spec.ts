@@ -6,40 +6,29 @@ import {
   type BrowserContext,
   type Page,
 } from "@playwright/test";
-import { script } from "../src/jobs/rma-photo-review.script";
-import { compile } from "../src/kit/script";
-import { durationOf, HOLD, troubleOf } from "../src/lib/stage";
+import { compileJob } from "../../kit/script";
+import { durationOf, HOLD, troubleOf } from "../../lib/stage";
+import job from "./job";
+import { script } from "./script";
 
-// The RMA photo review page plays its scene: a suggested scene from
+// The eBay store agent's page plays its scene: a suggested scene from
 // direction/02. He has not described this job yet. It is drawn by the
 // general renderer, src/kit/KitScene.astro, from its script. With reduced
 // motion each move lands at once, and the page's clock stands in for
 // time, so a test can step through the run beat by beat.
 
-const PATH = "/job/rma-photo-review";
-const scene = compile(script);
+const PATH = "/job/ebay-store-agent";
+const scene = compileJob(job);
 const CAPTIONS = script.beats.map((beat) => beat.caption);
-const TROUBLES = {
-  "blurry-photo": "A blurry photo",
-  "not-sure": "Not sure",
-} as const;
+const TROUBLE = "two-buyers";
 const WIDE = { width: 1280, height: 900 };
 const PHONE = { width: 390, height: 844 };
 const AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 const stepTime = (index: number) =>
   durationOf(scene.steps[index]?.frames ?? []) + HOLD;
-const beatTime = (trouble: keyof typeof TROUBLES, index: number) =>
-  durationOf(troubleOf(scene, trouble).beats[index]?.frames ?? []) + HOLD;
-/** A trouble plays the run's beats before the one it starts at, first. */
-const leadTime = (trouble: keyof typeof TROUBLES) => {
-  const from = scene.steps.findIndex(
-    (step) => step.id === troubleOf(scene, trouble).from,
-  );
-  return scene.steps
-    .slice(0, from)
-    .reduce((sum, _, index) => sum + stepTime(index), 0);
-};
+const beatTime = (index: number) =>
+  durationOf(troubleOf(scene, TROUBLE).beats[index]?.frames ?? []) + HOLD;
 
 const stage = (page: Page) => page.locator("[data-stage]");
 const caption = (page: Page) => page.locator("[data-caption]");
@@ -69,16 +58,12 @@ async function still(
   return { context, page };
 }
 
-async function breakIt(
-  page: Page,
-  trouble: keyof typeof TROUBLES,
-): Promise<void> {
+async function breakIt(page: Page): Promise<void> {
   await barButton(page, "Break it").click();
   await stage(page)
     .locator("[data-tray]")
-    .getByRole("button", { name: TROUBLES[trouble], exact: true })
+    .getByRole("button", { name: "Two buyers, one box", exact: true })
     .click();
-  await page.clock.runFor(leadTime(trouble));
 }
 
 /** The drawn object each station is, by its station's id. */
@@ -163,13 +148,13 @@ async function stationWhole(page: Page, station: string): Promise<boolean> {
   );
 }
 
-test.describe("the RMA photo review page", () => {
+test.describe("the eBay store agent's page", () => {
   test('shows its scene on the stage, not "Scene coming", with the line that says it is scripted', async ({
     page,
   }) => {
     await page.goto(PATH);
     await expect(stage(page).getByRole("heading", { level: 2 })).toHaveText(
-      "RMA photo review",
+      "eBay store agent",
     );
     await expect(stage(page)).not.toContainText("Scene coming");
     await expect(barButton(page, "Play")).toBeVisible();
@@ -177,11 +162,11 @@ test.describe("the RMA photo review page", () => {
       stage(page).getByText(script.notice, { exact: true }),
     ).toBeVisible();
     await expect(
-      page.locator('[data-stage-job="rma-photo-review"] [data-scene]'),
+      page.locator('[data-stage-job="ebay-store-agent"] [data-scene]'),
     ).toHaveCount(1);
   });
 
-  test("plays the five beats in turn, then the end card says no real return was checked", async ({
+  test("plays the six beats in turn, then the end card says nothing was sold", async ({
     browser,
   }) => {
     const { context, page } = await still(browser);
@@ -217,83 +202,53 @@ test.describe("the RMA photo review page", () => {
   }) => {
     const { context, page } = await still(browser);
     const label = stage(page).locator("[data-step-label]");
-    await expect(label).toHaveText("Step 1 of 5");
+    await expect(label).toHaveText("Step 1 of 6");
     await expect(barButton(page, "Back")).toBeDisabled();
     await barButton(page, "Next").click();
-    await expect(label).toHaveText("Step 2 of 5");
+    await expect(label).toHaveText("Step 2 of 6");
     await expect(caption(page)).toHaveText(CAPTIONS[1] ?? "");
     await barButton(page, "Back").click();
-    await expect(label).toHaveText("Step 1 of 5");
+    await expect(label).toHaveText("Step 1 of 6");
     await dots(page).nth(3).click();
     await expect(caption(page)).toHaveText(CAPTIONS[3] ?? "");
-    // At the decision, the Approve chute is lit, and the others are dim.
-    expect(await opacity(page, "light-approve")).toBe(1);
-    expect(await opacity(page, "chute-deny")).toBeLessThan(0.5);
     await dots(page).last().click();
     await expect(barButton(page, "Next")).toBeDisabled();
-    // At the last beat, the phone shows its tick.
-    expect(await opacity(page, "phone-tick")).toBe(1);
+    // At the listing beat, the window shows one box fewer.
+    await dots(page).nth(3).click();
+    expect(await opacity(page, "win4")).toBe(0);
+    expect(await opacity(page, "win3")).toBe(1);
     await context.close();
   });
 
-  test("Break it plays a blurry photo: the agent asks for a better one, and it stops", async ({
+  test("Break it plays two buyers, one box: one sells, the other is told it is sold out, and it stops", async ({
     browser,
   }) => {
     const { context, page } = await still(browser);
-    await breakIt(page, "blurry-photo");
-    const beats = troubleOf(scene, "blurry-photo").beats;
-    for (const [index, beat] of beats.entries()) {
-      await expect(caption(page), String(index)).toHaveText(beat.caption);
-      await page.clock.runFor(beatTime("blurry-photo", index));
+    await breakIt(page);
+    const captions = troubleOf(scene, TROUBLE).beats.map((one) => one.caption);
+    for (const [index, line] of captions.entries()) {
+      await expect(caption(page), String(index)).toHaveText(line);
+      if (index === 0) expect(await opacity(page, "job2")).toBe(1);
+      await page.clock.runFor(beatTime(index));
     }
-    await expect(caption(page)).toHaveText(
-      "It asks for a better photo. It does not guess.",
-    );
-    expect(await opacity(page, "card2-blur")).toBe(1);
-    expect(await opacity(page, "ask")).toBe(1);
-    // The ask's words, in the bubble, over two lines.
-    const asked = await stage(page)
-      .locator('[data-part="ask"] text')
-      .allTextContents();
-    expect(asked.map((one) => one.trim()).join(" ")).toBe(script.words.ask);
-    expect(await opacity(page, "phone-tick")).toBe(0);
+    await expect(caption(page)).toHaveText("The last one sells once.");
+    expect(await opacity(page, "sold-out")).toBe(1);
+    expect(await opacity(page, "sold-out-sign")).toBe(1);
+    for (const box of ["win1", "win2", "win3", "win4"]) {
+      expect(await opacity(page, box), box).toBe(0);
+    }
     await expect(
       stage(page).locator("[data-end-card]").getByRole("button", {
         name: "Play again",
       }),
     ).toBeVisible();
     expect(await tape(page)).toEqual([
-      "Photos in. One is blurry.",
-      "Blurry photo. Not used.",
-      "Asked for a new photo.",
+      "Two orders, one box.",
+      "Sold to the first order.",
+      "Second order: sold out.",
     ]);
     await expect(
       stage(page).getByText(script.notice, { exact: true }),
-    ).toBeVisible();
-    await context.close();
-  });
-
-  test("Break it plays not sure: the stack goes down Ask a person, and it stops", async ({
-    browser,
-  }) => {
-    const { context, page } = await still(browser);
-    await breakIt(page, "not-sure");
-    const beats = troubleOf(scene, "not-sure").beats;
-    for (const [index, beat] of beats.entries()) {
-      await expect(caption(page), String(index)).toHaveText(beat.caption);
-      await page.clock.runFor(beatTime("not-sure", index));
-    }
-    expect(await opacity(page, "light-person")).toBe(1);
-    expect(await opacity(page, "light-approve")).toBe(0);
-    expect(await opacity(page, "phone-tick")).toBe(0);
-    expect((await tape(page)).slice(-2)).toEqual([
-      "One rule is unclear.",
-      "Sent to a person.",
-    ]);
-    await expect(
-      stage(page).locator("[data-end-card]").getByRole("button", {
-        name: "Play again",
-      }),
     ).toBeVisible();
     await context.close();
   });
@@ -304,8 +259,8 @@ test.describe("the RMA photo review page", () => {
     const { context, page } = await still(browser);
     await barButton(page, "Play").click();
     await page.clock.runFor(stepTime(0) + stepTime(1));
-    await breakIt(page, "blurry-photo");
-    await page.clock.runFor(beatTime("blurry-photo", 0));
+    await breakIt(page);
+    await page.clock.runFor(beatTime(0));
     await expect(page.locator("[style]")).toHaveCount(0);
     await expect(page.locator("script:not([src])")).toHaveCount(0);
     await context.close();
@@ -320,14 +275,36 @@ test.describe("the RMA photo review page", () => {
     const list = page
       .getByRole("list", { name: "The steps" })
       .getByRole("listitem");
-    await expect(list).toHaveCount(5);
+    await expect(list).toHaveCount(6);
     await expect(list.first()).toContainText(CAPTIONS[0] ?? "");
     await expect(stage(page).getByRole("button")).toHaveCount(0);
     await context.close();
   });
 });
 
-test.describe("the RMA photo review scene, on every screen", () => {
+test.describe("the eBay store agent's link preview", () => {
+  // Moved here from tests/link-preview.spec.ts, which now finds each job's
+  // picture from the job folders.
+  test("its page names its own picture, with words that say what it shows", async ({
+    page,
+  }) => {
+    await page.goto(PATH);
+    const tag = (name: string) =>
+      page
+        .locator(`meta[property="${name}"], meta[name="${name}"]`)
+        .evaluateAll((tags) =>
+          tags.map((item) => item.getAttribute("content")),
+        );
+    expect(await tag("og:image")).toEqual([
+      "https://jeremiahcarreon.com/link-preview/ebay-store-agent.png",
+    ]);
+    expect(await tag("og:image:alt")).toEqual([
+      "A monitor playing the eBay store agent scene, at the step where the agent checks the shelf. eBay store agent. Jeremiah Carreon. jeremiahcarreon.com",
+    ]);
+  });
+});
+
+test.describe("the eBay store agent's scene, on every screen", () => {
   for (const size of [WIDE, PHONE]) {
     test(`at ${String(size.width)} wide, the station at work is whole and no word is cut by the edge, at every beat`, async ({
       browser,
@@ -341,56 +318,47 @@ test.describe("the RMA photo review scene, on every screen", () => {
       await context.close();
     });
 
-    for (const trouble of Object.keys(TROUBLES) as (keyof typeof TROUBLES)[]) {
-      test(`at ${String(size.width)} wide, in Break it, ${trouble}, the station at work is whole and no word is cut, at every beat`, async ({
-        browser,
-      }) => {
-        const { context, page } = await still(browser, size);
-        await breakIt(page, trouble);
-        const beats = troubleOf(scene, trouble).beats;
-        for (const [index, beat] of beats.entries()) {
-          await expect(caption(page)).toHaveText(beat.caption);
-          await page.clock.runFor(beatTime(trouble, index) - HOLD);
-          expect(
-            await stationWhole(page, beat.station ?? ""),
-            beat.caption,
-          ).toBe(true);
-          expect(await cutWords(page), beat.caption).toEqual([]);
-          await page.clock.runFor(HOLD);
-        }
-        await context.close();
-      });
-    }
+    test(`at ${String(size.width)} wide, in Break it, the station at work is whole and no word is cut, at every beat`, async ({
+      browser,
+    }) => {
+      const { context, page } = await still(browser, size);
+      await breakIt(page);
+      const beats = script.troubles.at(0)?.beats ?? [];
+      for (const [index, beat] of beats.entries()) {
+        await expect(caption(page)).toHaveText(beat.caption);
+        expect(await stationWhole(page, beat.at), beat.caption).toBe(true);
+        expect(await cutWords(page), beat.caption).toEqual([]);
+        await page.clock.runFor(beatTime(index));
+      }
+      await context.close();
+    });
   }
 
   test("words in the scene are at least 14 pixels tall on a phone, at every beat and in Break it", async ({
     browser,
   }) => {
-    for (const trouble of Object.keys(TROUBLES) as (keyof typeof TROUBLES)[]) {
-      const { context, page } = await still(browser, PHONE);
-      for (let index = 0; index < scene.steps.length; index += 1) {
-        await dots(page).nth(index).click();
-        for (const word of await wordSizes(page)) {
-          expect(
-            word.size,
-            `${String(index + 1)}: ${word.text}`,
-          ).toBeGreaterThanOrEqual(14);
-        }
+    const { context, page } = await still(browser, PHONE);
+    for (let index = 0; index < scene.steps.length; index += 1) {
+      await dots(page).nth(index).click();
+      for (const word of await wordSizes(page)) {
+        expect(
+          word.size,
+          `${String(index + 1)}: ${word.text}`,
+        ).toBeGreaterThanOrEqual(14);
       }
-      await breakIt(page, trouble);
-      const beats = troubleOf(scene, trouble).beats;
-      for (let index = 0; index < beats.length; index += 1) {
-        await page.clock.runFor(beatTime(trouble, index) - HOLD);
-        for (const word of await wordSizes(page)) {
-          expect(
-            word.size,
-            `${trouble} ${String(index + 1)}: ${word.text}`,
-          ).toBeGreaterThanOrEqual(14);
-        }
-        await page.clock.runFor(HOLD);
-      }
-      await context.close();
     }
+    await breakIt(page);
+    for (let index = 0; index < 3; index += 1) {
+      await page.clock.runFor(beatTime(index) - HOLD);
+      for (const word of await wordSizes(page)) {
+        expect(
+          word.size,
+          `trouble ${String(index + 1)}: ${word.text}`,
+        ).toBeGreaterThanOrEqual(14);
+      }
+      await page.clock.runFor(HOLD);
+    }
+    await context.close();
   });
 
   test("the scene is drawn with big, real objects, and moves a little even at rest", async ({
@@ -420,7 +388,7 @@ test.describe("the RMA photo review scene, on every screen", () => {
   });
 });
 
-test.describe("the RMA photo review page, for every visitor", () => {
+test.describe("the eBay store agent's page, for every visitor", () => {
   test("passes the accessibility rules for WCAG 2.2 AA at rest", async ({
     page,
   }) => {

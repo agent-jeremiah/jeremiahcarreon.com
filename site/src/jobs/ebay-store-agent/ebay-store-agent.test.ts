@@ -1,9 +1,11 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { buildItems } from "../data/build-items";
-import { FLOOR, KIT } from "../kit/kit";
-import { compile, layout } from "../kit/script";
+import { buildItems } from "../../data/build-items";
+import { FOLDERS, stillOf } from "../../kit/folders";
+import { FLOOR, KIT as SHARED, type KitObject } from "../../kit/kit";
+import { compileJob, kitFor, layout, VERBS } from "../../kit/script";
+import { pictureFor } from "../../lib/link-preview";
 import {
   durationOf,
   HOLD,
@@ -12,10 +14,10 @@ import {
   troubleOf,
   type Frame,
   type Pose,
-} from "../lib/stage";
-import { isOn } from "../switches";
-import { JOB_ID, script } from "./ebay-store-agent.script";
-import { KIT_SCENES } from "./kit-scenes";
+} from "../../lib/stage";
+import { SWITCHES } from "../../switches";
+import job from "./job";
+import { JOB_ID, script } from "./script";
 
 // The eBay store agent, as a script: the storyboard in direction/02,
 // section "02. eBay store agent". A suggested scene. He has not described
@@ -24,7 +26,13 @@ import { KIT_SCENES } from "./kit-scenes";
 // drops by one, a buyer's question gets a reply, and a refund waits for a
 // person. "Break it" sells the last box twice.
 
-const scene = compile(script);
+const scene = compileJob(job);
+/** The full kit for its script: the shared kit, and its own objects. */
+const KIT = kitFor(job);
+const objectOf = (name: string): KitObject => {
+  if (!Object.hasOwn(KIT, name)) throw new Error(`The kit has no ${name}.`);
+  return KIT[name];
+};
 const ids = scene.steps.map((step) => step.id);
 const index = (id: string) => ids.indexOf(id);
 const pose = (id: string) => poseAt(scene, index(id));
@@ -37,7 +45,7 @@ const part = (poses: Record<string, Pose>, name: string): Pose => {
 };
 const framesOf = (id: string): Frame[] =>
   scene.steps.find((step) => step.id === id)?.frames ?? [];
-const places = layout(script.cast);
+const places = layout(script.cast, KIT);
 const placeOf = (id: string) => {
   const place = places.find((one) => one.id === id);
   if (place === undefined) throw new Error(`No station ${id}.`);
@@ -45,11 +53,12 @@ const placeOf = (id: string) => {
 };
 /** Where the job is along the floor. It is drawn at the store's door. */
 const worldX = (poses: Record<string, Pose>) =>
-  placeOf("store").x + KIT.storefront.points.in.x + part(poses, "job").dx;
+  placeOf("store").x +
+  objectOf("storefront").points.in.x +
+  part(poses, "job").dx;
 /** How many of a station's stock items show. */
-const stockLeft = (poses: Record<string, Pose>, object: keyof typeof KIT) => {
-  const kit = KIT[object];
-  const stock = "stock" in kit ? kit.stock : [];
+const stockLeft = (poses: Record<string, Pose>, object: string) => {
+  const stock = objectOf(object).stock ?? [];
   return stock.filter((item) => part(poses, item.part).o > 0).length;
 };
 /** Every beat of the run and of the trouble: its frames, and the poses before it. */
@@ -80,11 +89,13 @@ const everyBeat = () => [
   ),
 ];
 
+// Each object it added, and its drawing. The four only it uses are in its
+// own folder. The two another job uses too stay in the shared kit.
 const NEW_OBJECTS = {
   storefront: "Storefront",
   shelf: "Shelf",
-  "robot-counter": "RobotCounter",
-  "label-printer": "LabelPrinter",
+  "robot-counter": "../../kit/RobotCounter",
+  "label-printer": "../../kit/LabelPrinter",
   conveyor: "Conveyor",
   "person-desk": "PersonDesk",
 } as const;
@@ -94,11 +105,58 @@ describe("the job", () => {
     expect(JOB_ID).toBe("ebay-store-agent");
     const item = buildItems.find((one) => one.id === JOB_ID);
     expect(item?.title).toBe("eBay store agent");
-    expect(KIT_SCENES[JOB_ID]).toBe(script);
+    expect(job.id).toBe(JOB_ID);
+    expect(job.script).toBe(script);
+    // The build finds it in its own folder.
+    expect(FOLDERS).toContain(job);
   });
 
-  test("its switch is on", () => {
-    expect(isOn("ebayStoreScene")).toBe(true);
+  test("its switch is on, and it is in its own folder, not in src/switches.ts", () => {
+    expect(job.on).toBe(true);
+    expect(Object.hasOwn(SWITCHES, "ebayStoreScene")).toBe(false);
+  });
+
+  test("compiles to the scene it was before it moved into its own folder, value for value", () => {
+    // Frozen from the scene-ebay branch at 7a45721, before the job folders.
+    const before = JSON.parse(
+      readFileSync(join(import.meta.dirname, "scene.before.json"), "utf8"),
+    ) as unknown;
+    expect(JSON.parse(JSON.stringify(scene)) as unknown).toEqual(before);
+  });
+
+  test("its folder holds the objects, the job kind, and the verbs only it uses", () => {
+    expect(Object.keys(job.objects ?? {}).sort()).toEqual(
+      ["conveyor", "person-desk", "shelf", "storefront"].sort(),
+    );
+    // The robot at its counter and the label printer stay shared: the
+    // data warehouse job and RMA photo review use them too.
+    expect(Object.keys(SHARED)).toContain("robot-counter");
+    expect(Object.keys(SHARED)).toContain("label-printer");
+    for (const name of Object.keys(job.objects ?? {})) {
+      expect(Object.keys(SHARED), name).not.toContain(name);
+    }
+    expect(Object.keys(job.kinds ?? {})).toEqual(["ticket"]);
+    expect(script.job).toBe("ticket");
+    // Reply is its own verb. It changes four shared verbs for its own
+    // objects: pick from a shelf, send on a belt, ask a person at their
+    // desk, and refuse the second order.
+    expect(Object.keys(job.verbs ?? {}).sort()).toEqual(
+      ["ask", "pick", "refuse", "reply", "send"].sort(),
+    );
+    expect(VERBS).not.toContain("reply");
+  });
+
+  test("its link preview picture stops at the shelf, step 2", () => {
+    expect(job.preview).toBe("shelf");
+    expect(pictureFor(JOB_ID)).toMatchObject({
+      path: "/link-preview/ebay-store-agent.png",
+      from: "/job/ebay-store-agent",
+      step: { number: 2, caption: "The agent checks the shelf." },
+    });
+  });
+
+  test("its still is the one in its folder", () => {
+    expect(stillOf(JOB_ID)).toMatch(/ebay-store-agent\/still\.webp$/);
   });
 
   test("says it is a scripted demo with sample data, and how it ends", () => {
@@ -146,12 +204,12 @@ describe("the cast", () => {
 
   test("each object it adds is in the kit with the whole contract, and has its own drawing", () => {
     for (const [id, file] of Object.entries(NEW_OBJECTS)) {
-      const object = KIT[id as keyof typeof KIT];
+      const object = objectOf(id);
       expect(object, id).toBeDefined();
       expect(object.width, id).toBeGreaterThan(0);
       expect(object.anchor, id).toBeGreaterThan(0);
       expect(object.anchor, id).toBeLessThan(object.width);
-      expect("height" in object && object.height > 0, id).toBe(true);
+      expect(object.height ?? 0, id).toBeGreaterThan(0);
       expect(Object.keys(object.points).sort(), id).toEqual(["in", "out"]);
       expect(Object.keys(object.states).sort(), id).toEqual(
         ["dimmed", "failed", "receiving", "rest", "sending", "working"].sort(),
@@ -171,10 +229,9 @@ describe("the cast", () => {
       }
       expect(object.line.length, id).toBeGreaterThan(20);
       expect(Array.isArray(object.slots), id).toBe(true);
-      expect(
-        existsSync(join(import.meta.dirname, "..", "kit", `${file}.astro`)),
-        file,
-      ).toBe(true);
+      expect(existsSync(join(import.meta.dirname, `${file}.astro`)), file).toBe(
+        true,
+      );
     }
   });
 
@@ -270,7 +327,7 @@ describe("the main run", () => {
     // The box lands in the agent's hands.
     const agent = placeOf("agent");
     expect(worldX(pose("shelf"))).toBe(
-      agent.x + KIT["robot-counter"].points.out.x,
+      agent.x + objectOf("robot-counter").points.out.x,
     );
   });
 
@@ -289,7 +346,9 @@ describe("the main run", () => {
     ).toBe(true);
     // It ends in the Out bay, and goes out of sight there.
     const out = placeOf("out");
-    expect(worldX(pose("pack"))).toBe(out.x + KIT.conveyor.points.out.x);
+    expect(worldX(pose("pack"))).toBe(
+      out.x + objectOf("conveyor").points.out.x,
+    );
     expect(part(pose("pack"), "job").o).toBe(0);
   });
 
@@ -326,7 +385,7 @@ describe("the main run", () => {
     expect(part(pose("refund"), "stamped").o).toBe(1);
     const person = placeOf("person");
     expect(worldX(pose("refund"))).toBe(
-      person.x + KIT["person-desk"].points.in.x,
+      person.x + objectOf("person-desk").points.in.x,
     );
   });
 });
@@ -382,8 +441,7 @@ describe("the motion", () => {
         bottom: camera.dy + camera.sx / 2,
       };
       const place = placeOf(beat.station);
-      const object = KIT[place.object];
-      const height = "height" in object ? object.height : 0;
+      const height = objectOf(place.object).height ?? 0;
       expect(box.left, beat.name).toBeLessThanOrEqual(place.left + 10);
       expect(box.right, beat.name).toBeGreaterThanOrEqual(
         place.left + place.width - 10,

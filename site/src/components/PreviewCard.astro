@@ -3,7 +3,8 @@
 // monitor on the right with a photo of its screen. `pnpm run print` takes
 // the screen's photo from the real page first, then photographs this page.
 // The page is exactly the picture's size and holds nothing else, so
-// anyone can open it and compare the two.
+// anyone can open it and compare the two. Its main element carries the
+// picture's facts, for the print to read.
 import { SIZE, type Picture } from "../lib/link-preview";
 import Base from "../layouts/Base.astro";
 
@@ -23,7 +24,15 @@ const host = new URL("/", Astro.site).host;
   noindex
   bare
 >
-  <main class="card">
+  <main
+    class="card"
+    data-picture
+    data-path={picture.path}
+    data-screen={picture.screen}
+    data-from={picture.from}
+    data-step={picture.step?.number}
+    data-caption={picture.step?.caption}
+  >
     <div class="words">
       <slot />
       <p class="host">{host}</p>

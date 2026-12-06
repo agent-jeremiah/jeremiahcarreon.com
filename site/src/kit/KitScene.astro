@@ -6,30 +6,25 @@
 // script and plays it. Prior authorization keeps its own drawing, in
 // components/PriorAuthScene.astro.
 //
+// Each job lives in its own folder, src/jobs/<id>/. Its job.ts holds its
+// script, and its drawings.ts the drawings of its own objects and of the
+// job itself. The shared objects' drawings are here.
+//
 // Paint order: the floor and the cable, each object, the job, then what
 // an object draws over the job, such as a hand that stamps it.
+import type { AstroComponentFactory } from "astro/runtime/server/index.js";
 import type { BuildItem } from "../data/build-items";
 import { profile } from "../data/profile";
-import { KIT_SCENES } from "../jobs/kit-scenes";
 import Stage from "../components/Stage.astro";
 import Alert from "./Alert.astro";
 import Beacon from "./Beacon.astro";
 import Cable from "./Cable.astro";
-import Chutes from "./Chutes.astro";
-import Conveyor from "./Conveyor.astro";
-import CustomerPhone from "./CustomerPhone.astro";
 import Floor from "./Floor.astro";
 import LabelPrinter from "./LabelPrinter.astro";
-import OrderJob from "./OrderJob.astro";
-import PersonDesk from "./PersonDesk.astro";
-import PhotoJob from "./PhotoJob.astro";
-import RobotBench from "./RobotBench.astro";
 import RobotCounter from "./RobotCounter.astro";
-import RuleBook from "./RuleBook.astro";
-import Shelf from "./Shelf.astro";
-import Storefront from "./Storefront.astro";
-import { KIT, SCREEN } from "./kit";
-import { layout } from "./script";
+import { folderOf } from "./folders";
+import { SCREEN } from "./kit";
+import { kitFor, layout } from "./script";
 import "./kit.css";
 import "./kit-objects.css";
 
@@ -40,32 +35,50 @@ interface Props {
 }
 
 const { job, headline } = Astro.props;
-const script = KIT_SCENES[job.id];
-if (script === undefined) throw new Error(`No script for ${job.id}.`);
+const folder = folderOf(job.id);
+if (folder === undefined) throw new Error(`No job folder for ${job.id}.`);
+const script = folder.script;
+const kit = kitFor(folder);
 
-// The kit objects this renderer can draw, by their names in the kit.
-// Prior authorization's objects are drawn for one station each, by its
-// own page, so they are not here yet.
-const DRAWINGS = {
-  storefront: Storefront,
-  shelf: Shelf,
+/** What a job folder's drawings.ts gives. */
+interface Drawings {
+  /** Its own objects' drawings, by their names in its kit. */
+  objects?: Record<string, AstroComponentFactory>;
+  /** The job itself, in its kind's forms. */
+  job?: AstroComponentFactory;
+  /** Its own beacon and alert, in place of the shared ones. */
+  beacon?: AstroComponentFactory;
+  alert?: AstroComponentFactory;
+}
+const FOLDER_DRAWINGS = import.meta.glob<Drawings>("../jobs/*/drawings.ts", {
+  eager: true,
+});
+const drawings: Drawings =
+  FOLDER_DRAWINGS[`../jobs/${job.id}/drawings.ts`] ?? {};
+
+// The kit objects this renderer can draw, by their names in the kit: the
+// shared ones more than one job uses, and the job's own. Prior
+// authorization's objects are drawn for one station each, by its own
+// page, so they are not here yet.
+const DRAWINGS: Record<string, AstroComponentFactory> = {
   "robot-counter": RobotCounter,
   "label-printer": LabelPrinter,
-  conveyor: Conveyor,
-  "person-desk": PersonDesk,
-  "customer-phone": CustomerPhone,
-  "robot-bench": RobotBench,
-  "rule-book": RuleBook,
-  chutes: Chutes,
-} as const;
+  ...drawings.objects,
+};
 const drawingOf = (object: string) => {
   if (!Object.hasOwn(DRAWINGS, object)) {
     throw new Error(`The renderer cannot draw ${object} yet.`);
   }
-  return DRAWINGS[object as keyof typeof DRAWINGS];
+  return DRAWINGS[object];
 };
+const JobDrawing = drawings.job;
+if (JobDrawing === undefined) {
+  throw new Error(`The folder of ${job.id} has no drawing of the job.`);
+}
+const BeaconDrawing = drawings.beacon ?? Beacon;
+const AlertDrawing = drawings.alert ?? Alert;
 
-const places = layout(script.cast);
+const places = layout(script.cast, kit);
 const cast = places.map((place, at) => ({
   ...place,
   label: script.cast[at]?.label ?? "",
@@ -77,8 +90,8 @@ if (first === undefined || last === undefined) {
   throw new Error(`The cast of ${job.id} is empty.`);
 }
 const born = {
-  x: first.x + KIT[first.object].points.in.x,
-  y: KIT[first.object].points.in.y,
+  x: first.x + kit[first.object].points.in.x,
+  y: kit[first.object].points.in.y,
 };
 const right = last.left + last.width;
 const n = (value: number) => String(value);
@@ -87,8 +100,11 @@ const steps = script.beats.map((beat) => ({
   title: beat.title,
   caption: beat.caption,
 }));
-// The job's drawing, by its kind: an order ticket, or a stack of photos.
-const JobDrawing = script.job === "photos" ? PhotoJob : OrderJob;
+// A job with no trouble has no "Break it": the player shows none.
+const troubles =
+  script.troubles === undefined || script.troubles.length === 0
+    ? undefined
+    : script.troubles.map((one) => ({ id: one.id, label: one.label }));
 const names = script.cast.map((one) => one.label.toLowerCase()).join(", ");
 ---
 
@@ -96,10 +112,7 @@ const names = script.cast.map((one) => one.label.toLowerCase()).join(", ");
   steps={steps}
   notice={script.notice ?? "Scripted demo with sample data."}
   end={script.end ?? "Done. This is a demo."}
-  troubles={(script.troubles ?? []).map((one) => ({
-    id: one.id,
-    label: one.label,
-  }))}
+  troubles={troubles}
 >
   <div slot="head" class="now">
     <h2 id="stage-title">{job.title}</h2>
@@ -159,7 +172,7 @@ const names = script.cast.map((one) => one.label.toLowerCase()).join(", ");
           slots={script.words}
         />
       ))}
-      <JobDrawing x={born.x} y={born.y} words={script.words} />
+      <JobDrawing x={born.x} y={born.y} words={script.words} places={places} />
       {cast.map(({ Drawing, ...one }) => (
         <Drawing
           x={one.x}
@@ -171,8 +184,8 @@ const names = script.cast.map((one) => one.label.toLowerCase()).join(", ");
       ))}
     </g>
 
-    <Beacon />
-    {script.alert && <Alert message={script.alert} />}
+    <BeaconDrawing />
+    {script.alert && <AlertDrawing message={script.alert} />}
   </svg>
 </Stage>
 
