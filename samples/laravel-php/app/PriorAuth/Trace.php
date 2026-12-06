@@ -2,36 +2,36 @@
 
 namespace App\PriorAuth;
 
-use InvalidArgumentException;
+use App\Models\LedgerEntry;
+use Illuminate\Support\Collection;
 
 /**
- * What one run did, beat by beat. Each beat names a step and holds the
- * values at that moment, as plain strings. The run command prints one JSON
- * line for each beat, and the site's data panel reads those lines.
+ * What one run did, beat by beat, built from its ledger rows. The run
+ * command prints one JSON line for each row, and the site's data panel
+ * reads those lines. The row's message is for the logs, and is left out.
  */
 final class Trace
 {
-    /** @var list<array{step: string, data: array<string, string>}> */
-    private array $beats = [];
-
-    /** @param array<string, string> $data */
-    public function beat(string $step, array $data): void
+    /** @param Collection<int, LedgerEntry> $rows */
+    private function __construct(private readonly Collection $rows)
     {
-        foreach ($data as $key => $value) {
-            if (! is_string($key) || ! is_string($value)) {
-                throw new InvalidArgumentException("The {$step} beat must hold plain strings only.");
-            }
-        }
+    }
 
-        $this->beats[] = ['step' => $step, 'data' => $data];
+    /** @param Collection<int, LedgerEntry> $rows */
+    public static function fromLedger(Collection $rows): self
+    {
+        return new self($rows);
     }
 
     /** @return list<string> */
     public function lines(): array
     {
-        return array_map(
-            fn (array $beat) => json_encode($beat, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
-            $this->beats,
-        );
+        return $this->rows
+            ->map(fn (LedgerEntry $row) => json_encode(
+                ['step' => $row->step, 'data' => $row->data],
+                JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+            ))
+            ->values()
+            ->all();
     }
 }

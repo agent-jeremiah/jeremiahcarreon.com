@@ -14,8 +14,11 @@ final class LetterTemplate
     {
     }
 
-    /** @param array<string, string> $values */
-    public function draft(array $values): Letter
+    /**
+     * @param  array<string, string>  $values
+     * @return array{to: string, subject: string, text: string}
+     */
+    public function draft(array $values): array
     {
         $template = file_get_contents($this->file);
         preg_match_all('/\{([a-z_]+)\}/', $template, $blanks);
@@ -28,10 +31,10 @@ final class LetterTemplate
             $fill['{'.$blank.'}'] = $values[$blank];
         }
 
-        return new Letter(
-            to: $values['plan'],
-            subject: "Prior authorization for {$values['requested']}",
-            text: strtr($template, $fill),
-        );
+        return [
+            'to' => $values['plan'],
+            'subject' => "Prior authorization for {$values['requested']}",
+            'text' => strtr($template, $fill),
+        ];
     }
 }

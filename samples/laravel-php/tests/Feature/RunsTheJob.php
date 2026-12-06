@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Illuminate\Support\Facades\Artisan;
 
 /**
@@ -25,7 +26,12 @@ trait RunsTheJob
      */
     protected function beats(array $options = []): array
     {
-        $lines = explode("\n", rtrim($this->runOutput($options), "\n"));
+        return $this->parse($this->runOutput($options));
+    }
+
+    protected function parse(string $output): array
+    {
+        $lines = explode("\n", rtrim($output, "\n"));
 
         return array_map(
             fn (string $line) => json_decode($line, true, 512, JSON_THROW_ON_ERROR),
@@ -46,5 +52,30 @@ trait RunsTheJob
         $this->assertCount(1, $found, "The trace should have one {$step} beat.");
 
         return $found[0]['data'];
+    }
+
+    /** The data of every beat with this step id, in order. */
+    protected function allDataOf(array $beats, string $step): array
+    {
+        return array_values(array_map(
+            fn ($beat) => $beat['data'],
+            array_filter($beats, fn ($beat) => $beat['step'] === $step),
+        ));
+    }
+
+    protected function staff(): User
+    {
+        return User::create(['name' => 'Sample Staff', 'role' => 'staff']);
+    }
+
+    protected function prescriber(): User
+    {
+        return User::create(['name' => 'Sample Prescriber', 'role' => 'prescriber']);
+    }
+
+    /** Someone signed in who works the front desk. They may do neither. */
+    protected function frontDesk(): User
+    {
+        return User::create(['name' => 'Sample Front Desk', 'role' => 'front desk']);
     }
 }

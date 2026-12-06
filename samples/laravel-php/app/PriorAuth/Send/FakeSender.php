@@ -2,7 +2,7 @@
 
 namespace App\PriorAuth\Send;
 
-use App\PriorAuth\Letter;
+use App\Models\Letter;
 
 /**
  * A fake that records each letter it would send. Nothing leaves the

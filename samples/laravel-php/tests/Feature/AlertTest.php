@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Notifications\StepStuck;
 use App\PriorAuth\Outbox;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Artisan;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -11,9 +12,11 @@ use Tests\TestCase;
 
 class AlertTest extends TestCase
 {
+    use RefreshDatabase;
+
     public static function steps(): array
     {
-        $steps = ['press', 'request', 'answer', 'pick', 'letter', 'send'];
+        $steps = ['press', 'request', 'answer', 'pick', 'letter', 'sign', 'send'];
 
         return array_combine($steps, array_map(fn (string $step) => [$step], $steps));
     }
@@ -33,6 +36,19 @@ class AlertTest extends TestCase
         $this->assertSame($alert->message(), $alert->toSlack($staff)->toArray()['text']);
         $this->assertSame([$alert->message()], $alert->toMail($staff)->introLines);
         $this->assertSame($alert->message(), $alert->toVonage($staff)->content);
+    }
+
+    #[DataProvider('steps')]
+    public function test_the_last_alert_says_the_job_stopped_and_a_person_must_finish_it(string $step): void
+    {
+        $alert = new StepStuck($step, 'The step gave no answer on any try.', willRetry: false);
+
+        $this->assertSame(
+            "Prior authorization stopped at the {$step} step. The step gave no answer on any try. A person needs to finish it.",
+            $alert->message(),
+        );
+        $this->assertDoesNotMatchRegularExpression('/\d/', $alert->message());
+        $this->assertStringNotContainsString('trying', $alert->message());
     }
 
     public function test_the_mail_has_a_subject_that_holds_no_number(): void
