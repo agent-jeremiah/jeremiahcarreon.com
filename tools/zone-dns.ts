@@ -4,11 +4,13 @@
 //
 //   records           Records this tool keeps. It makes one that is
 //                     missing, and changes one that holds something
-//                     else. They are text records only.
+//                     else. They are text records, and CNAME records to
+//                     a name in the zone with Cloudflare in front.
 //   cloudflare_keeps  Records Cloudflare makes and keeps, such as the
 //                     site's own record and the ones its mail service
 //                     adds and locks. This tool only looks whether they
 //                     are there.
+//   absent            Names that hold no record, such as the wildcard.
 //
 // The zone may hold those records and no other. A record made by hand in
 // Cloudflare's dashboard shows up as a difference.
@@ -30,13 +32,30 @@ import {
 } from "./zone-answers.ts";
 
 /** A record the file keeps: this tool makes it, and changes it. */
-export interface OwnRecord {
-  type: "TXT";
-  /** The record's whole name, such as _dmarc.example.com. */
+export type OwnRecord =
+  | {
+      type: "TXT";
+      /** The record's whole name, such as _dmarc.example.com. */
+      name: string;
+      /** What the record holds. */
+      content: string;
+      /** One or two sentences on why. */
+      why: string;
+    }
+  | {
+      type: "CNAME";
+      name: string;
+      /** The name in the zone it points at. */
+      content: string;
+      /** Cloudflare is always in front of it. */
+      proxied: true;
+      why: string;
+    };
+
+/** A name that holds no record. */
+export interface Absent {
+  /** The whole name. It may start with a star. */
   name: string;
-  /** What the record holds. */
-  content: string;
-  /** One or two sentences on why. */
   why: string;
 }
 
@@ -55,6 +74,7 @@ export interface KeptRecord {
 export interface Dns {
   records: OwnRecord[];
   cloudflare_keeps?: KeptRecord[];
+  absent?: Absent[];
 }
 
 // The types a kept record may have.
@@ -126,16 +146,40 @@ function inZone(name: unknown, zone: string): name is string {
 }
 
 function readOwn(one: unknown, zone: string): OwnRecord | undefined {
-  if (!isRecord(one) || !sameKeys(one, ["type", "name", "content", "why"])) {
-    return undefined;
-  }
+  if (!isRecord(one)) return undefined;
   const { name, content, why } = one;
-  // The tool makes text records and no other type.
-  if (one.type !== "TXT") return undefined;
   if (!inZone(name, zone)) return undefined;
-  if (typeof content !== "string" || !CONTENT.test(content)) return undefined;
   if (typeof why !== "string" || why.trim() === "") return undefined;
-  return { type: "TXT", name, content, why };
+  // A text record, as it is.
+  if (one.type === "TXT") {
+    if (!sameKeys(one, ["type", "name", "content", "why"])) return undefined;
+    if (typeof content !== "string" || !CONTENT.test(content)) {
+      return undefined;
+    }
+    return { type: "TXT", name, content, why };
+  }
+  // A CNAME points at another name in the zone, with Cloudflare in
+  // front. It can't be at the bare domain, which the Worker holds.
+  if (one.type === "CNAME") {
+    if (!sameKeys(one, ["type", "name", "content", "proxied", "why"])) {
+      return undefined;
+    }
+    if (one.proxied !== true || name === zone) return undefined;
+    if (!inZone(content, zone) || content === name) return undefined;
+    return { type: "CNAME", name, content, proxied: true, why };
+  }
+  return undefined;
+}
+
+function readAbsent(one: unknown, zone: string): Absent | undefined {
+  if (!isRecord(one) || !sameKeys(one, ["name", "why"])) return undefined;
+  const { name, why } = one;
+  if (typeof name !== "string") return undefined;
+  // A star may only be the whole first part of the name.
+  const rest = name.startsWith("*.") ? name.slice(2) : name;
+  if (!inZone(rest, zone)) return undefined;
+  if (typeof why !== "string" || why.trim() === "") return undefined;
+  return { name, why };
 }
 
 function readKept(one: unknown, zone: string): KeptRecord | undefined {
@@ -196,8 +240,13 @@ function overlap(
 export function readDns(section: unknown, zone: string): Dns | undefined {
   if (!isRecord(section)) return undefined;
   const hasKept = Object.hasOwn(section, "cloudflare_keeps");
+  const hasAbsent = Object.hasOwn(section, "absent");
   if (
-    !sameKeys(section, ["records", ...(hasKept ? ["cloudflare_keeps"] : [])])
+    !sameKeys(section, [
+      "records",
+      ...(hasKept ? ["cloudflare_keeps"] : []),
+      ...(hasAbsent ? ["absent"] : []),
+    ])
   ) {
     return undefined;
   }
@@ -229,6 +278,29 @@ export function readDns(section: unknown, zone: string): Dns | undefined {
       kept.push(record);
     }
     dns.cloudflare_keeps = kept;
+  }
+  // A CNAME shares its name with no other record.
+  const all = [...own, ...(dns.cloudflare_keeps ?? [])];
+  for (const mine of own) {
+    if (mine.type !== "CNAME") continue;
+    if (all.filter((one) => one.name === mine.name).length > 1) {
+      return undefined;
+    }
+  }
+  if (hasAbsent) {
+    const list = section.absent;
+    if (!Array.isArray(list) || list.length === 0) return undefined;
+    const absent: Absent[] = [];
+    for (const one of list as unknown[]) {
+      const name = readAbsent(one, zone);
+      if (name === undefined) return undefined;
+      const taken = [...all, ...absent].some(
+        (other) => other.name === name.name,
+      );
+      if (taken) return undefined;
+      absent.push(name);
+    }
+    dns.absent = absent;
   }
   return dns;
 }
@@ -317,12 +389,29 @@ export interface DnsFound {
 const PATH = "/dns_records";
 
 /** What a record of the file is sent as. Cloudflare's reference asks for text in quotes. */
-const fields = (record: OwnRecord) => ({
-  type: record.type,
-  name: record.name,
-  content: `"${record.content}"`,
-  ttl: AUTOMATIC,
-});
+const fields = (record: OwnRecord) =>
+  record.type === "TXT"
+    ? {
+        type: record.type,
+        name: record.name,
+        content: `"${record.content}"`,
+        ttl: AUTOMATIC,
+      }
+    : {
+        type: record.type,
+        name: record.name,
+        content: record.content,
+        proxied: true,
+        ttl: AUTOMATIC,
+      };
+
+/** True when a live record of the file's type holds what the file says. */
+const holdsOwn = (
+  record: OwnRecord,
+  live: { content: string; proxied: boolean },
+) =>
+  plainContent(record.type, live.content) === record.content &&
+  (record.type === "TXT" || live.proxied);
 
 /** True when an answer to a change is about this record, and holds what the file says. */
 function made(answer: Answer, record: OwnRecord, id?: string): boolean {
@@ -334,7 +423,10 @@ function made(answer: Answer, record: OwnRecord, id?: string): boolean {
     typeof result.name === "string" &&
     plainName(result.name) === record.name &&
     typeof result.content === "string" &&
-    textOf(result.content) === record.content
+    holdsOwn(record, {
+      content: result.content,
+      proxied: result.proxied === true,
+    })
   );
 }
 
@@ -364,7 +456,7 @@ export async function checkRecords(input: DnsInput): Promise<DnsFound> {
     const { type, name, content, why } = record;
     const label = `${type} ${name}`;
     const here = live.filter((one) => one.type === type && one.name === name);
-    const holding = here.find((one) => textOf(one.content) === content);
+    const holding = here.find((one) => holdsOwn(record, one));
     if (holding !== undefined) {
       // The others at this name are extra, and said so below.
       named.add(holding);
@@ -382,12 +474,32 @@ export async function checkRecords(input: DnsInput): Promise<DnsFound> {
     }
 
     const [old] = here;
+    // A CNAME can't be made next to another record at its name. That
+    // record is one too many, and said so below.
+    const blocked =
+      type === "CNAME" &&
+      old === undefined &&
+      live.some((one) => one.name === name);
+    if (blocked) {
+      found.differing += 1;
+      say(
+        `MISSING  ${label} is not in the zone. The zone holds another record at this name, and a CNAME can't be next to one. A person takes that record out first. ${why}`,
+      );
+      continue;
+    }
+    const unproxied =
+      old !== undefined &&
+      plainContent(type, old.content) === content &&
+      !old.proxied;
+    const differs = unproxied
+      ? `DIFFERS  ${label} is in the zone, but Cloudflare is not in front of it as the file says.`
+      : `DIFFERS  ${label} does not hold what the file says.`;
     if (mode === "report") {
       found.differing += 1;
       say(
         old === undefined
           ? `MISSING  ${label} is not in the zone. ${why}`
-          : `DIFFERS  ${label} does not hold what the file says. ${why}`,
+          : `${differs} ${why}`,
       );
       continue;
     }
@@ -416,7 +528,7 @@ export async function checkRecords(input: DnsInput): Promise<DnsFound> {
     } else {
       found.differing += 1;
       say(
-        `DIFFERS  ${label} does not hold what the file says. It was not changed. Cloudflare ${refusal(sent).replace(/^It /, "")}`,
+        `${differs} It was not changed. Cloudflare ${refusal(sent).replace(/^It /, "")}`,
       );
     }
   }
@@ -445,6 +557,26 @@ export async function checkRecords(input: DnsInput): Promise<DnsFound> {
       );
     } else {
       say(`ok       ${label} is there. Cloudflare keeps it.`);
+    }
+  }
+
+  // A name the file says holds no record. What is there is one too many.
+  for (const { name, why } of dns.absent ?? []) {
+    const here = live.filter((one) => one.name === name);
+    if (here.length === 0) {
+      say(`ok       no record is at ${name}, as the file says`);
+      continue;
+    }
+    for (const one of here) {
+      named.add(one);
+      found.differing += 1;
+      found.extra += 1;
+      const kind = PLAIN_TYPE.test(one.type)
+        ? `a record of type ${one.type}`
+        : "a record";
+      say(
+        `EXTRA    ${kind} at ${name} is in the zone, and the file says no record belongs at this name. ${why}`,
+      );
     }
   }
 
