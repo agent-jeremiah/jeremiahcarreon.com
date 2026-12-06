@@ -137,6 +137,20 @@ describe("the caption that says what changed", () => {
     label: "Patient records",
   } as const;
 
+  // Direction/20, fix B: the model sends the change's caption, in the
+  // visitor's words. Code falls back only when there is none.
+  test("the line the chat sent with its change comes first, as it is", () => {
+    expect(
+      changeCaption(
+        "I added the fax at the end. How do the letters go out today?",
+        added,
+        "  Now the letters go out by fax ",
+      ),
+    ).toBe("Now the letters go out by fax");
+    expect(changeCaption("", added, "")).toBe("Added: Fax");
+    expect(changeCaption("", added, "   ")).toBe("Added: Fax");
+  });
+
   test("the chat's own first sentence, when it has said one", () => {
     expect(
       changeCaption(

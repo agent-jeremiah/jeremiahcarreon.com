@@ -202,6 +202,85 @@ describe("the first reply draws", () => {
   });
 });
 
+// Direction/20, fix B: a change's caption on the stage is in the
+// visitor's words. The model sends it with the change, and the page gets
+// it with the script line.
+describe("a change's caption", () => {
+  const changes = [
+    { op: "replace", path: "/beats/0/caption", value: "A customer writes in." },
+  ];
+  const changed = () => {
+    const one = example() as { beats: Record<string, unknown>[] };
+    if (one.beats[0] !== undefined)
+      one.beats[0].caption = "A customer writes in.";
+    return one;
+  };
+
+  test("goes to the server and on to the page with the script line", async () => {
+    const caption = "Now a customer's email starts it";
+    const driver = fakeDriver([
+      calls([use("change_scene", { changes, caption })]),
+      says("Done."),
+    ]);
+    const { deps, server } = makeDeps({ driver });
+    const { lines } = await runChat(
+      {
+        talk: talk(FIRST, "Who starts it?", "A customer's email."),
+        script: example(),
+      },
+      deps,
+    );
+    expect(server.calls("change_scene")[0]?.params.arguments).toEqual({
+      script: example(),
+      changes,
+      caption,
+    });
+    const script = changed();
+    expect(lines).toContainEqual({
+      type: "script",
+      script,
+      link: scene.playerLink(script),
+      caption,
+    });
+  });
+
+  test("a change with none, or a first sketch, has none on its script line", async () => {
+    const driver = fakeDriver([
+      calls([use("change_scene", { changes })]),
+      says("Done."),
+    ]);
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat(
+      {
+        talk: talk(FIRST, "Who starts it?", "A customer's email."),
+        script: example(),
+      },
+      deps,
+    );
+    const line = lines.find((one) => one.type === "script");
+    expect(line).toBeDefined();
+    expect(line).not.toHaveProperty("caption");
+  });
+
+  test("a caption the server refuses draws nothing, and is never sent on", async () => {
+    const marked = ["sk-live", "0123456789abcdefABCDEF"].join("-");
+    const driver = fakeDriver([
+      calls([use("change_scene", { changes, caption: `Added ${marked}` })]),
+      says("Done."),
+    ]);
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat(
+      {
+        talk: talk(FIRST, "Who starts it?", "A customer's email."),
+        script: example(),
+      },
+      deps,
+    );
+    expect(lines.some((one) => one.type === "script")).toBe(false);
+    expect(JSON.stringify(lines)).not.toContain(marked);
+  });
+});
+
 describe("the model sends only changes", () => {
   test("change_scene reaches the server with the carried script filled in", async () => {
     const carried = example();
@@ -247,7 +326,8 @@ describe("the model sends only changes", () => {
       properties: Record<string, unknown>;
       required: string[];
     };
-    expect(Object.keys(change.properties)).toEqual(["changes"]);
+    // Direction/20, fix B: the change's caption, in the visitor's words.
+    expect(Object.keys(change.properties)).toEqual(["caption", "changes"]);
     expect(change.required).toEqual(["changes"]);
     const check = tools[0]?.input_schema as {
       properties: Record<string, unknown>;

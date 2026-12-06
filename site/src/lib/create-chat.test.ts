@@ -403,6 +403,27 @@ describe("reading one line of the stream", () => {
       script: { cast: [] },
       link: "https://jeremiahcarreon.com/create#scene=e30",
     });
+    // Direction/20, fix B: a change's caption, in the visitor's words.
+    expect(
+      parseEvent(
+        '{"type":"script","script":{"cast":[]},"link":"https://jeremiahcarreon.com/create#scene=e30","caption":"Now the fax sends it"}',
+      ),
+    ).toEqual({
+      type: "script",
+      script: { cast: [] },
+      link: "https://jeremiahcarreon.com/create#scene=e30",
+      caption: "Now the fax sends it",
+    });
+    // A caption that is not words is dropped, and the script is still read.
+    expect(
+      parseEvent(
+        '{"type":"script","script":{"cast":[]},"link":"https://jeremiahcarreon.com/create#scene=e30","caption":7}',
+      ),
+    ).toEqual({
+      type: "script",
+      script: { cast: [] },
+      link: "https://jeremiahcarreon.com/create#scene=e30",
+    });
     expect(parseEvent('{"type":"suggest","replies":["Yes."]}')).toEqual({
       type: "suggest",
       replies: ["Yes."],

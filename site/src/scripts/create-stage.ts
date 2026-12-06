@@ -211,6 +211,7 @@ let showing: (() => void) | undefined;
 export async function drawScript(
   script: Record<string, unknown>,
   said = "",
+  told = "",
   answered?: string,
 ): Promise<void> {
   if (!(pristine instanceof HTMLElement)) return;
@@ -472,7 +473,7 @@ export async function drawScript(
     focus: places.find(
       (one) => one.id === (answer?.beats[0]?.at ?? change?.id),
     ),
-    caption: first ? "" : changeCaption(said, change),
+    caption: first ? "" : changeCaption(said, change, told),
     ...(answer === undefined
       ? {}
       : {

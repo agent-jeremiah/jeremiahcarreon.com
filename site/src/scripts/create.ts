@@ -336,16 +336,18 @@ function startChat(page: HTMLElement): void {
   };
 
   /** Draws a script, with the chat's reply as it stands when it came. */
-  /** Draws a script. An answer just given names the trouble to play. */
+  /** Draws a script, with the change's caption if the chat sent one. An
+   * answer just given names the trouble to play. */
   const draw = (
     next: Record<string, unknown>,
     said: string,
+    told = "",
     answered?: string,
   ) => {
     drew = true;
     drawing = drawing
       .then(() => import("./create-stage"))
-      .then((stage) => stage.drawScript(next, said, answered))
+      .then((stage) => stage.drawScript(next, said, told, answered))
       .catch(() => undefined);
   };
 
@@ -404,6 +406,7 @@ function startChat(page: HTMLElement): void {
           draw(
             event.script,
             reply,
+            event.caption,
             tap !== undefined && "question" in tap
               ? `fp-${tap.question}`
               : undefined,
