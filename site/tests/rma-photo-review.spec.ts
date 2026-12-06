@@ -252,8 +252,10 @@ test.describe("the RMA photo review page", () => {
     expect(await opacity(page, "card2-blur")).toBe(1);
     expect(await opacity(page, "ask")).toBe(1);
     // The ask's words, in the bubble, over two lines.
-    const asked = await stage(page).locator('[data-part="ask"]').textContent();
-    expect(asked?.replaceAll(/\s+/g, " ").trim()).toBe(script.words.ask);
+    const asked = await stage(page)
+      .locator('[data-part="ask"] text')
+      .allTextContents();
+    expect(asked.map((one) => one.trim()).join(" ")).toBe(script.words.ask);
     expect(await opacity(page, "phone-tick")).toBe(0);
     await expect(
       stage(page).locator("[data-end-card]").getByRole("button", {
