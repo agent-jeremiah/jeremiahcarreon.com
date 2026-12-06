@@ -846,14 +846,19 @@ test.describe("a talk under way", () => {
     const chat = await answer(page, ["first", "second", "markup"]);
     await page.goto("/create");
     const chips = page.locator("[data-chips]");
-    const before = await boxOf(chips);
+    const slot = async (one: import("@playwright/test").Locator) => {
+      const box = await boxOf(one);
+      const dock = await boxOf(page.locator("[data-dock]"));
+      return box.y - (dock.y + dock.height);
+    };
+    const before = await slot(chips);
     await page.getByRole("button", { name: CHIPS[0].text }).click();
     await expect(chips).toBeHidden();
     const over = page.getByRole("button", { name: "Start over" });
     await expect(over).toBeVisible();
-    // Where the chips were.
-    const now = await boxOf(over);
-    expect(Math.abs(now.y - before.y)).toBeLessThan(4);
+    // Where the chips were: right under the box. The talk grows to fill
+    // the column once the chips go, so the box itself moves down.
+    expect(Math.abs((await slot(over)) - before)).toBeLessThan(4);
     await expect(stage(page).locator("[data-place]")).toHaveCount(4);
     await say(page, "A doctor signs each letter.");
     await expect(stage(page).locator('[data-place="out"]')).toHaveCount(1);
