@@ -267,7 +267,9 @@ test.describe("the sales call analysis page", () => {
         name: "Play again",
       }),
     ).toBeVisible();
+    // It starts at the second beat, so the first beat's line is there too.
     expect(await tape(page)).toEqual([
+      "Call ended. Recording saved.",
       "Audio has gaps.",
       "Marked low confidence.",
       "Sent to a person to listen.",
