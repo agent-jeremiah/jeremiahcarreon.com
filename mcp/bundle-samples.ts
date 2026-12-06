@@ -155,11 +155,23 @@ export function readBundle(root: string): Bundle {
       `The samples come to ${String(total)} bytes together, over ${String(TOTAL_LIMIT)}.`,
     );
   }
+  // A drawn job is a file named for it, as prior authorization is, or a
+  // folder of its own with a job.ts in it, as the jobs drawn from the kit
+  // are (record 48).
   const jobsAt = join(root, "site", "src", "jobs");
   const scenes = existsSync(jobsAt)
-    ? readdirSync(jobsAt)
-        .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"))
-        .map((file) => file.slice(0, -".ts".length))
+    ? readdirSync(jobsAt, { withFileTypes: true })
+        .flatMap((entry) => {
+          if (entry.isDirectory()) {
+            return existsSync(join(jobsAt, entry.name, "job.ts"))
+              ? [entry.name]
+              : [];
+          }
+          const name = entry.name;
+          return name.endsWith(".ts") && !name.endsWith(".test.ts")
+            ? [name.slice(0, -".ts".length)]
+            : [];
+        })
         .filter((name) => JOBS.has(name))
         .sort()
     : [];

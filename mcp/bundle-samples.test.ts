@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import {
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -86,6 +87,38 @@ describe("reading the samples", () => {
     writeFileSync(join(jobs, "rma-photo-review.test.ts"), "export {};\n");
     writeFileSync(join(jobs, "sql-reporting.test.ts"), "export {};\n");
     expect(readBundle(root).scenes).toEqual(["rma-photo-review"]);
+  });
+
+  // Since the job folders (record 48), a job drawn from the kit is a
+  // folder, src/jobs/<id>/, with a job.ts in it.
+  test("finds a job drawn in a folder of its own, by the folder's job.ts", () => {
+    const root = repoWith({ "a.php": "<?php\n" });
+    const jobs = join(root, "site", "src", "jobs");
+    for (const [folder, file] of [
+      ["sql-reporting", "job.ts"],
+      ["not-a-job", "job.ts"],
+      ["rest-apis", "drawings.ts"],
+    ] as const) {
+      mkdirSync(join(jobs, folder), { recursive: true });
+      writeFileSync(join(jobs, folder, file), "export {};\n");
+    }
+    writeFileSync(join(jobs, "prior-authorization.ts"), "export {};\n");
+    expect(readBundle(root).scenes).toEqual([
+      "prior-authorization",
+      "sql-reporting",
+    ]);
+  });
+
+  test("in this repo, every job on the site is drawn: prior authorization and each job folder", () => {
+    const folders = readdirSync(join(REPO, "site", "src", "jobs"), {
+      withFileTypes: true,
+    })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+    expect(folders.length).toBeGreaterThan(0);
+    expect(readBundle(REPO).scenes).toEqual(
+      ["prior-authorization", ...folders].sort(),
+    );
   });
 
   test("a repo with no samples yet gives an empty list, not an error", () => {
