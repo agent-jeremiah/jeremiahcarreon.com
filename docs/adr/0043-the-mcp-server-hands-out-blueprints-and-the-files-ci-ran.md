@@ -13,6 +13,8 @@ I want the MCP server to help a developer go from nothing to a deployed first ve
 - The checklists take their titles from my summary on the site, and quote my approved service defaults by number. Every other step is marked "Suggestion. Waits on Jeremiah" until I confirm it.
 - Sample files are read at build time. Each folder in `samples/` has a `site.json` that lists its files. `mcp/bundle-samples.ts` reads only those, byte for byte, with a SHA-256 of each, into `mcp/src/generated/bundle.json`. Wrangler runs it before every deploy, and the package's test script runs it first too. The Worker imports it by the name `mcp-bundle`, which `mcp/wrangler.jsonc` points at the file, so lint and type checks pass before the file exists. The file is not committed, so it can't go stale.
 - The build stops on a path outside the sample, a link, a file named like a secret, a private key, a file that is not UTF-8 text, a file over 64 KB, or samples over 512 KB together.
+- Each job also has a test plan: five named tests to write before any code, the normal run and the four troubles the site shows. That is how I work, made into a tool.
+- The server says what it is: the commit it was built from, when, its protocol versions, its tools, and where its code is. The build script records the commit and time.
 - The server still keeps nothing, takes no key, binds nothing, and runs on the free plan.
 
 ## What follows
