@@ -108,9 +108,10 @@ export interface StageHandle {
   /**
    * Plays one trouble as a short look: from the page's lead step, its
    * beats, and then it stops, not ended, so Play runs the whole workflow.
-   * Calls done once it stops on its own.
+   * Calls done once it ends: with true if it stopped on its own, or false
+   * if a jump or a new run cut it short.
    */
-  preview: (trouble: string, done: () => void) => void;
+  preview: (trouble: string, done: (natural: boolean) => void) => void;
 }
 
 export function startStage(
@@ -505,12 +506,15 @@ export function startStage(
   };
 
   // A short look at one trouble, and what to do when it stops by itself.
-  let previewDone: (() => void) | undefined;
+  let previewDone: ((natural: boolean) => void) | undefined;
   // How long each frame and hold takes, against its own time. 1 but in a short look.
   let pace = 1;
 
   const halt = () => {
+    // A short look cut short still says it has ended.
+    const cut = previewDone;
     previewDone = undefined;
+    cut?.(false);
     pace = 1;
     clearTimer();
     playing = false;
@@ -610,11 +614,12 @@ export function startStage(
       // A short look stops here, not ended. Play starts the whole run.
       if (previewDone !== undefined) {
         const done = previewDone;
+        previewDone = undefined;
         leaveTrouble();
         halt();
         started = false;
         labelPlay();
-        done();
+        done(true);
         return;
       }
       const goOn = trouble.goOn;

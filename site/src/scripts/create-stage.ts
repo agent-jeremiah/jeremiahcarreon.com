@@ -214,11 +214,18 @@ let showing: (() => void) | undefined;
  * Draws a checked script on a fresh stage, and plays it. Said is the
  * chat's reply as it stood when the script came.
  */
+/** What the page hears while an answer plays on the stage. */
+export interface DrawWatch {
+  caption: (text: string) => void;
+  ended: () => void;
+}
+
 export async function drawScript(
   script: Record<string, unknown>,
   said = "",
   told = "",
   answered?: string,
+  watch?: DrawWatch,
 ): Promise<void> {
   if (!(pristine instanceof HTMLElement)) return;
   const kitName = typeof script.kit === "string" ? script.kit : undefined;
@@ -489,6 +496,7 @@ export async function drawScript(
       (one) => one.id === (answer?.beats[0]?.at ?? change?.id),
     ),
     caption: first ? "" : changeCaption(said, change, told),
+    ...(watch === undefined ? {} : { watch }),
     ...(answer === undefined
       ? {}
       : {
@@ -585,6 +593,8 @@ interface Showing {
   caption: string;
   /** An answer just given: its trouble plays, and then this caption shows. */
   answer?: { trouble: string; caption: string };
+  /** Hears each caption while the answer plays, and when it ends. */
+  watch?: DrawWatch;
 }
 
 /**
@@ -692,11 +702,33 @@ function showChange(
   if (answer !== undefined) {
     // Direction/20, fix B: the answer plays, then the wide shot, with the
     // trouble and the answer in the caption.
-    handle.preview(answer.trouble, () => {
-      toWide();
-      if (caption !== null) caption.textContent = answer.caption;
+    // The page hears each caption as it plays, for a phone's bubble.
+    const heard =
+      caption === null || show.watch === undefined
+        ? undefined
+        : new MutationObserver(() => {
+            show.watch?.caption(caption.textContent);
+          });
+    if (caption !== null) {
+      heard?.observe(caption, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+    }
+    handle.preview(answer.trouble, (natural) => {
+      heard?.disconnect();
+      if (natural) {
+        toWide();
+        if (caption !== null) caption.textContent = answer.caption;
+      }
+      show.watch?.ended();
     });
-  } else if (!show.first) {
+  } else {
+    // Nothing plays, so nothing is waited for.
+    show.watch?.ended();
+  }
+  if (answer === undefined && !show.first) {
     if (caption !== null && show.caption !== "") {
       caption.textContent = show.caption;
     }

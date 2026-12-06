@@ -180,6 +180,7 @@ const n = (value: number) => String(value);
             { id: "start", title: "Tell me about one chore", caption: "" },
           ]}
           notice="A preview with made-up data. Nothing here touches your systems."
+          noticeShort="A preview with made-up data."
           end="This page needs JavaScript to draw your workflow."
           troubles={[{ id: "model", label: "A trouble" }]}
         >
@@ -1194,6 +1195,37 @@ const n = (value: number) => String(value);
 
     .under .short {
       display: inline;
+    }
+
+    /* During a talk the stage comes first (direction/23, fix 1). The
+       site's header and the title go. Start over stays, in a slim bar at
+       the top, and the stage's bar sits over its picture, where the dock
+       can't cover it. */
+    :global(html.talking body > header.bar),
+    :global(html.talking) .title,
+    :global(html.talking) .mine {
+      display: none;
+    }
+
+    :global(html.talking) .create {
+      grid-template-areas:
+        "extra"
+        "side"
+        "tape"
+        "dock";
+    }
+
+    :global(html.talking) .extra {
+      margin: 0;
+    }
+
+    :global(html.talking) .create-stage :global(.bar-room) {
+      grid-row: 2;
+      padding: 0 0 8px;
+    }
+
+    :global(html.talking) .create-stage :global(.screen) {
+      grid-row: 3;
     }
 
     .dock {

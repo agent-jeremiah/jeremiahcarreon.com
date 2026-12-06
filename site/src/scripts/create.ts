@@ -38,6 +38,7 @@ import {
 } from "../lib/create-chat";
 import { readLines } from "../lib/ndjson";
 import { planSheet } from "./create-plan";
+import type { DrawWatch } from "./create-stage";
 
 const ENDPOINT = "/api/chat";
 
@@ -91,7 +92,10 @@ function startChat(page: HTMLElement): void {
     const started = talk.length > 0;
     chipsBox.hidden = started;
     over.hidden = !started;
+    // On a phone, a talk gives the stage the room (direction/23, fix 1).
+    document.documentElement.classList.toggle("talking", started);
   };
+  const phone = window.matchMedia("(max-width: 860px)");
 
   // One line under the box for each mode: the two can't both be true.
   const showMode = (mode: string) => {
@@ -349,12 +353,15 @@ function startChat(page: HTMLElement): void {
     said: string,
     told = "",
     answered?: string,
+    watch?: DrawWatch,
   ) => {
     drew = true;
     drawing = drawing
       .then(() => import("./create-stage"))
-      .then((stage) => stage.drawScript(next, said, told, answered))
-      .catch(() => undefined);
+      .then((stage) => stage.drawScript(next, said, told, answered, watch))
+      .catch(() => {
+        watch?.ended();
+      });
   };
 
   async function say(text: string, tap?: Tap): Promise<void> {
@@ -381,7 +388,11 @@ function startChat(page: HTMLElement): void {
     let ended: "done" | "stop" | "error" | undefined;
     // A question this turn asked, and whether it applied an answer. Set as
     // the lines come in, so kept in an object the checker does not narrow.
-    const turn: { question?: Question; answered: boolean } = {
+    const turn: {
+      question?: Question;
+      answered: boolean;
+      folding?: Promise<void>;
+    } = {
       answered: false,
     };
     const fail = (words: string) => {
@@ -408,15 +419,27 @@ function startChat(page: HTMLElement): void {
         case "script":
           script = event.script;
           sheet.troubles(event.script);
-          // A tapped answer's trouble is the server's fp- and the question.
-          draw(
-            event.script,
-            reply,
-            event.caption,
-            tap !== undefined && "question" in tap
-              ? `fp-${tap.question}`
-              : undefined,
-          );
+          {
+            // A tapped answer's trouble is the server's fp- and the question.
+            const answered =
+              tap !== undefined && "question" in tap
+                ? `fp-${tap.question}`
+                : undefined;
+            // On a phone the answers fold away while it plays, and the
+            // bubble says its caption (direction/23, fix 1).
+            let watch: DrawWatch | undefined;
+            if (answered !== undefined && phone.matches) {
+              turn.folding = new Promise<void>((resolve) => {
+                watch = {
+                  caption: (text) => {
+                    latest.textContent = text;
+                  },
+                  ended: resolve,
+                };
+              });
+            }
+            draw(event.script, reply, event.caption, answered, watch);
+          }
           break;
         case "suggest":
           offer(offerable(event.replies, turn.question ?? asked));
@@ -480,6 +503,21 @@ function startChat(page: HTMLElement): void {
       // typed answer can't be read, stays as it is.
       if (reply.trimEnd().endsWith(question.text)) {
         latest.textContent = question.text;
+      }
+      // While an answer plays on a phone, its answers wait, the bubble says
+      // what plays, and the stage is in view. Then the next question.
+      const { folding } = turn;
+      if (folding !== undefined) {
+        tapsBox.hidden = true;
+        latest.textContent =
+          page.querySelector("[data-create-stage] [data-caption]")
+            ?.textContent ?? latest.textContent;
+        window.scrollTo({ top: 0 });
+        void folding.then(() => {
+          if (asked !== question) return;
+          tapsBox.hidden = false;
+          latest.textContent = question.text;
+        });
       }
     }
     setBusy(false);
