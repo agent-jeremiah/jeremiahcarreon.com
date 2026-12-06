@@ -535,7 +535,9 @@ describe("the light", () => {
     expect(scene.steps.map((step) => [step.id, step.also ?? []])).toEqual([
       ["sale", ["a"]],
       ["count", ["shelf"]],
-      ["sync", ["hub", "a", "b"]],
+      // A is left out: the last shot is of B and C, and A at its edge
+      // would show half its plate.
+      ["sync", ["hub", "b"]],
       ["down", ["c"]],
       ["retry", ["tray"]],
       ["last", ["b"]],
