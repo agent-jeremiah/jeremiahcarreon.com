@@ -48,7 +48,7 @@ func site(t *testing.T) siteFile {
 		names = append(names, key)
 	}
 	slices.Sort(names)
-	equal(t, []string{"beta", "files", "flow", "framework", "job", "language", "run", "test"}, names)
+	equal(t, []string{"beta", "files", "flow", "framework", "job", "language", "run", "runs", "test"}, names)
 
 	var s siteFile
 	if err := json.Unmarshal([]byte(raw), &s); err != nil {
