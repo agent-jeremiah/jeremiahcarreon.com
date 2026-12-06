@@ -1,0 +1,56 @@
+---
+// A label printer on a small stand. A kit object, drawn about its anchor.
+// The label waits inside, behind the printer's body, and feeds up out of
+// the slot in its top.
+import { FLOOR, n } from "./draw";
+import Plate from "./Plate.astro";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+  slots?: Record<string, string>;
+  layer?: "base" | "over";
+}
+
+const { x, station, label, layer = "base" } = Astro.props;
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="0" cy="380" rx="180" ry="200" />
+      <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="110" ry="12" />
+      <g class="lift" data-object="label-printer">
+        <g data-part="label">
+          <rect class="paper" x="-36" y="344" width="72" height="60" rx="4" />
+          <rect class="ink" x="-26" y="356" width="52" height="7" rx="3" />
+          <rect class="ink soft" x="-26" y="372" width="36" height="7" rx="3" />
+          <rect class="ink soft" x="-26" y="388" width="44" height="7" rx="3" />
+        </g>
+        <rect class="steel" x="-95" y="500" width="190" height="12" rx="4" />
+        <rect class="steel dim" x="-85" y="512" width="10" height="88" />
+        <rect class="steel dim" x="75" y="512" width="10" height="88" />
+        <rect class="blue" x="-72" y="404" width="144" height="96" rx="14" />
+        <rect class="ground" x="-46" y="410" width="92" height="8" rx="4" />
+        <rect
+          class="ground soft"
+          x="-52"
+          y="436"
+          width="74"
+          height="42"
+          rx="6"
+        />
+        <circle class="good" data-part="printer-light" cx="46" cy="457" r="8" />
+        <circle class="bad" data-part="printer-red" cx="46" cy="457" r="8" />
+      </g>
+      <Plate label={label} />
+    </g>
+  </g>
+)}

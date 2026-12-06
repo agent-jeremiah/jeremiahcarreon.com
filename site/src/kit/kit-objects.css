@@ -1,0 +1,59 @@
+/* The look of the kit objects added after prior authorization, in the one
+   palette, with no outlines. A page that draws them loads this after
+   kit.css. Prior authorization's page does not load it, so its look
+   cannot change through it. The classes here are the ones more than one
+   job uses. A job's own look is in its folder's job.css. */
+
+[data-shots] .window-glow {
+  fill: #ffc83d;
+  fill-opacity: 0.3;
+}
+
+[data-shots] .box-tape {
+  fill: #ffffff;
+  opacity: 0.45;
+}
+
+[data-shots] .shelf-back {
+  fill: #253052;
+}
+
+[data-shots] .bell-arm {
+  fill: none;
+  stroke: #aeb6cc;
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+[data-shots] .belt-mark {
+  fill: #aeb6cc;
+  opacity: 0.4;
+}
+
+[data-shots] .pulse-ring {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 6;
+  opacity: 0.7;
+}
+
+/* Words in the scene, at least 14 pixels tall on a phone. */
+[data-shots] .bubble-word {
+  font: 700 28px var(--sans);
+}
+
+[data-shots] .bubble-word {
+  fill: #ffffff;
+}
+
+[data-shots] .bubble-mark {
+  fill: #0b1020;
+  font: 800 44px var(--head);
+}
+
+/* When a trouble stops the run, the end card's button sits under the
+   stations, so their names on the floor go. */
+[data-kit-scene].stopped [data-shots] .plate,
+[data-kit-scene].stopped [data-shots] .name {
+  opacity: 0;
+}

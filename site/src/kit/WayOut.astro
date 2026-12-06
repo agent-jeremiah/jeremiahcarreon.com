@@ -1,0 +1,242 @@
+---
+// The way out: a mailbox, a fax, and an inbox, each a button. A kit
+// object. Its x is the middle one's.
+import { F, FLOOR, I, M, n, shift } from "./draw";
+
+interface Props {
+  /** The x of its station's middle. */
+  x: number;
+}
+
+const { x } = Astro.props;
+---
+
+<g transform={shift(x, F)}>
+  {/* The way out: three objects, each a button. */}
+  <g class="station" data-station="out">
+    <ellipse class="spot" cx={F} cy="320" rx="300" ry="240"></ellipse>
+    <g
+      class="way"
+      role="button"
+      tabindex="0"
+      aria-label="Send by mail"
+      data-send="mail"
+    >
+      <rect class="hit" x={M - 70} y="380" width="140" height="290"></rect>
+      <ellipse class="shadow" cx={M} cy={FLOOR + 3} rx="56" ry="10"></ellipse>
+      <g class="lift" data-object="mailbox">
+        <rect class="steel" x={M - 4} y="470" width="8" height="130"></rect>
+        <path
+          class="coral"
+          d={`M${n(M - 50)} 470 V425 a50 30 0 0 1 100 0 V470 Z`}
+        ></path>
+        <rect
+          class="ground"
+          x={M - 28}
+          y="428"
+          width="56"
+          height="8"
+          rx="3"
+        ></rect>
+        <g data-part="flag">
+          <rect class="pivot" x={M + 4} y="402" width="96" height="96"></rect>
+          <rect class="steel" x={M + 52} y="447" width="48" height="6"></rect>
+          <rect class="yellow" x={M + 86} y="432" width="24" height="21"></rect>
+        </g>
+      </g>
+      <g class="nameplate">
+        <rect
+          class="plate"
+          x={M - 54}
+          y="604"
+          width="108"
+          height="44"
+          rx="10"
+        ></rect>
+        <text class="name" x={M} y="637" text-anchor="middle">
+          Mail
+        </text>
+      </g>
+    </g>
+    <g
+      class="way"
+      role="button"
+      tabindex="0"
+      aria-label="Send by fax"
+      data-send="fax"
+    >
+      <rect class="hit" x={F - 70} y="380" width="140" height="290"></rect>
+      <ellipse class="shadow" cx={F} cy={FLOOR + 3} rx="70" ry="10"></ellipse>
+      <g class="lift" data-object="fax">
+        <rect
+          class="steel dim"
+          x={F - 50}
+          y="520"
+          width="100"
+          height="80"
+        ></rect>
+        <rect
+          class="steel"
+          x={F - 60}
+          y="440"
+          width="120"
+          height="80"
+          rx="12"
+        ></rect>
+        <rect
+          class="ground"
+          x={F - 40}
+          y="446"
+          width="80"
+          height="8"
+          rx="3"
+        ></rect>
+        <rect
+          class="ground soft"
+          x={F + 16}
+          y="472"
+          width="34"
+          height="34"
+        ></rect>
+        <rect
+          class="ground soft"
+          x={F - 46}
+          y="472"
+          width="52"
+          height="12"
+        ></rect>
+        <g data-part="tick">
+          <circle class="good" cx={F} cy="402" r="20"></circle>
+          <path class="tick" d={`M${n(F - 9)} 402 l6 7 l12 -14`}></path>
+        </g>
+      </g>
+      <g class="nameplate">
+        <rect
+          class="plate"
+          x={F - 54}
+          y="604"
+          width="108"
+          height="44"
+          rx="10"
+        ></rect>
+        <text class="name" x={F} y="637" text-anchor="middle">
+          Fax
+        </text>
+      </g>
+    </g>
+    <g
+      class="way"
+      role="button"
+      tabindex="0"
+      aria-label="Send by email"
+      data-send="email"
+    >
+      <rect class="hit" x={I - 70} y="380" width="140" height="290"></rect>
+      <ellipse class="shadow" cx={I} cy={FLOOR + 3} rx="70" ry="10"></ellipse>
+      <g class="lift" data-object="inbox">
+        <rect
+          class="steel dim"
+          x={I - 56}
+          y="488"
+          width="10"
+          height="112"
+        ></rect>
+        <rect
+          class="steel dim"
+          x={I + 46}
+          y="488"
+          width="10"
+          height="112"
+        ></rect>
+        <rect
+          class="steel"
+          x={I - 66}
+          y="476"
+          width="132"
+          height="12"
+          rx="4"
+        ></rect>
+        <rect
+          class="steel"
+          x={I - 66}
+          y="466"
+          width="132"
+          height="10"
+          rx="4"
+        ></rect>
+        <rect
+          class="blue"
+          x={I - 56}
+          y="380"
+          width="112"
+          height="86"
+          rx="8"
+        ></rect>
+        <rect
+          class="paper faint"
+          x={I - 42}
+          y="396"
+          width="72"
+          height="8"
+        ></rect>
+        <rect
+          class="paper faint"
+          x={I - 42}
+          y="414"
+          width="56"
+          height="8"
+        ></rect>
+        <rect
+          class="paper faint"
+          x={I - 42}
+          y="432"
+          width="64"
+          height="8"
+        ></rect>
+        <rect
+          class="paper"
+          data-part="inbox-line"
+          x={I - 42}
+          y="448"
+          width="72"
+          height="8"
+        ></rect>
+        <circle
+          class="coral"
+          data-part="inbox-dot"
+          cx={I + 40}
+          cy="452"
+          r="6"
+        ></circle>
+      </g>
+      <g class="nameplate">
+        <rect
+          class="plate"
+          x={I - 54}
+          y="604"
+          width="108"
+          height="44"
+          rx="10"
+        ></rect>
+        <text class="name" x={I} y="637" text-anchor="middle">
+          Email
+        </text>
+      </g>
+    </g>
+    {/* The fax's phone wire, outside the fax's button, to the edge. */}
+    <path class="wire" d={`M${n(F + 60)} 500 H${n(F + 360)}`}></path>
+    <circle class="yellow" data-part="wave" cx={F + 70} cy="500" r="9"></circle>
+    {["mail", "fax", "email"].map((way) => (
+      <text
+        aria-hidden="true"
+        class="note"
+        data-part={`note-${way}`}
+        x={F}
+        y="722"
+        text-anchor="middle"
+      >
+        This is a demo, so nothing was sent.
+      </text>
+    ))}
+  </g>
+</g>

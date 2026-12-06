@@ -1,0 +1,30 @@
+---
+// The cable along the floor, from the first station to the last, with
+// lights that pulse the way the job goes. The lit part runs to where the
+// job leaves.
+import { n } from "./draw";
+
+interface Props {
+  /** Where it starts and ends. */
+  start: number;
+  end: number;
+  /** How far it is lit at the end. */
+  lit: number;
+}
+
+const { start, end, lit } = Astro.props;
+const dots = Array.from(
+  { length: Math.floor((end - start - 30) / 60) + 1 },
+  (_, at) => start + 30 + at * 60,
+);
+---
+
+<path class="cable" d={`M${n(start)} 680 H${n(end)}`}></path>
+<path
+  class="cable-lit"
+  data-part="cable-lit"
+  d={`M${n(start)} 680 H${n(lit)}`}
+></path>
+{dots.map((x, at) => (
+  <circle class={`cable-dot d${String(at % 8)}`} cx={x} cy="680" r="4" />
+))}

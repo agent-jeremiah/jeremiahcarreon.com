@@ -1,0 +1,124 @@
+---
+// The storefront: a shop with an awning, a bell over its door, and a
+// window row of small boxes that shows the stock. A kit object, drawn
+// about its anchor. Orders and questions come out of its door.
+import { FLOOR, n } from "../../kit/draw";
+import Plate from "../../kit/Plate.astro";
+
+interface Props {
+  /** The x of its station's middle. */
+  x: number;
+  /** Its station's id, and its name. */
+  station: string;
+  label: string;
+  /** Its words: the sign in the window when it has sold out. */
+  slots?: Record<string, string>;
+  /** The drawing, or what it draws over the job. It has nothing over. */
+  layer?: "base" | "over";
+}
+
+const { x, station, label, slots = {}, layer = "base" } = Astro.props;
+const stripes = Array.from({ length: 8 }, (_, at) => -184 + at * 46);
+const boxes = [-130, -88, -46, -4];
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="20" cy="330" rx="250" ry="250" />
+      <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="200" ry="12" />
+      <g class="lift" data-object="storefront">
+        <rect class="blue" x="-175" y="300" width="350" height="300" />
+        <rect class="violet" x="-188" y="236" width="376" height="30" rx="8" />
+        {stripes.map((left, at) => (
+          <rect
+            class={at % 2 === 0 ? "coral" : "paper"}
+            x={left}
+            y="264"
+            width="46"
+            height="42"
+          />
+        ))}
+        {stripes.map((left, at) => (
+          <circle
+            class={at % 2 === 0 ? "coral" : "paper"}
+            cx={left + 23}
+            cy="306"
+            r="23"
+          />
+        ))}
+        <circle class="yellow" data-part="store-lamp" cx="-60" cy="338" r="7" />
+        {/* The window, with its row of stock on the sill. */}
+        <rect class="ground" x="-158" y="350" width="196" height="146" rx="8" />
+        <rect
+          class="window-glow"
+          data-part="store-glow"
+          x="-158"
+          y="350"
+          width="196"
+          height="146"
+          rx="8"
+        />
+        <rect class="steel" x="-164" y="496" width="208" height="10" rx="3" />
+        {boxes.map((middle, at) => (
+          <g data-part={`win${String(at + 1)}`}>
+            <rect
+              class="coral"
+              x={middle - 17}
+              y="466"
+              width="34"
+              height="30"
+              rx="3"
+            />
+            <rect
+              class="box-tape"
+              x={middle - 3}
+              y="466"
+              width="6"
+              height="30"
+            />
+          </g>
+        ))}
+        <g data-part="sold-out-sign">
+          <rect class="paper" x="-150" y="372" width="180" height="50" rx="8" />
+          <text
+            aria-hidden="true"
+            class="sign-text"
+            x="-60"
+            y="407"
+            text-anchor="middle"
+          >
+            {slots.sign ?? ""}
+          </text>
+        </g>
+        {/* The door, and the bell over it. */}
+        <rect class="ground" x="70" y="388" width="80" height="212" rx="6" />
+        <g data-part="door">
+          <rect class="violet" x="70" y="388" width="80" height="212" rx="6" />
+          <rect
+            class="ground soft"
+            x="82"
+            y="402"
+            width="56"
+            height="70"
+            rx="4"
+          />
+          <circle class="steel" cx="136" cy="504" r="6" />
+        </g>
+        <path class="bell-arm" d="M160 342 H110 V352" />
+        <g data-part="bell">
+          <rect class="pivot" x="80" y="322" width="60" height="60" />
+          <path class="yellow" d="M94 378 q0 -26 16 -26 q16 0 16 26 Z" />
+          <circle class="yellow" cx="110" cy="382" r="5" />
+        </g>
+      </g>
+      <Plate label={label} />
+    </g>
+  </g>
+)}

@@ -236,6 +236,7 @@ test.describe("a resume that no longer fits two pages", () => {
       cpSync(dist, copy, { recursive: true });
       rmSync(join(copy, "resume.pdf"));
       rmSync(join(copy, "link-preview.png"));
+      rmSync(join(copy, "link-preview", "prior-authorization.png"));
       // The same page, with sixty more lines at its end.
       const page = readFileSync(join(copy, "resume.html"), "utf8");
       expect(page).toContain("</main>");
@@ -257,6 +258,9 @@ test.describe("a resume that no longer fits two pages", () => {
       );
       expect(existsSync(join(copy, "resume.pdf"))).toBe(false);
       expect(existsSync(join(copy, "link-preview.png"))).toBe(false);
+      expect(
+        existsSync(join(copy, "link-preview", "prior-authorization.png")),
+      ).toBe(false);
     } finally {
       rmSync(copy, { recursive: true, force: true });
     }
@@ -268,6 +272,7 @@ test.describe("a resume that no longer fits two pages", () => {
       cpSync(dist, copy, { recursive: true });
       rmSync(join(copy, "resume.pdf"));
       rmSync(join(copy, "link-preview.png"));
+      rmSync(join(copy, "link-preview", "prior-authorization.png"));
       const print = spawnSync(
         process.execPath,
         [join(import.meta.dirname, "..", "print.ts"), copy],
@@ -283,6 +288,9 @@ test.describe("a resume that no longer fits two pages", () => {
       );
       expect(existsSync(join(copy, "resume.pdf"))).toBe(true);
       expect(existsSync(join(copy, "link-preview.png"))).toBe(true);
+      expect(
+        existsSync(join(copy, "link-preview", "prior-authorization.png")),
+      ).toBe(true);
     } finally {
       rmSync(copy, { recursive: true, force: true });
     }

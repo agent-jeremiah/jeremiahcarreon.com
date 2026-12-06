@@ -1,0 +1,51 @@
+---
+// A person's hand, a mitten with a finger out, that presses a button.
+// The guest's is darker, with its tag.
+import { D, shift } from "./draw";
+
+interface Props {
+  /** The x of its station's middle. */
+  x: number;
+}
+
+const { x } = Astro.props;
+---
+
+<g transform={shift(x, D)}>
+  {/* The hand that presses the button. A person is drawn in steel. */}
+  <g class="hand" data-part="hand">
+    <path
+      class="skin"
+      d="M300 500 q0 -28 28 -30 h14 q26 0 26 30 v24 q0 22 -24 22 h-20 q-24 0 -24 -22 Z"
+    ></path>
+    <rect
+      class="skin finger"
+      x="322"
+      y="438"
+      width="18"
+      height="44"
+      rx="9"
+    ></rect>
+    <path
+      class="skin"
+      d="M300 506 q-14 -4 -16 -18 q0 -10 10 -8 l14 10 Z"
+    ></path>
+    <rect class="cuff" x="304" y="540" width="60" height="16" rx="6"></rect>
+    <g data-part="guest">
+      <g class="guest-hand">
+        <path d="M300 500 q0 -28 28 -30 h14 q26 0 26 30 v24 q0 22 -24 22 h-20 q-24 0 -24 -22 Z"></path>
+        <rect x="322" y="438" width="18" height="44" rx="9"></rect>
+      </g>
+      <rect class="paper" x="360" y="500" width="90" height="34" rx="17"></rect>
+      <text
+        aria-hidden="true"
+        class="tag-text"
+        x="405"
+        y="524"
+        text-anchor="middle"
+      >
+        Guest
+      </text>
+    </g>
+  </g>
+</g>

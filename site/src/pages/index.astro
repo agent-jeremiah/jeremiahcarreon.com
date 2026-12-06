@@ -1,13 +1,10 @@
 ---
-// The home page: the stage, with the prior authorization job picked.
+// The home page: the monitor and the drawer, with nothing picked yet.
 import StagePage from "../components/StagePage.astro";
-import { buildItems } from "../data/build-items";
 import { profile } from "../data/profile";
 import Base from "../layouts/Base.astro";
 
 const name = `${profile.firstName} ${profile.lastName}`;
-const [picked] = buildItems;
-if (picked === undefined) throw new Error("The site lists no job.");
 
 // The same facts the page shows, for search engines.
 const person = {
@@ -27,5 +24,5 @@ const person = {
   structuredData={person}
   copy
 >
-  <StagePage picked={picked} />
+  <StagePage />
 </Base>

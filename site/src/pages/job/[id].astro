@@ -1,9 +1,17 @@
 ---
-// Each job's own address, so a link can open the stage on that job.
+// Each job's own address, so a link can open the stage on that job. A job
+// with its own folder in src/jobs plays its scene from the kit, when its
+// switch is on. The kit's drawings load here, and not on the home page.
+// Base comes first. Astro orders a page's style sheets from where each
+// is imported, so this keeps the site's own styles ahead of the stage's.
+import Base from "../../layouts/Base.astro";
 import StagePage from "../../components/StagePage.astro";
 import { buildItems, type BuildItem } from "../../data/build-items";
+import { HEADLINE } from "../../data/headline";
 import { profile } from "../../data/profile";
-import Base from "../../layouts/Base.astro";
+import { folderOf } from "../../kit/folders";
+import KitScene from "../../kit/KitScene.astro";
+import { hasScene, jobDescription } from "../../lib/link-preview";
 
 export function getStaticPaths() {
   return buildItems.map((item) => ({
@@ -14,14 +22,18 @@ export function getStaticPaths() {
 
 const { item } = Astro.props as { item: BuildItem };
 const name = `${profile.firstName} ${profile.lastName}`;
+const fromKit = folderOf(item.id)?.on ?? false;
 // Only a job whose scene is drawn runs a script, and "Copy address" needs
 // one. The prior authorization job is the one drawn today.
 ---
 
 <Base
   title={`${item.title}, ${name}`}
-  description={item.text ?? `${item.title}, one of the jobs ${name} builds.`}
+  description={jobDescription(item, name, hasScene(item.id))}
+  job={item}
   copy={item.id === "prior-authorization"}
 >
-  <StagePage picked={item} />
+  <StagePage picked={item} fromKit={fromKit}>
+    {fromKit && <KitScene slot="scene" job={item} headline={HEADLINE} />}
+  </StagePage>
 </Base>

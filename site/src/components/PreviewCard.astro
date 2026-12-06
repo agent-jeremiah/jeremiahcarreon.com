@@ -1,0 +1,128 @@
+---
+// One link preview picture, as a page: the words on the left, and the
+// monitor on the right with a photo of its screen. `pnpm run print` takes
+// the screen's photo from the real page first, then photographs this page.
+// The page is exactly the picture's size and holds nothing else, so
+// anyone can open it and compare the two. Its main element carries the
+// picture's facts, for the print to read.
+import { SIZE, type Picture } from "../lib/link-preview";
+import Base from "../layouts/Base.astro";
+
+interface Props {
+  picture: Picture;
+  /** What the photo of the screen shows, for someone who can't see it. */
+  screenAlt: string;
+}
+
+const { picture, screenAlt } = Astro.props;
+const host = new URL("/", Astro.site).host;
+---
+
+<Base
+  title="Link preview picture"
+  description={`The picture other apps show for a link to ${host}${picture.from === "/" ? "" : picture.from}.`}
+  noindex
+  bare
+>
+  <main
+    class="card"
+    data-picture
+    data-path={picture.path}
+    data-screen={picture.screen}
+    data-from={picture.from}
+    data-step={picture.step?.number}
+    data-caption={picture.step?.caption}
+  >
+    <div class="words">
+      <slot />
+      <p class="host">{host}</p>
+    </div>
+    <div class="monitor">
+      <div class="bezel">
+        <img
+          src={picture.screen}
+          alt={screenAlt}
+          width={SIZE.width}
+          height={Math.round((SIZE.width * 9) / 16)}
+        />
+      </div>
+      <div class="stand" aria-hidden="true">
+        <span class="neck"></span>
+        <span class="base"></span>
+      </div>
+    </div>
+  </main>
+</Base>
+
+<style>
+  /* The sizes are fixed in pixels, because the picture's size is fixed.
+     The words are large, because an app shows the picture at about half
+     its size. */
+  .card {
+    display: grid;
+    grid-template-columns: 400px 1fr;
+    gap: 32px;
+    align-items: center;
+    width: 1200px;
+    height: 627px;
+    padding: 36px 40px;
+    overflow: hidden;
+    background: var(--ground);
+  }
+
+  .words {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 12px 0 6px;
+  }
+
+  .host {
+    margin-top: auto;
+    color: var(--accent);
+    font: 800 28px/1 var(--head);
+  }
+
+  .monitor {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .bezel {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 24px;
+    background: linear-gradient(180deg, #1a2238, #121a2d);
+  }
+
+  .bezel img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    object-position: top center;
+    border-radius: 12px;
+  }
+
+  .stand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .neck {
+    width: 90px;
+    height: 28px;
+    background: #1a2238;
+  }
+
+  .base {
+    width: 230px;
+    height: 12px;
+    border-radius: 8px 8px 4px 4px;
+    background: #1d2640;
+  }
+</style>

@@ -195,7 +195,10 @@ function start(root: HTMLElement, panel: HTMLElement): void {
     root.classList.toggle("coding", coding);
     panel.hidden = !coding;
     for (const tab of tabs) {
-      tab.setAttribute("aria-selected", String(tab.dataset.view === view));
+      const chosen = tab.dataset.view === view;
+      tab.setAttribute("aria-selected", String(chosen));
+      // The tabs take one stop for the keyboard: the chosen one.
+      tab.tabIndex = chosen ? 0 : -1;
     }
     const first = langs.find(
       (one) => one.getAttribute("aria-pressed") === "true",
@@ -207,11 +210,22 @@ function start(root: HTMLElement, panel: HTMLElement): void {
     }
   };
 
-  for (const tab of tabs) {
+  tabs.forEach((tab, index) => {
     tab.addEventListener("click", () => {
       open(tab.dataset.view ?? "watch");
     });
-  }
+    // The arrow keys move between the tabs, as tabs do.
+    tab.addEventListener("keydown", (event) => {
+      const moves: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1 };
+      if (!Object.hasOwn(moves, event.key)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const next = tabs.at((index + (moves[event.key] ?? 0)) % tabs.length);
+      if (next === undefined) return;
+      open(next.dataset.view ?? "watch");
+      next.focus();
+    });
+  });
   for (const lang of langs) {
     lang.addEventListener("click", () => {
       void load(lang);

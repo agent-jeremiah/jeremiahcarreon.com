@@ -1,0 +1,33 @@
+---
+// The values the agent picks, as chips in a column beside it.
+import { A, CHIP, shift } from "./draw";
+
+interface Props {
+  /** The x of its station's middle. */
+  x: number;
+  /** The values, in order. */
+  values: readonly string[];
+}
+
+const { x, values } = Astro.props;
+const CHIPS = values.map((text) => ({ text }));
+---
+
+<g transform={shift(x, A)}>
+  {/* The four values, lifted off the record into a column. Drawn over
+    the job, so they sit on the letter once they drop into its blanks. */}
+  {CHIPS.map((chip, at) => (
+    <g class="chip" aria-hidden="true" data-part={`chip${String(at + 1)}`}>
+      <rect
+        x={CHIP.x - 145}
+        y={CHIP.y + at * CHIP.gap - 20}
+        width="290"
+        height="40"
+        rx="20"
+      />
+      <text x={CHIP.x} y={CHIP.y + at * CHIP.gap + 9} text-anchor="middle">
+        {chip.text}
+      </text>
+    </g>
+  ))}
+</g>

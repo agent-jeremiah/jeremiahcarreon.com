@@ -197,6 +197,7 @@ test.describe("the kind each file is sent as", () => {
     expect(await kind("/sitemap.xml")).toBe("application/xml");
     expect(await kind("/link-preview.png")).toBe("image/png");
     expect(await kind("/favicon.svg")).toBe("image/svg+xml");
+    expect(await kind("/stills/prior-authorization.webp")).toBe("image/webp");
     expect(await kind("/fonts/archivo.woff2")).toBe("font/woff2");
     expect(await kind(`/${stylesheet}`)).toBe("text/css; charset=utf-8");
   });

@@ -1,0 +1,50 @@
+---
+// The agent behind a shop counter: the same robot as prior authorization's,
+// moved here. A kit object, drawn about its anchor.
+import { A, FLOOR, n } from "./draw";
+import Plate from "./Plate.astro";
+import RobotBody from "./RobotBody.astro";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+  slots?: Record<string, string>;
+  layer?: "base" | "over";
+}
+
+const { x, station, label, layer = "base" } = Astro.props;
+// The robot's body is drawn where its middle is A + 40.
+const body = `translate(${n(-(A + 40))} 0)`;
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="0" cy="320" rx="240" ry="260" />
+      <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="170" ry="12" />
+      <g class="lift" data-object="robot-counter">
+        <g transform={body}>
+          <RobotBody />
+        </g>
+        <rect class="blue" x="-158" y="462" width="316" height="18" rx="6" />
+        <rect class="violet" x="-148" y="480" width="296" height="120" />
+        <rect
+          class="ground soft"
+          x="-120"
+          y="502"
+          width="240"
+          height="74"
+          rx="8"
+        />
+      </g>
+      <Plate label={label} />
+    </g>
+  </g>
+)}

@@ -1,0 +1,5 @@
+// The stage page's one script: the drawer, and, where the page has it, a
+// stage: prior authorization's with its code view, or one drawn from the
+// kit.
+import "./drawer";
+import "./stages";

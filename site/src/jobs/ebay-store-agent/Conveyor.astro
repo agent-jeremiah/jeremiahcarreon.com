@@ -1,0 +1,74 @@
+---
+// A short belt into a bay with a sign over it. A kit object, drawn about
+// its anchor. The bay's frame is drawn over the job, so a box rides into
+// it. Its sign is its label, so it has no plate.
+import { FLOOR, n } from "../../kit/draw";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+  slots?: Record<string, string>;
+  layer?: "base" | "over";
+}
+
+const { x, station, label, layer = "base" } = Astro.props;
+// The belt's marks, wider than the belt, so they still fill it as they run.
+const marks = Array.from({ length: 14 }, (_, at) => -170 + at * 28);
+const clip = `belt-${station}`;
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="0" cy="400" rx="260" ry="200" />
+      <ellipse class="shadow" cx="10" cy={FLOOR + 3} rx="210" ry="12" />
+      <g class="lift" data-object="conveyor">
+        {[-160, -20, 100].map((left) => (
+          <rect class="steel dim" x={left} y="516" width="10" height="84" />
+        ))}
+        <rect class="steel" x="-180" y="486" width="310" height="34" rx="17" />
+        <rect class="ground" x="-170" y="490" width="290" height="12" rx="6" />
+        <clipPath id={clip}>
+          <rect x="-170" y="490" width="290" height="12" />
+        </clipPath>
+        <g clip-path={`url(#${clip})`}>
+          <g data-part="belt">
+            {marks.map((left) => (
+              <rect
+                class="belt-mark"
+                x={left}
+                y="493"
+                width="12"
+                height="6"
+                rx="2"
+              />
+            ))}
+          </g>
+        </g>
+        {/* Inside the bay, dark. */}
+        <rect class="ground" x="132" y="402" width="78" height="198" />
+      </g>
+    </g>
+  </g>
+)}
+{layer === "over" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g class="station" data-station={station} aria-hidden="true">
+      <rect class="steel" x="122" y="380" width="12" height="220" />
+      <rect class="steel" x="208" y="380" width="12" height="220" />
+      <rect class="blue" x="112" y="350" width="118" height="54" rx="10" />
+      <text class="bay-text" x="171" y="390" text-anchor="middle">
+        {label}
+      </text>
+      <circle class="good" data-part="out-light" cx="171" cy="432" r="9" />
+      <circle class="bad" data-part="out-red" cx="171" cy="432" r="9" />
+    </g>
+  </g>
+)}
