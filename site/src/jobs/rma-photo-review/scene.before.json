@@ -1,0 +1,1843 @@
+{
+  "stations": [
+    {
+      "id": "phone",
+      "label": "Customer"
+    },
+    {
+      "id": "agent",
+      "label": "The agent"
+    },
+    {
+      "id": "rules",
+      "label": "Return rules"
+    },
+    {
+      "id": "chutes",
+      "label": "The decision"
+    },
+    {
+      "id": "printer",
+      "label": "Note printer"
+    }
+  ],
+  "parts": {
+    "camera": {
+      "dx": 1030,
+      "dy": 430,
+      "s": 2140,
+      "sx": 480
+    },
+    "phone-flash": {
+      "o": 0,
+      "s": 0.6
+    },
+    "phone-glow": {
+      "o": 0
+    },
+    "phone-screen": {},
+    "phone-tick": {
+      "o": 0,
+      "s": 0.4
+    },
+    "phone-red": {
+      "o": 0
+    },
+    "bot": {},
+    "pupils": {},
+    "eyes-shut": {
+      "o": 0
+    },
+    "arm": {},
+    "glass": {},
+    "bench-red": {
+      "o": 0
+    },
+    "book-closed": {},
+    "book-open": {
+      "o": 0,
+      "sx": 0.3
+    },
+    "book-glow": {
+      "o": 0
+    },
+    "book-red": {
+      "o": 0
+    },
+    "tick1": {
+      "o": 0,
+      "s": 0.4
+    },
+    "tick2": {
+      "o": 0,
+      "s": 0.4
+    },
+    "tick3": {
+      "o": 0,
+      "s": 0.4
+    },
+    "doubt1": {
+      "o": 0,
+      "s": 0.4
+    },
+    "doubt2": {
+      "o": 0,
+      "s": 0.4
+    },
+    "doubt3": {
+      "o": 0,
+      "s": 0.4
+    },
+    "chute-approve": {},
+    "chute-deny": {},
+    "chute-person": {},
+    "front-approve": {},
+    "front-deny": {},
+    "front-person": {},
+    "light-approve": {
+      "o": 0
+    },
+    "light-deny": {
+      "o": 0
+    },
+    "light-person": {
+      "o": 0
+    },
+    "chutes-glow": {
+      "o": 0
+    },
+    "chutes-red": {
+      "o": 0
+    },
+    "label": {
+      "dy": 60
+    },
+    "printer-light": {
+      "o": 0.3
+    },
+    "printer-red": {
+      "o": 0
+    },
+    "job": {
+      "o": 0,
+      "s": 0.5
+    },
+    "photos": {
+      "o": 0
+    },
+    "note": {
+      "o": 0
+    },
+    "reply": {
+      "o": 0
+    },
+    "card1": {
+      "dx": -8,
+      "dy": -6,
+      "r": -5
+    },
+    "card2": {},
+    "card3": {
+      "dx": 8,
+      "dy": 6,
+      "r": 4
+    },
+    "card1-sharp": {},
+    "card1-blur": {
+      "o": 0
+    },
+    "card1-ring": {
+      "d": 0
+    },
+    "card2-sharp": {},
+    "card2-blur": {
+      "o": 0
+    },
+    "card2-ring": {
+      "d": 0
+    },
+    "card3-sharp": {},
+    "card3-blur": {
+      "o": 0
+    },
+    "card3-ring": {
+      "d": 0
+    },
+    "ask": {
+      "o": 0,
+      "s": 0.4
+    },
+    "beacon-red": {
+      "o": 0
+    },
+    "bolt1": {
+      "d": 0,
+      "o": 0
+    },
+    "bolt2": {
+      "d": 0,
+      "o": 0
+    },
+    "bolt3": {
+      "d": 0,
+      "o": 0
+    },
+    "dev-slack": {
+      "dx": 520,
+      "o": 0
+    },
+    "dev-email": {
+      "dx": 520,
+      "o": 0
+    },
+    "dev-text": {
+      "dx": 520,
+      "o": 0
+    },
+    "cable-lit": {
+      "o": 0
+    }
+  },
+  "opening": {
+    "camera": {
+      "dx": 1030,
+      "dy": 430,
+      "s": 2140,
+      "sx": 480
+    }
+  },
+  "steps": [
+    {
+      "id": "photos",
+      "station": "agent",
+      "also": ["phone"],
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 70,
+              "dy": 430,
+              "s": 640,
+              "sx": 490
+            },
+            "phone-glow": {
+              "o": 1
+            }
+          },
+          "duration": 500,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "phone-flash": {
+              "o": 1,
+              "s": 1
+            }
+          },
+          "duration": 100
+        },
+        {
+          "pose": {
+            "phone-flash": {
+              "o": 0,
+              "s": 0.6
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "phone-flash": {
+              "o": 1,
+              "s": 1
+            }
+          },
+          "duration": 100
+        },
+        {
+          "pose": {
+            "phone-flash": {
+              "o": 0,
+              "s": 0.6
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "phone-flash": {
+              "o": 1,
+              "s": 1
+            }
+          },
+          "duration": 100
+        },
+        {
+          "pose": {
+            "phone-flash": {
+              "o": 0,
+              "s": 0.6
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "phone-glow": {
+              "o": 0.6
+            },
+            "job": {
+              "dx": 0,
+              "dy": -159,
+              "o": 1,
+              "s": 1
+            },
+            "photos": {
+              "o": 1
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 180,
+              "dy": -189
+            }
+          },
+          "duration": 450,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "phone-glow": {
+              "o": 0
+            },
+            "pupils": {
+              "dx": -14,
+              "dy": 8
+            },
+            "camera": {
+              "dx": 640,
+              "dy": 430,
+              "s": 660,
+              "sx": 490
+            },
+            "job": {
+              "dx": 360,
+              "dy": -21
+            }
+          },
+          "duration": 450,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "card1": {
+              "dx": -61.5,
+              "dy": -24
+            },
+            "card2": {
+              "dx": 0,
+              "dy": -22
+            },
+            "card3": {
+              "dx": 61.5,
+              "dy": -16
+            }
+          },
+          "duration": 150,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "card1": {
+              "dx": -115,
+              "dy": 2,
+              "r": -6
+            },
+            "card2": {
+              "dx": 0,
+              "dy": -4,
+              "r": 0
+            },
+            "card3": {
+              "dx": 115,
+              "dy": 2,
+              "r": 5
+            }
+          },
+          "duration": 150,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "pupils": {
+              "dx": -10,
+              "dy": 8
+            }
+          },
+          "duration": 300
+        }
+      ],
+      "tape": ["Photos in."]
+    },
+    {
+      "id": "look",
+      "station": "agent",
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 640,
+              "dy": 430,
+              "s": 660,
+              "sx": 490
+            },
+            "glass": {
+              "dy": -24,
+              "s": 1.1
+            },
+            "arm": {
+              "r": 40
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "glass": {
+              "dx": -221.5,
+              "dy": -54
+            }
+          },
+          "duration": 200,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "pupils": {
+              "dx": -20,
+              "dy": 8
+            },
+            "glass": {
+              "dx": -443,
+              "dy": 12
+            }
+          },
+          "duration": 200,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "pupils": {
+              "dx": -16,
+              "dy": 6
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "glass": {
+              "dx": -385.5,
+              "dy": -24
+            }
+          },
+          "duration": 200,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "pupils": {
+              "dx": -10,
+              "dy": 8
+            },
+            "glass": {
+              "dx": -328,
+              "dy": 6
+            }
+          },
+          "duration": 200,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "pupils": {
+              "dx": -6,
+              "dy": 6
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "glass": {
+              "dx": -270.5,
+              "dy": -24
+            }
+          },
+          "duration": 200,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "pupils": {
+              "dx": 0,
+              "dy": 8
+            },
+            "glass": {
+              "dx": -213,
+              "dy": 12
+            }
+          },
+          "duration": 200,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "card3-ring": {
+              "d": 1
+            }
+          },
+          "duration": 450,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "card3": {
+              "s": 1.08
+            }
+          },
+          "duration": 150,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "card3": {
+              "s": 1
+            }
+          },
+          "duration": 150,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "glass": {
+              "dx": 0,
+              "dy": 0,
+              "s": 1
+            },
+            "arm": {
+              "r": 0
+            },
+            "pupils": {
+              "dx": 0,
+              "dy": 0
+            }
+          },
+          "duration": 450,
+          "ease": "inOut"
+        }
+      ],
+      "tape": ["Mark found on one photo."]
+    },
+    {
+      "id": "rules",
+      "station": "rules",
+      "also": ["agent"],
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 1090,
+              "dy": 430,
+              "s": 660,
+              "sx": 490
+            },
+            "pupils": {
+              "dx": 22,
+              "dy": -2
+            },
+            "book-glow": {
+              "o": 1
+            }
+          },
+          "duration": 600,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "book-closed": {
+              "o": 0,
+              "sx": 0.3
+            },
+            "book-open": {
+              "o": 1,
+              "sx": 1
+            },
+            "book-glow": {
+              "o": 1
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "tick1": {
+              "o": 1,
+              "s": 1.3
+            }
+          },
+          "duration": 200,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "tick1": {
+              "s": 1
+            }
+          },
+          "duration": 150,
+          "ease": "in"
+        },
+        {
+          "pose": {},
+          "duration": 200
+        },
+        {
+          "pose": {
+            "tick2": {
+              "o": 1,
+              "s": 1.3
+            }
+          },
+          "duration": 200,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "tick2": {
+              "s": 1
+            }
+          },
+          "duration": 150,
+          "ease": "in"
+        },
+        {
+          "pose": {},
+          "duration": 200
+        },
+        {
+          "pose": {
+            "tick3": {
+              "o": 1,
+              "s": 1.3
+            }
+          },
+          "duration": 200,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "tick3": {
+              "s": 1
+            }
+          },
+          "duration": 150,
+          "ease": "in"
+        },
+        {
+          "pose": {},
+          "duration": 200
+        },
+        {
+          "pose": {
+            "book-glow": {
+              "o": 0
+            },
+            "pupils": {
+              "dx": 0,
+              "dy": 0
+            }
+          },
+          "duration": 300
+        }
+      ],
+      "tape": ["Return rules met."]
+    },
+    {
+      "id": "decide",
+      "station": "chutes",
+      "also": ["agent"],
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 640,
+              "dy": 430,
+              "s": 660,
+              "sx": 490
+            },
+            "pupils": {
+              "dx": 22,
+              "dy": -2
+            }
+          },
+          "duration": 300,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "card1": {
+              "dx": -61.5,
+              "dy": -24
+            },
+            "card2": {
+              "dx": 0,
+              "dy": -22
+            },
+            "card3": {
+              "dx": 61.5,
+              "dy": -16
+            }
+          },
+          "duration": 150,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "card1": {
+              "dx": -8,
+              "dy": -6,
+              "r": -5
+            },
+            "card2": {
+              "dx": 0,
+              "dy": 0,
+              "r": 0
+            },
+            "card3": {
+              "dx": 8,
+              "dy": 6,
+              "r": 4
+            }
+          },
+          "duration": 150,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "job": {
+              "s": 1.12
+            }
+          },
+          "duration": 150,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "s": 1
+            }
+          },
+          "duration": 150,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 782.5,
+              "dy": -199
+            },
+            "camera": {
+              "dx": 1550,
+              "dy": 430,
+              "s": 660,
+              "sx": 490
+            }
+          },
+          "duration": 505,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "pupils": {
+              "dx": 0,
+              "dy": 0
+            },
+            "chutes-glow": {
+              "o": 1
+            },
+            "job": {
+              "dx": 1205,
+              "dy": -169
+            }
+          },
+          "duration": 505,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "job": {
+              "dy": -29,
+              "s": 0.8
+            }
+          },
+          "duration": 300,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "job": {
+              "o": 0
+            }
+          },
+          "duration": 0
+        },
+        {
+          "pose": {
+            "light-approve": {
+              "o": 1,
+              "s": 1.2
+            },
+            "chute-deny": {
+              "o": 0.35
+            },
+            "front-deny": {
+              "o": 0.35
+            },
+            "chute-person": {
+              "o": 0.35
+            },
+            "front-person": {
+              "o": 0.35
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "light-approve": {
+              "s": 1
+            },
+            "chutes-glow": {
+              "o": 0
+            }
+          },
+          "duration": 300
+        }
+      ],
+      "tape": ["Approved."]
+    },
+    {
+      "id": "tell",
+      "station": "phone",
+      "also": ["printer"],
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 1990,
+              "dy": 500,
+              "s": 520,
+              "sx": 390
+            },
+            "printer-light": {
+              "o": 1
+            }
+          },
+          "duration": 400,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "label": {
+              "dy": 0
+            },
+            "printer-light": {
+              "o": 1
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "label": {
+              "o": 0
+            },
+            "job": {
+              "dx": 1860,
+              "dy": -65,
+              "o": 1,
+              "s": 1
+            },
+            "photos": {
+              "o": 0
+            },
+            "note": {
+              "o": 1
+            }
+          },
+          "duration": 0
+        },
+        {
+          "pose": {
+            "label": {
+              "dy": 60
+            },
+            "printer-light": {
+              "o": 0.3
+            },
+            "job": {
+              "s": 1.15
+            }
+          },
+          "duration": 150,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "s": 1
+            }
+          },
+          "duration": 150,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "job": {
+              "s": 0.8
+            },
+            "note": {
+              "o": 0
+            },
+            "reply": {
+              "o": 1
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 930,
+              "dy": -145
+            },
+            "camera": {
+              "dx": 1030,
+              "dy": 430,
+              "s": 2140,
+              "sx": 480
+            }
+          },
+          "duration": 550,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "printer-light": {
+              "o": 0.3
+            },
+            "label": {
+              "o": 1
+            },
+            "phone-glow": {
+              "o": 1
+            },
+            "camera": {
+              "dx": 70,
+              "dy": 430,
+              "s": 640,
+              "sx": 490
+            },
+            "job": {
+              "dx": 0,
+              "dy": 0
+            }
+          },
+          "duration": 550,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "job": {
+              "o": 0,
+              "s": 0.5
+            },
+            "phone-tick": {
+              "o": 1,
+              "s": 1
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "phone-glow": {
+              "o": 0
+            }
+          },
+          "duration": 300
+        }
+      ],
+      "tape": ["Note printed. Customer told."]
+    }
+  ],
+  "end": [
+    {
+      "pose": {
+        "camera": {
+          "dx": 1030,
+          "dy": 505,
+          "s": 2140,
+          "sx": 300
+        },
+        "cable-lit": {
+          "o": 1
+        }
+      },
+      "duration": 900,
+      "ease": "inOut"
+    }
+  ],
+  "troubles": [
+    {
+      "id": "blurry-photo",
+      "label": "A blurry photo",
+      "from": "photos",
+      "beats": [
+        {
+          "caption": "One of the photos comes in blurry.",
+          "station": "agent",
+          "also": ["phone"],
+          "pose": {
+            "card2-sharp": {
+              "o": 0
+            },
+            "card2-blur": {
+              "o": 1
+            }
+          },
+          "frames": [
+            {
+              "pose": {
+                "camera": {
+                  "dx": 70,
+                  "dy": 430,
+                  "s": 640,
+                  "sx": 490
+                },
+                "phone-glow": {
+                  "o": 1
+                }
+              },
+              "duration": 500,
+              "ease": "inOut"
+            },
+            {
+              "pose": {
+                "phone-flash": {
+                  "o": 1,
+                  "s": 1
+                }
+              },
+              "duration": 100
+            },
+            {
+              "pose": {
+                "phone-flash": {
+                  "o": 0,
+                  "s": 0.6
+                }
+              },
+              "duration": 150
+            },
+            {
+              "pose": {
+                "phone-flash": {
+                  "o": 1,
+                  "s": 1
+                }
+              },
+              "duration": 100
+            },
+            {
+              "pose": {
+                "phone-flash": {
+                  "o": 0,
+                  "s": 0.6
+                }
+              },
+              "duration": 150
+            },
+            {
+              "pose": {
+                "phone-flash": {
+                  "o": 1,
+                  "s": 1
+                }
+              },
+              "duration": 100
+            },
+            {
+              "pose": {
+                "phone-flash": {
+                  "o": 0,
+                  "s": 0.6
+                }
+              },
+              "duration": 150
+            },
+            {
+              "pose": {
+                "phone-glow": {
+                  "o": 0.6
+                },
+                "job": {
+                  "dx": 0,
+                  "dy": -159,
+                  "o": 1,
+                  "s": 1
+                },
+                "photos": {
+                  "o": 1
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 180,
+                  "dy": -189
+                }
+              },
+              "duration": 450,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "phone-glow": {
+                  "o": 0
+                },
+                "pupils": {
+                  "dx": -14,
+                  "dy": 8
+                },
+                "camera": {
+                  "dx": 640,
+                  "dy": 430,
+                  "s": 660,
+                  "sx": 490
+                },
+                "job": {
+                  "dx": 360,
+                  "dy": -21
+                }
+              },
+              "duration": 450,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "card1": {
+                  "dx": -61.5,
+                  "dy": -24
+                },
+                "card2": {
+                  "dx": 0,
+                  "dy": -22
+                },
+                "card3": {
+                  "dx": 61.5,
+                  "dy": -16
+                }
+              },
+              "duration": 150,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "card1": {
+                  "dx": -115,
+                  "dy": 2,
+                  "r": -6
+                },
+                "card2": {
+                  "dx": 0,
+                  "dy": -4,
+                  "r": 0
+                },
+                "card3": {
+                  "dx": 115,
+                  "dy": 2,
+                  "r": 5
+                }
+              },
+              "duration": 150,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "pupils": {
+                  "dx": -10,
+                  "dy": 8
+                }
+              },
+              "duration": 300
+            }
+          ],
+          "tape": ["Photos in. One is blurry."]
+        },
+        {
+          "caption": "The agent holds it up and shakes its head.",
+          "station": "agent",
+          "frames": [
+            {
+              "pose": {
+                "camera": {
+                  "dx": 640,
+                  "dy": 430,
+                  "s": 660,
+                  "sx": 490
+                },
+                "glass": {
+                  "dy": -24,
+                  "s": 1.1
+                },
+                "arm": {
+                  "r": 40
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "glass": {
+                  "dx": -221.5,
+                  "dy": -54
+                }
+              },
+              "duration": 200,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "pupils": {
+                  "dx": -20,
+                  "dy": 8
+                },
+                "glass": {
+                  "dx": -443,
+                  "dy": 12
+                }
+              },
+              "duration": 200,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "pupils": {
+                  "dx": -16,
+                  "dy": 6
+                }
+              },
+              "duration": 150
+            },
+            {
+              "pose": {
+                "glass": {
+                  "dx": -385.5,
+                  "dy": -24
+                }
+              },
+              "duration": 200,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "pupils": {
+                  "dx": -10,
+                  "dy": 8
+                },
+                "glass": {
+                  "dx": -328,
+                  "dy": 6
+                }
+              },
+              "duration": 200,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "card2": {
+                  "dx": 65,
+                  "dy": -136
+                }
+              },
+              "duration": 250,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "glass": {
+                  "dx": 0,
+                  "dy": 0,
+                  "s": 1
+                },
+                "arm": {
+                  "r": 0
+                },
+                "card2": {
+                  "dx": 130,
+                  "dy": -86
+                }
+              },
+              "duration": 250,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "card2": {
+                  "r": 0,
+                  "s": 1.15
+                }
+              },
+              "duration": 150,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "pupils": {
+                  "dx": 0,
+                  "dy": -8
+                },
+                "bench-red": {
+                  "o": 1
+                }
+              },
+              "duration": 250,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "bot": {
+                  "r": -5
+                },
+                "pupils": {
+                  "dx": -12
+                }
+              },
+              "duration": 120
+            },
+            {
+              "pose": {
+                "bot": {
+                  "r": 5
+                },
+                "pupils": {
+                  "dx": 12
+                }
+              },
+              "duration": 120
+            },
+            {
+              "pose": {
+                "bot": {
+                  "r": -3
+                },
+                "pupils": {
+                  "dx": -8
+                }
+              },
+              "duration": 120
+            },
+            {
+              "pose": {
+                "bot": {
+                  "r": 0
+                },
+                "pupils": {
+                  "dx": 0
+                }
+              },
+              "duration": 120
+            },
+            {
+              "pose": {
+                "pupils": {
+                  "dx": 0,
+                  "dy": 0
+                },
+                "bench-red": {
+                  "o": 0
+                }
+              },
+              "duration": 300
+            }
+          ],
+          "tape": ["Blurry photo. Not used."]
+        },
+        {
+          "caption": "It asks for a better photo. It does not guess.",
+          "station": "phone",
+          "also": ["agent"],
+          "frames": [
+            {
+              "pose": {
+                "camera": {
+                  "dx": 640,
+                  "dy": 430,
+                  "s": 660,
+                  "sx": 490
+                },
+                "pupils": {
+                  "dx": -14,
+                  "dy": 8
+                }
+              },
+              "duration": 400,
+              "ease": "inOut"
+            },
+            {
+              "pose": {
+                "card1": {
+                  "dx": -115,
+                  "dy": -16
+                },
+                "card2": {
+                  "dx": 65,
+                  "dy": -104
+                },
+                "card3": {
+                  "dx": 115,
+                  "dy": -16
+                }
+              },
+              "duration": 150,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "pupils": {
+                  "dx": 22,
+                  "dy": -2
+                },
+                "bench-red": {
+                  "o": 0
+                },
+                "card1": {
+                  "dx": -115,
+                  "dy": 2,
+                  "r": -6
+                },
+                "card2": {
+                  "dx": 0,
+                  "dy": -4,
+                  "r": 0
+                },
+                "card3": {
+                  "dx": 115,
+                  "dy": 2,
+                  "r": 5
+                }
+              },
+              "duration": 150,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "ask": {
+                  "dx": 445,
+                  "dy": -157,
+                  "o": 0,
+                  "s": 0.3
+                }
+              },
+              "duration": 0
+            },
+            {
+              "pose": {
+                "ask": {
+                  "o": 1,
+                  "s": 0.5
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "ask": {
+                  "dx": 222.5,
+                  "dy": -189
+                }
+              },
+              "duration": 385,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "pupils": {
+                  "dx": 0,
+                  "dy": 0
+                },
+                "phone-glow": {
+                  "o": 1
+                },
+                "camera": {
+                  "dx": 70,
+                  "dy": 430,
+                  "s": 640,
+                  "sx": 490
+                },
+                "ask": {
+                  "dx": 0,
+                  "dy": -159
+                }
+              },
+              "duration": 385,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "ask": {
+                  "s": 1.06
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "ask": {
+                  "s": 1
+                }
+              },
+              "duration": 150,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "phone-glow": {
+                  "o": 0
+                }
+              },
+              "duration": 300
+            }
+          ],
+          "tape": ["Asked for a new photo."]
+        }
+      ]
+    },
+    {
+      "id": "not-sure",
+      "label": "Not sure",
+      "from": "rules",
+      "beats": [
+        {
+          "caption": "One rule does not fit these photos.",
+          "station": "rules",
+          "also": ["agent"],
+          "frames": [
+            {
+              "pose": {
+                "camera": {
+                  "dx": 1090,
+                  "dy": 430,
+                  "s": 660,
+                  "sx": 490
+                },
+                "pupils": {
+                  "dx": 22,
+                  "dy": -2
+                },
+                "book-glow": {
+                  "o": 1
+                }
+              },
+              "duration": 600,
+              "ease": "inOut"
+            },
+            {
+              "pose": {
+                "book-closed": {
+                  "o": 0,
+                  "sx": 0.3
+                },
+                "book-open": {
+                  "o": 1,
+                  "sx": 1
+                },
+                "book-glow": {
+                  "o": 1
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "tick1": {
+                  "o": 1,
+                  "s": 1.3
+                }
+              },
+              "duration": 200,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "tick1": {
+                  "s": 1
+                }
+              },
+              "duration": 150,
+              "ease": "in"
+            },
+            {
+              "pose": {},
+              "duration": 200
+            },
+            {
+              "pose": {
+                "tick2": {
+                  "o": 1,
+                  "s": 1.3
+                }
+              },
+              "duration": 200,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "tick2": {
+                  "s": 1
+                }
+              },
+              "duration": 150,
+              "ease": "in"
+            },
+            {
+              "pose": {},
+              "duration": 200
+            },
+            {
+              "pose": {
+                "doubt3": {
+                  "o": 1,
+                  "s": 1.3
+                }
+              },
+              "duration": 200,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "doubt3": {
+                  "s": 1
+                }
+              },
+              "duration": 150,
+              "ease": "in"
+            },
+            {
+              "pose": {},
+              "duration": 200
+            },
+            {
+              "pose": {
+                "book-glow": {
+                  "o": 0
+                },
+                "pupils": {
+                  "dx": 0,
+                  "dy": 0
+                }
+              },
+              "duration": 300
+            }
+          ],
+          "tape": ["One rule is unclear."]
+        },
+        {
+          "caption": "When it is not sure, a person decides.",
+          "station": "chutes",
+          "also": ["agent"],
+          "frames": [
+            {
+              "pose": {
+                "camera": {
+                  "dx": 640,
+                  "dy": 430,
+                  "s": 660,
+                  "sx": 490
+                },
+                "pupils": {
+                  "dx": 22,
+                  "dy": -2
+                }
+              },
+              "duration": 300,
+              "ease": "inOut"
+            },
+            {
+              "pose": {
+                "card1": {
+                  "dx": -61.5,
+                  "dy": -24
+                },
+                "card2": {
+                  "dx": 0,
+                  "dy": -22
+                },
+                "card3": {
+                  "dx": 61.5,
+                  "dy": -16
+                }
+              },
+              "duration": 150,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "card1": {
+                  "dx": -8,
+                  "dy": -6,
+                  "r": -5
+                },
+                "card2": {
+                  "dx": 0,
+                  "dy": 0,
+                  "r": 0
+                },
+                "card3": {
+                  "dx": 8,
+                  "dy": 6,
+                  "r": 4
+                }
+              },
+              "duration": 150,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "job": {
+                  "s": 1.12
+                }
+              },
+              "duration": 150,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "job": {
+                  "s": 1
+                }
+              },
+              "duration": 150,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 997.5,
+                  "dy": -199
+                },
+                "camera": {
+                  "dx": 1550,
+                  "dy": 430,
+                  "s": 660,
+                  "sx": 490
+                }
+              },
+              "duration": 550,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "pupils": {
+                  "dx": 0,
+                  "dy": 0
+                },
+                "chutes-glow": {
+                  "o": 1
+                },
+                "job": {
+                  "dx": 1635,
+                  "dy": -169
+                }
+              },
+              "duration": 550,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "job": {
+                  "dy": -29,
+                  "s": 0.8
+                }
+              },
+              "duration": 300,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "job": {
+                  "o": 0
+                }
+              },
+              "duration": 0
+            },
+            {
+              "pose": {
+                "light-person": {
+                  "o": 1,
+                  "s": 1.2
+                },
+                "chute-approve": {
+                  "o": 0.35
+                },
+                "front-approve": {
+                  "o": 0.35
+                },
+                "chute-deny": {
+                  "o": 0.35
+                },
+                "front-deny": {
+                  "o": 0.35
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "light-person": {
+                  "s": 1
+                },
+                "chutes-glow": {
+                  "o": 0
+                }
+              },
+              "duration": 300
+            }
+          ],
+          "tape": ["Sent to a person."]
+        }
+      ]
+    }
+  ],
+  "sends": {}
+}

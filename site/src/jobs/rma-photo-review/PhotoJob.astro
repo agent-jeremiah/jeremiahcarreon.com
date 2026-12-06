@@ -1,0 +1,154 @@
+---
+// The job as a stack of three photos, in all its forms: the photos, a
+// printed note, and a reply. Each card shows a returned part, and has a
+// sharp photo, a blurred one, and a ring the agent can draw around a
+// mark. The ask is a bubble of its own, with words, so the photos can
+// stay where they are while it goes. All drawn about the job's middle.
+import { n } from "../../kit/draw";
+
+interface Props {
+  /** Where it is born: the first station's way in. */
+  x: number;
+  y: number;
+  /** Its words, by slot. */
+  words?: Record<string, string>;
+}
+
+const { x, y, words = {} } = Astro.props;
+const at = `translate(${n(x)} ${n(y)})`;
+const answer =
+  "M40 -38 H-40 a16 16 0 0 0 -16 16 V14 a16 16 0 0 0 16 16 H14 L34 48 L30 30 H40 a16 16 0 0 0 16 -16 V-22 a16 16 0 0 0 -16 -16 Z";
+// The ask, in two lines of about the same length.
+const ask = (words.ask ?? "").split(" ");
+const half = ask.reduce(
+  (best, _, cut) => {
+    const left = ask.slice(0, cut).join(" ").length;
+    const right = ask.slice(cut).join(" ").length;
+    const worst = Math.max(left, right);
+    return worst < best.worst ? { cut, worst } : best;
+  },
+  { cut: 0, worst: Infinity },
+).cut;
+const lines = [ask.slice(0, half).join(" "), ask.slice(half).join(" ")].filter(
+  (line) => line !== "",
+);
+// A gear, as a photo's part: its teeth stand around it, each placed by
+// where it is, since every shape in the kit turns about its own middle.
+const teeth = (turn: number) =>
+  Array.from({ length: 8 }, (_, one) => {
+    const angle = ((one * 45 + turn) * Math.PI) / 180;
+    return { x: 19 * Math.sin(angle), y: -7 - 19 * Math.cos(angle) };
+  });
+const CARDS = [
+  { name: "card1", turn: 0, part: "gear" },
+  { name: "card2", turn: 0, part: "bracket" },
+  { name: "card3", turn: 22, part: "gear" },
+] as const;
+---
+
+<defs>
+  <filter id="photo-blur" x="-30%" y="-30%" width="160%" height="160%">
+    <feGaussianBlur stdDeviation="4"></feGaussianBlur>
+  </filter>
+</defs>
+<g transform={at} aria-hidden="true">
+  {/* The ask, on its own: a bubble with words in it. */}
+  <g data-part="ask">
+    <path
+      class="paper"
+      d="M-150 -58 H150 a18 18 0 0 1 18 18 V40 a18 18 0 0 1 -18 18 H18 L0 82 L-18 58 H-150 a18 18 0 0 1 -18 -18 V-40 a18 18 0 0 1 18 -18 Z"
+    ></path>
+    {lines.map((line, row) => (
+      <text
+        class="ask-text"
+        x="0"
+        y={(lines.length === 1 ? 10 : -8 + row * 36) + 4}
+        text-anchor="middle"
+      >
+        {line}
+      </text>
+    ))}
+  </g>
+
+  {/* The job: one thing the eye can follow, in each of its forms. */}
+  <g class="job" data-part="job">
+    <g data-part="photos">
+      {CARDS.map((card) => (
+        <g data-part={card.name}>
+          <rect
+            class="paper"
+            x="-55"
+            y="-43"
+            width="110"
+            height="86"
+            rx="6"
+          ></rect>
+          <rect
+            class="ink soft"
+            x="-40"
+            y="28"
+            width="48"
+            height="6"
+            rx="3"
+          ></rect>
+          {(["sharp", "blur"] as const).map((look) => (
+            <g data-part={`${card.name}-${look}`}>
+              <rect
+                class="ground"
+                x="-47"
+                y="-35"
+                width="94"
+                height="56"
+                rx="4"
+              ></rect>
+              <g filter={look === "blur" ? "url(#photo-blur)" : undefined}>
+                {card.part === "gear" ? (
+                  <>
+                    {teeth(card.turn).map((tooth) => (
+                      <circle
+                        class="steel"
+                        cx={tooth.x.toFixed(1)}
+                        cy={tooth.y.toFixed(1)}
+                        r="6"
+                      ></circle>
+                    ))}
+                    <circle class="steel" cx="0" cy="-7" r="17"></circle>
+                    <circle class="ground" cx="0" cy="-7" r="6"></circle>
+                  </>
+                ) : (
+                  <>
+                    <path
+                      class="steel"
+                      d="M-30 -24 h16 v22 h40 v12 h-56 Z"
+                    ></path>
+                    <circle class="ground" cx="-22" cy="-16" r="4"></circle>
+                    <circle class="ground" cx="16" cy="4" r="4"></circle>
+                  </>
+                )}
+              </g>
+              {card.name === "card3" && look === "sharp" && (
+                <path class="scratch" d="M10 -22 l10 12"></path>
+              )}
+            </g>
+          ))}
+          <path
+            class="ring-draw"
+            data-part={`${card.name}-ring`}
+            pathLength="1"
+            d="M15 -32 a16 16 0 1 1 -0.1 0 Z"
+          ></path>
+        </g>
+      ))}
+    </g>
+    <g data-part="note">
+      <rect class="paper" x="-36" y="-28" width="72" height="60" rx="4"></rect>
+      <rect class="ink" x="-26" y="-16" width="52" height="7" rx="3"></rect>
+      <rect class="ink soft" x="-26" y="0" width="36" height="7" rx="3"></rect>
+      <rect class="ink soft" x="-26" y="16" width="44" height="7" rx="3"></rect>
+    </g>
+    <g data-part="reply">
+      <path class="blue" d={answer}></path>
+      <path class="tick-mark" d="M-16 -6 l10 11 l22 -23"></path>
+    </g>
+  </g>
+</g>
