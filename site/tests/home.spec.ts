@@ -60,16 +60,18 @@ for (const { name, width, height } of widths) {
         "Monitoring and observability added to systems",
         "Automation without AI, real time inventory updates across all marketplace channels",
         "Custom SQL queries for reporting",
-        "Large data warehouse ETLs for Databricks or Snowflake, and then using that as the context or data for an internal company chat bot with RAG or LangChain",
       ]);
+      // My ninth item, the data warehouse ETLs with the chat bot, is not
+      // shipped yet. A section called "What I build" can't hold it.
+      await expect(section).not.toContainText(/Databricks|Snowflake/);
       const first = group("AI agents").first();
       await expect(
         first.getByRole("link", { name: "Watch the demo" }),
       ).toHaveAttribute("href", "/demo/prior-authorization");
       // Every other item is a name only: no words of mine, and no link.
       const items = section.getByRole("listitem");
-      await expect(items).toHaveCount(9);
-      for (let at = 1; at < 9; at += 1) {
+      await expect(items).toHaveCount(8);
+      for (let at = 1; at < 8; at += 1) {
         await expect(items.nth(at).getByRole("link")).toHaveCount(0);
         await expect(items.nth(at).locator("p")).toHaveCount(0);
       }
