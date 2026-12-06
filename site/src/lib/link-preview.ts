@@ -1,7 +1,8 @@
 // The link preview: what another app shows when someone pastes an address
 // of this site into it. It is a title, a line of text, and one picture.
 //
-// The home page's picture shows the monitor with the title card on it.
+// The home page's picture shows the monitor with the robot at work: step
+// 4 of the prior authorization scene, with its four chips.
 // A job with a scene gets its own picture: the monitor with that job's
 // scene at its best step, the job's name large, and my name small. Every
 // other page uses the home page's picture.
@@ -56,26 +57,34 @@ export interface Picture {
   step?: { number: number; caption: string };
 }
 
+/** A step of a scene, as the player numbers it from 1, with its caption. */
+function stepOf(shot: Shot): { number: number; caption: string } {
+  const at = shot.steps.findIndex((one) => one.id === shot.step);
+  if (at < 0) {
+    throw new Error(`The scene for ${shot.job} has no step ${shot.step}.`);
+  }
+  return { number: at + 1, caption: shot.steps[at].caption };
+}
+
+// The home page's picture shows the robot with its four chips, the
+// "pick" step of the home page's scene. My name is beside the monitor
+// already, so the title card would say it twice.
 const HOME: Picture = {
   path: "/link-preview.png",
   page: "/link-preview",
   screen: "/link-preview/screen/home.png",
   from: "/",
+  step: stepOf({ job: "prior-authorization", step: "pick", steps: demo.steps }),
 };
 
 function pictureOf(shot: Shot): Picture {
-  const at = shot.steps.findIndex((one) => one.id === shot.step);
-  if (at < 0) {
-    throw new Error(`The scene for ${shot.job} has no step ${shot.step}.`);
-  }
-  const step = shot.steps[at];
   return {
     job: shot.job,
     path: `/link-preview/${shot.job}.png`,
     page: `/link-preview/${shot.job}`,
     screen: `/link-preview/screen/${shot.job}.png`,
     from: `/job/${shot.job}`,
-    step: { number: at + 1, caption: step.caption },
+    step: stepOf(shot),
   };
 }
 
@@ -97,6 +106,9 @@ export function allPictures(shots: readonly Shot[] = SHOTS): Picture[] {
 export const hasScene = (job: string, shots: readonly Shot[] = SHOTS) =>
   shots.some((one) => one.job === job);
 
+const lowerFirst = (text: string) =>
+  text.charAt(0).toLowerCase() + text.slice(1);
+
 /** The facts the home page's picture shows. */
 export interface HomeFacts {
   name: string;
@@ -105,12 +117,14 @@ export interface HomeFacts {
   terms: string;
   /** The site's name, with no "https://" in front. */
   host: string;
+  /** The caption on the screen at the step the picture stops at. */
+  caption: string;
 }
 
 /** The words that stand in for the home page's picture. */
 export function homeAlt(facts: HomeFacts): string {
   return [
-    "A monitor with the site's title card on it.",
+    `A monitor with the robot at work, at the step where ${lowerFirst(facts.caption)}`,
     `${facts.name}.`,
     `Roles: ${facts.roles.join(", ")}.`,
     facts.location,
@@ -137,9 +151,6 @@ export function jobAlt(facts: JobFacts): string {
     facts.host,
   ].join(" ");
 }
-
-const lowerFirst = (text: string) =>
-  text.charAt(0).toLowerCase() + text.slice(1);
 
 /**
  * A job page's description: its one line when it has one. Without one, a

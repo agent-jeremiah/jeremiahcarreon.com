@@ -11,7 +11,7 @@ LinkedIn's help page on sharing asks for a picture at least 1,200 by 627 pixels,
 ## Decision
 
 - Every picture is 1,200 by 627 pixels. The print stops, and writes nothing, if one is another size or over 5,000,000 bytes.
-- The home page's picture shows the monitor with the title card on it, my name large, my roles, where I work, and my terms.
+- The home page's picture shows the monitor with the robot at work, at step 4 with its four chips, and my name large, my roles, where I work, and my terms. Not the title card: my name is beside the monitor already, and the card is dimmed.
 - A job with a scene gets its own picture: the monitor with that job's scene at the step that shows it best, the job's name large, and my name small. `SHOTS` in `site/src/lib/link-preview.ts` names those jobs and their steps.
 - A job with no scene, and every other page, uses the home page's picture.
 - Each picture is made in two photos. The first is of the screen on the real page, with its own script, stopped at the step by the player's own step button, with reduced motion so every move is done. The second is of a page under `/link-preview` that shows that photo in a drawn monitor. Both photos are served, so anyone can open the page and compare.
@@ -20,7 +20,7 @@ LinkedIn's help page on sharing asks for a picture at least 1,200 by 627 pixels,
 ## What follows
 
 - A new scene gets its picture with one line in `SHOTS`.
-- The screen photo is the page as it is, so the picture changes when the scene or the title card changes. A test compares each picture with a fresh photo of its page.
+- The screen photo is the page as it is, so the picture changes when the scene changes. A test compares each picture with a fresh photo of its page.
 - The print drives the player by its step buttons' names. If the player renames them, the print stops and says so.
 - The pictures are not part of what a page loads, so they are outside the page's budgets. Each still has to stay under 150 KB.
 - Other apps keep their own copy of a preview for a while. A new picture does not show up in them at once.

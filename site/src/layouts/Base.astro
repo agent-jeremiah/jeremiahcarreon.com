@@ -45,17 +45,18 @@ const preview = canonical && {
   url: canonical.href,
   image: new URL(picture.path, Astro.site).href,
   alt:
-    job === undefined || picture.step === undefined
+    picture.job === undefined || job === undefined
       ? homeAlt({
           name,
           location: profile.location,
           roles: profile.roles,
           terms: profile.terms,
           host: canonical.host,
+          caption: picture.step?.caption ?? "",
         })
       : jobAlt({
           title: job.title,
-          caption: picture.step.caption,
+          caption: picture.step?.caption ?? "",
           name,
           host: canonical.host,
         }),

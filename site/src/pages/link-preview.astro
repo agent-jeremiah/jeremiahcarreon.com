@@ -1,16 +1,19 @@
 ---
 // The page the home page's link preview picture is a photo of. Its
-// monitor shows the title card, as the home page shows it before Play.
+// monitor shows the robot with its four chips, step 4 of the home page's
+// scene. My name is beside it, so the title card would say it twice.
 //
 // Every word on it comes from the same file as the home page.
 import PreviewCard from "../components/PreviewCard.astro";
 import { profile } from "../data/profile";
 import { pictureFor } from "../lib/link-preview";
+
+const home = pictureFor();
 ---
 
 <PreviewCard
-  picture={pictureFor()}
-  screenAlt="The home page's screen, with the title card on it."
+  picture={home}
+  screenAlt={`The home page's screen, at step ${String(home.step?.number)}: ${home.step?.caption ?? ""}`}
 >
   <h1 id="name">
     <span>{profile.firstName}</span> <span>{profile.lastName}</span>
