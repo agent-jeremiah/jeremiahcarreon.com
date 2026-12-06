@@ -567,7 +567,7 @@ test.describe("for every visitor", () => {
     await context.close();
   });
 
-  test("on a phone, the channels are one row that scrolls sideways, above the stage", async ({
+  test("on a phone, the screen comes first, then the channels in one row that scrolls sideways", async ({
     browser,
   }) => {
     const context = await browser.newContext({
@@ -580,11 +580,11 @@ test.describe("for every visitor", () => {
     expect(fits).toBe(true);
     const rowBox = await row.boundingBox();
     const stageBox = await stage(page).boundingBox();
-    expect((rowBox?.y ?? Infinity) < (stageBox?.y ?? 0)).toBe(true);
+    expect((stageBox?.y ?? Infinity) < (rowBox?.y ?? 0)).toBe(true);
     const about = await page
       .getByRole("region", { name: "About" })
       .boundingBox();
-    expect((stageBox?.y ?? Infinity) < (about?.y ?? 0)).toBe(true);
+    expect((rowBox?.y ?? Infinity) < (about?.y ?? 0)).toBe(true);
     const overflow = await page.evaluate(
       () =>
         document.documentElement.scrollWidth -

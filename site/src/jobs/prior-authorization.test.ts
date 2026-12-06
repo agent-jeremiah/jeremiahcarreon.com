@@ -1,7 +1,14 @@
 import { describe, expect, test } from "vitest";
 import { demo } from "../lib/prior-auth-demo";
 import { openingPose, poseAt, type Pose } from "../lib/stage";
-import { FORMS, scene, STATIONS, VALUES, VIEW } from "./prior-authorization";
+import {
+  FORMS,
+  OUTS,
+  scene,
+  STATIONS,
+  VALUES,
+  VIEW,
+} from "./prior-authorization";
 
 // The prior authorization job, as a scene on the stage. The owner's yes,
 // on 6 December 2026, to bigger changes: one job the eye can follow, a
@@ -175,7 +182,7 @@ describe("the three ways out", () => {
 
   test("mail folds the letter into an envelope, and the envelope goes into the mailbox", () => {
     expect(ends("mail").job).toMatchObject({
-      dx: STATIONS.out - STATIONS.desk,
+      dx: OUTS.mailbox - STATIONS.desk,
     });
     expect(ends("mail").envelope).toMatchObject({ o: 0 });
     expect(ends("mail").flag).toMatchObject({ r: 60 });
@@ -185,6 +192,12 @@ describe("the three ways out", () => {
     expect(ends("fax").page).toMatchObject({ o: 0 });
     expect(ends("fax").printout).toMatchObject({ o: 1 });
     expect(ends("fax").printout.dy ?? 0).toBeLessThan(-30);
+  });
+
+  test("the way out is three machines side by side: the mailbox, which is the station, a fax, and an inbox", () => {
+    expect(OUTS.mailbox).toBeLessThan(OUTS.fax);
+    expect(OUTS.fax).toBeLessThan(OUTS.inbox);
+    expect(OUTS.mailbox).toBe(STATIONS.out);
   });
 
   test("email folds it into an envelope with an @, and it flies off", () => {
