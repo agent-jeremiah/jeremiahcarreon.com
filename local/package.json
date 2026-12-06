@@ -4,10 +4,12 @@
   "type": "module",
   "scripts": {
     "check": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "pnpm --filter mcp run bundle && vitest run"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
+    "chat": "workspace:*",
+    "mcp": "workspace:*",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
   }
