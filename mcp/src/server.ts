@@ -23,6 +23,12 @@ import {
   findChecklist,
 } from "./checklists.ts";
 import { checkAnswers, stepText } from "./flow.ts";
+import {
+  checkScene,
+  EXAMPLE_SCENE,
+  playerLink,
+  SCENE_SCHEMA,
+} from "../../site/src/lib/scene-schema.ts";
 import { handOut } from "./samples.ts";
 import { testPlan } from "./test-plan.ts";
 
@@ -181,6 +187,34 @@ const TOOLS = [
     },
   },
   {
+    name: "get_scene_format",
+    title: "Get the scene format",
+    description:
+      "The format the site's own jobs use for their animated scenes, as a JSON Schema, and one small worked example. Use it to animate a workflow of your own, then call check_scene.",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "check_scene",
+    title: "Check a scene",
+    description:
+      "Checks a scene against the format. Gives every problem by where it is, or a link to the site's player with the scene carried after the #. Sample data only: a scene that looks like it holds a key, a patient's details, or an address is refused.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        scene: {
+          type: "object",
+          description: "A scene in the format get_scene_format gives.",
+        },
+      },
+      required: ["scene"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "about_this_server",
     title: "About this server",
     description:
@@ -282,6 +316,8 @@ const BLUEPRINT_REFUSED =
 const CHECKLIST_REFUSED =
   "This tool takes checklist, one of the ids it lists when called with nothing.";
 const NOTHING_REFUSED = "This tool takes no arguments.";
+const SCENE_REFUSED =
+  "This tool takes scene, one object in the format get_scene_format gives.";
 
 const onlyKeys = (args: Record<string, unknown>, keys: string[]) =>
   Object.keys(args).every((key) => keys.includes(key));
@@ -345,6 +381,42 @@ function callTool(
         return texts(id, [BLUEPRINT_REFUSED], true);
       }
       return texts(id, [testPlan(args.blueprint)]);
+    }
+    case "get_scene_format":
+      if (!isRecord(args) || !onlyKeys(args, [])) {
+        return texts(id, [NOTHING_REFUSED], true);
+      }
+      return texts(id, [
+        "The scene format as a JSON Schema, then a worked example, each as JSON. A scene has stations, parts with where each starts, steps that change parts' poses, the ways out at the end, and an optional failing run with captions. The site's own jobs use this same format. Use sample data only, never a key or a patient's details. Then call check_scene with the scene.",
+        JSON.stringify(SCENE_SCHEMA, null, 2),
+        JSON.stringify(EXAMPLE_SCENE, null, 2),
+      ]);
+    case "check_scene": {
+      if (
+        !isRecord(args) ||
+        !onlyKeys(args, ["scene"]) ||
+        !isRecord(args.scene)
+      ) {
+        return texts(id, [SCENE_REFUSED], true);
+      }
+      const checked = checkScene(args.scene, { forLink: true });
+      if (!checked.ok) {
+        return texts(
+          id,
+          [
+            checked.refused === true
+              ? checked.problems.join("\n")
+              : [
+                  "The scene has these problems:",
+                  ...checked.problems.map((one) => `- ${one}`),
+                ].join("\n"),
+          ],
+          true,
+        );
+      }
+      return texts(id, [
+        `The scene is good. Play it here: ${playerLink(args.scene)}`,
+      ]);
     }
     case "about_this_server":
       if (!isRecord(args) || !onlyKeys(args, [])) {
