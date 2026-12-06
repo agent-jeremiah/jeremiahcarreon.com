@@ -130,7 +130,7 @@ function readSample(folder: string, name: string): Sample {
     (framework !== null && language !== null
       ? `${framework} on ${language}`
       : null);
-  return { name, title: text(site.title) ?? name, job, stack, files };
+  return { name, title: text(site.title) ?? stack ?? name, job, stack, files };
 }
 
 const folders = (path: string): string[] =>
