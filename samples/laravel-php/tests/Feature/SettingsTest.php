@@ -290,9 +290,14 @@ class SettingsTest extends TestCase
         return $auth->fresh();
     }
 
-    /** Lets Laravel's worker take one job, if one is ready now. */
+    /**
+     * Lets Laravel's worker take one job, if one is ready now. The sample's
+     * Worker keeps each job that failed on its last try in failed_jobs, as
+     * queue:work does, so it is made first.
+     */
     private function workOnce(): void
     {
+        app(Worker::class);
         app('queue.worker')->runNextJob('database', 'default', new WorkerOptions(sleep: 0));
     }
 
