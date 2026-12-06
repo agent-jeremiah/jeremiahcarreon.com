@@ -6,9 +6,10 @@ import {
   type BrowserContext,
   type Page,
 } from "@playwright/test";
-import { script } from "../src/jobs/monitoring.script";
-import { compile } from "../src/kit/script";
-import { durationOf, HOLD } from "../src/lib/stage";
+import { compileJob } from "../../kit/script";
+import { durationOf, HOLD } from "../../lib/stage";
+import job from "./job";
+import { script } from "./script";
 
 // The monitoring and observability page plays its scene: a suggested
 // scene from direction/02. He has not described this job yet. It is drawn
@@ -18,7 +19,7 @@ import { durationOf, HOLD } from "../src/lib/stage";
 // run beat by beat.
 
 const PATH = "/job/monitoring";
-const scene = compile(script);
+const scene = compileJob(job);
 const CAPTIONS = script.beats.map((beat) => beat.caption);
 const ALERT = CAPTIONS.indexOf("The alert goes out on Slack, email, and text.");
 const WIDE = { width: 1280, height: 900 };
@@ -356,6 +357,28 @@ test.describe("the monitoring page", () => {
     await expect(list.first()).toContainText(CAPTIONS[0] ?? "");
     await expect(stage(page).getByRole("button")).toHaveCount(0);
     await context.close();
+  });
+});
+
+test.describe("the monitoring link preview", () => {
+  // Moved here from tests/link-preview.spec.ts, which now finds each job's
+  // picture from the job folders.
+  test("its page names its own picture, with words that say what it shows", async ({
+    page,
+  }) => {
+    await page.goto(PATH);
+    const tag = (name: string) =>
+      page
+        .locator(`meta[property="${name}"], meta[name="${name}"]`)
+        .evaluateAll((tags) =>
+          tags.map((item) => item.getAttribute("content")),
+        );
+    expect(await tag("og:image")).toEqual([
+      "https://jeremiahcarreon.com/link-preview/monitoring.png",
+    ]);
+    expect(await tag("og:image:alt")).toEqual([
+      "A monitor playing the Monitoring and observability scene, at the step where the alert goes out on Slack, email, and text. Monitoring and observability. Jeremiah Carreon. jeremiahcarreon.com",
+    ]);
   });
 });
 

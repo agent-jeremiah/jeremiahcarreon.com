@@ -4,9 +4,9 @@
 // it come in at its left edge and drop into the dials. Its face can give
 // way to a log strip, a paper tape of lines where one lights. The dials
 // show shapes, not readings: there is no number on them.
-import { KIT, WIRE } from "./kit";
-import { FLOOR, n } from "./draw";
-import Plate from "./Plate.astro";
+import { OBJECTS, WIRE } from "./objects";
+import { FLOOR, n } from "../../kit/draw";
+import Plate from "../../kit/Plate.astro";
 
 interface Props {
   x: number;
@@ -18,7 +18,7 @@ interface Props {
 }
 
 const { x, station, label, slots = {}, layer = "base" } = Astro.props;
-const wall = KIT["dashboard-wall"];
+const wall = OBJECTS["dashboard-wall"];
 const { r, lines, graph, spike } = wall.gauges;
 const { face, strip, hit, words, line } = wall.log;
 const left = -wall.anchor;

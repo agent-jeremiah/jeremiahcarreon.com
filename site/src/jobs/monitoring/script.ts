@@ -1,22 +1,23 @@
 // Monitoring and observability, as a script: who is on stage, and what
 // happens. A suggested scene from the storyboard in direction/02. He has
-// not described this job yet. The kit and the verbs that turn it into
-// motion are in src/kit/. src/kit/KitScene.astro draws it.
+// not described this job yet. Its own objects and verbs are in this
+// folder, and src/kit/KitScene.astro draws it.
 //
 // This job has no robot, since there is no AI in it. It has no "Break it",
-// since the job is the trouble. The beacon is the big one here.
+// since the job is the trouble. The beacon is the big one here: this
+// folder's drawings.ts gives it, and its job kind starts its amber light.
 //
 // Sample data only. No real service, tool, or reading. The dials and the
 // graph show shapes, not numbers.
 
-import type { Script } from "../kit/script";
+import type { Script } from "../../kit/script";
+import type { MonitoringBeat } from "./verbs";
 
 /** The job's id, the one the site already uses for it in build-items.ts. */
 export const JOB_ID = "monitoring";
 
 export const script = {
   job: "pulse",
-  beacon: "big",
   notice: "Scripted demo with sample data. Not a real system.",
   end: "Done. This is a demo, so nothing was down.",
   // The alert's two lines, the same on each device.
@@ -88,4 +89,4 @@ export const script = {
       tape: ["Cleared."],
     },
   ],
-} as const satisfies Script;
+} as const satisfies Script<MonitoringBeat>;

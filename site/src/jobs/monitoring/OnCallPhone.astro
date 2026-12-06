@@ -3,9 +3,9 @@
 // about its anchor. It buzzes and shows an alarm when an alert reaches
 // it. A person's hand, in steel, comes in from the lower right and taps
 // it, and it shows that someone has it. The hand is drawn over the job.
-import { KIT } from "./kit";
-import { FLOOR, n } from "./draw";
-import Plate from "./Plate.astro";
+import { OBJECTS } from "./objects";
+import { FLOOR, n } from "../../kit/draw";
+import Plate from "../../kit/Plate.astro";
 
 interface Props {
   x: number;
@@ -17,7 +17,7 @@ interface Props {
 }
 
 const { x, station, label, slots = {}, layer = "base" } = Astro.props;
-const { hand, ring, body } = KIT["on-call-phone"].taps;
+const { hand, ring, body } = OBJECTS["on-call-phone"].taps;
 ---
 
 {layer === "base" && (

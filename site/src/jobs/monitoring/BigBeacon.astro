@@ -1,0 +1,24 @@
+---
+// The big beacon: the watcher, pinned to the top left of the screen. This
+// job's trouble is the job itself, so its beacon is the big one. It also
+// has an amber light, for when someone has taken the alert. Otherwise it
+// is drawn as the shared beacon, src/kit/Beacon.astro, is.
+import { BIG_BEACON } from "./beacon";
+---
+
+{/* The beacon: the watcher, at the top left, always there. */}
+<g data-at={BIG_BEACON.wide} data-at-tall={BIG_BEACON.tall}>
+  <rect class="steel" x="28" y="40" width="7" height="80" rx="3"></rect>
+  <rect class="steel" x="12" y="116" width="38" height="8" rx="4"></rect>
+  <circle class="beacon-green" cx="31" cy="34" r="18"></circle>
+  <g data-part="beacon-amber">
+    <circle class="amber-halo" cx="31" cy="34" r="28"></circle>
+    <circle class="beacon-amber" cx="31" cy="34" r="18"></circle>
+  </g>
+  <g data-part="beacon-red">
+    <circle class="bad" cx="31" cy="34" r="18"></circle>
+    <g class="beam">
+      <path class="beam-light" d="M31 34 L110 4 L110 64 Z"></path>
+    </g>
+  </g>
+</g>

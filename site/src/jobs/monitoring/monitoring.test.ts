@@ -1,13 +1,28 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { buildItems } from "../data/build-items";
-import { DEVICES, FLOOR, KIT, BOLTS } from "../kit/kit";
-import { compile, layout } from "../kit/script";
-import { durationOf, HOLD, poseAt, type Frame, type Pose } from "../lib/stage";
-import { isOn } from "../switches";
-import { JOB_ID, script } from "./monitoring.script";
-import { KIT_SCENES } from "./kit-scenes";
+import { buildItems } from "../../data/build-items";
+import { FOLDERS, stillOf } from "../../kit/folders";
+import {
+  BOLTS,
+  DEVICES,
+  FLOOR,
+  KIT as SHARED,
+  type KitObject,
+} from "../../kit/kit";
+import { compileJob, kitFor, layout, VERBS } from "../../kit/script";
+import { pictureFor } from "../../lib/link-preview";
+import {
+  durationOf,
+  HOLD,
+  poseAt,
+  type Frame,
+  type Pose,
+} from "../../lib/stage";
+import { SWITCHES } from "../../switches";
+import job from "./job";
+import { KINDS, OBJECTS } from "./objects";
+import { JOB_ID, script } from "./script";
 
 // Monitoring and observability, as a script: the storyboard in
 // direction/02, section "06. Monitoring and observability". A suggested
@@ -17,7 +32,13 @@ import { KIT_SCENES } from "./kit-scenes";
 // clears. This job has no robot, since there is no AI in it, and no
 // "Break it", since the job is the trouble.
 
-const scene = compile(script);
+const scene = compileJob(job);
+/** The full kit for its script: the shared kit, and its own objects. */
+const KIT = kitFor(job);
+const objectOf = (name: string): KitObject => {
+  if (!Object.hasOwn(KIT, name)) throw new Error(`The kit has no ${name}.`);
+  return KIT[name];
+};
 const ids = scene.steps.map((step) => step.id);
 const index = (id: string) => ids.indexOf(id);
 const pose = (id: string) => poseAt(scene, index(id));
@@ -39,15 +60,15 @@ const firstFrame = (
   framesOf(id).findIndex(
     (one) => Object.hasOwn(one.pose, name) && test(one.pose[name]),
   );
-const places = layout(script.cast);
+const places = layout(script.cast, KIT);
 const placeOf = (id: string) => {
   const place = places.find((one) => one.id === id);
   if (place === undefined) throw new Error(`No station ${id}.`);
   return place;
 };
-const RACK = KIT["service-rack"];
-const WALL = KIT["dashboard-wall"];
-const PHONE = KIT["on-call-phone"];
+const RACK = OBJECTS["service-rack"];
+const WALL = OBJECTS["dashboard-wall"];
+const PHONE = OBJECTS["on-call-phone"];
 /** Where the job is drawn: the rack's way in. Its moves are offsets from there. */
 const born = {
   x: placeOf("services").x + RACK.points.in.x,
@@ -90,11 +111,51 @@ describe("the job", () => {
     expect(JOB_ID).toBe("monitoring");
     const item = buildItems.find((one) => one.id === JOB_ID);
     expect(item?.title).toBe("Monitoring and observability");
-    expect(KIT_SCENES[JOB_ID]).toBe(script);
+    expect(job.id).toBe(JOB_ID);
+    expect(job.script).toBe(script);
+    // The build finds it in its own folder.
+    expect(FOLDERS).toContain(job);
   });
 
-  test("its switch is on", () => {
-    expect(isOn("monitoringScene")).toBe(true);
+  test("its switch is on, and it is in its own folder, not in src/switches.ts", () => {
+    expect(job.on).toBe(true);
+    expect(Object.hasOwn(SWITCHES, "monitoringScene")).toBe(false);
+  });
+
+  test("its folder holds the objects, the job kind, and the verbs only it uses", () => {
+    expect(Object.keys(job.objects ?? {}).sort()).toEqual(
+      ["dashboard-wall", "on-call-phone", "service-rack"].sort(),
+    );
+    for (const name of Object.keys(job.objects ?? {})) {
+      expect(Object.keys(SHARED), name).not.toContain(name);
+    }
+    expect(Object.keys(job.kinds ?? {})).toEqual(["pulse"]);
+    expect(script.job).toBe("pulse");
+    // Its five verbs are its own. It changes one shared verb, alert: its
+    // job is a heartbeat, so nothing is stuck.
+    expect(Object.keys(job.verbs ?? {}).sort()).toEqual(
+      ["alert", "clear", "exceed", "find", "report", "take"].sort(),
+    );
+    for (const verb of ["report", "exceed", "take", "find", "clear"]) {
+      expect(VERBS, verb).not.toContain(verb);
+    }
+    expect(VERBS).toContain("alert");
+  });
+
+  test("its link preview picture stops at the alert", () => {
+    expect(job.preview).toBe("alert");
+    expect(pictureFor(JOB_ID)).toMatchObject({
+      path: "/link-preview/monitoring.png",
+      from: "/job/monitoring",
+      step: {
+        number: 3,
+        caption: "The alert goes out on Slack, email, and text.",
+      },
+    });
+  });
+
+  test("its still is the one in its folder", () => {
+    expect(stillOf(JOB_ID)).toMatch(/monitoring\/still\.webp$/);
   });
 
   test("says it is a scripted demo with sample data, and how it ends", () => {
@@ -135,7 +196,7 @@ describe("the job", () => {
   test("has no robot: there is no AI in this job", () => {
     for (const one of script.cast) {
       expect(one.object, one.id).not.toMatch(/robot/);
-      expect(KIT[one.object].line, one.id).not.toMatch(/robot|agent/i);
+      expect(objectOf(one.object).line, one.id).not.toMatch(/robot|agent/i);
     }
   });
 
@@ -158,7 +219,7 @@ describe("the cast", () => {
 
   test("each object it adds is in the kit with the whole contract, and has its own drawing", () => {
     for (const [id, file] of Object.entries(NEW_OBJECTS)) {
-      const object = KIT[id as keyof typeof NEW_OBJECTS];
+      const object = OBJECTS[id as keyof typeof NEW_OBJECTS];
       expect(object, id).toBeDefined();
       expect(object.width, id).toBeGreaterThan(0);
       expect(object.anchor, id).toBeGreaterThan(0);
@@ -188,10 +249,9 @@ describe("the cast", () => {
       expect(Array.isArray(object.slots), id).toBe(true);
       // A close shot keeps it at least half the picture's height.
       expect(object.shot.sx, id).toBeLessThanOrEqual(2 * object.height);
-      expect(
-        existsSync(join(import.meta.dirname, "..", "kit", `${file}.astro`)),
-        file,
-      ).toBe(true);
+      expect(existsSync(join(import.meta.dirname, `${file}.astro`)), file).toBe(
+        true,
+      );
     }
   });
 
@@ -518,12 +578,14 @@ describe("the motion", () => {
         bottom: camera.dy + camera.sx / 2,
       };
       const place = placeOf(beat.station);
-      const object = KIT[place.object];
+      const object = objectOf(place.object);
       expect(box.left, beat.name).toBeLessThanOrEqual(place.left + 10);
       expect(box.right, beat.name).toBeGreaterThanOrEqual(
         place.left + place.width - 10,
       );
-      expect(box.top, beat.name).toBeLessThanOrEqual(FLOOR - object.height);
+      expect(box.top, beat.name).toBeLessThanOrEqual(
+        FLOOR - (object.height ?? 0),
+      );
       // The plate with its name sits under it, on the floor.
       expect(box.bottom, beat.name).toBeGreaterThanOrEqual(FLOOR + 56);
       // Close enough that words stay 14 pixels tall on a phone.
@@ -539,9 +601,11 @@ describe("the motion", () => {
     for (const beat of everyBeat()) {
       if ((scene.steps[index(beat.name)]?.also ?? []).length > 0) continue;
       const camera = part(beat.end, "camera");
-      const object = KIT[placeOf(beat.station).object];
+      const object = objectOf(placeOf(beat.station).object);
       if (beat.name === "alert") continue;
-      expect(camera.sx, beat.name).toBeLessThanOrEqual(2 * object.height);
+      expect(camera.sx, beat.name).toBeLessThanOrEqual(
+        2 * (object.height ?? 0),
+      );
     }
   });
 
@@ -576,7 +640,14 @@ describe("the motion", () => {
 
 describe("the beacon", () => {
   test("is the big one, with an amber light for when someone has taken it", () => {
-    expect(script.beacon).toBe("big");
+    // Its folder draws its own beacon and alert, in place of the shared
+    // ones. Its job kind starts the amber light off.
+    for (const file of ["BigBeacon", "BigAlert"]) {
+      expect(existsSync(join(import.meta.dirname, `${file}.astro`)), file).toBe(
+        true,
+      );
+    }
+    expect(Object.keys(KINDS.pulse.parts)).toContain("beacon-amber");
     expect(Object.keys(scene.parts)).toContain("beacon-amber");
     expect(part(poseAt(scene, -1), "beacon-amber").o).toBe(0);
   });

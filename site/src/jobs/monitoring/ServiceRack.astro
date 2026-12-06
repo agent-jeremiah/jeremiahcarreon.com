@@ -6,9 +6,9 @@
 // its port on the right, rises, and runs to the rack's right edge, where
 // the next station's wires go on to its dials. Each light's own pulse is
 // drawn over the cast, so it runs in front of the next station.
-import { KIT, WIRE } from "./kit";
-import { FLOOR, n } from "./draw";
-import Plate from "./Plate.astro";
+import { OBJECTS, WIRE } from "./objects";
+import { FLOOR, n } from "../../kit/draw";
+import Plate from "../../kit/Plate.astro";
 
 interface Props {
   x: number;
@@ -19,7 +19,7 @@ interface Props {
 }
 
 const { x, station, label, layer = "base" } = Astro.props;
-const rack = KIT["service-rack"];
+const rack = OBJECTS["service-rack"];
 const { port, lines } = rack.wires;
 const edge = rack.width - rack.anchor;
 const LETTERS = ["A", "B", "C"];

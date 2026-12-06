@@ -47,22 +47,3 @@ export const J = { x: 155, y: 370 } as const;
 export const CHIP = { x: 1150, y: 250, gap: 46 } as const;
 export const RECORD_LINE = { y: 320, gap: 28 } as const;
 export const BLANK = { y: 300, gap: 36 } as const;
-
-/**
- * Where the beacon is pinned, wide and on a tall screen, and where its
- * lamp is, which the alert's bolts start from. The lamp is at 31, 34 in
- * its own drawing. The big one is half again as big wide, and more on a
- * phone, where the screen is small.
- */
-export const BEACON = {
-  usual: {
-    wide: "tl:24,12",
-    tall: "tl:20,12,1.4",
-    lamp: { wide: "tl:55,46", tall: "tl:64,58" },
-  },
-  big: {
-    wide: "tl:24,12,1.5",
-    tall: "tl:16,10,1.8",
-    lamp: { wide: "tl:70.5,63", tall: "tl:71.8,71.2" },
-  },
-} as const;

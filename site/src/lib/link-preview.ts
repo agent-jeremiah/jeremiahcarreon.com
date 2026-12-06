@@ -10,26 +10,22 @@
 // Each picture is a photo of a page at /link-preview, made by
 // `pnpm run print` after the build. The monitor's screen on that page is
 // itself a photo, taken first, of the real page at the step named here.
+// The print reads each picture's facts from that page, because it runs
+// under Node, where the list of job folders can't be read.
 
+import { FOLDERS } from "../kit/folders.ts";
 import { demo } from "./prior-auth-demo.ts";
-import {
-  JOB_ID as EBAY,
-  script as ebay,
-} from "../jobs/ebay-store-agent.script.ts";
-import {
-  JOB_ID as MONITORING,
-  script as monitoring,
-} from "../jobs/monitoring.script.ts";
+import type { Picture } from "./preview-file.ts";
 
-/** The size of every picture, in pixels. LinkedIn asks for at least this. */
-export const SIZE = { width: 1200, height: 627 } as const;
-
-/**
- * The heaviest a picture may be, in bytes. LinkedIn's help page on
- * sharing says "Max file size: 5 MB". I read that as 5,000,000 bytes,
- * the smaller of the two ways to read it.
- */
-export const SIZE_LIMIT = 5_000_000;
+// What the print needs, which runs under Node, is in preview-file.ts. It
+// is here too, for the pages that use it.
+export {
+  pictureProblems,
+  pngSize,
+  SIZE,
+  SIZE_LIMIT,
+  type Picture,
+} from "./preview-file.ts";
 
 /** A job whose scene is drawn, and the step its picture stops at. */
 export interface Shot {
@@ -41,33 +37,19 @@ export interface Shot {
 }
 
 /**
- * The jobs with a scene. A job joins this list when its scene is drawn.
- * Until then its page uses the home page's picture.
+ * The jobs with a scene: prior authorization, then each job folder whose
+ * switch is on, stopped at the step its job.ts names. Until a job's scene
+ * is drawn, its page uses the home page's picture.
  */
 export const SHOTS: readonly Shot[] = [
   // The letter step: the letter on the desk, with the four fields filled.
   { job: "prior-authorization", step: "letter", steps: demo.steps },
-  // The shelf step: the robot takes a box off the shelf.
-  { job: EBAY, step: "shelf", steps: ebay.beats },
-  // The alert step: the beacon turns red, and the bolts reach the devices.
-  { job: MONITORING, step: "alert", steps: monitoring.beats },
+  ...FOLDERS.filter((job) => job.on).map((job) => ({
+    job: job.id,
+    step: job.preview,
+    steps: job.script.beats,
+  })),
 ];
-
-/** One picture, and how it is made. */
-export interface Picture {
-  /** The job it shows. None: the home page's picture. */
-  job?: string;
-  /** Where the picture is served. */
-  path: string;
-  /** The page the picture is a photo of. */
-  page: string;
-  /** Where the photo of the screen is served, for that page to show. */
-  screen: string;
-  /** The real page the screen is a photo of. */
-  from: string;
-  /** The step the screen stops at, as the player numbers it from 1. */
-  step?: { number: number; caption: string };
-}
 
 /** A step of a scene, as the player numbers it from 1, with its caption. */
 function stepOf(shot: Shot): { number: number; caption: string } {
@@ -180,41 +162,4 @@ export function jobDescription(
   return scene
     ? `${item.title}. Press play and watch it run.`
     : `${item.title}, one of the jobs ${name} builds. Its scene is being drawn.`;
-}
-
-// Every PNG file starts with these eight bytes.
-const PNG_START = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-
-/** The width and height of a PNG file, read from its first block. */
-export function pngSize(bytes: Uint8Array): { width: number; height: number } {
-  const refuse = new Error("That is not a PNG file.");
-  // After the eight fixed bytes comes the size block: four bytes for its
-  // length, the four letters IHDR, then the width and the height.
-  if (bytes.length < 24) throw refuse;
-  if (!PNG_START.every((byte, at) => bytes[at] === byte)) throw refuse;
-  if (String.fromCharCode(...bytes.subarray(12, 16)) !== "IHDR") throw refuse;
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  return { width: view.getUint32(16), height: view.getUint32(20) };
-}
-
-/** What is wrong with a picture before it is written. Nothing: an empty list. */
-export function pictureProblems(path: string, bytes: Uint8Array): string[] {
-  let size: { width: number; height: number };
-  try {
-    size = pngSize(bytes);
-  } catch {
-    return [`${path} is not a PNG file.`];
-  }
-  const problems: string[] = [];
-  if (size.width !== SIZE.width || size.height !== SIZE.height) {
-    problems.push(
-      `${path} came out ${String(size.width)} by ${String(size.height)} pixels, not ${String(SIZE.width)} by ${String(SIZE.height)}.`,
-    );
-  }
-  if (bytes.length > SIZE_LIMIT) {
-    problems.push(
-      `${path} is ${String(bytes.length)} bytes. LinkedIn takes ${String(SIZE_LIMIT)} at most.`,
-    );
-  }
-  return problems;
 }
