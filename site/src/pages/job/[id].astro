@@ -9,6 +9,7 @@ import { profile } from "../../data/profile";
 import { KIT_SCENES, KIT_SWITCHES } from "../../jobs/kit-scenes";
 import KitScene from "../../kit/KitScene.astro";
 import Base from "../../layouts/Base.astro";
+import { hasScene, jobDescription } from "../../lib/link-preview";
 import { isOn } from "../../switches";
 
 export function getStaticPaths() {
@@ -26,7 +27,8 @@ const fromKit =
 
 <Base
   title={`${item.title}, ${name}`}
-  description={item.text ?? `${item.title}, one of the jobs ${name} builds.`}
+  description={jobDescription(item, name, hasScene(item.id))}
+  job={item}
 >
   <StagePage picked={item} fromKit={fromKit}>
     {fromKit && <KitScene slot="scene" job={item} headline={HEADLINE} />}

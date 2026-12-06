@@ -1,18 +1,18 @@
 import type { APIRoute } from "astro";
 import { buildItems } from "../data/build-items";
-import { picture } from "../lib/link-preview";
 
 // Every page file in this folder, found at build time. A new page joins
 // the sitemap without anyone having to remember to add it.
 const pageFiles = Object.keys(import.meta.glob("./**/*.astro"));
 
-// Two pages are not places to send anyone: the page for addresses that
-// don't exist, and the page the link preview picture is a photo of.
+// Some pages are not places to send anyone: the page for addresses that
+// don't exist, and the pages the link preview pictures are photos of.
 // The old address of the demo stays for old links, and is not listed:
 // /job/prior-authorization is the same page.
 const LEFT_OUT = new Set<string>([
   "/404",
-  picture.page,
+  "/link-preview",
+  "/link-preview/[id]",
   "/demo/prior-authorization",
 ]);
 
