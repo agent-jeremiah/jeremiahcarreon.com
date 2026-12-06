@@ -459,6 +459,24 @@ export async function drawScript(
   }
 }
 
+/**
+ * Puts the stage back as the page opened, for Start over: the run stops,
+ * any change on show ends, and the empty desk comes back.
+ */
+export function resetStage(): void {
+  showing?.();
+  showing = undefined;
+  standing = [];
+  before = null;
+  drawn = 0;
+  const old = holderNow();
+  if (old === null || !(pristine instanceof HTMLElement)) return;
+  if (old.classList.contains("playing")) {
+    old.querySelector<HTMLButtonElement>('[data-action="play"]')?.click();
+  }
+  old.replaceWith(pristine.cloneNode(true));
+}
+
 const CAMERA = "camera";
 /** A close shot of one station, as the engine frames one. */
 const closeOn = (x: number): Change => ({ dx: x, dy: 405, s: 640, sx: 460 });

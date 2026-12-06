@@ -1192,6 +1192,24 @@ test.describe("the failure plan", () => {
     await expect(page.locator("[style]")).toHaveCount(0);
   });
 
+  test("Start over in the failure plan clears the answers, the taps, and the progress line", async ({
+    page,
+  }) => {
+    const chat = await toFirstQuestion(page, ["plan-tap", "first"]);
+    await taps(page).getByRole("button", { name: OTHER?.label }).click();
+    await expect(progress(page)).toHaveText("Failure plan: 1 of 3");
+    await page.getByRole("button", { name: "Start over" }).click();
+    await expect(taps(page)).toBeHidden();
+    await expect(progress(page)).toBeHidden();
+    await page.getByRole("button", { name: CHIPS[0].text }).click();
+    await expect.poll(() => chat.posts.length).toBe(4);
+    // A new talk carries no answers from the old one.
+    expect(chat.posts[3]).toEqual({
+      talk: [{ role: "visitor", text: CHIPS[0].text }],
+      script: null,
+    });
+  });
+
   test("phone: the taps sit between the chat's latest words and the box", async ({
     page,
   }) => {
@@ -1207,5 +1225,211 @@ test.describe("the failure plan", () => {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(390);
+  });
+});
+
+// Direction/18, fixes 5 to 7, and a run started during a change's hold.
+
+test.describe("a talk under way", () => {
+  test("the example chips go once a talk has started, and Start over takes their place", async ({
+    page,
+  }) => {
+    const chat = await answer(page, ["first", "second", "markup"]);
+    await page.goto("/create");
+    const chips = page.locator("[data-chips]");
+    const slot = async (one: import("@playwright/test").Locator) => {
+      const box = await boxOf(one);
+      const dock = await boxOf(page.locator("[data-dock]"));
+      return box.y - (dock.y + dock.height);
+    };
+    // Measured once the page has settled: its fonts, and the line that
+    // says the replies are recorded.
+    await expect(page.getByText(RECORDED, { exact: true })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const before = await slot(chips);
+    await page.getByRole("button", { name: CHIPS[0].text }).click();
+    await expect(chips).toBeHidden();
+    const over = page.getByRole("button", { name: "Start over" });
+    await expect(over).toBeVisible();
+    await expect(stage(page).locator("[data-place]")).toHaveCount(4);
+    // Where the chips were: right under the box. The talk grows to fill
+    // the column once the chips go, so the box itself moves down.
+    expect(Math.abs((await slot(over)) - before)).toBeLessThan(4);
+    await say(page, "A doctor signs each letter.");
+    await expect(stage(page).locator('[data-place="out"]')).toHaveCount(1);
+
+    // Start over: the talk, the stage, and the tape are as the page
+    // opened, and the next message starts a new talk.
+    await over.click();
+    await expect(log(page)).toHaveText(OPENING);
+    await expect(page.locator("[data-latest]")).toHaveText(OPENING);
+    await expect(chips).toBeVisible();
+    await expect(over).toBeHidden();
+    await expect(stage(page).locator("[data-place]")).toHaveCount(0);
+    await expect(stage(page).locator("[data-rest-folder]")).toBeVisible();
+    await expect(page.locator("[data-tool-lines] li")).toHaveCount(0);
+    await expect(page.locator("[data-suggest]")).toBeHidden();
+    await say(page, "We type orders twice.");
+    await expect(log(page)).toContainText("stays plain too.");
+    expect(chat.posts[2]).toEqual({
+      talk: [{ role: "visitor", text: "We type orders twice." }],
+      script: null,
+    });
+  });
+
+  test("Start over waits while a turn streams", async ({ page }) => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/chat", async (route) => {
+      if (route.request().method() === "GET") {
+        await route.fulfill({ json: { mode: "recorded" } });
+        return;
+      }
+      await held;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/x-ndjson; charset=utf-8",
+        body: stream("markup"),
+      });
+    });
+    await page.goto("/create");
+    await say(page, "We type orders twice.");
+    await expect(
+      page.getByRole("button", { name: "Start over" }),
+    ).toBeDisabled();
+    release();
+    await expect(
+      page.getByRole("button", { name: "Start over" }),
+    ).toBeEnabled();
+  });
+
+  test("a turn that fails before the chat says anything leaves no talk, so the chips come back", async ({
+    page,
+  }) => {
+    await answer(page, ["busy"]);
+    await page.goto("/create");
+    await say(page, "We count stock by hand.");
+    await expect(log(page)).toContainText("The chat is busy right now.");
+    await expect(page.locator("[data-chips]")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Start over" })).toBeHidden();
+  });
+
+  test("wide: the chat column is as tall as the monitor, at rest and during a talk", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await answer(page, ["first", "second"]);
+    await page.goto("/create");
+    const column = async () => {
+      const top = await boxOf(page.locator("[data-chat]"));
+      const extra = await boxOf(page.locator("[data-extra]"));
+      const monitor = await boxOf(page.locator("[data-monitor]"));
+      return {
+        top: top.y - monitor.y,
+        bottom: extra.y + extra.height - (monitor.y + monitor.height),
+        talk: top.height / monitor.height,
+      };
+    };
+    const rest = await column();
+    expect(Math.abs(rest.top)).toBeLessThan(4);
+    expect(Math.abs(rest.bottom)).toBeLessThan(4);
+    await page.getByRole("button", { name: CHIPS[0].text }).click();
+    await say(page, "A doctor signs each letter.");
+    await expect(stage(page).locator('[data-place="out"]')).toHaveCount(1);
+    const during = await column();
+    expect(Math.abs(during.top)).toBeLessThan(4);
+    expect(Math.abs(during.bottom)).toBeLessThan(4);
+    // The talk takes most of it, and scrolls inside it.
+    expect(during.talk).toBeGreaterThan(0.5);
+    const scrolls = await log(page).evaluate(
+      (one) => one.scrollHeight > one.clientHeight,
+    );
+    const fits = await log(page).evaluate(
+      (one) => one.scrollTop + one.clientHeight >= one.scrollHeight - 2,
+    );
+    expect(scrolls ? fits : true).toBe(true);
+  });
+
+  test("wide: the talk never runs over the box, and its last line stays in view as the room under it grows", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await answer(page, ["long", "first"]);
+    await page.goto("/create");
+    await say(page, "We fax referral letters by hand.");
+    await expect(log(page)).toContainText("Who signs the letter");
+    await say(page, CHIPS[0].text);
+    // The reply offers a reply chip, so the room under the talk grows.
+    await expect(page.locator("[data-suggest] button")).toBeVisible();
+    const talk = await boxOf(log(page));
+    const dock = await boxOf(page.locator("[data-dock]"));
+    expect(talk.y + talk.height).toBeLessThanOrEqual(dock.y);
+    expect(talk.height).toBeGreaterThanOrEqual(160);
+    // The last line is in view, at the foot of the talk.
+    await expect
+      .poll(() =>
+        log(page).evaluate(
+          (one) => one.scrollTop + one.clientHeight >= one.scrollHeight - 2,
+        ),
+      )
+      .toBe(true);
+  });
+
+  test("the strip of calls has its heading, and the look of the paper tape", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await answer(page, ["first", "second"]);
+    await page.goto("/create");
+    await page.getByRole("button", { name: CHIPS[0].text }).click();
+    await say(page, "A doctor signs each letter.");
+    const calls = page.getByRole("list", { name: "Calls to the server" });
+    await expect(
+      page.getByRole("heading", { name: "Calls to the server" }),
+    ).toBeVisible();
+    await expect(calls.locator("li")).toHaveCount(2);
+    // The paper tape: white paper, a torn edge at its foot, and the line
+    // just printed lit.
+    const paper = await calls.evaluate((one) => ({
+      paper: getComputedStyle(one).backgroundColor,
+      edge: getComputedStyle(one, "::after").backgroundImage,
+      newest: getComputedStyle(one.lastElementChild ?? one).backgroundColor,
+      older: getComputedStyle(one.firstElementChild ?? one).backgroundColor,
+    }));
+    const tape = await stage(page)
+      .locator("[data-tape] ol")
+      .evaluate((one) => ({
+        paper: getComputedStyle(one).backgroundColor,
+        edge: getComputedStyle(one, "::after").backgroundImage,
+      }));
+    expect(paper.paper).toBe(tape.paper);
+    expect(paper.edge).toBe(tape.edge);
+    expect(paper.edge).toContain("linear-gradient");
+    expect(paper.newest).toBe("rgb(255, 244, 207)");
+    expect(paper.older).not.toBe(paper.newest);
+  });
+
+  test("a trouble from Break it during a change's hold is not cut off by the wide shot", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await answer(page, ["first", "second"]);
+    await page.goto("/create");
+    await page.getByRole("button", { name: CHIPS[0].text }).click();
+    await expect(stage(page).locator("[data-place]")).toHaveCount(4);
+    await page
+      .locator("[data-suggest]")
+      .getByRole("button", { name: "A doctor signs each letter." })
+      .click();
+    await expect(stage(page)).toHaveClass(/changing/);
+    await stage(page).locator('.player-bar [data-action="break"]').click();
+    await stage(page)
+      .locator("[data-tray] [data-trouble]")
+      .filter({ hasText: "No reason given" })
+      .click();
+    // The run has started, so the change on show ends at once.
+    await expect(stage(page)).not.toHaveClass(/changing/, { timeout: 1000 });
   });
 });
