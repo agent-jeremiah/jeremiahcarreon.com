@@ -86,6 +86,12 @@ describe("the verbs", () => {
       "ask",
       "look",
       "reply",
+      "flow",
+      "clean",
+      "shelve",
+      "index",
+      "chat",
+      "cite",
     ]);
   });
 
