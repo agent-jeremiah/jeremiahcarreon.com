@@ -126,7 +126,7 @@ describe("get_scene_format", () => {
   test("its worked example passes check_scene", async () => {
     const { parts } = await call("get_scene_format");
     const { isError, text } = await call("check_scene", {
-      script: JSON.parse(parts[3] ?? ""),
+      script: JSON.parse(parts[3] ?? "") as unknown,
     });
     expect(isError).toBe(false);
     expect(text).toContain("https://jeremiahcarreon.com/create#scene=");

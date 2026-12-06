@@ -60,12 +60,6 @@ const problemsOf = (script: unknown) => {
 
 /** The job folders that are switched on. Only they are kits. */
 const ON = FOLDERS.filter((job) => job.on);
-/** A folder that is on, by its id. */
-const folder = (id: string) => {
-  const job = ON.find((one) => one.id === id);
-  if (job === undefined) throw new Error(`No folder ${id} that is on.`);
-  return job;
-};
 /** A job's script as a visitor's, as a loose value to change. */
 const visitor = (id: string) => clone(visitorScript(id)) as unknown as Loose;
 
@@ -375,14 +369,13 @@ describe("every job's own script, as a visitor's", () => {
 
 describe("one folder per script", () => {
   // Two folders that are on, each with objects, verbs, and a kind.
-  const [first, second] = ON.filter(
+  const drawn = ON.filter(
     (job) =>
       Object.keys(job.objects ?? {}).length > 0 &&
       Object.keys(job.kinds ?? {}).length > 0,
   );
-  if (first === undefined || second === undefined) {
-    throw new Error("These tests need two folders that are on.");
-  }
+  const first = at(drawn, 0);
+  const second = at(drawn, 1);
   const objectOf = (job: typeof first) => at(Object.keys(job.objects ?? {}), 0);
   const ownVerbOf = (job: typeof first) => {
     const own = Object.keys(job.verbs ?? {}).find(
@@ -458,10 +451,6 @@ describe("one folder per script", () => {
     expect(problemsOf(script)).not.toContain(
       "/cast/6/object: label-printer may stand once in a scene",
     );
-  });
-
-  test("folder helpers exist for the tests above", () => {
-    expect(folder(first.id).id).toBe(first.id);
   });
 });
 
@@ -547,13 +536,6 @@ describe("what it finds wrong, by where it is", () => {
       "/troubles/0/beats/0/starts: names a beat that is not in beats",
     ],
     [
-      "a window that says words the script does not have",
-      (s: Loose) => {
-        at(s.beats, 0).says = "nowhere";
-      },
-      "/beats/0/says: names words that are not in words",
-    ],
-    [
       "two stations with one id",
       (s: Loose) => {
         at(s.cast, 1).id = at(s.cast, 0).id;
@@ -633,25 +615,31 @@ describe("what it finds wrong, by where it is", () => {
     expect(problemsOf(script)).toContain(problem);
   });
 
-  test("a script the schema allows but the stage can't play is a problem, in the stage's words", () => {
-    const script = example();
-    // The first station is where the job is born. The way out has no
-    // place for it to come in from.
-    script.cast = [at(script.cast, 4), ...script.cast.slice(0, 4)];
-    const problems = problemsOf(script);
-    if (problems.length > 0) {
-      expect(problems.join(" ")).toMatch(
-        /^\(root\): the stage can't play it\./,
-      );
-    } else {
-      // The stage plays it, which is fine too. Then a beat that sends by a
-      // station that only rides must fail in the stage.
-      const other = example();
-      at(other.beats, 6).way = "desk";
-      expect(problemsOf(other).join(" ")).toMatch(
-        /\(root\): the stage can't play it\./,
-      );
+  test("a name a kit's own verb reads must be something that kit draws", () => {
+    for (const job of ON) {
+      const script = visitor(job.id);
+      for (const key of ["way", "says", "back"]) {
+        const changed = clone(script);
+        at(changed.beats, 0)[key] = "pigeon";
+        expect(problemsOf(changed), `${job.id}: ${key}`).toContain(
+          `/beats/0/${key}: names nothing the kit ${job.id} draws`,
+        );
+      }
     }
+  });
+
+  test("a script the schema allows but the stage can't play is a problem, in the stage's words", () => {
+    // Inventory's own wait picks up from the start of the step its beat
+    // names in starts. That is for a trouble. In the main run, a later
+    // step has not been played yet, and the stage says so.
+    const script = visitor("inventory-sync");
+    const last = at(script.beats, script.beats.length - 1);
+    const first = at(script.beats, 0);
+    first.verb = "wait";
+    first.starts = last.id;
+    expect(problemsOf(script)).toEqual([
+      `(root): the stage can't play it. No step ${String(last.id)} yet.`,
+    ]);
   });
 
   test("lists every problem, not only the first", () => {
