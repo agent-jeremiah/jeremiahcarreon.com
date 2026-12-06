@@ -122,4 +122,34 @@ test.describe("/create with the real chat Worker", () => {
       }
     });
   }
+
+  // Direction/20, fix A: in recorded mode a typed answer is not read. The
+  // chat says so, and the question and its taps stay up.
+  test("in recorded mode, a typed answer in the failure plan says the preview can't read it, and the taps stay", async ({
+    page,
+  }) => {
+    const chip = CHIPS[0];
+    const recording = RECORDINGS.find((one) => one.id === chip.id);
+    if (recording === undefined) throw new Error("No recording.");
+    await withTheRealChat(page);
+    await page.goto("/create");
+    await page.getByRole("button", { name: chip.text }).click();
+    for (const turn of recording.turns.slice(1)) {
+      await page
+        .locator("[data-suggest]")
+        .getByRole("button", { name: turn.visitor })
+        .click();
+    }
+    const taps = page.getByRole("group", { name: "Answers to tap" });
+    await expect(taps).toBeVisible({ timeout: 15_000 });
+    await taps.getByRole("button", { name: "Something else" }).click();
+    const box = page.getByRole("textbox", { name: "Your message" });
+    await expect(box).toBeFocused();
+    await box.fill("Only the office manager may start one.");
+    await page.getByRole("button", { name: "Send" }).click();
+    await expect(page.getByRole("log")).toContainText(
+      "This preview can't read a typed answer. Tap one, or use the recommended answer.",
+    );
+    await expect(taps).toBeVisible();
+  });
 });

@@ -251,6 +251,39 @@ describe("a tap, and the answers, sent with the talk", () => {
       answers: ANSWERS,
     });
   });
+
+  // Direction/20, fix A: a message typed while a question's taps are up is
+  // an answer to it. The Worker needs the question's id to know.
+  test("a message typed while a question is up carries the question's id", () => {
+    const ready = prepareSend(
+      "Call the office first.",
+      talk,
+      script,
+      ANSWERS,
+      undefined,
+      "read-down-2",
+    );
+    expect(ready.send && JSON.parse(ready.body)).toEqual({
+      talk: [...talk, { role: "visitor", text: "Call the office first." }],
+      script,
+      answers: ANSWERS,
+      question: "read-down-2",
+    });
+  });
+
+  test("a tap carries its own question, and no question beside it", () => {
+    const ready = prepareSend(
+      "Stop at once.",
+      talk,
+      script,
+      ANSWERS,
+      { question: "read-down-2", choice: "person-now" },
+      "read-down-2",
+    );
+    expect(
+      Object.keys(ready.send ? (JSON.parse(ready.body) as object) : {}),
+    ).toEqual(["talk", "script", "answers", "tap"]);
+  });
 });
 
 describe("reading one line of the stream", () => {
