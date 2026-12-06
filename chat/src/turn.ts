@@ -103,8 +103,11 @@ export type Line =
       answered: number;
       total: number;
       complete: boolean;
-      /** The whole plan, grouped, for the page's sheet. */
-      groups?: unknown[];
+      /** Everything found, and how many are built in (direction/21). */
+      found?: number;
+      builtIn?: number;
+      /** The whole plan, for the page's sheet: the calls, and the built-in ones. */
+      sheet?: Record<string, unknown>;
     }
   | { type: "answers"; answers: Answers }
   | { type: "suggest"; replies: string[] }
@@ -314,8 +317,11 @@ interface PlanPart {
   script?: Script;
   answers?: Answers;
   link?: string;
-  /** The whole plan, grouped, for the page's sheet "Your failure plan". */
-  groups?: unknown[];
+  /** Everything found, and how many are built in (direction/21). */
+  found?: number;
+  builtIn?: number;
+  /** The whole plan, for the page's sheet "Your failure plan". */
+  sheet?: Record<string, unknown>;
 }
 
 const isCount = (value: unknown): value is number =>
@@ -337,7 +343,7 @@ export function planFrom(parts: readonly string[]): PlanPart | null {
   ) {
     return null;
   }
-  const { question, script, answers, link, groups } = plan;
+  const { question, script, answers, link, found, builtIn, sheet } = plan;
   return {
     complete: plan.complete,
     answered: plan.answered,
@@ -350,7 +356,9 @@ export function planFrom(parts: readonly string[]): PlanPart | null {
     ...(typeof link === "string" && /^https:\/\/\S+#scene=/.test(link)
       ? { link }
       : {}),
-    ...(Array.isArray(groups) ? { groups } : {}),
+    ...(isCount(found) ? { found } : {}),
+    ...(isCount(builtIn) ? { builtIn } : {}),
+    ...(isRecord(sheet) ? { sheet } : {}),
   };
 }
 
@@ -465,6 +473,17 @@ export async function runTurn(
       return { ok, read: `${noteFor(true, parts)} ${DRAWN}`, plan: null };
     }
     if (plan === null) return { ok, read: parts.join("\n\n"), plan: null };
+    // Entering part two, the script gains the safe ones, built in
+    // (direction/21). It is drawn once, when it differs.
+    if (
+      !ANSWER_TOOLS.includes(tool) &&
+      plan.script !== undefined &&
+      plan.link !== undefined &&
+      JSON.stringify(plan.script) !== JSON.stringify(carried.script)
+    ) {
+      carried.script = plan.script;
+      emit({ type: "script", script: plan.script, link: plan.link });
+    }
     if (ANSWER_TOOLS.includes(tool)) {
       if (plan.script !== undefined && plan.link !== undefined) {
         carried.script = plan.script;
@@ -494,7 +513,9 @@ export async function runTurn(
       total: plan.total,
       complete: plan.complete,
       // The page reads it. The model never does.
-      ...(plan.groups === undefined ? {} : { groups: plan.groups }),
+      ...(plan.found === undefined ? {} : { found: plan.found }),
+      ...(plan.builtIn === undefined ? {} : { builtIn: plan.builtIn }),
+      ...(plan.sheet === undefined ? {} : { sheet: plan.sheet }),
     });
     // Part 1 only. Part 2 is the Worker's, and the model needs none of it.
     return { ok, read: parts[0] ?? "", plan };
@@ -537,15 +558,23 @@ export async function runTurn(
   function sayPlan(plan: PlanPart, lead: "opening" | "got-it"): void {
     const asked = plan.question?.text;
     if (plan.complete || typeof asked !== "string") {
-      // The server says complete only at N of N.
-      emit({ type: "text", text: PLAN_COMPLETE });
+      // The server says complete only at N of N. A plan whose every
+      // trouble is built in is complete from the start, and still says
+      // what was found.
+      emit({
+        type: "text",
+        text:
+          lead === "opening" && plan.answered === 0
+            ? `${planOpening(plan.found ?? plan.total, plan.builtIn ?? 0, plan.total)}\n\n${PLAN_COMPLETE}`
+            : PLAN_COMPLETE,
+      });
       return;
     }
     const text =
       lead === "got-it"
         ? `${GOT_IT} ${asked}`
         : plan.answered === 0
-          ? `${planOpening(plan.total)}\n\n${asked}`
+          ? `${planOpening(plan.found ?? plan.total, plan.builtIn ?? 0, plan.total)}\n\n${asked}`
           : asked;
     emit({ type: "text", text });
   }

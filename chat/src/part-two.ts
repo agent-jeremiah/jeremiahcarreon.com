@@ -8,9 +8,34 @@
 // match their words to an answer. That keeps the recorded preview honest
 // on every path a visitor can tap, and a live talk's part two cheap.
 
-/** What the chat says as part two starts, with the server's count. */
-export const planOpening = (total: number): string =>
-  `Now let's plan for what can go wrong. There are ${String(total)} ${total === 1 ? "question" : "questions"}. Each takes a tap.`;
+/**
+ * What the chat says as part two starts, with the server's counts
+ * (direction/21): everything found, the safe ones built in, and the calls.
+ */
+export function planOpening(
+  found: number,
+  builtIn: number,
+  calls: number,
+): string {
+  const said = [
+    `I found ${String(found)} ${found === 1 ? "thing" : "things"} that can go wrong with this.`,
+  ];
+  if (builtIn > 0) {
+    said.push(
+      builtIn === 1
+        ? "1 has one safe answer, so I built it in. You can watch it."
+        : `${String(builtIn)} have one safe answer, so I built those in. You can watch each one.`,
+    );
+  }
+  said.push(
+    calls === 0
+      ? "None need your call."
+      : calls === 1
+        ? "1 needs your call."
+        : `${String(calls)} need your call.`,
+  );
+  return said.join(" ");
+}
 
 /** What the chat says after an answer, before the next question. */
 export const GOT_IT = "Got it.";
