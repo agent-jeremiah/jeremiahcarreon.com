@@ -1881,6 +1881,12 @@ const devices = [
     outline-offset: 4px;
   }
 
+  /* A click shows no ring. The keyboard still gets the one above. */
+  .station:focus:not(:focus-visible),
+  .way:focus:not(:focus-visible) {
+    outline: none;
+  }
+
   /* At rest the scene is alive: the robot blinks, its antenna glows, the
      cursor blinks, the lamp breathes, the beacon breathes, and the cable's
      lights run toward the way out. With reduced motion, nothing moves. */
