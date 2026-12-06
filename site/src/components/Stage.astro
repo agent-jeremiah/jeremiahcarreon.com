@@ -22,6 +22,8 @@
 // block, and the bar and the tabs keep their room, so nothing jumps when
 // the player in scripts/stage-player.ts starts.
 import type { StageStep } from "../scripts/stage-player";
+import { isOn } from "../switches";
+import TitleRobot from "./TitleRobot.astro";
 
 interface Props {
   steps: StageStep[];
@@ -53,6 +55,8 @@ const {
   letterFrom,
   letterUntil,
 } = Astro.props;
+// The robot's head on the title card, behind its switch.
+const face = isOn("robotFace");
 ---
 
 <div class="monitor" data-monitor>
@@ -86,6 +90,7 @@ const {
   <div class="screen" data-screen>
     <div class="picture">
       <div class="title-card" data-title-card>
+        {face && <TitleRobot />}
         <slot name="title" />
       </div>
       <div class="strip">

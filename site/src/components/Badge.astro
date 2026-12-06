@@ -6,6 +6,11 @@
 // resume data. It swings a little as the page loads and when the pointer
 // crosses it. With reduced motion it hangs still.
 import { profile } from "../data/profile";
+import { isOn } from "../switches";
+
+// With the robotFace switch on, its eyes follow the pointer, or the last
+// tap on a phone (scripts/robot-eyes.ts).
+const face = isOn("robotFace");
 ---
 
 <section class="about" id="about" aria-labelledby="about-title">
@@ -36,8 +41,10 @@ import { profile } from "../data/profile";
           rx="14"
         ></rect>
         <rect class="ground" x="39" y="35" width="42" height="20" rx="9"></rect>
-        <circle class="paper" cx="51" cy="45" r="5"></circle>
-        <circle class="paper" cx="69" cy="45" r="5"></circle>
+        <g data-gaze={face ? "3" : undefined}>
+          <circle class="paper" cx="51" cy="45" r="5"></circle>
+          <circle class="paper" cx="69" cy="45" r="5"></circle>
+        </g>
         <rect
           class="yellow"
           x="36"
