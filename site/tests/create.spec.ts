@@ -30,8 +30,9 @@ const OPENING = "What eats your team's time? Tell me about one chore.";
 // The PM's decision on note 4, 6 December 2026.
 const UNDER_BOX =
   "You are talking to an AI model. This site does not store what you type. The model provider handles it under its own policy.";
+// Direction/20, fix F: one line under the box for each mode.
 const RECORDED =
-  "These replies are recorded. No model is answering in this preview.";
+  "These replies are recorded. No model is answering. This site does not store what you type.";
 const OVER_STAGE =
   "A preview with made-up data. Nothing here touches your systems.";
 const UNDER_TAPE = "This chat uses the same server your own agent can.";
@@ -128,6 +129,8 @@ test.describe("the page at rest", () => {
     await answer(page, [], "recorded");
     await page.goto("/create");
     await expect(page.getByText(RECORDED, { exact: true })).toBeVisible();
+    // The two can't both be true, so the live one goes.
+    await expect(page.getByText(UNDER_BOX, { exact: true })).toBeHidden();
   });
 
   test("offers the nine jobs as starting points, each linking to its page", async ({
