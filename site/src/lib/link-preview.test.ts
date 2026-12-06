@@ -45,12 +45,18 @@ describe("the size of a picture", () => {
 });
 
 describe("the picture for a page", () => {
-  test("is the home page's when the page shows no job", () => {
+  test("is the home page's when the page shows no job, stopped at the robot's step", () => {
+    // Its screen shows the robot with its four chips: step 4 of the
+    // home page's scene, whatever jobs have pictures of their own.
     expect(pictureFor(undefined, shots)).toEqual({
       path: "/link-preview.png",
       page: "/link-preview",
       screen: "/link-preview/screen/home.png",
       from: "/",
+      step: {
+        number: 4,
+        caption: "The agent picks the fields the letter needs.",
+      },
     });
   });
 
@@ -113,8 +119,13 @@ describe("the jobs with a picture of their own", () => {
 
 describe("the words that stand in for a picture", () => {
   test("for the home page, say what it shows, in the order it shows it", () => {
-    expect(homeAlt(facts)).toBe(
-      "A monitor with the site's title card on it. Jeremiah Carreon. Roles: Senior full-stack engineer, Forward deployed engineer, AI or solutions engineer. Southern California. Pacific time. Remote. Full time or contract. jeremiahcarreon.com",
+    expect(
+      homeAlt({
+        ...facts,
+        caption: "The agent picks the fields the letter needs.",
+      }),
+    ).toBe(
+      "A monitor with the robot at work, at the step where the agent picks the fields the letter needs. Jeremiah Carreon. Roles: Senior full-stack engineer, Forward deployed engineer, AI or solutions engineer. Southern California. Pacific time. Remote. Full time or contract. jeremiahcarreon.com",
     );
   });
 
@@ -126,9 +137,10 @@ describe("the words that stand in for a picture", () => {
         roles: ["One role"],
         terms: "Part time.",
         host: "example.org",
+        caption: "The robot reads the order.",
       }),
     ).toBe(
-      "A monitor with the site's title card on it. Someone Else. Roles: One role. Somewhere. Part time. example.org",
+      "A monitor with the robot at work, at the step where the robot reads the order. Someone Else. Roles: One role. Somewhere. Part time. example.org",
     );
   });
 

@@ -22,7 +22,7 @@ const HEIGHT = 627;
 const LINKEDIN_LIMIT = 5_000_000;
 
 const homeAlt =
-  "A monitor with the site's title card on it. Jeremiah Carreon. Roles: Senior full-stack engineer, Forward deployed engineer, AI or solutions engineer. Southern California. Pacific time. Remote. Full time or contract. jeremiahcarreon.com";
+  "A monitor with the robot at work, at the step where the agent picks the fields the letter needs. Jeremiah Carreon. Roles: Senior full-stack engineer, Forward deployed engineer, AI or solutions engineer. Southern California. Pacific time. Remote. Full time or contract. jeremiahcarreon.com";
 const priorAuthAlt =
   "A monitor playing the Prior authorization letters scene, at the step where it drafts the letter to the health plan. Prior authorization letters. Jeremiah Carreon. jeremiahcarreon.com";
 
@@ -441,12 +441,12 @@ test.describe("the page the home page's picture is a photo of", () => {
     await shown.context().close();
   });
 
-  test("shows the photo of the home page's screen, with the title card", async ({
+  test("shows the photo of the home page's screen, with the robot and its four chips", async ({
     browser,
   }) => {
     const shown = await openPicturePage(browser, "/link-preview");
     const screen = shown.getByRole("img", {
-      name: "The home page's screen, with the title card on it.",
+      name: "The home page's screen, at step 4: The agent picks the fields the letter needs.",
     });
     await expect(screen).toHaveAttribute(
       "src",
