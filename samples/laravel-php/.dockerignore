@@ -3,3 +3,5 @@ vendor/
 bootstrap/cache/*.php
 storage/logs/*.log
 .env
+# The Terraform and its provider cache are not part of the app.
+deploy/

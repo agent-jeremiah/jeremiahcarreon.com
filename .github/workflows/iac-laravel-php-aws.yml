@@ -1,0 +1,76 @@
+# Checks the Laravel on PHP sample's Terraform for AWS, with no AWS
+# account: its format, that it is valid, and a plan against a mocked
+# provider. Nothing is ever applied. No AWS key exists anywhere, and this
+# workflow asks for none. It runs on a pull request that changes that
+# folder or this file, so the site's own checks never wait on it. It does
+# not run on a push. tools/deploy-workflow.test.ts holds which may. Its
+# name does not start with "sample-", because that name is kept for the
+# workflow that runs a sample's own commands.
+#
+# A pull request comes from the agent's fork, so this workflow gets no
+# secrets and a read-only token. It never uses pull_request_target or
+# workflow_run. It publishes nothing.
+name: "Sample IaC: Laravel on PHP, AWS"
+
+on:
+  pull_request:
+    paths:
+      - samples/laravel-php/deploy/**
+      - .github/workflows/iac-laravel-php-aws.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iac-laravel-php-aws-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Terraform's official image, pinned by tag and digest. A tag can be
+  # moved. A digest can't.
+  TERRAFORM: hashicorp/terraform:1.17.3@sha256:6d6999dfef9c3b8c2e2b34bd13cd8c5f856b17565933d505c62add4893891a0f
+
+jobs:
+  terraform:
+    name: "Sample IaC: Terraform for AWS"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: samples/laravel-php/deploy/aws
+    steps:
+      # Each action is pinned to a full commit. A tag can be moved. A commit can't.
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Node.js, at the version in .node-version
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      # The site's Deploy tab draws from resources.json. It must list what
+      # the .tf files make.
+      - name: Check that resources.json matches the module
+        run: node list-resources.mjs --check
+
+      # Each step runs Terraform in a fresh container, as this runner's
+      # user, with no AWS settings passed in. The plugin cache is a folder
+      # in the runner's temp space.
+      - name: Check the format
+        run: docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e CHECKPOINT_DISABLE=1 -v "$PWD:/w" -w /w "$TERRAFORM" fmt -check -recursive -diff
+
+      # Fetches the AWS provider at the version and hashes the lock file
+      # holds. -lockfile=readonly fails if they don't match.
+      - name: Fetch the provider the lock file names
+        run: docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e CHECKPOINT_DISABLE=1 -v "$PWD:/w" -w /w "$TERRAFORM" init -backend=false -input=false -lockfile=readonly
+
+      - name: Validate
+        run: docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e CHECKPOINT_DISABLE=1 -v "$PWD:/w" -w /w "$TERRAFORM" validate
+
+      # The plan, against a mocked provider, from tests/plan.tftest.hcl.
+      # -verbose prints each plan in this log.
+      - name: Plan against a mocked provider
+        run: docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e CHECKPOINT_DISABLE=1 -v "$PWD:/w" -w /w "$TERRAFORM" test -verbose -no-color

@@ -1,0 +1,63 @@
+# A workflow to copy into your own repo, as .github/workflows/deploy.yml,
+# with this sample at the top of the repo. It tests the app and builds
+# its image on every push to main. The deploy is commented out until you
+# want it.
+#
+# It needs no stored key. To deploy, make an IAM role in your AWS account
+# that trusts GitHub's OIDC provider for this repo and branch, and may
+# push to the image repository and update the ECS service. Put the role's
+# ARN in a repository variable named AWS_DEPLOY_ROLE. A role's ARN is not
+# a secret.
+name: Test, build, and deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # OIDC needs this to ask GitHub for a token. Uncomment with the deploy.
+    # permissions:
+    #   contents: read
+    #   id-token: write
+    steps:
+      # Each action is pinned to a full commit. A tag can be moved. A commit can't.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run the tests
+        run: docker compose run --rm sample php artisan test
+
+      - name: Build the image, tagged with this commit
+        run: docker build -t app:${{ github.sha }} .
+
+      # The deploy. Uncomment it, and the permissions above, once the role
+      # exists. It runs only on main.
+      #
+      # - name: Take on the deploy role, with no stored key
+      #   uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+      #   with:
+      #     role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
+      #     aws-region: us-west-2
+      #
+      # - name: Push the image, and point the worker at it
+      #   env:
+      #     REPOSITORY: ${{ vars.IMAGE_REPOSITORY }}
+      #     TAG: ${{ github.sha }}
+      #   run: |
+      #     aws ecr get-login-password | docker login --username AWS --password-stdin "${REPOSITORY%%/*}"
+      #     docker tag "app:$TAG" "$REPOSITORY:$TAG"
+      #     docker push "$REPOSITORY:$TAG"
+      #     cd deploy/aws
+      #     terraform init
+      #     terraform apply -auto-approve -var "image_tag=$TAG"
+      #     # Then run the migrate task once, before the worker takes jobs
+      #     # on the new version: aws ecs run-task, with the migrate task
+      #     # definition and the network the worker uses.
