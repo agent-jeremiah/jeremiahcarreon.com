@@ -13,6 +13,9 @@ export const SWITCHES: Record<string, boolean> = {
   // The eBay store agent's page plays its scene, drawn from the kit, in
   // place of "Scene coming". A suggested scene. He has not described it.
   ebayStoreScene: true,
+  // Present mode: a Present button on the monitor's strip fills the screen
+  // with the monitor, for a call. Direction/10, item 1.
+  presentMode: true,
 };
 
 /** Whether a new thing is on. A switch that is not in the file is off. */

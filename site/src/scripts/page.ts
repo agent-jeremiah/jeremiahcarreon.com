@@ -3,3 +3,4 @@
 // kit.
 import "./drawer";
 import "./stages";
+import "./present";

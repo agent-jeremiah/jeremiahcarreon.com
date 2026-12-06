@@ -22,6 +22,7 @@
 // block, and the bar and the tabs keep their room, so nothing jumps when
 // the player in scripts/stage-player.ts starts.
 import type { StageStep } from "../scripts/stage-player";
+import { isOn } from "../switches";
 
 interface Props {
   steps: StageStep[];
@@ -90,7 +91,37 @@ const {
       </div>
       <div class="strip">
         <p class="notice">{notice}</p>
+        {isOn("presentMode") && (
+          <div class="present-tools" data-present-tools hidden>
+            <button
+              type="button"
+              class="strip-button"
+              aria-pressed="false"
+              data-action="present"
+            >
+              Present
+            </button>
+            <button
+              type="button"
+              class="strip-button keys-button"
+              aria-label="Keys for present mode"
+              aria-expanded="false"
+              data-action="keys"
+            >
+              ?
+            </button>
+          </div>
+        )}
       </div>
+      {isOn("presentMode") && (
+        <ul class="keys" aria-label="Keys" data-keys hidden>
+          <li>Space: play or pause</li>
+          <li>Left and right arrows: step back or on</li>
+          <li>B: break it</li>
+          <li>C: switch between Watch and Code</li>
+          <li>Escape: leave</li>
+        </ul>
+      )}
       <div class="band">
         <div class="scene" data-scene data-live-only hidden>
           <slot name="scene" />
@@ -382,6 +413,86 @@ const {
     font-size: 12px;
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+
+  /* Present and the ?, on the right of the strip. */
+  .present-tools:not([hidden]) {
+    display: flex;
+    flex: none;
+    gap: 6px;
+  }
+
+  .strip-button {
+    min-width: 28px;
+    min-height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ink);
+    font: 700 13px var(--sans);
+    cursor: pointer;
+  }
+
+  .strip-button[aria-pressed="true"],
+  .strip-button[aria-expanded="true"] {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--ground);
+  }
+
+  .strip-button:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* The keys, listed under the strip on the right. */
+  .keys:not([hidden]) {
+    position: absolute;
+    top: 40px;
+    right: 8px;
+    z-index: 6;
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: #ffffff;
+    color: var(--ground);
+    font-size: 14px;
+    list-style: none;
+  }
+
+  /* Present mode: the monitor fills the screen, and everything else on the
+     page is hidden. The picture is as big as the screen allows, and the
+     caption is larger. */
+  :global(html.presenting-page body > :not(main)),
+  :global(html.presenting-page main > :not([data-stage])),
+  :global(.presenting) .stand {
+    display: none;
+  }
+
+  :global(.presenting) .monitor {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    align-content: start;
+    overflow: auto;
+    border: 0;
+    border-radius: 0;
+  }
+
+  :global(.presenting) .screen {
+    justify-self: center;
+    width: min(100%, calc((100dvh - 150px) * 16 / 9));
+  }
+
+  :global(.presenting) .picture {
+    grid-template-rows: 36px minmax(0, 1fr) 88px;
+  }
+
+  :global(.presenting) .caption {
+    font-size: clamp(22px, 2.4vw, 36px);
   }
 
   /* On the home page nothing is picked, so the title bar holds no job
@@ -974,6 +1085,14 @@ const {
     .picture {
       grid-template-rows: 32px minmax(0, 1fr) 72px;
       aspect-ratio: 4 / 5;
+    }
+
+    :global(.presenting) .screen {
+      width: min(100%, calc((100dvh - 260px) * 4 / 5));
+    }
+
+    :global(.presenting) .picture {
+      grid-template-rows: 32px minmax(0, 1fr) 96px;
     }
 
     .strip {
