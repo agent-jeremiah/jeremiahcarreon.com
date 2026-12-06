@@ -6,9 +6,9 @@
 // box. A kit object, drawn about its anchor. Three stand in one scene, so
 // every part's name starts with the letter. MarketplaceA.astro, B, and C
 // each draw one.
-import { MARKET_BOXES, type Market } from "./kit";
-import { FLOOR, n } from "./draw";
-import Plate from "./Plate.astro";
+import { MARKET_BOXES, type Market } from "./objects";
+import { FLOOR, n } from "../../kit/draw";
+import Plate from "../../kit/Plate.astro";
 
 export interface Props {
   /** Which of the three it is. */

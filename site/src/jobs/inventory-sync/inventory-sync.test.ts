@@ -1,9 +1,11 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { buildItems } from "../data/build-items";
-import { FLOOR, KIT, type KitObject } from "../kit/kit";
-import { compile, layout } from "../kit/script";
+import { buildItems } from "../../data/build-items";
+import { FOLDERS, stillOf } from "../../kit/folders";
+import { FLOOR, KIT as SHARED, type KitObject } from "../../kit/kit";
+import { compileJob, kitFor, layout, VERBS } from "../../kit/script";
+import { pictureFor } from "../../lib/link-preview";
 import {
   durationOf,
   HOLD,
@@ -12,10 +14,11 @@ import {
   troubleOf,
   type Frame,
   type Pose,
-} from "../lib/stage";
-import { isOn } from "../switches";
-import { JOB_ID, script } from "./inventory-sync.script";
-import { KIT_SCENES } from "./kit-scenes";
+} from "../../lib/stage";
+import { SWITCHES } from "../../switches";
+import job from "./job";
+import { OBJECTS } from "./objects";
+import { JOB_ID, script } from "./script";
 
 // Real-time inventory sync across marketplaces, as a script: the
 // storyboard in direction/02, section "07. Real-time inventory sync across
@@ -26,7 +29,13 @@ import { KIT_SCENES } from "./kit-scenes";
 // tried again, and the last box sells once. "Break it" is beats 4 to 6,
 // played on their own.
 
-const scene = compile(script);
+const scene = compileJob(job);
+/** The full kit for its script: the shared kit, and its own objects. */
+const KIT = kitFor(job);
+const objectOf = (name: string): KitObject => {
+  if (!Object.hasOwn(KIT, name)) throw new Error(`The kit has no ${name}.`);
+  return KIT[name];
+};
 const ids = scene.steps.map((step) => step.id);
 const index = (id: string) => ids.indexOf(id);
 const pose = (id: string) => poseAt(scene, index(id));
@@ -39,15 +48,15 @@ const part = (poses: Record<string, Pose>, name: string): Pose => {
 };
 const framesOf = (id: string): Frame[] =>
   scene.steps.find((step) => step.id === id)?.frames ?? [];
-const places = layout(script.cast);
+const places = layout(script.cast, KIT);
 const placeOf = (id: string) => {
   const place = places.find((one) => one.id === id);
   if (place === undefined) throw new Error(`No station ${id}.`);
   return place;
 };
-const kitAt = (id: string): KitObject => KIT[placeOf(id).object];
+const kitAt = (id: string): KitObject => objectOf(placeOf(id).object);
 /** Where the job is along the floor. It is drawn at the shelf's way in. */
-const born = placeOf("shelf").x + KIT["count-shelf"].points.in.x;
+const born = placeOf("shelf").x + OBJECTS["count-shelf"].points.in.x;
 const worldX = (poses: Record<string, Pose>, name = "job") =>
   born + part(poses, name).dx;
 /** How many of a station's stock items show. */
@@ -113,11 +122,57 @@ describe("the job", () => {
     const item = buildItems.find((one) => one.id === JOB_ID);
     expect(item?.title).toBe("Real-time inventory sync across marketplaces");
     expect(item?.text).toBe("Automation with no AI in it.");
-    expect(KIT_SCENES[JOB_ID]).toBe(script);
+    expect(job.id).toBe(JOB_ID);
+    expect(job.script).toBe(script);
+    // The build finds it in its own folder.
+    expect(FOLDERS).toContain(job);
   });
 
-  test("its switch is on", () => {
-    expect(isOn("inventorySyncScene")).toBe(true);
+  test("its switch is on, and it is in its own folder, not in src/switches.ts", () => {
+    expect(job.on).toBe(true);
+    expect(Object.hasOwn(SWITCHES, "inventorySyncScene")).toBe(false);
+  });
+
+  test("compiles to the scene it was before it moved into its own folder, value for value", () => {
+    // Frozen from the scene-inventory branch at b6e0ee6, before the job
+    // folders.
+    const before = JSON.parse(
+      readFileSync(join(import.meta.dirname, "scene.before.json"), "utf8"),
+    ) as unknown;
+    expect(JSON.parse(JSON.stringify(scene)) as unknown).toEqual(before);
+  });
+
+  test("its folder holds the objects, the job kind, and the verbs only it uses", () => {
+    expect(Object.keys(job.objects ?? {}).sort()).toEqual(
+      Object.keys(NEW_OBJECTS).sort(),
+    );
+    for (const name of Object.keys(job.objects ?? {})) {
+      expect(Object.keys(SHARED), name).not.toContain(name);
+    }
+    expect(Object.keys(job.kinds ?? {})).toEqual(["sale"]);
+    expect(script.job).toBe("sale");
+    // Sell, count, sync, and race are its own verbs. It changes two shared
+    // verbs for its own objects: wait in a tray with a clock, and retry
+    // from it.
+    expect(Object.keys(job.verbs ?? {}).sort()).toEqual(
+      ["count", "race", "retry", "sell", "sync", "wait"].sort(),
+    );
+    for (const verb of ["sell", "count", "sync", "race"]) {
+      expect(VERBS, verb).not.toContain(verb);
+    }
+  });
+
+  test("its link preview picture stops as the new count goes out, step 3", () => {
+    expect(job.preview).toBe("sync");
+    expect(pictureFor(JOB_ID)).toMatchObject({
+      path: "/link-preview/inventory-sync.png",
+      from: "/job/inventory-sync",
+      step: { number: 3, caption: "The new count goes out to every channel." },
+    });
+  });
+
+  test("its still is the one in its folder", () => {
+    expect(stillOf(JOB_ID)).toMatch(/inventory-sync\/still\.webp$/);
   });
 
   test("says it is a scripted demo with sample data, and how it ends", () => {
@@ -195,7 +250,7 @@ describe("the cast", () => {
 
   test("each object it adds is in the kit with the whole contract, and has its own drawing", () => {
     for (const [id, file] of Object.entries(NEW_OBJECTS)) {
-      const object: KitObject = KIT[id as keyof typeof KIT];
+      const object = objectOf(id);
       expect(object, id).toBeDefined();
       expect(object.width, id).toBeGreaterThan(0);
       expect(object.anchor, id).toBeGreaterThan(0);
@@ -223,16 +278,15 @@ describe("the cast", () => {
       }
       expect(object.line.length, id).toBeGreaterThan(20);
       expect(Array.isArray(object.slots), id).toBe(true);
-      expect(
-        existsSync(join(import.meta.dirname, "..", "kit", `${file}.astro`)),
-        file,
-      ).toBe(true);
+      expect(existsSync(join(import.meta.dirname, `${file}.astro`)), file).toBe(
+        true,
+      );
     }
   });
 
   test("the three marketplaces are one drawing with three sets of parts, so no part is drawn twice", () => {
     const names = ["marketplace-a", "marketplace-b", "marketplace-c"].map(
-      (id) => Object.keys(KIT[id as keyof typeof KIT].parts),
+      (id) => Object.keys(objectOf(id).parts),
     );
     const all = names.flat();
     expect(new Set(all).size).toBe(all.length);
@@ -325,7 +379,7 @@ describe("the main run", () => {
   });
 
   test("2. the gears turn a notch, and one box leaves the shelf. The windows wait", () => {
-    for (const gear of Object.keys(KIT["gear-hub"].notch)) {
+    for (const gear of Object.keys(OBJECTS["gear-hub"].notch)) {
       expect(part(pose("count"), gear).r, gear).not.toBe(
         part(before("count"), gear).r,
       );
@@ -377,14 +431,14 @@ describe("the main run", () => {
     expect(part(pose("down"), "c-shutter").dy).toBe(0);
     expect(part(pose("down"), "a-shutter").dy).toBeLessThan(-200);
     const tray = placeOf("tray");
-    const clock = KIT["waiting-tray"].clock;
+    const clock = OBJECTS["waiting-tray"].clock;
     expect(worldX(pose("down"))).toBe(tray.x + clock.at.x);
     expect(part(pose("down"), "job").o).toBe(1);
     expect(part(before("down"), "tray-fill").d).toBe(0);
     expect(part(pose("down"), "tray-fill").d).toBeGreaterThan(0);
     // It bounced: it went right to C's window, then away from it.
     const c = placeOf("c");
-    const door = c.x + KIT["marketplace-c"].points.in.x;
+    const door = c.x + OBJECTS["marketplace-c"].points.in.x;
     expect(
       touches(framesOf("down"), "job", (one) => born + one.dx === door),
     ).toBe(true);
@@ -396,7 +450,7 @@ describe("the main run", () => {
       touches(framesOf("retry"), "tray-arrow", (one) => one.r === 360),
     ).toBe(true);
     expect(part(pose("retry"), "c-shutter").dy).toBe(
-      KIT["marketplace-c"].parts["c-shutter"].dy,
+      OBJECTS["marketplace-c"].parts["c-shutter"].dy,
     );
     expect(stockLeft(pose("retry"), "c")).toBe(4);
     expect(part(pose("retry"), "job").o).toBe(0);
@@ -444,7 +498,7 @@ describe("the main run", () => {
 
 describe("the motion", () => {
   test("the job, the pulses, and the boxes travel on an arc: whenever one crosses, it lifts above both ends", () => {
-    const shelfBoxes = KIT["count-shelf"].stock.map((one) => one.part);
+    const shelfBoxes = OBJECTS["count-shelf"].stock.map((one) => one.part);
     for (const beat of everyBeat()) {
       for (const name of ["job", "pulse2", "pulse3", ...shelfBoxes]) {
         let now = part(beat.start, name);
@@ -493,7 +547,7 @@ describe("the motion", () => {
         bottom: camera.dy + camera.sx / 2,
       };
       const place = placeOf(beat.station);
-      const object: KitObject = KIT[place.object];
+      const object = objectOf(place.object);
       expect(box.left, beat.name).toBeLessThanOrEqual(place.left + 10);
       expect(box.right, beat.name).toBeGreaterThanOrEqual(
         place.left + place.width - 10,

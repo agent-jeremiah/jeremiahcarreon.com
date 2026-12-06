@@ -6,20 +6,21 @@ import {
   type BrowserContext,
   type Page,
 } from "@playwright/test";
-import { script } from "../src/jobs/inventory-sync.script";
-import { compile } from "../src/kit/script";
-import { durationOf, HOLD, troubleOf } from "../src/lib/stage";
+import { compileJob } from "../../kit/script";
+import { durationOf, HOLD, troubleOf } from "../../lib/stage";
+import job from "./job";
+import { script } from "./script";
 
-// The inventory sync page plays its scene: a suggested scene from
-// direction/02. He has not described this job yet. It has no robot. It is
-// drawn by the general renderer, src/kit/KitScene.astro, from its script.
-// With reduced motion each move lands at once, and the page's clock
-// stands in for time, so a test can step through the run beat by beat.
+// The eBay store agent's page plays its scene: a suggested scene from
+// direction/02. He has not described this job yet. It is drawn by the
+// general renderer, src/kit/KitScene.astro, from its script. With reduced
+// motion each move lands at once, and the page's clock stands in for
+// time, so a test can step through the run beat by beat.
 
-const PATH = "/job/inventory-sync";
-const scene = compile(script);
+const PATH = "/job/ebay-store-agent";
+const scene = compileJob(job);
 const CAPTIONS = script.beats.map((beat) => beat.caption);
-const TROUBLE = "channel-down";
+const TROUBLE = "two-buyers";
 const WIDE = { width: 1280, height: 900 };
 const PHONE = { width: 390, height: 844 };
 const AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -42,15 +43,6 @@ const opacity = (page: Page, part: string) =>
     .evaluate((one) => Number(getComputedStyle(one).opacity));
 const tape = (page: Page) =>
   stage(page).locator("[data-tape-lines] li").allTextContents();
-/** How many of a window's or the shelf's boxes show. */
-const boxesShown = async (page: Page, names: string[]) => {
-  let shown = 0;
-  for (const name of names) if ((await opacity(page, name)) > 0) shown += 1;
-  return shown;
-};
-const WINDOW = (letter: string) =>
-  [1, 2, 3, 4, 5].map((at) => `${letter}-win${String(at)}`);
-const SHELF = [1, 2, 3, 4, 5].map((at) => `sbox${String(at)}`);
 
 async function still(
   browser: Browser,
@@ -70,7 +62,7 @@ async function breakIt(page: Page): Promise<void> {
   await barButton(page, "Break it").click();
   await stage(page)
     .locator("[data-tray]")
-    .getByRole("button", { name: "One channel is down", exact: true })
+    .getByRole("button", { name: "Two buyers, one box", exact: true })
     .click();
 }
 
@@ -141,7 +133,7 @@ async function wordSizes(
     });
 }
 
-/** Whether a station's drawing is whole in the picture. */
+/** Whether the working station's drawing is whole in the picture. */
 async function stationWhole(page: Page, station: string): Promise<boolean> {
   const picture = await stage(page).locator("[data-scene]").boundingBox();
   const object = await stage(page)
@@ -156,32 +148,25 @@ async function stationWhole(page: Page, station: string): Promise<boolean> {
   );
 }
 
-test.describe("the inventory sync page", () => {
-  test("shows its scene on the stage, not that it is being drawn, with the line that says it is scripted", async ({
+test.describe("the eBay store agent's page", () => {
+  test('shows its scene on the stage, not "Scene coming", with the line that says it is scripted', async ({
     page,
   }) => {
     await page.goto(PATH);
     await expect(stage(page).getByRole("heading", { level: 2 })).toHaveText(
-      "Real-time inventory sync across marketplaces",
+      "eBay store agent",
     );
-    await expect(stage(page)).not.toContainText("being drawn");
+    await expect(stage(page)).not.toContainText("Scene coming");
     await expect(barButton(page, "Play")).toBeVisible();
     await expect(
       stage(page).getByText(script.notice, { exact: true }),
     ).toBeVisible();
     await expect(
-      page.locator('[data-stage-job="inventory-sync"] [data-scene]'),
+      page.locator('[data-stage-job="ebay-store-agent"] [data-scene]'),
     ).toHaveCount(1);
   });
 
-  test("has no robot on its stage", async ({ page }) => {
-    await page.goto(PATH);
-    await expect(
-      stage(page).locator('[data-object^="robot"], [data-part="pupils"]'),
-    ).toHaveCount(0);
-  });
-
-  test("plays the six beats in turn, then the end card says no real stock moved", async ({
+  test("plays the six beats in turn, then the end card says nothing was sold", async ({
     browser,
   }) => {
     const { context, page } = await still(browser);
@@ -212,7 +197,7 @@ test.describe("the inventory sync page", () => {
     await context.close();
   });
 
-  test("steps: Next, Back, and the dots move one beat, and the windows show the count at each", async ({
+  test("steps: Next, Back, and the dots move one beat, and stop at the ends", async ({
     browser,
   }) => {
     const { context, page } = await still(browser);
@@ -222,62 +207,46 @@ test.describe("the inventory sync page", () => {
     await barButton(page, "Next").click();
     await expect(label).toHaveText("Step 2 of 6");
     await expect(caption(page)).toHaveText(CAPTIONS[1] ?? "");
-    // The count drops on the shelf first. The windows still show five.
-    expect(await boxesShown(page, SHELF)).toBe(4);
-    expect(await boxesShown(page, WINDOW("a"))).toBe(5);
     await barButton(page, "Back").click();
     await expect(label).toHaveText("Step 1 of 6");
-    // The new count reaches A and B. C's update is still on its way.
-    await dots(page).nth(2).click();
-    await expect(caption(page)).toHaveText(CAPTIONS[2] ?? "");
-    expect(await boxesShown(page, WINDOW("a"))).toBe(4);
-    expect(await boxesShown(page, WINDOW("b"))).toBe(4);
-    expect(await boxesShown(page, WINDOW("c"))).toBe(5);
-    // C is down: its shutters are shut, and its update waits in the tray.
     await dots(page).nth(3).click();
-    expect(await opacity(page, "c-red")).toBe(1);
-    expect(await boxesShown(page, WINDOW("c"))).toBe(5);
-    // Tried again: C shows the same count as the rest.
-    await dots(page).nth(4).click();
-    expect(await opacity(page, "c-red")).toBe(0);
-    expect(await boxesShown(page, WINDOW("c"))).toBe(4);
+    await expect(caption(page)).toHaveText(CAPTIONS[3] ?? "");
     await dots(page).last().click();
     await expect(barButton(page, "Next")).toBeDisabled();
+    // At the listing beat, the window shows one box fewer.
+    await dots(page).nth(3).click();
+    expect(await opacity(page, "win4")).toBe(0);
+    expect(await opacity(page, "win3")).toBe(1);
     await context.close();
   });
 
-  test("Break it plays beats 4 to 6 on their own: the channel is down, it waits, it is tried again, the last box sells once, and it stops", async ({
+  test("Break it plays two buyers, one box: one sells, the other is told it is sold out, and it stops", async ({
     browser,
   }) => {
     const { context, page } = await still(browser);
     await breakIt(page);
     const captions = troubleOf(scene, TROUBLE).beats.map((one) => one.caption);
-    expect(captions).toEqual(CAPTIONS.slice(3));
     for (const [index, line] of captions.entries()) {
       await expect(caption(page), String(index)).toHaveText(line);
-      if (index === 0) {
-        // It starts where beat 4 does: A and B already show four.
-        expect(await boxesShown(page, WINDOW("a"))).toBe(4);
-        expect(await boxesShown(page, WINDOW("c"))).toBe(5);
-        expect(await opacity(page, "c-red")).toBe(1);
-      }
+      if (index === 0) expect(await opacity(page, "job2")).toBe(1);
       await page.clock.runFor(beatTime(index));
     }
-    await expect(caption(page)).toHaveText("Nothing sells twice.");
-    expect(await opacity(page, "b-sold-out")).toBe(1);
-    expect(await opacity(page, "a-sold-out")).toBe(0);
-    for (const letter of ["a", "b", "c"]) {
-      expect(await boxesShown(page, WINDOW(letter)), letter).toBe(0);
+    await expect(caption(page)).toHaveText("The last one sells once.");
+    expect(await opacity(page, "sold-out")).toBe(1);
+    expect(await opacity(page, "sold-out-sign")).toBe(1);
+    for (const box of ["win1", "win2", "win3", "win4"]) {
+      expect(await opacity(page, box), box).toBe(0);
     }
-    expect(await boxesShown(page, SHELF)).toBe(0);
     await expect(
       stage(page).locator("[data-end-card]").getByRole("button", {
         name: "Play again",
       }),
     ).toBeVisible();
-    expect(await tape(page)).toEqual(
-      script.beats.slice(3).flatMap((one) => one.tape),
-    );
+    expect(await tape(page)).toEqual([
+      "Two orders, one box.",
+      "Sold to the first order.",
+      "Second order: sold out.",
+    ]);
     await expect(
       stage(page).getByText(script.notice, { exact: true }),
     ).toBeVisible();
@@ -313,7 +282,29 @@ test.describe("the inventory sync page", () => {
   });
 });
 
-test.describe("the inventory sync scene, on every screen", () => {
+test.describe("the eBay store agent's link preview", () => {
+  // Moved here from tests/link-preview.spec.ts, which now finds each job's
+  // picture from the job folders.
+  test("its page names its own picture, with words that say what it shows", async ({
+    page,
+  }) => {
+    await page.goto(PATH);
+    const tag = (name: string) =>
+      page
+        .locator(`meta[property="${name}"], meta[name="${name}"]`)
+        .evaluateAll((tags) =>
+          tags.map((item) => item.getAttribute("content")),
+        );
+    expect(await tag("og:image")).toEqual([
+      "https://jeremiahcarreon.com/link-preview/ebay-store-agent.png",
+    ]);
+    expect(await tag("og:image:alt")).toEqual([
+      "A monitor playing the eBay store agent scene, at the step where the agent checks the shelf. eBay store agent. Jeremiah Carreon. jeremiahcarreon.com",
+    ]);
+  });
+});
+
+test.describe("the eBay store agent's scene, on every screen", () => {
   for (const size of [WIDE, PHONE]) {
     test(`at ${String(size.width)} wide, the station at work is whole and no word is cut by the edge, at every beat`, async ({
       browser,
@@ -335,10 +326,9 @@ test.describe("the inventory sync scene, on every screen", () => {
       const beats = script.troubles.at(0)?.beats ?? [];
       for (const [index, beat] of beats.entries()) {
         await expect(caption(page)).toHaveText(beat.caption);
-        await page.clock.runFor(beatTime(index) - HOLD);
         expect(await stationWhole(page, beat.at), beat.caption).toBe(true);
         expect(await cutWords(page), beat.caption).toEqual([]);
-        await page.clock.runFor(HOLD);
+        await page.clock.runFor(beatTime(index));
       }
       await context.close();
     });
@@ -398,7 +388,7 @@ test.describe("the inventory sync scene, on every screen", () => {
   });
 });
 
-test.describe("the inventory sync page, for every visitor", () => {
+test.describe("the eBay store agent's page, for every visitor", () => {
   test("passes the accessibility rules for WCAG 2.2 AA at rest", async ({
     page,
   }) => {

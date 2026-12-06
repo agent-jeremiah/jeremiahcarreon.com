@@ -8,7 +8,10 @@ import { defineConfig } from "@playwright/test";
 // with the runtime Cloudflare uses and the settings in wrangler.jsonc. It
 // runs on this machine and needs no Cloudflare login.
 export default defineConfig({
-  testDir: "tests",
+  // The shared browser tests are in tests/. Each job drawn from the kit
+  // keeps its own in its folder, src/jobs/<id>/<id>.spec.ts.
+  testDir: ".",
+  testMatch: ["tests/**/*.spec.ts", "src/jobs/*/*.spec.ts"],
   outputDir: "test-results",
   fullyParallel: true,
   forbidOnly: true,

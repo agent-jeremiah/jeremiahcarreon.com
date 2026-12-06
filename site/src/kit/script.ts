@@ -7,6 +7,12 @@
 // script is prior authorization, and it compiles to the very scene the
 // second pass had, value for value. So the verbs below are that scene's
 // choreography, said once, in terms any job can use.
+//
+// Each job drawn from the kit lives in its own folder, src/jobs/<id>/.
+// Its job.ts can give compile() verbs of its own, objects of its own, and
+// a job kind of its own. A job's verb gets ctx: the helpers inside
+// compile(), and base, the shared verb, so it can wrap one. So a job adds
+// to the engine without a change to this file. Decision record 48.
 
 import {
   arc,
@@ -26,16 +32,15 @@ import {
   JOB_PARTS,
   JOBS,
   KIT,
-  SALE_PARTS,
-  TICKET_PARTS,
   WATCH_PARTS,
   WAYS,
-  type JobKind,
-  type KitId,
+  type JobKindSpec,
   type KitObject,
   type State,
+  type StockItem,
 } from "./kit";
 
+/** The verbs every job may use. A job's folder may add its own. */
 export const VERBS = [
   "press",
   "deliver",
@@ -52,11 +57,6 @@ export const VERBS = [
   "wait",
   "ask",
   "look",
-  "reply",
-  "sell",
-  "count",
-  "sync",
-  "race",
 ] as const;
 export type Verb = (typeof VERBS)[number];
 
@@ -71,7 +71,8 @@ export interface ScriptBeat {
   /** A step's id. A trouble's beats need none. */
   id?: string;
   caption: string;
-  verb: Verb;
+  /** A shared verb, or one of the job's own. */
+  verb: string;
   /** The station it happens at. */
   at?: string;
   /** For produce and fill: the station the job comes from. */
@@ -82,12 +83,6 @@ export interface ScriptBeat {
   way?: string;
   /** For send and ask: a station the job passes on its way. */
   via?: string;
-  /** For reply: the form that goes back. */
-  back?: string;
-  /** For sync: the other channels the new count goes to, besides this one. */
-  to?: readonly string[];
-  /** For race: the station whose hand reaches too, and comes away empty. */
-  rival?: string;
   /** For deliver: how many of the station's stock items go. */
   take?: number;
   /** For produce: how many of each stock are left at the start. */
@@ -109,23 +104,26 @@ export interface ScriptStep extends ScriptBeat {
   at: string;
 }
 
-export interface ScriptTrouble {
+/**
+ * A trouble. Its beats are the job's own kind of beat: a job whose verbs
+ * read fields of their own says so in its own type, which extends
+ * ScriptBeat.
+ */
+export interface ScriptTrouble<Beat extends ScriptBeat = ScriptBeat> {
   id: string;
   label: string;
   from: string;
-  /**
-   * The step whose start its beats pick up from, when that is a later one
-   * than from. The scene cuts there at once, so its beats play on their own.
-   */
-  starts?: string;
   goOn?: string;
-  beats: ScriptBeat[];
+  beats: Beat[];
 }
 
-export interface Script {
+export interface Script<Beat extends ScriptBeat = ScriptBeat> {
   cast: CastMember[];
-  /** What the job is, and so its forms. A sheet if it says nothing. */
-  job?: JobKind;
+  /**
+   * What the job is, and so its forms: a kind the kit has, or the job's
+   * own. A sheet if it says nothing.
+   */
+  job?: string;
   /** The line that says the demo is scripted. */
   notice?: string;
   /** What the caption says once the run is done. */
@@ -141,8 +139,8 @@ export interface Script {
   lightEachBeat?: boolean;
   /** The values the agent picks, in order. */
   values?: readonly string[];
-  beats: ScriptStep[];
-  troubles?: ScriptTrouble[];
+  beats: (ScriptStep & Beat)[];
+  troubles?: ScriptTrouble<Beat>[];
   /** What the tape prints for each way out. */
   ways?: Record<string, string>;
 }
@@ -150,25 +148,23 @@ export interface Script {
 /** Where each of the cast stands: its left edge, and its middle. */
 export interface Place {
   id: string;
-  object: KitId;
+  object: string;
   left: number;
   x: number;
   width: number;
 }
 
-const isKit = (id: string): id is KitId => Object.hasOwn(KIT, id);
-
 /** Where a part sits when nothing has moved it. The same as the engine's. */
 const REST: Pose = { dx: 0, dy: 0, s: 1, sx: 1, r: 0, o: 1, d: 1 };
 
 /** A move of the job, from where it is drawn. */
-interface Offset {
+export interface Offset {
   dx: number;
   dy: number;
 }
 
 /** Where everything is so far, as the beats are compiled in turn. */
-interface Now {
+export interface Now {
   poses: Record<string, Pose>;
   /** The station the last beat happened at. */
   station: string;
@@ -189,44 +185,21 @@ function played(
   return next;
 }
 
-/** What changes, part by part, from one set of poses to another. */
-function changed(
-  from: Record<string, Pose>,
-  to: Record<string, Pose>,
-): Record<string, Change> {
-  const out: Record<string, Change> = {};
-  for (const [name, pose] of Object.entries(to)) {
-    const was = Object.hasOwn(from, name) ? from[name] : REST;
-    const keys = (Object.keys(pose) as (keyof Pose)[]).filter(
-      (key) => pose[key] !== was[key],
-    );
-    if (keys.length > 0) {
-      out[name] = Object.fromEntries(keys.map((key) => [key, pose[key]]));
-    }
-  }
-  return out;
-}
-
-/** Two sets of changes as one, part by part. The second wins. */
-function merged(
-  first: Record<string, Change>,
-  second: Record<string, Change> | undefined,
-): Record<string, Change> {
-  const out: Record<string, Change> = { ...first };
-  for (const [name, change] of Object.entries(second ?? {})) {
-    out[name] = { ...(out[name] ?? {}), ...change };
-  }
-  return out;
-}
-
-/** Stands the cast along the floor, left to right, from each object's width. */
-export function layout(cast: CastMember[]): Place[] {
+/**
+ * Stands the cast along the floor, left to right, from each object's
+ * width. The kit is the shared one, or a job's full kit: the shared one
+ * and its own objects.
+ */
+export function layout(
+  cast: CastMember[],
+  kit: Record<string, KitObject> = KIT,
+): Place[] {
   let left = 0;
   return cast.map((member) => {
-    if (!isKit(member.object)) {
+    if (!Object.hasOwn(kit, member.object)) {
       throw new Error(`The kit has no ${member.object}.`);
     }
-    const object = KIT[member.object];
+    const object = kit[member.object];
     const place = {
       id: member.id,
       object: member.object,
@@ -250,19 +223,168 @@ const close = (x: number): Change => ({
   sx: CLOSE.height,
 });
 
-export function compile(
-  script: Script,
-  options: { visitor?: boolean } = {},
+/** Where the camera goes as a part crosses, and what else moves. */
+export interface Crossing {
+  camera?: Change;
+  with?: Record<string, Change>;
+}
+
+/**
+ * What a job's own verb is given: the helpers inside compile(), and base,
+ * the shared verb. Each is the one the shared verbs use.
+ */
+export interface VerbContext {
+  /** The script being compiled. */
+  script: Script;
+  /** Its full kit: the shared kit, and the job's own objects. */
+  kit: Record<string, KitObject>;
+  /** Where each of the cast stands, left to right. */
+  places: readonly Place[];
+  /** The first station. The job is drawn at its way in. */
+  first: Place;
+  /** Where the job is drawn. Its moves are offsets from here. */
+  born: { x: number; y: number };
+  /** The job's kind, and its forms in order. */
+  kind: string;
+  forms: readonly string[];
+  /** Where a part sits when nothing has moved it. */
+  REST: Pose;
+  /** The usual close shot: its width, its height, and its middle's height. */
+  CLOSE: { width: number; height: number; y: number };
+  /** The wide shot, with every station in it. */
+  WIDE: Change;
+  /** Where a second job waits, from the first: up and to the right. */
+  TWIN: Offset;
+  /** A station of the cast, by its id. */
+  placeOf: (id: string | undefined) => Place;
+  /** The kit object a station is. */
+  kitOf: (place: Place) => KitObject;
+  /** A point of the drawing, as a move of the job. */
+  to: (x: number, y: number) => Offset;
+  /** A station's way in or way out, as a move of the job. */
+  point: (place: Place, which: "in" | "out") => Offset;
+  /** Where a part of the job is now. The job itself if no part is named. */
+  jobOf: (now: Now, part?: string) => Offset;
+  /** The form the job has now. */
+  formOf: (now: Now) => string;
+  /** The changes that put a station's parts back from a state to rest. */
+  restFrom: (place: Place, state: State) => Record<string, Change>;
+  /** A station's stock that is left. */
+  remaining: (now: Now, place: Place) => readonly StockItem[];
+  /** How long a crossing takes: longer the further it goes. */
+  span: (a: Offset, b: Offset) => number;
+  /** A crossing on an arc: the part lifts, crosses, and drops. */
+  travel: (
+    now: Now,
+    part: string,
+    from: Offset,
+    dest: Offset,
+    lift: number,
+    duration: number,
+    more?: Crossing,
+  ) => Frame[];
+  /** A station's close shot: its own, from its contract, or the usual one. */
+  shotAt: (place: Place) => Change;
+  /** Two stations whole in one close shot, with their names under them. */
+  pairShot: (a: Place, b: Place) => Change;
+  /** Two stations whole in one shot, the first's left edge to the second. */
+  twoShot: (a: Place, b: Place) => Change;
+  /** The usual close shot, about a point along the floor. */
+  close: (x: number) => Change;
+  /** The job takes a new form at a station's way out, as the station sends it. */
+  sendFrom: (now: Now, place: Place, form: string) => Frame;
+  /** Where everything was before a step of the main run. */
+  before: (step: string) => Now;
+  f: typeof f;
+  hold: typeof hold;
+  each: typeof each;
+  arc: typeof arc;
+  /** The shared verb, for the beat's verb. A job wraps it to change it. */
+  base: (beat: ScriptBeat, now: Now) => Frame[];
+  /** What the shared verb changes at once, before its frames. */
+  basePose: (beat: ScriptBeat) => Record<string, Change> | undefined;
+  /** The stations the shared verb lights besides the beat's own. */
+  baseAlso: (beat: ScriptBeat) => string[];
+}
+
+/** A job's own verb: the frames a beat plays. */
+export type VerbFrames<Beat extends ScriptBeat = ScriptBeat> = (
+  beat: Beat,
+  now: Now,
+  ctx: VerbContext,
+) => Frame[];
+
+/**
+ * A job's own verb, with what it changes at once and the stations it also
+ * lights. Without those, it keeps the shared verb's, if there is one.
+ */
+export interface VerbHooks<Beat extends ScriptBeat = ScriptBeat> {
+  frames: VerbFrames<Beat>;
+  pose?: (
+    beat: Beat,
+    now: Now,
+    ctx: VerbContext,
+  ) => Record<string, Change> | undefined;
+  also?: (beat: Beat, ctx: VerbContext) => string[];
+}
+
+export type JobVerb<Beat extends ScriptBeat = ScriptBeat> =
+  VerbFrames<Beat> | VerbHooks<Beat>;
+
+export interface CompileOptions<Beat extends ScriptBeat = ScriptBeat> {
+  /** A visitor's script may not carry poses. */
+  visitor?: boolean;
+  /** The job's own verbs, and its changes to shared ones, by name. */
+  verbs?: Record<string, JobVerb<Beat>>;
+  /** The kit objects only this job uses. */
+  objects?: Record<string, KitObject>;
+  /** The job kinds only this job uses. */
+  kinds?: Record<string, JobKindSpec>;
+}
+
+/**
+ * A job drawn from the kit: the default export of its folder's job.ts.
+ * It is safe for the browser. The folder's drawings.ts holds its drawings.
+ */
+export interface KitJob<
+  Beat extends ScriptBeat = ScriptBeat,
+> extends CompileOptions<Beat> {
+  /** The end of the job's own address, /job/<id>. Its folder's name. */
+  id: string;
+  /** Its switch. Off, and its page says its scene is coming. */
+  on: boolean;
+  script: Script<Beat>;
+  /** The id of the step its link preview picture stops at. */
+  preview: string;
+}
+
+/** A job's full kit: the shared kit, and its own objects. */
+export const kitFor = (job: {
+  objects?: Record<string, KitObject>;
+}): Record<string, KitObject> => ({ ...KIT, ...job.objects });
+
+/** A job's scene, from its folder alone. */
+export const compileJob = <Beat extends ScriptBeat>(job: KitJob<Beat>) =>
+  compile(job.script, job);
+
+export function compile<Beat extends ScriptBeat = ScriptBeat>(
+  script: Script<NoInfer<Beat>>,
+  options: CompileOptions<Beat> = {},
 ): Scene & { sends: Record<string, Frame[]> } {
-  const places = layout(script.cast);
+  const kit = kitFor(options);
+  const places = layout(script.cast, kit);
   const placeOf = (id: string | undefined): Place => {
     const place = places.find((one) => one.id === id);
     if (place === undefined) throw new Error(`No station ${String(id)}.`);
     return place;
   };
-  const kitOf = (place: Place): KitObject => KIT[place.object];
-  const kind: JobKind = script.job ?? "sheet";
-  const forms: readonly string[] = JOBS[kind].forms;
+  const kitOf = (place: Place): KitObject => kit[place.object];
+  const kind = script.job ?? "sheet";
+  const kinds: Record<string, JobKindSpec> = { ...JOBS, ...options.kinds };
+  if (!Object.hasOwn(kinds, kind)) {
+    throw new Error(`The kit has no job kind ${kind}.`);
+  }
+  const forms: readonly string[] = kinds[kind].forms;
   const left = places[0]?.left ?? 0;
   const last = places.at(-1);
   const right = last === undefined ? 0 : last.left + last.width;
@@ -285,12 +407,12 @@ export function compile(
   const pairShot = (a: Place, b: Place): Change => {
     const lo = Math.min(a.left, b.left);
     const hi = Math.max(a.left + a.width, b.left + b.width);
-    const base = shotAt(a);
+    const shot = shotAt(a);
     return {
       dx: (lo + hi) / 2,
-      dy: base.dy,
-      s: Math.max(hi - lo + 30, base.s ?? CLOSE.width),
-      sx: base.sx,
+      dy: shot.dy,
+      s: Math.max(hi - lo + 30, shot.s ?? CLOSE.width),
+      sx: shot.sx,
     };
   };
   /** Two stations whole in one shot, the first's left edge to the second. */
@@ -311,7 +433,7 @@ export function compile(
   };
   const to = (x: number, y: number) => ({ dx: x - born.x, dy: y - born.y });
   const point = (place: Place, which: "in" | "out") => {
-    const one = KIT[place.object].points[which];
+    const one = kitOf(place).points[which];
     return to(place.x + one.x, one.y);
   };
   const risen = point(desk, "out");
@@ -708,643 +830,8 @@ export function compile(
     ];
   };
 
-  /**
-   * pick, from a station's stock: the job travels to the agent, the agent
-   * looks at the stock, one item lights and crosses into its hands, and
-   * the job becomes that item.
-   */
-  const pickFrom = (beat: ScriptBeat, now: Now): Frame[] => {
-    const at = placeOf(beat.at);
-    const from = placeOf(beat.from);
-    const kit = kitOf(at);
-    const item = remaining(now, from).at(0);
-    if (item === undefined) throw new Error(`${from.id} has nothing left.`);
-    const hands = point(at, "out");
-    const landing = point(at, "in");
-    const look = (from.x < at.x ? kit.looks?.left : kit.looks?.right) ?? {};
-    const glow = `${item.part}-glow`;
-    const crossing = {
-      dx: at.x + kit.points.out.x - (from.x + item.x),
-      dy: kit.points.out.y - item.y,
-    };
-    return [
-      ...travel(now, "job", jobOf(now), landing, 70, 900, {
-        camera: pairShot(from, at),
-      }),
-      f(kit.states.receiving, 250, "out"),
-      f(look, 300),
-      f({ [glow]: { o: 1 }, [item.part]: { s: 1.08 } }, 250, "out"),
-      ...arc(
-        item.part,
-        { dx: 0, dy: 0 },
-        crossing,
-        60,
-        700,
-        kit.states.working,
-      ),
-      f(
-        {
-          [glow]: { o: 0 },
-          [item.part]: { s: 1 },
-          ...restFrom(at, "working"),
-          ...kit.looks?.down,
-        },
-        150,
-      ),
-      ...arc("job", landing, hands, 30, 400, {
-        [item.part]: { o: 0 },
-        [formOf(now)]: { o: 0 },
-        [beat.form ?? forms.at(1) ?? ""]: { o: 1 },
-      }),
-    ];
-  };
-
-  /**
-   * send, on a station: the job passes the beat's station, which works on
-   * it and puts its marks on it, then rides the other one out.
-   */
-  const sendOn = (beat: ScriptBeat, now: Now): Frame[] => {
-    const at = placeOf(beat.at);
-    const out = placeOf(beat.way);
-    const kit = kitOf(at);
-    const rides = kitOf(out);
-    const stand = point(at, "in");
-    const above = { dx: stand.dx, dy: stand.dy - 70 };
-    return [
-      ...travel(now, "job", jobOf(now), above, 60, 700, {
-        camera: pairShot(at, out),
-      }),
-      f(kit.states.working, 300, "out"),
-      f(
-        {
-          ...kit.states.sending,
-          ...each(kit.marks ?? [], () => ({ o: 1 })),
-          job: { ...stand, s: 0.94 },
-        },
-        200,
-        "in",
-      ),
-      f({ ...restFrom(at, "working"), job: { s: 1 } }, 100),
-      ...arc("job", stand, point(out, "in"), 50, 500),
-      f({ ...rides.ride, job: point(out, "out") }, 800, "linear"),
-      f(
-        {
-          ...rides.states.receiving,
-          ...restFrom(at, "sending"),
-          job: { o: 0, s: 0.8 },
-        },
-        250,
-        "out",
-      ),
-    ];
-  };
-
-  /**
-   * reply: a message leaves a station and crosses to the agent. The agent
-   * reads it, it turns into the reply, and the reply goes back.
-   */
-  const reply = (beat: ScriptBeat, now: Now): Frame[] => {
-    const at = placeOf(beat.at);
-    const from = placeOf(beat.from ?? first.id);
-    const kit = kitOf(at);
-    const form = beat.form ?? "";
-    const back = beat.back ?? form;
-    const out = point(from, "out");
-    const landing = point(at, "in");
-    return [
-      sendFrom(now, from, form),
-      ...travel(now, "job", out, landing, 70, 750, {
-        camera: shotAt(at),
-        with: restFrom(from, "sending"),
-      }),
-      f(kit.states.receiving, 150),
-      f(kit.looks?.left ?? {}, 120),
-      f(kit.looks?.right ?? {}, 120),
-      f(
-        {
-          [form]: { o: 0 },
-          [back]: { o: 1 },
-          job: { s: 1.12 },
-          ...kit.states.working,
-        },
-        250,
-        "out",
-      ),
-      f({ ...restFrom(at, "working"), job: { s: 1 } }, 150),
-      ...travel(now, "job", landing, point(from, "in"), 70, 750, {
-        with: kit.looks?.left,
-      }),
-      f({ ...kitOf(from).states.receiving, job: { o: 0, s: 0.6 } }, 250, "out"),
-      f(restFrom(from, "receiving"), 200),
-    ];
-  };
-
-  /**
-   * ask, at a person's station: the job comes from a station, stops at the
-   * agent, which looks up, and goes on to the person, who acts on it and
-   * puts their mark on it.
-   */
-  const askPerson = (beat: ScriptBeat, now: Now): Frame[] => {
-    const at = placeOf(beat.at);
-    const kit = kitOf(at);
-    const from = placeOf(beat.from ?? now.station);
-    const frames: Frame[] = [];
-    let start = jobOf(now);
-    if (beat.form !== undefined) {
-      start = point(from, "out");
-      frames.push(sendFrom(now, from, beat.form));
-    }
-    if (beat.via !== undefined) {
-      const via = placeOf(beat.via);
-      const viaKit = kitOf(via);
-      const stop = point(via, "in");
-      frames.push(
-        ...travel(now, "job", start, stop, 70, 800, {
-          camera: shotAt(via),
-          with: restFrom(from, "sending"),
-        }),
-        // The agent stops. This one is not its to decide.
-        f(viaKit.states.failed, 300, "out"),
-      );
-      frames.push(
-        ...travel(now, "job", stop, point(at, "in"), 60, 900, {
-          camera: shotAt(at),
-          with: { ...restFrom(via, "failed"), ...viaKit.looks?.right },
-        }),
-      );
-    } else {
-      frames.push(
-        ...travel(now, "job", start, point(at, "in"), 60, 900, {
-          camera: shotAt(at),
-        }),
-      );
-    }
-    frames.push(
-      f({ ...kit.states.receiving, ...kit.states.working }, 250, "in"),
-      f({ ...each(kit.marks ?? [], () => ({ o: 1 })), job: { s: 0.95 } }, 100),
-      f(
-        {
-          ...restFrom(at, "working"),
-          ...restFrom(at, "receiving"),
-          job: { s: 1 },
-        },
-        300,
-        "out",
-      ),
-    );
-    return frames;
-  };
-
-  /**
-   * refuse, at a station with no barrier: the second job that waits is
-   * told no, shakes, and goes back. The station shows it is out, and its
-   * last stock goes.
-   */
-  const refuseSecond = (beat: ScriptBeat, now: Now): Frame[] => {
-    const at = placeOf(beat.at);
-    const kit = kitOf(at);
-    const items = remaining(now, at).map((item) => item.part);
-    const second = jobOf(now, "job2");
-    const home = point(at, "out");
-    const back = { dx: home.dx + TWIN.dx, dy: home.dy + TWIN.dy };
-    return [
-      f({ "sold-out": { o: 1, s: 1 } }, 300, "out"),
-      f({ job2: { r: -8 } }, 100),
-      f({ job2: { r: 8 } }, 100),
-      f({ job2: { r: -5 } }, 100),
-      f({ job2: { r: 0 } }, 100),
-      ...travel(now, "job2", second, back, 40, 900, { camera: shotAt(at) }),
-      f(
-        { ...kit.states.failed, ...each(items, () => ({ s: 1.25 })) },
-        250,
-        "out",
-      ),
-      f(
-        each(items, () => ({ o: 0, s: 0.4 })),
-        250,
-        "in",
-      ),
-      f({ "sold-out": { s: 1.08 } }, 150),
-      f({ "sold-out": { s: 1 } }, 150),
-    ];
-  };
-
-  // The verbs inventory sync added. It has no robot: a hub of gears does
-  // the work. They read the contract's notch, clock, reach, empty, and
-  // stock, so any job can use them.
-  /** How far above a station's way in the job hangs while it waits there. */
-  const HOVER = 90;
-  /** The pulses that go out with the job, one to each other channel. */
-  const SPARES = ["pulse2", "pulse3"] as const;
-  /** A station's gears, turned on from where they are by a share of a notch. */
-  const notched = (
-    now: Now,
-    place: Place,
-    share: number,
-  ): Record<string, Change> =>
-    Object.fromEntries(
-      Object.entries(kitOf(place).notch ?? {}).map(([name, turn]) => {
-        const was = Object.hasOwn(now.poses, name) ? now.poses[name].r : 0;
-        return [name, { r: Math.round((was + turn * share) * 10) / 10 }];
-      }),
-    );
-  /** The changes that put some of a station's parts back to rest. */
-  const backOf = (
-    place: Place,
-    changes: Record<string, Change>,
-  ): Record<string, Change> => {
-    const kit = kitOf(place);
-    return Object.fromEntries(
-      Object.entries(changes).map(([name, change]) => {
-        const rest: Change = Object.hasOwn(kit.parts, name)
-          ? kit.parts[name]
-          : {};
-        return [
-          name,
-          Object.fromEntries(
-            Object.keys(change).map((key) => {
-              const k = key as keyof Pose;
-              return [k, rest[k] ?? REST[k]];
-            }),
-          ),
-        ];
-      }),
-    );
-  };
-  /** A station's next item of stock, or a mistake if it has none. */
-  const nextOf = (now: Now, place: Place): string => {
-    const item = remaining(now, place).at(0);
-    if (item === undefined) throw new Error(`${place.id} has nothing left.`);
-    return item.part;
-  };
-
-  /**
-   * sell: a sale on a shop. Its bell rings, its door opens, and a ticket
-   * pops out and crosses on an arc to this station, which takes it in.
-   */
-  const sell = (beat: ScriptBeat, now: Now): Frame[] => {
-    const at = placeOf(beat.at);
-    const shop = placeOf(beat.from);
-    const kit = kitOf(at);
-    const store = kitOf(shop);
-    const door = point(shop, "out");
-    const up = { dx: door.dx, dy: door.dy - 60 };
-    const landing = point(at, "in");
-    const inside =
-      kit.takes === undefined ? landing : to(at.x + kit.takes.x, kit.takes.y);
-    const form = beat.form ?? forms.at(0) ?? "";
-    return [
-      f({ camera: pairShot(at, shop) }, 400, "inOut"),
-      f(store.states.working, 150, "out"),
-      ...(store.motion?.working ?? []),
-      f(store.states.sending, 200, "out"),
-      // Out of the open door it comes, small at first.
-      f(
-        {
-          job: { ...door, o: 1, s: 0.4 },
-          [formOf(now)]: { o: 0 },
-          [form]: { o: 1 },
-        },
-        0,
-      ),
-      f({ job: { ...up, s: 1 } }, 300, "out"),
-      ...travel(now, "job", up, landing, 40, 700, {
-        with: restFrom(shop, "sending"),
-      }),
-      f({ ...kit.states.receiving, job: { s: 0.9 } }, 250, "out"),
-      f({ job: { ...inside, o: 0, s: 0.5 } }, 250, "in"),
-      f(restFrom(at, "receiving"), 200),
-    ];
-  };
-
-  /**
-   * count: this station's gears turn a notch, and one item of the other
-   * station's stock lights, lifts, and leaves. The count drops once, in
-   * one place.
-   */
-  const countDown = (beat: ScriptBeat, now: Now): Frame[] => {
-    const at = placeOf(beat.at);
-    const shelf = placeOf(beat.from);
-    const kit = kitOf(at);
-    const item = nextOf(now, shelf);
-    const glow = `${item}-glow`;
-    return [
-      f({ camera: pairShot(shelf, at), ...kit.states.working }, 600, "inOut"),
-      // The gears turn a notch, a little past, and click back.
-      f(notched(now, at, 1.15), 400, "out"),
-      f(notched(now, at, 1), 200, "inOut"),
-      f(
-        {
-          ...kitOf(shelf).states.receiving,
-          [glow]: { o: 1 },
-          [item]: { s: 1.08 },
-        },
-        250,
-        "out",
-      ),
-      f({ [item]: { dx: 24, dy: -70, s: 1.1 } }, 300, "out"),
-      f({ [item]: { dx: 90, dy: -130, o: 0, s: 0.6 } }, 300, "in"),
-      f(
-        {
-          ...restFrom(at, "working"),
-          ...restFrom(shelf, "receiving"),
-          [glow]: { o: 0 },
-        },
-        400,
-      ),
-    ];
-  };
-
-  /**
-   * sync: the new count leaves the sender as one pulse per channel. The
-   * first channel's pulse lands first, and its stock loses one. The camera
-   * goes on to the rest, which land the same way. The job is the pulse
-   * for this station: it stops at its door, and the next beat says what
-   * this station does with it.
-   */
-  const sync = (beat: ScriptBeat, now: Now): Frame[] => {
-    const at = placeOf(beat.at);
-    const from = placeOf(beat.from);
-    const sender = kitOf(from);
-    const channels = (beat.to ?? []).map((id) => placeOf(id));
-    const firstChannel = channels.at(0);
-    const lastChannel = channels.at(-1);
-    if (
-      firstChannel === undefined ||
-      lastChannel === undefined ||
-      channels.length > SPARES.length
-    ) {
-      throw new Error("A sync goes to one or two other channels.");
-    }
-    const spares = SPARES.slice(0, channels.length);
-    const [spare, ...laterSpares] = spares;
-    const later = channels.slice(1);
-    const items = channels.map((place) => nextOf(now, place));
-    const [item, ...laterItems] = items;
-    const out = point(from, "out");
-    const lifted = { dx: out.dx, dy: out.dy - 20 };
-    const door = point(at, "in");
-    const hover = { dx: door.dx, dy: door.dy - HOVER };
-    const lands = channels.map((place) => point(place, "in"));
-    const top = (dest: Offset, lift: number): Offset => ({
-      dx: (lifted.dx + dest.dx) / 2,
-      dy: Math.min(lifted.dy, dest.dy) - lift,
-    });
-    const laterOf = (change: (at: number) => Change) =>
-      Object.fromEntries(laterSpares.map((name, at) => [name, change(at)]));
-    const form = beat.form ?? forms.at(-1) ?? "";
-    return [
-      f(
-        { camera: pairShot(from, firstChannel), ...sender.states.sending },
-        350,
-        "inOut",
-      ),
-      // Out of the top they come, small at first, and rise together.
-      f(
-        {
-          job: { ...out, o: 1, s: 0.4 },
-          [formOf(now)]: { o: 0 },
-          [form]: { o: 1 },
-          ...each(spares, () => ({ ...out, o: 1, s: 0.4 })),
-        },
-        0,
-      ),
-      f(
-        {
-          job: { ...lifted, s: 1 },
-          ...each(spares, () => ({ ...lifted, s: 1 })),
-        },
-        300,
-        "out",
-      ),
-      // The first channel's pulse lands, and its window loses one.
-      f({ [spare]: top(lands[0] ?? lifted, 36) }, 250, "out"),
-      f({ [spare]: lands[0] ?? lifted }, 250, "in"),
-      f(
-        {
-          ...kitOf(firstChannel).states.receiving,
-          [item]: { s: 1.25 },
-          [spare]: { o: 0, s: 1.6 },
-        },
-        300,
-        "out",
-      ),
-      // The rest set off, and the camera goes with them.
-      f(
-        {
-          [item]: { o: 0, s: 0.4 },
-          ...laterOf((at) => top(lands[at + 1] ?? lifted, 36)),
-          job: top(hover, 36),
-        },
-        250,
-        "out",
-      ),
-      // They land. The job stops at this station's door.
-      f(
-        {
-          ...laterOf((at) => lands[at + 1] ?? lifted),
-          job: hover,
-          camera: pairShot(lastChannel, at),
-        },
-        500,
-        "inOut",
-      ),
-      f(
-        {
-          ...later.reduce<Record<string, Change>>(
-            (all, place) => ({ ...all, ...kitOf(place).states.receiving }),
-            {},
-          ),
-          ...each(laterItems, () => ({ s: 1.25 })),
-          ...laterOf(() => ({ o: 0, s: 1.6 })),
-          ...restFrom(firstChannel, "receiving"),
-        },
-        300,
-        "out",
-      ),
-      f(
-        each(laterItems, () => ({ o: 0, s: 0.4 })),
-        250,
-        "in",
-      ),
-      f(
-        {
-          ...later.reduce<Record<string, Change>>(
-            (all, place) => ({ ...all, ...restFrom(place, "receiving") }),
-            {},
-          ),
-          ...restFrom(from, "sending"),
-          job: { dy: hover.dy + 6 },
-        },
-        150,
-      ),
-      f({ job: { dy: hover.dy } }, 150),
-    ];
-  };
-
-  /**
-   * wait, at a station with a clock: the station the job waits at the
-   * door of is down. Its shutters come down, the job bounces off, lands in
-   * this tray, and the clock starts.
-   */
-  const waitOnClock = (beat: ScriptBeat, now: Now): Frame[] => {
-    const at = placeOf(beat.at);
-    const kit = kitOf(at);
-    const clock = kit.clock;
-    if (clock === undefined) throw new Error(`${at.id} has no clock.`);
-    const down = placeOf(beat.from ?? now.station);
-    const door = point(down, "in");
-    const off = { dx: door.dx + 40, dy: door.dy - 30 };
-    const tray = to(at.x + clock.at.x, clock.at.y);
-    return [
-      f({ camera: pairShot(down, at) }, 400, "inOut"),
-      f(kitOf(down).states.failed, 300, "in"),
-      f({ job: { ...door, s: 0.9 } }, 250, "in"),
-      f({ job: { ...off, s: 1.1 } }, 150, "out"),
-      ...arc("job", off, tray, 80, 700),
-      f({ ...kit.states.receiving, job: { s: 0.85 } }, 250, "out"),
-      f(clock.run, 600, "linear"),
-    ];
-  };
-
-  /**
-   * retry, from a station with a clock: the round arrow turns once, this
-   * station comes back up, and the job leaves the tray on an arc and lands
-   * here. It takes the update, and its stock loses one.
-   */
-  const retryFromClock = (beat: ScriptBeat, now: Now): Frame[] => {
-    const at = placeOf(beat.at);
-    const kit = kitOf(at);
-    const tray = placeOf(beat.from);
-    const clock = kitOf(tray).clock;
-    if (clock === undefined) throw new Error(`${tray.id} has no clock.`);
-    const item = remaining(now, at).at(0)?.part;
-    const landing = point(at, "in");
-    return [
-      f({ camera: pairShot(at, tray), [clock.arrow]: { o: 1 } }, 400, "inOut"),
-      f({ [clock.arrow]: { r: 360 } }, 500, "inOut"),
-      f(
-        {
-          ...restFrom(at, "failed"),
-          ...backOf(tray, clock.run),
-          ...restFrom(tray, "receiving"),
-          [clock.arrow]: { o: 0 },
-        },
-        400,
-        "out",
-      ),
-      ...arc("job", jobOf(now), landing, 70, 700, {
-        [clock.arrow]: { r: 0 },
-      }),
-      f(
-        {
-          ...kit.states.receiving,
-          ...(item === undefined ? {} : { [item]: { s: 1.25 } }),
-          job: { o: 0, s: 1.6 },
-        },
-        300,
-        "out",
-      ),
-      ...(item === undefined
-        ? []
-        : [f({ [item]: { o: 0, s: 0.4 } }, 250, "in")]),
-      f(restFrom(at, "receiving"), 300),
-    ];
-  };
-
-  /**
-   * race: two buyers reach for the last item at once, one at this station
-   * and one at its rival. Each station's stock runs down to its last item
-   * first. This one's hand gets it. The count drops everywhere, any gears
-   * turn a notch, and the rival shows it has none left.
-   */
-  const race = (beat: ScriptBeat, now: Now): Frame[] => {
-    const at = placeOf(beat.at);
-    const rival = placeOf(beat.rival);
-    const kit = kitOf(at);
-    const other = kitOf(rival);
-    const mine = kit.reach;
-    const theirs = other.reach;
-    if (mine === undefined || theirs === undefined) {
-      throw new Error("A race needs two stations with a hand.");
-    }
-    const extra = places.flatMap((place) =>
-      remaining(now, place)
-        .slice(0, -1)
-        .map((one) => one.part),
-    );
-    const lastOf = (place: Place) => remaining(now, place).at(-1)?.part;
-    const won = lastOf(at);
-    if (won === undefined) throw new Error(`${at.id} has nothing left.`);
-    const gone = places
-      .filter((place) => place !== at)
-      .map(lastOf)
-      .filter((part): part is string => part !== undefined);
-    const gears = places.reduce<Record<string, Change>>(
-      (all, place) => ({ ...all, ...notched(now, place, 1) }),
-      {},
-    );
-    return [
-      f({ camera: pairShot(at, rival) }, 500, "inOut"),
-      // Later that day: each count runs down to its last box.
-      f(
-        each(extra, () => ({ o: 0, s: 0.4 })),
-        300,
-        "inOut",
-      ),
-      // Both hands reach. This one is a moment ahead.
-      f(
-        {
-          [mine.hand]: mine.to,
-          [theirs.hand]: { ...theirs.to, dy: (theirs.to.dy ?? 0) + 50 },
-        },
-        400,
-        "out",
-      ),
-      f(
-        {
-          [theirs.hand]: theirs.to,
-          [won]: { s: 1.2 },
-          ...kit.states.receiving,
-        },
-        200,
-        "out",
-      ),
-      // It takes the box away. The count drops everywhere else.
-      f(
-        {
-          ...backOf(at, { [mine.hand]: mine.to }),
-          [won]: { dy: 140, o: 0, s: 0.7 },
-          ...gears,
-          ...each(gone, () => ({ s: 1.25 })),
-        },
-        350,
-        "in",
-      ),
-      f(
-        {
-          ...each(gone, () => ({ o: 0, s: 0.4 })),
-          ...restFrom(at, "receiving"),
-        },
-        250,
-        "in",
-      ),
-      // The other hand finds none, and its window says so.
-      f({ ...other.empty, [theirs.hand]: { r: -10 } }, 300, "out"),
-      f({ [theirs.hand]: { r: 8 } }, 100),
-      f({ [theirs.hand]: { r: 0 } }, 100),
-      f(backOf(rival, { [theirs.hand]: theirs.to }), 350, "in"),
-    ];
-  };
-
-  /** The frames a beat plays, from its verb. */
-  const framesOf = (beat: ScriptBeat, now: Now): Frame[] => {
-    if (beat.poses !== undefined) {
-      if (options.visitor === true) {
-        throw new Error("A visitor's script may not carry poses.");
-      }
-      return beat.poses;
-    }
+  /** The frames a beat plays, from its shared verb. */
+  const base = (beat: ScriptBeat, now: Now): Frame[] => {
     const at = beat.at === undefined ? undefined : placeOf(beat.at);
     switch (beat.verb) {
       case "press":
@@ -1353,10 +840,7 @@ export function compile(
         return deliver(beat, now);
       case "produce":
         return produce(beat, now);
-      case "reply":
-        return reply(beat, now);
       case "pick":
-        if (beat.from !== undefined) return pickFrom(beat, now);
         return pick(
           values.length - (beat.missing === undefined ? 0 : 1),
           beat.missing === undefined
@@ -1399,11 +883,7 @@ export function compile(
           f({ hand2: { dx: 420, o: 0 } }, 600, "in"),
         ];
       case "send":
-        // On a station of the cast: the job rides it out. Otherwise one of
-        // the way-out's ways.
-        if (places.some((one) => one.id === beat.way)) {
-          return sendOn(beat, now);
-        }
+        // The job leaves by one of the way-out's ways.
         return [
           f(
             {
@@ -1435,11 +915,6 @@ export function compile(
           ),
         ];
       case "wait":
-        // At a station with a clock: the job bounces off a channel that is
-        // down, and waits in the tray.
-        if (at !== undefined && kitOf(at).clock !== undefined) {
-          return waitOnClock(beat, now);
-        }
         // The job waits at the station, and a clock fills, then turns red.
         return [
           f(
@@ -1499,13 +974,6 @@ export function compile(
           hold(200),
         ];
       case "retry":
-        // From a station with a clock: the job leaves the tray, and lands.
-        if (
-          beat.from !== undefined &&
-          kitOf(placeOf(beat.from)).clock !== undefined
-        ) {
-          return retryFromClock(beat, now);
-        }
         // The round arrow turns once, and the step is tried again.
         return [
           f(
@@ -1573,10 +1041,6 @@ export function compile(
           ),
         ];
       case "refuse":
-        // At a station with no lock, the second job that waits is told no.
-        if (at !== undefined && !Object.hasOwn(kitOf(at).parts, "lock")) {
-          return refuseSecond(beat, now);
-        }
         // The hand presses, the barrier stays down, and the lock shakes.
         return [
           f({ hand: { dx: 0, dy: 0, o: 1 } }, 700, "out"),
@@ -1599,10 +1063,6 @@ export function compile(
         ];
       }
       case "ask":
-        // To a person's own station: the job goes there, by way of the agent.
-        if (beat.from !== undefined || beat.via !== undefined) {
-          return askPerson(beat, now);
-        }
         // The agent stops, raises its flag, and the job goes to a person.
         return [
           f(
@@ -1617,21 +1077,13 @@ export function compile(
         ];
       case "work":
         return blink;
-      case "sell":
-        return sell(beat, now);
-      case "count":
-        return countDown(beat, now);
-      case "sync":
-        return sync(beat, now);
-      case "race":
-        return race(beat, now);
       default:
-        throw new Error(`No verb ${String(beat.verb)}.`);
+        throw new Error(`No verb ${beat.verb}.`);
     }
   };
 
-  /** What a beat changes at once, before its frames. */
-  const poseOf = (beat: ScriptBeat): Record<string, Change> | undefined => {
+  /** What a beat's shared verb changes at once, before its frames. */
+  const basePose = (beat: ScriptBeat): Record<string, Change> | undefined => {
     const at = beat.at === undefined ? undefined : placeOf(beat.at);
     if (beat.verb === "press" && beat.twice === true) {
       return { camera: close(at?.x ?? 0), star: { o: 1 } };
@@ -1658,34 +1110,101 @@ export function compile(
     return undefined;
   };
 
+  // The job's own verbs, and its changes to shared ones.
+  const own: Record<string, JobVerb<Beat>> = options.verbs ?? {};
+  const ownOf = (beat: Beat): VerbHooks<Beat> | undefined => {
+    if (!Object.hasOwn(own, beat.verb)) return undefined;
+    const verb = own[beat.verb];
+    return typeof verb === "function" ? { frames: verb } : verb;
+  };
   const check = (beat: ScriptBeat) => {
-    if (!(VERBS as readonly string[]).includes(beat.verb)) {
+    if (
+      !(VERBS as readonly string[]).includes(beat.verb) &&
+      !Object.hasOwn(own, beat.verb)
+    ) {
       throw new Error(`No verb ${beat.verb}.`);
     }
   };
 
+  /** The stations a shared verb works besides its own, for those that use two. */
+  const baseAlso = (beat: ScriptBeat): string[] => {
+    if (beat.verb === "deliver" && beat.form !== undefined) {
+      return beat.from === undefined ? [] : [beat.from];
+    }
+    return [];
+  };
+
+  // Where everything is before each step of the main run, as it is
+  // compiled.
+  const before: Now[] = [];
+  const startOf = (step: string): Now => {
+    const at = script.beats.findIndex((beat) => beat.id === step);
+    const found = at < 0 ? undefined : before.at(at);
+    if (found === undefined) throw new Error(`No step ${step} yet.`);
+    return found;
+  };
+
+  // What a job's own verb is given.
+  const ctx: VerbContext = {
+    script,
+    kit,
+    places,
+    first,
+    born,
+    kind,
+    forms,
+    REST,
+    CLOSE,
+    WIDE,
+    TWIN,
+    placeOf,
+    kitOf,
+    to,
+    point,
+    jobOf,
+    formOf,
+    restFrom,
+    remaining,
+    span,
+    travel,
+    shotAt,
+    pairShot,
+    twoShot,
+    close,
+    sendFrom,
+    before: startOf,
+    f,
+    hold,
+    each,
+    arc,
+    base,
+    basePose,
+    baseAlso,
+  };
+
   // Each part where it sits before the first step: the cast's, and the
-  // job's, by its kind.
+  // job's, by its kind. A kind that names no parts starts as the sheet.
+  const ownParts = kinds[kind].parts;
   const jobParts: Record<string, Change> =
-    kind === "ticket"
-      ? TICKET_PARTS
-      : kind === "sale"
-        ? SALE_PARTS
-        : {
-            ...JOB_PARTS,
-            plane: { o: 0 },
-            ...each(chipNames, (at) => ({ ...onRecord(at), o: 0 })),
-            ...each(markNames, () => ({ o: 0 })),
-            ...each(blankNames, () => ({ o: 1 })),
-            ...each(LINES, () => ({ d: 0 })),
-            "tag-waiting": { o: 0 },
-            "tag-signed": { o: 0 },
-            signature: { d: 0 },
-          };
+    ownParts === undefined
+      ? {
+          ...JOB_PARTS,
+          plane: { o: 0 },
+          ...each(chipNames, (at) => ({ ...onRecord(at), o: 0 })),
+          ...each(markNames, () => ({ o: 0 })),
+          ...each(blankNames, () => ({ o: 1 })),
+          ...each(LINES, () => ({ d: 0 })),
+          "tag-waiting": { o: 0 },
+          "tag-signed": { o: 0 },
+          signature: { d: 0 },
+        }
+      : typeof ownParts === "function"
+        ? ownParts(ctx)
+        : ownParts;
   const parts: Record<string, Change> = {
     camera: WIDE,
     ...places.reduce<Record<string, Change>>(
-      (all, one) => ({ ...all, ...KIT[one.object].parts }),
+      (all, one) => ({ ...all, ...kitOf(one).parts }),
       {},
     ),
     ...jobParts,
@@ -1694,40 +1213,30 @@ export function compile(
 
   // The beats are compiled in turn, each from where the ones before left
   // everything. A trouble starts from where the run is before its step.
-  /** The stations a beat works besides its own, for the verbs that use two. */
-  const alsoOf = (beat: ScriptBeat): string[] => {
-    if (beat.verb === "pick" && beat.from !== undefined) return [beat.from];
-    if (beat.verb === "send" && places.some((one) => one.id === beat.way)) {
-      return [beat.way ?? ""];
+  /** The frames a beat plays: its own poses, the job's verb, or the shared one. */
+  const framesOf = (beat: Beat, now: Now): Frame[] => {
+    if (beat.poses !== undefined) {
+      if (options.visitor === true) {
+        throw new Error("A visitor's script may not carry poses.");
+      }
+      return beat.poses;
     }
-    if (beat.verb === "ask" && beat.via !== undefined) return [beat.via];
-    if (beat.verb === "reply" && beat.from !== undefined) return [beat.from];
-    if (beat.verb === "deliver" && beat.form !== undefined) {
-      return beat.from === undefined ? [] : [beat.from];
-    }
-    if (beat.verb === "sell" || beat.verb === "count") {
-      return beat.from === undefined ? [] : [beat.from];
-    }
-    // A sync lights the sender and the channel the camera ends on. A
-    // channel left at the edge of the last shot would show half its plate.
-    if (beat.verb === "sync") {
-      return [
-        ...(beat.from === undefined ? [] : [beat.from]),
-        ...(beat.to ?? []).slice(-1),
-      ];
-    }
-    if (
-      (beat.verb === "wait" || beat.verb === "retry") &&
-      beat.from !== undefined
-    ) {
-      return [beat.from];
-    }
-    if (beat.verb === "race" && beat.rival !== undefined) return [beat.rival];
-    return [];
+    const mine = ownOf(beat);
+    return mine === undefined ? base(beat, now) : mine.frames(beat, now, ctx);
   };
-  const compileBeat = (beat: ScriptBeat, now: Now) => {
+  /** What a beat changes at once, before its frames. */
+  const poseOf = (beat: Beat, now: Now): Record<string, Change> | undefined => {
+    const mine = ownOf(beat)?.pose;
+    return mine === undefined ? basePose(beat) : mine(beat, now, ctx);
+  };
+  /** The stations a beat works besides its own. */
+  const alsoOf = (beat: Beat): string[] => {
+    const mine = ownOf(beat)?.also;
+    return mine === undefined ? baseAlso(beat) : mine(beat, ctx);
+  };
+  const compileBeat = (beat: Beat, now: Now) => {
     check(beat);
-    const pose = poseOf(beat);
+    const pose = poseOf(beat, now);
     const posed: Now = { ...now, poses: played(now.poses, pose, []) };
     const frames = framesOf(beat, posed);
     const next: Now = {
@@ -1745,7 +1254,6 @@ export function compile(
     ),
     station: first.id,
   };
-  const before: Now[] = [];
   const steps = script.beats.map((beat) => {
     before.push(now);
     const { pose, frames, next } = compileBeat(beat, now);
@@ -1764,33 +1272,13 @@ export function compile(
   const troubles: Trouble[] = (script.troubles ?? []).map((trouble) => {
     const from = script.beats.findIndex((beat) => beat.id === trouble.from);
     let here = before.at(from) ?? before.at(0) ?? now;
-    // A trouble whose beats start at a later step cuts there at once.
-    let cut: Record<string, Change> | undefined;
-    if (trouble.starts !== undefined) {
-      const later = before.at(
-        script.beats.findIndex((beat) => beat.id === trouble.starts),
-      );
-      if (
-        later === undefined ||
-        !script.beats.some((beat) => beat.id === trouble.starts)
-      ) {
-        throw new Error(`No step ${trouble.starts}.`);
-      }
-      cut = changed(here.poses, later.poses);
-      here = later;
-    }
     return {
       id: trouble.id,
       label: trouble.label,
       from: trouble.from,
       ...(trouble.goOn === undefined ? {} : { goOn: trouble.goOn }),
-      beats: trouble.beats.map((beat, index) => {
-        const compiled = compileBeat(beat, here);
-        const { frames, next } = compiled;
-        const pose =
-          index === 0 && cut !== undefined
-            ? merged(cut, compiled.pose)
-            : compiled.pose;
+      beats: trouble.beats.map((beat) => {
+        const { pose, frames, next } = compileBeat(beat, here);
         here = next;
         const also = alsoOf(beat);
         const lit =

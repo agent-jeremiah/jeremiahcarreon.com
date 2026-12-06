@@ -1,15 +1,16 @@
 // Real-time inventory sync across marketplaces, as a script: who is on
 // stage, and what happens. A suggested scene from the storyboard in
-// direction/02. He has not described this job yet. The kit and the verbs
-// that turn it into motion are in src/kit/. src/kit/KitScene.astro draws
-// it.
+// direction/02. He has not described this job yet. The shared kit and
+// verbs are in src/kit/. Its own objects and verbs are in this folder.
+// src/kit/KitScene.astro draws it, with this folder's drawings.
 //
 // This job is automation with no AI in it, so it has no robot. A hub of
 // gears does the work. Sample data only. No real marketplace, store, or
 // brand: they are Marketplace A, B, and C. The boxes on the shelf and in
 // the windows are a count the visitor can see.
 
-import type { Script, ScriptBeat } from "../kit/script";
+import type { Script } from "../../kit/script";
+import type { InventoryBeat } from "./verbs";
 
 /** The job's id, the one the site already uses for it in build-items.ts. */
 export const JOB_ID = "inventory-sync";
@@ -21,7 +22,7 @@ const down = {
   at: "tray",
   from: "c",
   tape: ["C is down. Its update waits."],
-} as const satisfies ScriptBeat;
+} as const satisfies InventoryBeat;
 
 const retry = {
   caption: "Its update waits and is tried again.",
@@ -29,7 +30,7 @@ const retry = {
   at: "c",
   from: "tray",
   tape: ["Tried again. C is up to date."],
-} as const satisfies ScriptBeat;
+} as const satisfies InventoryBeat;
 
 const last = {
   caption: "Nothing sells twice.",
@@ -37,7 +38,7 @@ const last = {
   at: "a",
   rival: "b",
   tape: ["Last box sold once. B shows sold out."],
-} as const satisfies ScriptBeat;
+} as const satisfies InventoryBeat;
 
 export const script = {
   job: "sale",
@@ -94,10 +95,10 @@ export const script = {
       id: "channel-down",
       label: "One channel is down",
       // A trouble plays from a step. This one cuts at once to where beat
-      // 4 starts, so beats 4 to 6 play on their own.
+      // 4 starts, so beats 4 to 6 play on their own. Its first beat says
+      // so, in starts.
       from: "sale",
-      starts: "down",
-      beats: [down, retry, last],
+      beats: [{ ...down, starts: "down" }, retry, last],
     },
   ],
-} as const satisfies Script;
+} as const satisfies Script<InventoryBeat>;

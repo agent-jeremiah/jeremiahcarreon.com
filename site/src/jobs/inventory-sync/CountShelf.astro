@@ -3,9 +3,9 @@
 // object, drawn about its anchor, in the same look as the eBay job's
 // shelf. Its boxes are drawn over the cast, so a box that leaves crosses
 // in front of its neighbours. They do not dim with the shelf.
-import { KIT } from "./kit";
-import { FLOOR, n } from "./draw";
-import Plate from "./Plate.astro";
+import { OBJECTS } from "./objects";
+import { FLOOR, n } from "../../kit/draw";
+import Plate from "../../kit/Plate.astro";
 
 interface Props {
   x: number;
@@ -16,7 +16,7 @@ interface Props {
 }
 
 const { x, station, label, layer = "base" } = Astro.props;
-const boxes = KIT["count-shelf"].stock;
+const boxes = OBJECTS["count-shelf"].stock;
 ---
 
 {layer === "base" && (
