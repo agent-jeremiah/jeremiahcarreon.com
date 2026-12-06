@@ -26,10 +26,12 @@ import {
   JOB_PARTS,
   JOBS,
   KIT,
+  REPORT_PARTS,
   TICKET_PARTS,
   WATCH_PARTS,
   WAYS,
   type JobKind,
+  type JobKindInfo,
   type KitId,
   type KitObject,
   type State,
@@ -52,6 +54,9 @@ export const VERBS = [
   "ask",
   "look",
   "reply",
+  "fold",
+  "answer",
+  "add",
 ] as const;
 export type Verb = (typeof VERBS)[number];
 
@@ -218,7 +223,8 @@ export function compile(
   };
   const kitOf = (place: Place): KitObject => KIT[place.object];
   const kind: JobKind = script.job ?? "sheet";
-  const forms: readonly string[] = JOBS[kind].forms;
+  const jobKind: JobKindInfo = JOBS[kind];
+  const forms: readonly string[] = jobKind.forms;
   const left = places[0]?.left ?? 0;
   const last = places.at(-1);
   const right = last === undefined ? 0 : last.left + last.width;
@@ -885,6 +891,316 @@ export function compile(
     ];
   };
 
+  /** Two sets of changes as one, part by part: the second wins a key. */
+  const merged = (
+    a: Record<string, Change>,
+    b: Record<string, Change>,
+  ): Record<string, Change> => {
+    const all: Record<string, Change> = { ...a };
+    for (const [name, change] of Object.entries(b)) {
+      all[name] = { ...(Object.hasOwn(all, name) ? all[name] : {}), ...change };
+    }
+    return all;
+  };
+
+  /** The job lands on a spot, a little low, and settles. */
+  const settleAt = (spot: Offset): Frame[] => [
+    f({ job: { dy: spot.dy + 6 } }, 150),
+    f({ job: { dy: spot.dy } }, 150),
+  ];
+
+  /**
+   * fold: the job folds flat where it is, and opens again in a new form.
+   * The station looks at it first. The new form's lines, if it writes
+   * any, show one by one.
+   */
+  const fold = (beat: ScriptBeat, now: Now): Frame[] => {
+    const at = placeOf(beat.at);
+    const kit = kitOf(at);
+    const form = beat.form ?? "";
+    const lines = jobKind.writes?.[form] ?? [];
+    return [
+      f({ camera: shotAt(at), ...kit.states.receiving }, 500, "inOut"),
+      f({ job: { s: 1.06 } }, 200, "out"),
+      f({ job: { sx: 0.06, s: 0.92 } }, 300, "in"),
+      f({ [formOf(now)]: { o: 0 }, [form]: { o: 1 } }, 0),
+      f({ job: { sx: 1, s: 1.04 } }, 300, "out"),
+      f({ job: { s: 1 } }, 150),
+      ...lines.map((name) => f({ [name]: { o: 1 } }, 300, "out")),
+      f(restFrom(at, "receiving"), 300),
+    ];
+  };
+
+  /**
+   * The job goes into a station that takes jobs in: it shrinks as it
+   * crosses on an arc, drops into the station, and goes out of sight.
+   */
+  const goIn = (at: Place, now: Now): Frame[] => {
+    const kit = kitOf(at);
+    const from = placeOf(now.station);
+    const start = jobOf(now);
+    const door = point(at, "in");
+    const into = kit.takes ?? kit.points.in;
+    return [
+      f({ camera: pairShot(from, at), job: { s: 1.05 } }, 200, "out"),
+      // It gathers small, then crosses low, so it stays in the picture.
+      f({ job: { s: 0.55 } }, 250, "in"),
+      f(
+        {
+          camera: shotAt(at),
+          job: {
+            dx: (start.dx + door.dx) / 2,
+            dy: Math.min(start.dy, door.dy) - 25,
+          },
+        },
+        300,
+        "out",
+      ),
+      f({ ...kit.states.receiving, job: door }, 300, "in"),
+      f({ job: { ...to(at.x + into.x, into.y), o: 0, s: 0.4 } }, 300, "in"),
+      f(restFrom(at, "receiving"), 150),
+    ];
+  };
+
+  /**
+   * answer: the job goes into the station, unless it is in already. The
+   * station works, and the answer comes out of it in a new form, small
+   * at first, and lands at its way out.
+   */
+  const answer = (beat: ScriptBeat, now: Now): Frame[] => {
+    const at = placeOf(beat.at);
+    const kit = kitOf(at);
+    const inside =
+      now.station === at.id &&
+      Object.hasOwn(now.poses, "job") &&
+      now.poses.job.o === 0;
+    const gives = kit.gives ?? kit.points.in;
+    const exit = to(at.x + gives.x, gives.y);
+    const out = point(at, "out");
+    return [
+      ...(inside
+        ? [f({ camera: shotAt(at), ...restFrom(at, "failed") }, 300, "inOut")]
+        : goIn(at, now)),
+      f(kit.states.working, 200, "out"),
+      ...(kit.motion?.working ?? []),
+      f(kit.states.sending, 250, "out"),
+      // Out of sight, the job moves to where it comes out, then shows.
+      f({ job: { ...exit, s: 0.5 } }, 0),
+      f(
+        { job: { o: 1 }, [formOf(now)]: { o: 0 }, [beat.form ?? ""]: { o: 1 } },
+        0,
+      ),
+      f(
+        {
+          job: {
+            dx: (exit.dx + out.dx) / 2,
+            dy: Math.min(exit.dy, out.dy) - 60,
+            s: 0.85,
+          },
+        },
+        300,
+        "out",
+      ),
+      f(
+        {
+          ...restFrom(at, "sending"),
+          ...restFrom(at, "working"),
+          job: { ...out, s: 1 },
+        },
+        300,
+        "in",
+      ),
+      ...settleAt(out),
+    ];
+  };
+
+  /**
+   * wait, at a station whose lights crawl: the job goes in, a red light
+   * comes on, and the lights crawl.
+   */
+  const waitSlow = (beat: ScriptBeat, now: Now): Frame[] => {
+    const at = placeOf(beat.at);
+    const kit = kitOf(at);
+    return [
+      ...goIn(at, now),
+      f(kit.states.failed, 250, "out"),
+      ...(kit.crawl ?? []),
+    ];
+  };
+
+  /**
+   * add: a hand brings a part to the station on an arc, and presses it
+   * on. The station reacts, and any red light goes out. The hand goes.
+   */
+  const add = (beat: ScriptBeat): Frame[] => {
+    const at = placeOf(beat.at);
+    const kit = kitOf(at);
+    const adds = kit.adds;
+    if (adds === undefined) return [];
+    const away: Change = Object.hasOwn(kit.parts, adds.hand)
+      ? kit.parts[adds.hand]
+      : {};
+    const top: Change = {
+      dx: (away.dx ?? 0) / 2,
+      dy: Math.min(away.dy ?? 0, 0) - 50,
+      o: 1,
+    };
+    return [
+      f({ camera: shotAt(at) }, 300, "inOut"),
+      f({ [adds.hand]: top, [adds.part]: top }, 350, "out"),
+      f(
+        {
+          [adds.hand]: { dx: 0, dy: 0 },
+          [adds.part]: { dx: 0, dy: 0 },
+        },
+        350,
+        "in",
+      ),
+      f({ [adds.hand]: { dx: 6 }, [adds.part]: { dx: 6, s: 1.12 } }, 150, "in"),
+      f(
+        {
+          [adds.hand]: { dx: 0 },
+          [adds.part]: { dx: 0, s: 1 },
+          ...restFrom(at, "failed"),
+          ...kit.states.receiving,
+        },
+        300,
+        "out",
+      ),
+      f({ [adds.hand]: { ...away, dy: (away.dy ?? 0) - 40 } }, 300, "out"),
+      f({ [adds.hand]: away }, 300, "in"),
+      f(restFrom(at, "receiving"), 300),
+    ];
+  };
+
+  /**
+   * fill, at a station with bars: the table's rows lift off one by one,
+   * cross on an arc, and stand up where the station's bars are. The bars
+   * show, the station reacts, and the table goes.
+   */
+  const plot = (beat: ScriptBeat, now: Now): Frame[] => {
+    const at = placeOf(beat.at);
+    const kit = kitOf(at);
+    const from = placeOf(beat.from ?? now.station);
+    const bars = kit.plots ?? [];
+    const rows = (jobKind.rows ?? []).slice(0, bars.length);
+    const here = jobOf(now);
+    const ends = rows.map((row, k) => {
+      const bar = bars[k];
+      return {
+        dx: at.x + bar.x - (born.x + here.dx + row.x),
+        dy: bar.y - (born.y + here.dy + row.y),
+      };
+    });
+    const tops = ends.map((end) => ({
+      dx: end.dx / 2,
+      dy: Math.min(0, end.dy) - 60,
+      r: -45,
+      s: 1.25,
+    }));
+    // One frame for each row's rise, and the last row's landing. Each
+    // frame lands one row as the next one rises.
+    const flights = Array.from({ length: rows.length + 1 }, (_, k) => {
+      const pose: Record<string, Change> = {};
+      const rising = rows.at(k);
+      const landing = k > 0 ? rows.at(k - 1) : undefined;
+      if (rising !== undefined) pose[rising.part] = tops[k];
+      if (landing !== undefined) {
+        pose[landing.part] = { ...ends[k - 1], r: -90, s: 1.5 };
+      }
+      return f(pose, 350, "inOut");
+    });
+    return [
+      f({ camera: pairShot(from, at), ...kit.states.receiving }, 600, "inOut"),
+      f({ job: { s: 1.06 } }, 200, "out"),
+      f({ job: { s: 1 } }, 150, "in"),
+      ...flights,
+      // The rows are the bars now.
+      f(
+        {
+          ...each(
+            bars.map((one) => one.part),
+            () => ({ o: 1 }),
+          ),
+          ...each(
+            rows.map((one) => one.part),
+            () => ({ o: 0 }),
+          ),
+        },
+        0,
+      ),
+      f(kit.states.working, 250, "out"),
+      f(
+        {
+          ...restFrom(at, "working"),
+          ...restFrom(at, "receiving"),
+          job: { o: 0 },
+        },
+        300,
+        "in",
+      ),
+      // Out of sight, the rows go back into the table.
+      f(
+        each(
+          rows.map((one) => one.part),
+          () => ({ dx: 0, dy: 0, r: 0, s: 1 }),
+        ),
+        0,
+      ),
+    ];
+  };
+
+  /**
+   * send, from a station with no way out named: the beat's station works
+   * first, such as a calendar's page turning. Then the job lifts off the
+   * other station, shrinks into its new form, and flies off past the
+   * edge of the picture.
+   */
+  const sendOff = (beat: ScriptBeat, now: Now): Frame[] => {
+    const at = placeOf(beat.at);
+    const kit = kitOf(at);
+    const from = placeOf(beat.from);
+    const lifts = kitOf(from).lifts;
+    const start = point(from, "out");
+    // Off past the right edge, at about the height it left from, so it is
+    // seen the whole way.
+    const away = to(at.left + at.width + 220, 300);
+    return [
+      f({ camera: pairShot(from, at), ...kit.states.receiving }, 500, "inOut"),
+      f(kit.states.working, 150, "out"),
+      ...(kit.motion?.working ?? []),
+      f(merged(restFrom(at, "working"), kit.states.sending), 400, "out"),
+      // Out of sight, the job moves onto the other station, then shows.
+      f({ job: { ...start, s: 1 } }, 0),
+      f(
+        {
+          job: { o: 1 },
+          [formOf(now)]: { o: 0 },
+          ...(lifts === undefined
+            ? {}
+            : {
+                [lifts.form]: { o: 1 },
+                ...each(lifts.parts, () => ({ o: 0 })),
+              }),
+        },
+        0,
+      ),
+      f({ job: { s: 1.05 } }, 150, "out"),
+      f({ job: { s: 0.3 } }, 300, "in"),
+      f(
+        {
+          ...(lifts === undefined ? {} : { [lifts.form]: { o: 0 } }),
+          [beat.form ?? ""]: { o: 1 },
+          job: { s: 1 },
+        },
+        300,
+        "out",
+      ),
+      ...travel(now, "job", start, away, 60, 900),
+      f({ ...restFrom(at, "receiving"), job: { o: 0, s: 0.6 } }, 250, "in"),
+    ];
+  };
+
   /** The frames a beat plays, from its verb. */
   const framesOf = (beat: ScriptBeat, now: Now): Frame[] => {
     if (beat.poses !== undefined) {
@@ -903,6 +1219,12 @@ export function compile(
         return produce(beat, now);
       case "reply":
         return reply(beat, now);
+      case "fold":
+        return fold(beat, now);
+      case "answer":
+        return answer(beat, now);
+      case "add":
+        return add(beat);
       case "pick":
         if (beat.from !== undefined) return pickFrom(beat, now);
         return pick(
@@ -912,6 +1234,10 @@ export function compile(
             : f({ pupils: { dx: -22, dy: 6 } }, 300),
         );
       case "fill":
+        // At a station with bars: the table's rows stand up into them.
+        if (at !== undefined && kitOf(at).plots !== undefined) {
+          return plot(beat, now);
+        }
         return [
           f(
             {
@@ -952,6 +1278,10 @@ export function compile(
         if (places.some((one) => one.id === beat.way)) {
           return sendOn(beat, now);
         }
+        // From another station, with no way named: it flies off.
+        if (beat.way === undefined && beat.from !== undefined) {
+          return sendOff(beat, now);
+        }
         return [
           f(
             {
@@ -983,6 +1313,10 @@ export function compile(
           ),
         ];
       case "wait":
+        // At a station whose lights crawl: the job goes in, and it is slow.
+        if (at !== undefined && kitOf(at).crawl !== undefined) {
+          return waitSlow(beat, now);
+        }
         // The job waits at the station, and a clock fills, then turns red.
         return [
           f(
@@ -1197,17 +1531,19 @@ export function compile(
   const jobParts: Record<string, Change> =
     kind === "ticket"
       ? TICKET_PARTS
-      : {
-          ...JOB_PARTS,
-          plane: { o: 0 },
-          ...each(chipNames, (at) => ({ ...onRecord(at), o: 0 })),
-          ...each(markNames, () => ({ o: 0 })),
-          ...each(blankNames, () => ({ o: 1 })),
-          ...each(LINES, () => ({ d: 0 })),
-          "tag-waiting": { o: 0 },
-          "tag-signed": { o: 0 },
-          signature: { d: 0 },
-        };
+      : kind === "report"
+        ? REPORT_PARTS
+        : {
+            ...JOB_PARTS,
+            plane: { o: 0 },
+            ...each(chipNames, (at) => ({ ...onRecord(at), o: 0 })),
+            ...each(markNames, () => ({ o: 0 })),
+            ...each(blankNames, () => ({ o: 1 })),
+            ...each(LINES, () => ({ d: 0 })),
+            "tag-waiting": { o: 0 },
+            "tag-signed": { o: 0 },
+            signature: { d: 0 },
+          };
   const parts: Record<string, Change> = {
     camera: WIDE,
     ...places.reduce<Record<string, Change>>(
@@ -1228,6 +1564,20 @@ export function compile(
     }
     if (beat.verb === "ask" && beat.via !== undefined) return [beat.via];
     if (beat.verb === "reply" && beat.from !== undefined) return [beat.from];
+    if (
+      beat.verb === "fill" &&
+      beat.from !== undefined &&
+      kitOf(placeOf(beat.at)).plots !== undefined
+    ) {
+      return [beat.from];
+    }
+    if (
+      beat.verb === "send" &&
+      beat.way === undefined &&
+      beat.from !== undefined
+    ) {
+      return [beat.from];
+    }
     if (beat.verb === "deliver" && beat.form !== undefined) {
       return beat.from === undefined ? [] : [beat.from];
     }
