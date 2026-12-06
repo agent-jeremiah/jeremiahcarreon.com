@@ -29,7 +29,7 @@ export interface Recording {
 
 /** What a talk that matches no recording is told. */
 export const NO_MATCH =
-  "This preview plays three recorded talks. Pick one of the examples under the box to see one.";
+  "This preview plays three recorded talks. Press Start over to pick another.";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
