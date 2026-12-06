@@ -29,16 +29,30 @@ interface Props {
   rerun?: { limit: number; rule: string };
   /** Offer "Make it fail", for a job whose scene has a failing run. */
   failing?: boolean;
+  /** Offer Watch and Code, for a job with a code view in its "code" slot. */
+  views?: boolean;
 }
 
-const { steps, notice, sends, sendsFrom, rerun, failing } = Astro.props;
+const { steps, notice, sends, sendsFrom, rerun, failing, views } = Astro.props;
 // The ways out show at the last step, when they can be pressed.
 const lastStep = steps.at(-1)?.id;
 ---
 
 <div class="monitor">
   <div class="bezel-top">
-    <slot name="head" />
+    <div class="head">
+      <slot name="head" />
+    </div>
+    {views && (
+      <p class="views" role="group" aria-label="View" data-live-only hidden>
+        <button type="button" data-view="watch" aria-pressed="true">
+          Watch
+        </button>
+        <button type="button" data-view="code" aria-pressed="false">
+          Code
+        </button>
+      </p>
+    )}
   </div>
   <div class="screen" data-screen>
     <div class="picture">
@@ -132,6 +146,8 @@ const lastStep = steps.at(-1)?.id;
         </div>
       )}
     </div>
+
+    <slot name="code" />
   </div>
 
   <div class="bar-room">
@@ -209,7 +225,41 @@ const lastStep = steps.at(-1)?.id;
   }
 
   .bezel-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
     padding: 2px 6px 12px;
+  }
+
+  .head {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* Watch and Code: two views of the same run. */
+  .views:not([hidden]) {
+    display: flex;
+    gap: 4px;
+    margin: 0;
+    padding: 4px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+  }
+
+  .views button {
+    min-height: 36px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--quiet);
+    font: 600 14px var(--sans);
+  }
+
+  .views button[aria-pressed="true"] {
+    background: var(--accent);
+    color: var(--ground);
   }
 
   .screen {
@@ -358,6 +408,30 @@ const lastStep = steps.at(-1)?.id;
     .screen:has(> .side:not([hidden])) .subtitle {
       left: calc((min(36%, 400px) + 28px + 100%) / 2);
       max-width: calc(100% - min(36%, 400px) - 60px);
+    }
+  }
+
+  /* In the code view, a wide screen splits in half like an editor: the
+     code on the left, the machine running on the right. The letter's
+     column waits in the Watch view. */
+  @media (min-width: 861px) {
+    :global(.coding) .screen .scene,
+    :global(.coding) .screen:has(> .side:not([hidden])) .scene {
+      left: 50%;
+    }
+
+    :global(.coding) .screen .subtitle,
+    :global(.coding) .screen:has(> .side:not([hidden])) .subtitle {
+      left: 75%;
+      max-width: calc(50% - 40px);
+    }
+
+    :global(.coding) .side {
+      display: none;
+    }
+
+    :global(.coding) .notice {
+      left: calc(50% + 16px);
     }
   }
 

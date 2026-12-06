@@ -285,10 +285,12 @@ export const scene: Scene & {
     beats: [
       {
         caption: "The EHR gives no answer.",
+        code: "request",
         pose: { stuck: { o: 1 }, job: { r: -6 } },
       },
       {
         caption: "The watcher sees the step is stuck.",
+        code: "watch",
         pose: {
           alarm: { o: 1 },
           "watch-ok": { o: 0 },
@@ -297,6 +299,7 @@ export const scene: Scene & {
       },
       {
         caption: "An alert goes out on Slack, email, and text.",
+        code: "alert",
         pose: {
           scrim: { o: 0.72 },
           ...each(ALERTS, () => ({ o: 1, dy: 0 })),
@@ -305,6 +308,7 @@ export const scene: Scene & {
       },
       {
         caption: "The step is tried again, and the EHR answers.",
+        code: "request",
         pose: {
           scrim: { o: 0 },
           ...each(ALERTS, () => ({ o: 0, dy: -30 })),

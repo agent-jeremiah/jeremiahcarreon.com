@@ -1,0 +1,252 @@
+---
+// The code view: the same run, as code. It sits on the screen next to the
+// machine, like an editor. The code is a real sample project in samples/,
+// read and colored at build time, and fetched as a script of this site's
+// when the view first opens. The mark on the code follows the step, and
+// the values under it come from a recorded run of that code in CI.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { sampleIds, SAMPLES } from "../lib/code-build";
+import { parseSite } from "../lib/code-sample";
+
+interface Props {
+  /** For each beat of the failing run, the marked part of the code it runs. */
+  beatCode: string[];
+}
+
+const { beatCode } = Astro.props;
+const samples = sampleIds().map((id) => ({
+  id,
+  ...parseSite(
+    JSON.parse(readFileSync(join(SAMPLES, id, "site.json"), "utf8")),
+  ),
+}));
+---
+
+<section
+  class="code"
+  aria-label="The code"
+  data-code-view
+  data-beat-code={JSON.stringify(beatCode)}
+  hidden
+>
+  <div class="bar">
+    <p class="langs" role="group" aria-label="Language">
+      {samples.map((sample, at) => (
+        <button
+          type="button"
+          data-lang={sample.id}
+          data-src={`/code/${sample.id}.js`}
+          aria-pressed={at === 0 ? "true" : "false"}
+        >
+          {sample.framework} on {sample.language}
+          {sample.beta && <span class="beta">beta</span>}
+        </button>
+      ))}
+    </p>
+    <p class="files" role="group" aria-label="File" data-files></p>
+  </div>
+  <div class="body" tabindex="0" aria-label="Code" data-code-body>
+    <pre><code data-code></code></pre>
+  </div>
+  <div class="values" aria-live="polite">
+    <p class="values-title" data-values-title>
+      Values at this step
+    </p>
+    <dl data-values></dl>
+  </div>
+  <p class="note">
+    The values come from a recorded run of this code in CI. The agent's pick is
+    a recorded model reply.
+  </p>
+</section>
+
+<script>
+  import "../scripts/code-view";
+</script>
+
+<style>
+  .code {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: #0d1117;
+    color: #e1e4e8;
+  }
+
+  .code[hidden] {
+    display: none;
+  }
+
+  /* Wide: the left half of the screen. Narrow: under the picture. */
+  @media (min-width: 861px) {
+    .code {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 50%;
+      border-right: 1px solid var(--line-strong);
+    }
+  }
+
+  @media (max-width: 860px) {
+    .code {
+      height: 420px;
+      margin: 10px;
+      border: 1px solid var(--line-strong);
+      border-radius: 12px;
+    }
+  }
+
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding: 8px 10px;
+    border-bottom: 1px solid #21262d;
+    background: #161b22;
+  }
+
+  .bar p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 0;
+  }
+
+  .bar :global(button) {
+    min-height: 32px;
+    padding: 0 10px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: #8b949e;
+    font: 600 13px var(--sans);
+    cursor: pointer;
+  }
+
+  .bar :global(button[aria-pressed="true"]) {
+    border-color: #30363d;
+    background: #0d1117;
+    color: #e1e4e8;
+  }
+
+  .beta {
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: var(--accent);
+    color: var(--ground);
+    font-size: 11px;
+  }
+
+  .body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  pre {
+    margin: 0;
+    padding: 8px 0;
+    font:
+      13px / 1.55 ui-monospace,
+      SFMono-Regular,
+      Menlo,
+      Consolas,
+      monospace;
+  }
+
+  code :global(.line) {
+    display: block;
+    padding: 0 12px 0 0;
+    white-space: pre;
+  }
+
+  code :global(.no) {
+    display: inline-block;
+    width: 3.2em;
+    margin-right: 12px;
+    color: #6e7681;
+    text-align: right;
+    user-select: none;
+  }
+
+  /* The lines the step is running. */
+  code :global(.line.on) {
+    background: rgb(255 200 61 / 14%);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+
+  code :global(.line.on .no) {
+    color: var(--accent);
+  }
+
+  /* The theme's colors, as classes, so no style is written in the page. */
+  code :global(.k) {
+    color: #f97583;
+  }
+
+  code :global(.s) {
+    color: #9ecbff;
+  }
+
+  code :global(.c) {
+    color: #8b949e;
+  }
+
+  code :global(.f) {
+    color: #b392f0;
+  }
+
+  code :global(.n) {
+    color: #79b8ff;
+  }
+
+  code :global(.v) {
+    color: #ffab70;
+  }
+
+  code :global(.g) {
+    color: #85e89d;
+  }
+
+  .values {
+    padding: 8px 12px;
+    border-top: 1px solid #21262d;
+    background: #161b22;
+  }
+
+  .values-title {
+    margin: 0 0 4px;
+    color: #8b949e;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 12px;
+    margin: 0;
+    font-size: 13px;
+  }
+
+  dl :global(dt) {
+    color: #8b949e;
+  }
+
+  dl :global(dd) {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .note {
+    margin: 0;
+    padding: 6px 12px 8px;
+    background: #161b22;
+    color: #8b949e;
+    font-size: 12px;
+  }
+</style>

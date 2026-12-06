@@ -49,6 +49,8 @@ export interface Frame {
 /** One beat of a failing run: what changes, and what the caption says. */
 export interface Beat {
   caption: string;
+  /** The marked part of the sample's code this beat runs, for the code view. */
+  code?: string;
   pose: Record<string, Change>;
   /** How long a part waits before it moves, in milliseconds. */
   delays?: Record<string, number>;

@@ -12,12 +12,15 @@
 // work. A few things move a little at rest.
 import {
   ALERT,
+  scene,
   OUTS,
   SCREEN,
   STATIONS,
   VALUES,
 } from "../jobs/prior-authorization";
 import { isOn } from "../switches";
+import { sampleIds } from "../lib/code-build";
+import CodeView from "./CodeView.astro";
 import { buildItems } from "../data/build-items";
 import { profile } from "../data/profile";
 import { demo } from "../lib/prior-auth-demo";
@@ -66,6 +69,9 @@ const fields = ["name", "memberId", "medication"] as const;
 
 // The watcher and the failing run, behind their switch.
 const watching = isOn("failingRun");
+// The code view, behind its switch, once there is a sample to show.
+const coding = isOn("codeView") && sampleIds().length > 0;
+const beatCode = (scene.failure?.beats ?? []).map((beat) => beat.code ?? "");
 // The watcher sits at the top middle of the screen, outside the camera,
 // so it is in view at every step. The alerts land in a row across the
 // middle. Both stay inside what a phone and a split screen show.
@@ -90,6 +96,7 @@ const message = (x: number, y: number, gap = 26) =>
     rule: "No AI model reads your note. A simple rule looks for a field's name in it.",
   }}
   failing={watching}
+  views={coding}
 >
   <div slot="head" class="now">
     <h2 id="stage-title">{job?.title}</h2>
@@ -799,108 +806,112 @@ const message = (x: number, y: number, gap = 26) =>
           width={SCREEN.width}
           height={SCREEN.height}
         ></rect>
-        <g class="alert" data-part="alert-slack" data-alert="slack">
-          <rect
-            class="device"
-            x="355"
-            y="300"
-            width="280"
-            height="230"
-            rx="16"
-          ></rect>
-          <rect
-            class="bar slack"
-            x="355"
-            y="300"
-            width="280"
-            height="44"
-            rx="16"
-          ></rect>
-          <rect
-            class="bar slack"
-            x="355"
-            y="322"
-            width="280"
-            height="22"
-          ></rect>
-          <circle class="dot" cx="380" cy="322" r="6"></circle>
-          <circle class="dot" cx="400" cy="322" r="6"></circle>
-          <circle class="dot" cx="420" cy="322" r="6"></circle>
-          <circle class="face" cx="385" cy="380" r="16"></circle>
-          <text class="sender" x="410" y="386">
-            Watcher
-          </text>
-          <text class="msg">
-            {message(375, 424).map((one) => (
-              <tspan x={one.x} y={one.y}>
-                {one.line}
-              </tspan>
-            ))}
-          </text>
-          <text class="label" x="495" y="592" text-anchor="middle">
-            Slack
-          </text>
-        </g>
-        <g class="alert" data-part="alert-email" data-alert="email">
-          <rect
-            class="device"
-            x="675"
-            y="300"
-            width="280"
-            height="230"
-            rx="12"
-          ></rect>
-          <path class="flap" d="M675 312 L815 400 L955 312"></path>
-          <text class="msg">
-            {message(697, 436).map((one) => (
-              <tspan x={one.x} y={one.y}>
-                {one.line}
-              </tspan>
-            ))}
-          </text>
-          <text class="label" x="815" y="592" text-anchor="middle">
-            Email
-          </text>
-        </g>
-        <g class="alert" data-part="alert-text" data-alert="text">
-          <rect
-            class="phone"
-            x="995"
-            y="270"
-            width="250"
-            height="280"
-            rx="32"
-          ></rect>
-          <rect
-            class="notch"
-            x="1080"
-            y="282"
-            width="80"
-            height="12"
-            rx="6"
-          ></rect>
-          <rect
-            class="bubble"
-            x="1012"
-            y="330"
-            width="216"
-            height="104"
-            rx="18"
-          ></rect>
-          <text class="msg small">
-            {message(1024, 360, 24).map((one) => (
-              <tspan x={one.x} y={one.y}>
-                {one.line}
-              </tspan>
-            ))}
-          </text>
-          <text class="label" x="1120" y="592" text-anchor="middle">
-            Text
-          </text>
+        <g class="alerts">
+          <g class="alert" data-part="alert-slack" data-alert="slack">
+            <rect
+              class="device"
+              x="355"
+              y="300"
+              width="280"
+              height="230"
+              rx="16"
+            ></rect>
+            <rect
+              class="bar slack"
+              x="355"
+              y="300"
+              width="280"
+              height="44"
+              rx="16"
+            ></rect>
+            <rect
+              class="bar slack"
+              x="355"
+              y="322"
+              width="280"
+              height="22"
+            ></rect>
+            <circle class="dot" cx="380" cy="322" r="6"></circle>
+            <circle class="dot" cx="400" cy="322" r="6"></circle>
+            <circle class="dot" cx="420" cy="322" r="6"></circle>
+            <circle class="face" cx="385" cy="380" r="16"></circle>
+            <text class="sender" x="410" y="386">
+              Watcher
+            </text>
+            <text class="msg">
+              {message(375, 424).map((one) => (
+                <tspan x={one.x} y={one.y}>
+                  {one.line}
+                </tspan>
+              ))}
+            </text>
+            <text class="label" x="495" y="592" text-anchor="middle">
+              Slack
+            </text>
+          </g>
+          <g class="alert" data-part="alert-email" data-alert="email">
+            <rect
+              class="device"
+              x="675"
+              y="300"
+              width="280"
+              height="230"
+              rx="12"
+            ></rect>
+            <path class="flap" d="M675 312 L815 400 L955 312"></path>
+            <text class="msg">
+              {message(697, 436).map((one) => (
+                <tspan x={one.x} y={one.y}>
+                  {one.line}
+                </tspan>
+              ))}
+            </text>
+            <text class="label" x="815" y="592" text-anchor="middle">
+              Email
+            </text>
+          </g>
+          <g class="alert" data-part="alert-text" data-alert="text">
+            <rect
+              class="phone"
+              x="995"
+              y="270"
+              width="250"
+              height="280"
+              rx="32"
+            ></rect>
+            <rect
+              class="notch"
+              x="1080"
+              y="282"
+              width="80"
+              height="12"
+              rx="6"
+            ></rect>
+            <rect
+              class="bubble"
+              x="1012"
+              y="330"
+              width="216"
+              height="104"
+              rx="18"
+            ></rect>
+            <text class="msg small">
+              {message(1024, 360, 24).map((one) => (
+                <tspan x={one.x} y={one.y}>
+                  {one.line}
+                </tspan>
+              ))}
+            </text>
+            <text class="label" x="1120" y="592" text-anchor="middle">
+              Text
+            </text>
+          </g>
         </g>
       </>
     )}
   </svg>
+
+  {coding && <CodeView slot="code" beatCode={beatCode} />}
 
   <section
     slot="panel"
@@ -980,6 +991,13 @@ const message = (x: number, y: number, gap = 26) =>
   .stuck text {
     fill: #fff;
     font: 800 30px var(--head);
+  }
+
+  /* The alert on three channels, over a dark veil. In the code view the
+     scene has half the screen, so the row of channels is a little
+     smaller there. */
+  :global(.coding) .alerts {
+    transform: scale(0.82);
   }
 
   /* The alert on three channels, over a dark veil. */
