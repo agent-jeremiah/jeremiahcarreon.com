@@ -43,6 +43,7 @@ import { NOTE_LIMIT } from "../lib/prior-auth-run";
 import { isOn } from "../switches";
 import CodeView from "./CodeView.astro";
 import Stage from "./Stage.astro";
+import StageScript from "./StageScript.astro";
 
 interface Props {
   /** The page's one top heading, on the title card. */
@@ -162,9 +163,7 @@ const n = (value: number) => String(value);
   </section>
 </Stage>
 
-<script>
-  import "../scripts/prior-auth-stage";
-</script>
+<StageScript />
 
 <style>
   /* The job's name and mark, on the bezel. */

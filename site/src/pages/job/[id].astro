@@ -28,7 +28,7 @@ const fromKit =
   title={`${item.title}, ${name}`}
   description={item.text ?? `${item.title}, one of the jobs ${name} builds.`}
 >
-  <StagePage picked={item}>
+  <StagePage picked={item} fromKit={fromKit}>
     {fromKit && <KitScene slot="scene" job={item} headline={HEADLINE} />}
   </StagePage>
 </Base>

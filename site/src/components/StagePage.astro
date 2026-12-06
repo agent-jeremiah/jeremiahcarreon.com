@@ -15,11 +15,12 @@ import PriorAuthScene from "./PriorAuthScene.astro";
 
 interface Props {
   picked: BuildItem;
+  /** The job's page gives its scene, drawn from the kit, in the "scene" slot. */
+  fromKit?: boolean;
 }
 
-const { picked } = Astro.props;
+const { picked, fromKit = false } = Astro.props;
 const drawn = new Set(["prior-authorization"]);
-const fromKit = Astro.slots.has("scene");
 const hrefOf = (item: BuildItem) =>
   item.id === "prior-authorization" ? "/" : `/job/${item.id}`;
 let number = 0;
