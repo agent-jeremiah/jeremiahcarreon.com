@@ -57,7 +57,6 @@ const worldY = (poses: Record<string, Pose>, name = "job") =>
   BORN.y + part(poses, name).dy;
 const DATABASE = KIT.database;
 const EASEL = KIT.easel;
-const CALENDAR = KIT.calendar;
 const ROWS = JOBS.report.rows;
 const BARS = EASEL.plots;
 /** The parts that travel: the job, the table's rows, the hand, and its tab. */
