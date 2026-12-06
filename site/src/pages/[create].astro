@@ -878,6 +878,12 @@ const n = (value: number) => String(value);
     }
   }
 
+  /* One Play again, in the bar (direction/20, fix D). The end card's own
+     sat on top of a station's name. */
+  .create-stage :global([data-end-card] [data-action="replay"]) {
+    display: none;
+  }
+
   /* A name grows from the top of its plate, about its middle. */
   .create-stage :global([data-shots] .nameplate) {
     transform-box: fill-box;
