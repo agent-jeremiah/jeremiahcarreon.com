@@ -138,6 +138,15 @@ export interface Entry {
   answers: Answer[];
 }
 
+/**
+ * Direction/21: an entry is a safeguard or a call. A safeguard has one safe
+ * answer, and is built in. Nobody is asked. A call has two or more real
+ * answers, and is the visitor's to make. A setting is an answer for each of
+ * its values, so it makes a call.
+ */
+export const kindOf = (entry: Entry): "call" | "safeguard" =>
+  entry.answers.length >= 2 ? "call" : "safeguard";
+
 const RUN = "app/PriorAuth/PriorAuthRun.php";
 const POLICY = "app/Policies/PriorAuthorizationPolicy.php";
 const TROUBLES = "tests/Feature/TroublesTest.php";

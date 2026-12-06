@@ -28,7 +28,9 @@ import { planAWorkflow, QUESTIONS } from "./plan-a-workflow.ts";
 import {
   asked,
   keptAnswers,
-  planGroups,
+  isCall,
+  planCounts,
+  planSheet,
   pruned,
   questionsFor,
   recommendedOf,
@@ -583,8 +585,8 @@ function planned(
       true,
     );
   }
-  const answered = Object.keys(kept).length;
-  const total = questions.length;
+  // The counts are of the calls. The safeguards are built in.
+  const { answered, total, complete } = planCounts(questions, kept);
   return texts(id, [
     `${said} The failure plan is ${String(answered)} of ${String(total)}.`,
     JSON.stringify({
@@ -592,7 +594,7 @@ function planned(
       answers: kept,
       answered,
       total,
-      complete: answered === total,
+      complete,
       link: scene.playerLink(changed),
     }),
   ]);
@@ -802,7 +804,10 @@ function callTool(
       const questions = questionsFor(script);
       const kept = keptAnswers(questions, answers);
       if (name === "answer_rest") {
-        const open = questions.filter((one) => !(one.id in kept));
+        // Only the calls are open. The safeguards are built in already.
+        const open = questions.filter(
+          (one) => isCall(one) && !(one.id in kept),
+        );
         const filled: Answers = { ...kept };
         for (const question of open) {
           const recommended = recommendedOf(question);
@@ -817,22 +822,44 @@ function callTool(
           `Recorded the recommended answer for ${String(open.length)} open ${open.length === 1 ? "question" : "questions"}.`,
         );
       }
-      const answered = questions.filter((one) => one.id in kept).length;
-      const total = questions.length;
-      const open = questions.find((one) => !(one.id in kept));
-      // The whole plan, for the page's sheet. Only in the second part,
-      // which the chat never shows its model.
-      const groups = planGroups(questions, kept);
+      const counts = planCounts(questions, kept);
+      const { found, builtIn, total, answered, open } = counts;
+      // The script with every safeguard built in, and the calls so far.
+      const changed = withPlan(script, questions, kept);
+      const ready = scene.checkScript(changed, { forLink: true });
+      if (!ready.ok) {
+        return texts(
+          id,
+          [
+            [
+              "The script is unchanged. With this plan it has these problems:",
+              ...ready.problems.map((one) => `- ${one}`),
+            ].join("\n"),
+          ],
+          true,
+        );
+      }
+      // The whole plan, for the page's sheet, and the script with what is
+      // built in. Only in the second part, which the chat never shows its
+      // model.
+      const page = {
+        found,
+        builtIn,
+        sheet: planSheet(questions, kept),
+        script: changed,
+        link: scene.playerLink(changed),
+      };
       if (open === undefined) {
         return texts(id, [
-          `The failure plan is complete: ${String(answered)} of ${String(total)}. Every answer is a trouble in the script, under Break it.`,
-          JSON.stringify({ complete: true, answered, total, groups }),
+          `The failure plan is complete: ${String(answered)} of ${String(total)} calls, and ${String(builtIn)} safeguards built in. Every one is a trouble in the script, under Break it.`,
+          JSON.stringify({ complete: true, answered, total, ...page }),
         ]);
       }
       const question = asked(open);
       return texts(id, [
         [
           `Question ${String(answered + 1)} of ${String(total)}: ${question.text}`,
+          `Of ${String(found)} things that can go wrong, ${String(builtIn)} have one safe answer and are built in. These ${String(total)} are the visitor's calls.`,
           "Answers:",
           ...question.answers.map(
             (one) =>
@@ -841,7 +868,7 @@ function callTool(
           "- Something else, in the visitor's own words.",
           "Ask it in the visitor's words, naming their systems. The page shows these answers as taps.",
         ].join("\n"),
-        JSON.stringify({ complete: false, answered, total, question, groups }),
+        JSON.stringify({ complete: false, answered, total, question, ...page }),
       ]);
     }
     case "answer_question": {

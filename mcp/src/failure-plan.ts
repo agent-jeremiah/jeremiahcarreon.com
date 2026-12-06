@@ -13,6 +13,7 @@
 
 import {
   CATALOG,
+  kindOf,
   ROLES,
   type Answer,
   type Entry,
@@ -23,7 +24,8 @@ import {
 
 export interface Given {
   choice: string;
-  by: "visitor" | "recommended";
+  /** Built in: a safeguard's one safe answer, given by the server itself. */
+  by: "visitor" | "recommended" | "built-in";
   note?: string;
 }
 export type Answers = Record<string, Given>;
@@ -245,6 +247,41 @@ function troubleFor(
   };
 }
 
+/** A question's kind, from its entry: a safeguard or a call. */
+export const isCall = (question: Question) => kindOf(question.entry) === "call";
+
+/**
+ * The answers with every safeguard's one safe answer filled in, built in,
+ * where the visitor gave none of their own.
+ */
+export function withBuiltIns(
+  questions: readonly Question[],
+  answers: Answers,
+): Answers {
+  const all: Answers = { ...answers };
+  for (const question of questions) {
+    if (isCall(question) || question.id in all) continue;
+    const safe = recommendedOf(question);
+    if (safe !== undefined)
+      all[question.id] = { choice: safe.id, by: "built-in" };
+  }
+  return all;
+}
+
+/** The plan's counts: everything found, the built-in ones, and the calls. */
+export function planCounts(questions: readonly Question[], answers: Answers) {
+  const calls = questions.filter(isCall);
+  const answered = calls.filter((one) => one.id in answers).length;
+  return {
+    found: questions.length,
+    builtIn: questions.length - calls.length,
+    total: calls.length,
+    answered,
+    complete: answered === calls.length,
+    open: calls.find((one) => !(one.id in answers)),
+  };
+}
+
 /**
  * The script with the plan's troubles made from the answers: the visitor's
  * own troubles first, then one for each answer, in the plan's order.
@@ -257,8 +294,9 @@ export function withPlan(
   const own = records<Trouble>(script.troubles).filter(
     (one) => typeof one.id !== "string" || !one.id.startsWith("fp-"),
   );
+  const all = withBuiltIns(questions, answers);
   const planned = questions.flatMap((question) => {
-    const given = answers[question.id];
+    const given = all[question.id];
     const answer = question.entry.answers.find(
       (one) => one.id === given?.choice,
     );
@@ -308,6 +346,7 @@ export function asked(question: Question) {
     id: question.id,
     step: question.stepId,
     text: fill(question.entry.question, question.label),
+    kind: kindOf(question.entry),
     answers: question.entry.answers.map((one) => ({
       id: one.id,
       label: one.label,
@@ -343,52 +382,46 @@ function headingOf(question: Question): string {
   }
 }
 
+/** A row of the sheet: the trouble, its question, and the answer, if any. */
+export interface PlanRow {
+  id: string;
+  trouble: string;
+  question: ReturnType<typeof asked>;
+  chosen?: { choice: string; label: string; by: Given["by"] };
+}
+
 /**
  * The whole plan, for the page's sheet "Your failure plan" (direction/20,
- * fix C). Grouped by where it happens, in the plan's own order. Each row:
- * the trouble's name, the question, and the answer chosen, if any.
+ * fix C, and direction/21). Two parts: the calls, in the order they are
+ * asked, and the built-in ones, grouped by where they happen. A typed
+ * answer shows the catalog answer it matched. The visitor's own words stay
+ * in the talk (direction/22).
  */
-export function planGroups(questions: readonly Question[], answers: Answers) {
-  const groups: {
-    heading: string;
-    rows: {
-      id: string;
-      trouble: string;
-      question: ReturnType<typeof asked>;
-      chosen?: {
-        choice: string;
-        label: string;
-        by: Given["by"];
-        note?: string;
-      };
-    }[];
-  }[] = [];
-  for (const question of questions) {
-    const heading = headingOf(question);
-    let group = groups.find((one) => one.heading === heading);
-    if (group === undefined) {
-      group = { heading, rows: [] };
-      groups.push(group);
-    }
-    const given = answers[question.id];
+export function planSheet(questions: readonly Question[], answers: Answers) {
+  const all = withBuiltIns(questions, answers);
+  const rowOf = (question: Question): PlanRow => {
+    const given = all[question.id];
     const answer = question.entry.answers.find(
       (one) => one.id === given?.choice,
     );
-    group.rows.push({
+    return {
       id: question.id,
       trouble: fill(question.entry.label, question.label).slice(0, 60),
       question: asked(question),
       ...(given === undefined || answer === undefined
         ? {}
-        : {
-            chosen: {
-              choice: answer.id,
-              label: answer.label,
-              by: given.by,
-              ...(given.note === undefined ? {} : { note: given.note }),
-            },
-          }),
-    });
+        : { chosen: { choice: answer.id, label: answer.label, by: given.by } }),
+    };
+  };
+  const builtIn: { heading: string; rows: PlanRow[] }[] = [];
+  for (const question of questions.filter((one) => !isCall(one))) {
+    const heading = headingOf(question);
+    let group = builtIn.find((one) => one.heading === heading);
+    if (group === undefined) {
+      group = { heading, rows: [] };
+      builtIn.push(group);
+    }
+    group.rows.push(rowOf(question));
   }
-  return groups;
+  return { calls: questions.filter(isCall).map(rowOf), builtIn };
 }
