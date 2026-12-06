@@ -655,6 +655,9 @@ test.describe("a change on the stage, and the wide shot", () => {
       .locator("[data-suggest]")
       .getByRole("button", { name: "A doctor signs each letter." })
       .click();
+    // The first script's end shot is wide too, so first wait for the new
+    // script's change to show, then for its own wide shot.
+    await expect(stage(page).locator("[data-caption]")).toContainText("Added");
     await expect.poll(() => isWide(page), { timeout: 8000 }).toBe(true);
     // Every name is at least 14 pixels tall, the least any word in a
     // scene may be.
