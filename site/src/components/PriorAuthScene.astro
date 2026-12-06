@@ -4,7 +4,7 @@
 // The drawing is 1,000 wide and 324 tall. Each station's middle is at the
 // x the data gives it. Everything sits inside the camera, which moves in
 // on the station at work. Each station is a button that goes to its step.
-import { STATIONS, VALUES } from "../jobs/prior-authorization";
+import { SCREEN, STATIONS, VALUES } from "../jobs/prior-authorization";
 import { demo } from "../lib/prior-auth-demo";
 import { NOTE_LIMIT } from "../lib/prior-auth-run";
 import Stage from "./Stage.astro";
@@ -80,7 +80,7 @@ const fields = ["name", "memberId", "medication"] as const;
 >
   <svg
     slot="scene"
-    viewBox="0 -24 1000 324"
+    viewBox={`${String(SCREEN.x)} ${String(SCREEN.y)} ${String(SCREEN.width)} ${String(SCREEN.height)}`}
     role="group"
     aria-label="The machine: a front desk, the EHR, the agent, the letter, and the way out. Each station is a button that goes to its step."
   >

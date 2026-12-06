@@ -19,8 +19,19 @@ export const STATIONS = {
   out: 940,
 } as const;
 
-/** The middle of the view, in the drawing's units. */
-export const VIEW = { x: 500, y: 138 } as const;
+/**
+ * The stage's screen: the part of the drawing in view when the camera is
+ * wide, in the drawing's units. Its size and shape live here alone. The
+ * drawing's viewBox and the camera's aim both come from it, so a wider
+ * screen, such as 16 by 9, is one change.
+ */
+export const SCREEN = { x: 0, y: -24, width: 1000, height: 324 } as const;
+
+/** The middle of the screen, in the drawing's units. */
+export const VIEW = {
+  x: SCREEN.x + SCREEN.width / 2,
+  y: SCREEN.y + SCREEN.height / 2,
+} as const;
 
 /** The forms the job takes, in order. Each is a part inside the job. */
 export const FORMS = [
