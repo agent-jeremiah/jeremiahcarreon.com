@@ -22,6 +22,8 @@ class StepStuck extends Notification
         public readonly string $step,
         public readonly string $reason,
         public readonly bool $willRetry = true,
+        // What a person must do, when it is more than finishing the job.
+        public readonly ?string $ask = null,
     ) {
     }
 
@@ -35,7 +37,7 @@ class StepStuck extends Notification
     {
         return $this->willRetry
             ? "Prior authorization is stuck at the {$this->step} step. {$this->reason} The job is trying the step again."
-            : "Prior authorization stopped at the {$this->step} step. {$this->reason} A person needs to finish it.";
+            : "Prior authorization stopped at the {$this->step} step. {$this->reason} ".($this->ask ?? 'A person needs to finish it.');
     }
 
     public function toSlack(object $notifiable): SlackMessage

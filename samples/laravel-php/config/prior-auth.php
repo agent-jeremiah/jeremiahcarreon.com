@@ -17,7 +17,14 @@ return [
         'name' => 'Sample EHR',
         'url' => 'http://ehr.sample.test',
         'timeout_seconds' => 5,
+        // When the EHR says to wait, the job waits as long as it was told,
+        // up to this long. A longer wait stops the job and tells a person.
+        'max_wait_seconds' => 60,
     ],
+
+    // A drafted letter should be signed or declined within this time. The
+    // signature check marks a letter overdue after it and tells a person.
+    'sign_within_hours' => 24,
 
     // Where the stuck alert goes, one route for each channel. The sample
     // sets no mail address and no phone number. Its three channels write

@@ -13,6 +13,12 @@ Everything here is invented sample data. The EHR, the fax, the mail, and the ema
 - **A missing field.** If the record lacks a field the letter needs, the run stops in "needs review" and no letter is drafted.
 - **The queue.** The run is a queued job. When the EHR gives no answer, staff get one alert on Slack, mail, and text, and the queue tries the job again with the job's own tries and backoff.
 - **The EHR call.** The EHR is asked through Laravel's HTTP client, with a timeout. "No answer" is that timeout.
+- **The pass is turned away.** If the EHR answers 401 or 403, the job stops in "needs access" and tells staff a person must renew the pass. It does not try again.
+- **Told to wait.** If the EHR answers 429 with Retry-After, the job goes back on the queue for that long and then tries again. A wait longer than `max_wait_seconds` stops the job and tells a person.
+- **No record, or two.** If the EHR has no record for the member, or more than one, the run stops in "needs review" and picks neither.
+- **Nobody signs in time.** `php artisan prior-auth:check-signatures` runs every hour on Laravel's scheduler. It marks each drafted letter older than `sign_within_hours` overdue and tells staff.
+- **The signer says no.** A prescriber can decline the letter, with one reason from a short fixed list. A declined letter is never sent.
+- **A change is asked for.** A prescriber can send the work back to the pick or the draft. The letter is drafted again, the signature is cleared, and nothing is sent until it is signed again.
 
 In this sample the three alert channels write to a local outbox, and nothing is sent. The database is SQLite in memory, so each run starts empty.
 
@@ -55,7 +61,9 @@ This starts Laravel's queue worker as a service of its own, with the fakes in pl
 - `app/Models/LedgerEntry.php` and `database/migrations/`: the ledger and its table.
 - `app/PriorAuth/HttpEhr.php` and `app/PriorAuth/FakeEhrServer.php`: the EHR call and the fake at the other end.
 - `app/Notifications/StepStuck.php`: the alert, one notification on three channels.
+- `app/Notifications/SignatureOverdue.php`: the alert when nobody signs in time.
 - `app/Console/Commands/RunPriorAuth.php`: the command that plays the people and prints the trace.
+- `app/Console/Commands/CheckSignatures.php`: the hourly check for letters nobody signed in time. `bootstrap/app.php` schedules it.
 - `data/`: the sample patient record, the recorded model reply, and the letter template.
 - `trace.json`, `trace-fail.json`, and one `trace-<trouble>.json` for each trouble. A test checks that a fresh run prints each exactly.
 - `site.json`: what the site's code view shows, and the job the sample does.

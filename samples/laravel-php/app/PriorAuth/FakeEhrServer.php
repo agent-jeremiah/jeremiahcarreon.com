@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\Http;
  * data/ehr.json. Nothing reaches a network.
  *
  * It can be told to give no answer, which the client sees as a timeout,
- * or to leave a field out of the record.
+ * or to leave a field out of the record. It can also turn the pass away,
+ * ask the job to wait, say it has no record, or answer with two.
  */
 final class FakeEhrServer
 {
@@ -20,6 +21,14 @@ final class FakeEhrServer
     private bool $noAnswerEver = false;
 
     private ?string $leaveOut = null;
+
+    private ?int $refuseWith = null;
+
+    private ?int $waitNext = null;
+
+    private bool $noRecord = false;
+
+    private bool $twoRecords = false;
 
     public function __construct(private readonly string $file)
     {
@@ -31,6 +40,10 @@ final class FakeEhrServer
         $this->noAnswerNext = false;
         $this->noAnswerEver = false;
         $this->leaveOut = null;
+        $this->refuseWith = null;
+        $this->waitNext = null;
+        $this->noRecord = false;
+        $this->twoRecords = false;
     }
 
     /** Give no answer to the next request, and only that one. */
@@ -51,6 +64,30 @@ final class FakeEhrServer
         $this->leaveOut = $field;
     }
 
+    /** Turn the job's pass away on every request, with a 401 or a 403. */
+    public function refuseAccess(int $status = 401): void
+    {
+        $this->refuseWith = $status;
+    }
+
+    /** Ask the job to wait this many seconds, on the next request only. */
+    public function askToWait(int $seconds): void
+    {
+        $this->waitNext = $seconds;
+    }
+
+    /** Say there is no such record, on every request. */
+    public function answerWithNoRecord(): void
+    {
+        $this->noRecord = true;
+    }
+
+    /** Answer every request with two records for the one member, which differ. */
+    public function answerWithTwoRecords(): void
+    {
+        $this->twoRecords = true;
+    }
+
     /** Answers one request, the way Http::fake asks it to. */
     public function __invoke(Request $request)
     {
@@ -59,15 +96,28 @@ final class FakeEhrServer
 
             return Http::failedConnection('The sample EHR gave no answer in time.')($request);
         }
+        if ($this->refuseWith !== null) {
+            return Http::response(['message' => 'This pass is not let in.'], $this->refuseWith);
+        }
+        if ($this->waitNext !== null) {
+            $seconds = $this->waitNext;
+            $this->waitNext = null;
+
+            return Http::response(['message' => 'Too many requests. Wait, then ask again.'], 429, ['Retry-After' => (string) $seconds]);
+        }
 
         $member = rawurldecode(basename(parse_url($request->url(), PHP_URL_PATH)));
         $record = json_decode(file_get_contents($this->file), true, 512, JSON_THROW_ON_ERROR)['patients'][$member] ?? null;
 
-        if ($record === null) {
+        if ($record === null || $this->noRecord) {
             return Http::response(['message' => 'No such patient.'], 404);
         }
         if ($this->leaveOut !== null) {
             unset($record[$this->leaveOut]);
+        }
+        if ($this->twoRecords) {
+            // Two people filed under the one member, as a mixup would leave it.
+            return Http::response(['matches' => [$record, [...$record, 'patient' => 'Pat Sample']]]);
         }
 
         return Http::response($record);

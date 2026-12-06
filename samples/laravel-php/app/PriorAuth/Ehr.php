@@ -17,6 +17,10 @@ interface Ehr
      * @return array<string, string>
      *
      * @throws EhrTimedOut when the EHR gives no answer in time
+     * @throws EhrRefusedAccess when the EHR turns the pass away
+     * @throws EhrAskedToWait when the EHR says to wait
+     * @throws NoSuchRecord when the EHR has no record for the member
+     * @throws MoreThanOneRecord when the EHR has more than one
      */
     public function patient(string $member): array;
 }

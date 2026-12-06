@@ -9,8 +9,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * One prior authorization for one patient. Its status moves from started
- * to drafted, signed, and sent. It can also be stuck, failed, or waiting
- * for a person in needs_review.
+ * to drafted, signed, and sent. It can also be stuck, waiting, failed,
+ * overdue, or declined, or wait for a person in needs_review or
+ * needs_access.
  */
 class PriorAuthorization extends Model
 {
