@@ -303,6 +303,16 @@
   opacity: 0;
 }
 
+/* On a phone the end keeps the last close shot, not the wide one, so the
+   idle stations' plates stay hidden there too. Half of one would show at
+   the edge. */
+@media (max-width: 860px) {
+  [data-stage].ended [data-shots] .station:not(.working) .plate,
+  [data-stage].ended [data-shots] .station:not(.working) .name {
+    opacity: 0;
+  }
+}
+
 /* The desk's card dims with its desk, and the agent's flag and tray
      with the agent. */
 .started:not(.ended):not([data-step="press"]) [data-shots] .follow-desk,
