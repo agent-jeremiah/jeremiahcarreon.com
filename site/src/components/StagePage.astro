@@ -74,13 +74,16 @@ const LEAD = "Pick a folder. Press play. Watch it run.";
      one above the other. */
   .below {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 300px);
     align-items: start;
     gap: 24px;
     margin-top: 8px;
   }
 
-  @media (max-width: 860px) {
+  /* Under about 1240 pixels the drawers would be too narrow for each
+     name to fit three lines, so the badge hangs under the cabinet, as on
+     a phone. */
+  @media (max-width: 1239px) {
     .below {
       grid-template-columns: minmax(0, 1fr);
     }
