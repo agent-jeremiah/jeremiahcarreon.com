@@ -464,6 +464,92 @@ test.describe("the letter, and its three ways out", () => {
   });
 });
 
+// The six motion fixes the owner asked for on 6 December 2026. Four can
+// be seen from a test: the ring's pulse, Pause holding a move, the line
+// drawn as a pen stroke, and the scene following a way out on a phone.
+test.describe("the motion", () => {
+  test("the ring on the station at work pulses softly", async ({ page }) => {
+    await page.goto("/");
+    const pulsing = await stage(page)
+      .locator("[data-station].working .ring")
+      .evaluate((ring) =>
+        ring
+          .getAnimations()
+          .some(
+            (one) =>
+              one instanceof CSSAnimation &&
+              one.animationName === "pulse" &&
+              one.playState === "running",
+          ),
+      );
+    expect(pulsing).toBe(true);
+  });
+
+  test("Pause holds a move under way, and Play lets it go on", async ({
+    page,
+  }) => {
+    await open(page);
+    await button(page, "Play").click();
+    await page.clock.runFor(STEP + 50);
+    await button(page, "Pause").click();
+    const states = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll("[data-part]")].flatMap((part) =>
+          part.getAnimations().map((one) => one.playState),
+        ),
+      );
+    const held = await states();
+    expect(held).toContain("paused");
+    expect(held).not.toContain("running");
+    await button(page, "Play").click();
+    expect(await states()).not.toContain("paused");
+  });
+
+  test("a line of the letter is drawn like a pen stroke, start to end", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const line = stage(page).locator('[data-part="line2"]');
+    await expect(line).toHaveAttribute("pathLength", "1");
+    await dots(page).nth(4).click();
+    await expect
+      .poll(() =>
+        line.evaluate((one) => getComputedStyle(one).strokeDashoffset),
+      )
+      .toBe("0px");
+  });
+
+  test("on a phone, the scene follows a way out to the far end", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width: 375, height: 812 },
+      reducedMotion: "reduce",
+    });
+    const page = await context.newPage();
+    await page.goto("/");
+    await dots(page).nth(5).click();
+    // Scrolled back to the start, as a visitor might.
+    await page.locator("[data-scene]").evaluate((scene) => {
+      scene.scrollLeft = 0;
+    });
+    await button(page, "Fax").click();
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const scene = document.querySelector("[data-scene]");
+          const out = document.querySelector('[data-station="out"]');
+          if (scene === null || out === null) return false;
+          const box = scene.getBoundingClientRect();
+          const spot = out.getBoundingClientRect();
+          return spot.left >= box.left - 1 && spot.right <= box.right + 1;
+        }),
+      )
+      .toBe(true);
+    await context.close();
+  });
+});
+
 test.describe("for every visitor", () => {
   test("with reduced motion, nothing moves, and every control works", async ({
     browser,

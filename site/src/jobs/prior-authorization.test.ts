@@ -76,8 +76,9 @@ describe("the prior authorization scene", () => {
     );
     expect(lines.length).toBeGreaterThanOrEqual(5);
     for (const line of lines) {
-      expect(poseAt(scene, at("pick"))[line]).toMatchObject({ sx: 0 });
-      expect(poseAt(scene, at("letter"))[line]).toMatchObject({ sx: 1 });
+      // Each line is a pen stroke: none of it drawn, then all of it.
+      expect(poseAt(scene, at("pick"))[line]).toMatchObject({ d: 0 });
+      expect(poseAt(scene, at("letter"))[line]).toMatchObject({ d: 1 });
     }
     // One line after another, never all at once.
     const delays = lines.map(
@@ -99,7 +100,23 @@ describe("the prior authorization scene", () => {
       scene.sends[name].at(-1)?.pose ?? {};
     expect(last("mail").envelope).toMatchObject({ dx: 190 });
     expect(last("fax").page).toMatchObject({ dx: 170, o: 0 });
+    // The fax prints out at the far machine: the page rises out of it.
+    expect(last("fax").printout).toMatchObject({ o: 1 });
+    expect(last("fax").printout.dy ?? 0).toBeLessThan(-30);
     expect(last("email").envelope).toMatchObject({ o: 0 });
     expect(last("email").envelope).toMatchObject({ dy: -90 });
+  });
+
+  test("each way out tells a phone where to look, frame by frame, ending at the way out", () => {
+    const stations = scene.stations.map((one) => one.id);
+    for (const [name, frames] of Object.entries(scene.sends)) {
+      for (const frame of frames) {
+        expect(frame.follow, name).toBeDefined();
+        for (const station of frame.follow ?? []) {
+          expect(stations, name).toContain(station);
+        }
+      }
+      expect(frames.at(-1)?.follow, name).toContain("out");
+    }
   });
 });
