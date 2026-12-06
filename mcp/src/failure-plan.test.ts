@@ -125,6 +125,11 @@ function sketchOf(talk: string): Record<string, unknown> {
   throw new Error(`No first sketch in ${talk}.`);
 }
 const clinic = () => clone(sketchOf("clinic-referrals"));
+// The clinic's first sketch: its start, its patient records, its agent,
+// its signature, and its way out, each with the entries that apply, and
+// the two about the whole run. Slice 1c added six entries: three at each
+// system it reads, and three where someone signs.
+const CLINIC = 17;
 
 describe("the catalog", () => {
   test("each entry asks one plain question, with two or three answers, one of them recommended and why", () => {
@@ -216,9 +221,9 @@ describe("the catalog", () => {
 });
 
 describe("next_question", () => {
-  test("gives the clinic's first sketch eleven questions, the first about its first step", async () => {
+  test("gives the clinic's first sketch seventeen questions, the first about its first step", async () => {
     const got = await next(clinic());
-    expect(got.total).toBe(11);
+    expect(got.total).toBe(CLINIC);
     expect(got.answered).toBe(0);
     expect(got.complete).toBe(false);
     expect(got.question?.step).toBe("start");
@@ -242,7 +247,7 @@ describe("next_question", () => {
         [got.question.id]: { choice: pick.id, by: "visitor" },
       };
     }
-    expect(texts).toHaveLength(11);
+    expect(texts).toHaveLength(CLINIC);
     expect(texts.some((one) => one.includes("Patient records"))).toBe(true);
     expect(texts.some((one) => one.includes("Referral letter"))).toBe(true);
     for (const one of texts) expect(one).not.toMatch(/\{|\}/);
@@ -254,6 +259,51 @@ describe("next_question", () => {
     expect(got.question?.text).toContain("Your web store");
   });
 
+  // Direction/19: "The question is asked only where it applies."
+  test("asks slice 1c's questions only where they apply: at a system read, or where someone signs", async () => {
+    const ids = async (script: unknown) => {
+      const found: string[] = [];
+      let answers: Answers = {};
+      for (;;) {
+        const got = await next(script, answers);
+        if (got.question === undefined) return found;
+        found.push(got.question.id);
+        const pick = got.question.answers[0];
+        if (pick === undefined) throw new Error("No answer.");
+        answers = {
+          ...answers,
+          [got.question.id]: { choice: pick.id, by: "visitor" },
+        };
+      }
+    };
+    const all = await ids(clinic());
+    for (const entry of [
+      "read-pass",
+      "read-wait",
+      "read-which",
+      "sign-late",
+      "sign-no",
+      "sign-change",
+    ]) {
+      expect(
+        all.filter((one) => one.startsWith(`${entry}-`)),
+        entry,
+      ).toHaveLength(1);
+    }
+    // With no signature, no question about signing.
+    const unsigned = clinic() as { beats: { verb: string }[] };
+    unsigned.beats = unsigned.beats.filter((one) => one.verb !== "sign");
+    expect((await ids(unsigned)).some((one) => one.startsWith("sign-"))).toBe(
+      false,
+    );
+    // The invoices read no system, so no question about a system's pass.
+    expect(
+      (await ids(sketchOf("office-invoices"))).some((one) =>
+        one.startsWith("read-"),
+      ),
+    ).toBe(false);
+  });
+
   test("says the plan is complete once every question is answered, and the model's part says so too", async () => {
     const done = await rest(clinic());
     const got = await call("next_question", {
@@ -261,13 +311,19 @@ describe("next_question", () => {
       answers: done.answers,
     });
     const parsed = JSON.parse(got.parts[1] ?? "") as Next;
-    expect(parsed).toEqual({ complete: true, answered: 11, total: 11 });
+    expect(parsed).toEqual({
+      complete: true,
+      answered: CLINIC,
+      total: CLINIC,
+    });
     expect(got.parts[0]).toMatch(/complete/i);
   });
 
   test("tells the model the question's number and the real count", async () => {
     const got = await call("next_question", { script: clinic(), answers: {} });
-    expect(got.parts[0]).toMatch(/^Question 1 of 11:/);
+    expect(got.parts[0]).toMatch(
+      new RegExp(`^Question 1 of ${String(CLINIC)}:`),
+    );
     expect(got.parts[0]).toMatch(/Recommended/);
   });
 });
@@ -281,7 +337,9 @@ describe("answer_question", () => {
     const got = await answer(clinic(), {}, question.id, choice);
     expect(got.isError, got.text).toBe(false);
     expect(got.parts[0]).toMatch(
-      /^Recorded: .+\. The failure plan is 1 of 11\.$/,
+      new RegExp(
+        `^Recorded: .+\\. The failure plan is 1 of ${String(CLINIC)}\\.$`,
+      ),
     );
     const applied = JSON.parse(got.parts[1] ?? "") as Applied;
     expect(applied.answers).toEqual({
@@ -392,7 +450,7 @@ describe("answer_rest", () => {
         : { [question.id]: { choice: other.id, by: "visitor" } };
     const done = await rest(script, given);
     expect(done.complete).toBe(true);
-    expect(done.answered).toBe(11);
+    expect(done.answered).toBe(CLINIC);
     for (const [key, value] of Object.entries(done.answers)) {
       if (key in given) expect(value).toEqual(given[key]);
       else expect(value.by).toBe("recommended");
@@ -492,7 +550,7 @@ describe("a plan that follows the script", () => {
     // The person who signs is gone from the sketch.
     changed.beats = changed.beats.filter((beat) => beat.verb !== "sign");
     const got = await next(changed, done.answers);
-    expect(got.total).toBeLessThan(11);
+    expect(got.total).toBeLessThan(CLINIC);
     const after = await rest(changed, done.answers);
     const ids = (after.script.troubles ?? []).map((one) => one.id);
     expect(ids.filter((one) => one.startsWith("fp-sign-"))).toEqual([]);
