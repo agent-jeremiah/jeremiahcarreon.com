@@ -308,7 +308,7 @@ export const scene: Scene & {
       },
       {
         caption: "The step is tried again, and the EHR answers.",
-        code: "request",
+        code: "retry",
         pose: {
           scrim: { o: 0 },
           ...each(ALERTS, () => ({ o: 0, dy: -30 })),
