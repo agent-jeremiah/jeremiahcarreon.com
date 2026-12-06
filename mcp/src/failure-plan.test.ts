@@ -155,10 +155,13 @@ const ids = (script: unknown) =>
 // the two about the whole run. Slice 1c added six entries: three at each
 // system it reads, and three where someone signs. Slice 1d added eight
 // here: one at the system, four at the agent, and three at the way out.
-const CLINIC = 25;
+// Slice 1e adds who hears, and how, at the start of every plan.
+const CLINIC = 27;
 // Direction/21: of those, the ones with a real choice are the visitor's
 // calls. The rest have one safe answer, and are built in.
-const CLINIC_CALLS = 3;
+// The calls: who hears, how, the records system down, slow, or asking it
+// to wait, the model down, nobody signing in time, a no, and a busy line.
+const CLINIC_CALLS = 9;
 
 /** The clinic's sketch with a trouble the visitor told the chat about. */
 const clinicWithOwn = () => ({
@@ -177,7 +180,7 @@ const clinicWithOwn = () => ({
 });
 
 describe("the catalog", () => {
-  test("each entry asks one plain question, with two or three answers, one of them recommended and why", () => {
+  test("each entry asks one plain question, with one to four answers, one of them recommended and why", () => {
     expect(CATALOG.length).toBeGreaterThan(0);
     const ids = new Set<string>();
     for (const entry of CATALOG) {
@@ -186,9 +189,10 @@ describe("the catalog", () => {
       ids.add(entry.id);
       expect(entry.question, entry.id).toMatch(/\?$/);
       expect(entry.question.split("?").length - 1, entry.id).toBe(1);
-      // With "Something else", which the page adds, that is two to four.
+      // With "Something else", which the page adds, that is two to five.
+      // Four is for how a person hears (direction/22).
       expect(entry.answers.length, entry.id).toBeGreaterThanOrEqual(1);
-      expect(entry.answers.length, entry.id).toBeLessThanOrEqual(3);
+      expect(entry.answers.length, entry.id).toBeLessThanOrEqual(4);
       const recommended = entry.answers.filter(
         (one) => one.recommended === true,
       );
@@ -443,6 +447,131 @@ describe("next_question", () => {
 // Direction/20, fix C: one sheet, "Your failure plan". next_question gives
 // the whole plan back, for the page to read, in its second part. The model
 // never reads that part.
+// Direction/21 and 22: one call comes first. Who should hear when a job
+// needs a person, then how. Every "tell a person" then names that role.
+describe("who hears, and how", () => {
+  test("come first, in that order, as calls", async () => {
+    const found = ids(clinic());
+    expect(found.slice(0, 2).map((one) => one.replace(/-\d+$/, ""))).toEqual([
+      "who-hears",
+      "how-hears",
+    ]);
+    const first = await next(clinic());
+    expect(first.question?.id).toBe(found[0]);
+    expect(first.question?.kind).toBe("call");
+    expect(first.question?.text).toBe(
+      "When a referral needs a person, who should hear about it?",
+    );
+    const pick = first.question?.answers[0];
+    if (first.question === undefined || pick === undefined)
+      throw new Error("No question.");
+    const second = await next(clinic(), {
+      [first.question.id]: { choice: pick.id, by: "visitor" },
+    });
+    expect(second.question?.text).toBe("How should they hear?");
+  });
+
+  test("offer roles, never people, and the ways a small office has", async () => {
+    const got = await next(clinic());
+    const [who, how] = got.sheet.calls;
+    expect(who?.question.answers.map((one) => one.label)).toEqual([
+      "The person in charge of this.",
+      "Whoever started it.",
+    ]);
+    expect(how?.question.answers).toEqual([
+      { id: "email", label: "Email." },
+      { id: "text", label: "Text." },
+      { id: "chat", label: "Chat, such as Slack or Teams." },
+      {
+        id: "email-and-text",
+        label: "Email and text.",
+        recommended: true,
+        reason: "Email keeps a record. A text gets seen.",
+      },
+    ]);
+  });
+
+  test("every trouble that tells a person names the role the visitor chose", async () => {
+    const plan = await next(clinic());
+    const who = plan.sheet.calls[0];
+    const starter = who?.question.answers.find((one) =>
+      one.label.startsWith("Whoever"),
+    );
+    if (who === undefined || starter === undefined) throw new Error("No who.");
+    const done = await rest(clinic(), {
+      [who.id]: { choice: starter.id, by: "visitor" },
+    });
+    const captions = JSON.stringify(
+      (done.script.troubles ?? []).filter((one) => one.id.startsWith("fp-")),
+    );
+    expect(captions).not.toMatch(/\ba person\b/i);
+    expect(captions).toContain("the person who started it");
+  });
+});
+
+// Direction/21: blanks become settings. Each value is an answer, with its
+// own test in the sample (direction/22, test every value we offer).
+describe("settings", () => {
+  test("every call's default is one of its taps", async () => {
+    const got = await next(clinic());
+    for (const row of got.sheet.calls) {
+      const recommended = row.question.answers.filter((one) => one.recommended);
+      expect(recommended, row.id).toHaveLength(1);
+    }
+  });
+
+  test.each([
+    ["sign-late", ["After 4 hours", "After 1 day", "After 2 days"], 1],
+    [
+      "read-down",
+      ["Try 3 times over ten minutes", "Try 5 times over an hour"],
+      0,
+    ],
+    [
+      "agent-down",
+      ["Try 3 times over ten minutes", "Try 5 times over an hour"],
+      0,
+    ],
+    [
+      "send-busy",
+      ["Try 3 times over ten minutes", "Try 5 times over an hour"],
+      0,
+    ],
+  ])("%s offers its values, and recommends one", (entry, starts, best) => {
+    const one = CATALOG.find((each) => each.id === entry);
+    expect(one?.answers.map((each) => each.label.split(",")[0])).toEqual(
+      starts,
+    );
+    expect(one?.answers.findIndex((each) => each.recommended)).toBe(best);
+  });
+
+  test("who hears a no: the one who started it, the one in charge, or both", () => {
+    const no = CATALOG.find((each) => each.id === "sign-no");
+    expect(no?.answers.map((each) => each.id)).toEqual([
+      "tell-starter",
+      "tell-in-charge",
+      "tell-both",
+    ]);
+    expect(no?.answers[0]?.recommended).toBe(true);
+  });
+
+  test("a setting's value is in its trouble's caption", async () => {
+    const plan = await next(clinic());
+    const late = plan.sheet.calls.find((one) => one.id.startsWith("sign-late"));
+    const four = late?.question.answers.find((one) =>
+      one.label.startsWith("After 4 hours"),
+    );
+    if (late === undefined || four === undefined)
+      throw new Error("No sign-late.");
+    const got = await answer(clinic(), {}, late.id, four.id);
+    const applied = JSON.parse(got.parts[1] ?? "") as Applied;
+    const trouble = applied.script.troubles?.find(
+      (one) => one.id === `fp-${late.id}`,
+    ) as { beats?: { caption: string }[] } | undefined;
+    expect(JSON.stringify(trouble?.beats)).toContain("4 hours");
+  });
+});
+
 // Direction/21, "Words in the questions".
 describe("the words in the questions", () => {
   const texts = async (script: unknown) =>
