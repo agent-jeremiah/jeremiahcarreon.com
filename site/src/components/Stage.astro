@@ -549,6 +549,23 @@ const { steps, notice, sends, sendsFrom, rerun } = Astro.props;
       border-radius: 20px;
     }
 
+    /* On a phone the screen is taller than 16 by 9, so the title card
+       fits. The scene is 4 by 3 at the top, and the subtitle and the
+       scripted line sit under it, off the picture. */
+    .picture {
+      display: flex;
+      flex-direction: column;
+      min-height: 390px;
+      aspect-ratio: auto;
+    }
+
+    .scene {
+      position: relative;
+      inset: auto;
+      flex: none;
+      aspect-ratio: 4 / 3;
+    }
+
     .side {
       position: static;
       width: auto;
@@ -557,15 +574,18 @@ const { steps, notice, sends, sendsFrom, rerun } = Astro.props;
     }
 
     .subtitle {
-      bottom: 30px;
-      max-width: 92%;
-      padding: 4px 10px;
+      position: static;
+      align-self: center;
+      max-width: none;
+      margin: 12px 12px 0;
+      padding: 6px 12px;
+      transform: none;
     }
 
     .notice {
-      left: 8px;
-      bottom: 6px;
-      font-size: 10px;
+      position: static;
+      margin: auto 12px 10px;
+      font-size: 11px;
     }
 
     .bar-room {
