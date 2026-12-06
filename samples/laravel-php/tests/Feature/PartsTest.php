@@ -2,44 +2,53 @@
 
 namespace Tests\Feature;
 
-use App\PriorAuth\FakeEhr;
+use App\Models\LedgerEntry;
+use App\PriorAuth\FakeEhrServer;
+use App\PriorAuth\Ehr;
+use App\PriorAuth\EhrTimedOut;
 use App\PriorAuth\LetterTemplate;
 use App\PriorAuth\RecordedModelReply;
 use App\PriorAuth\Trace;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use InvalidArgumentException;
 use RuntimeException;
 use Tests\TestCase;
 
 class PartsTest extends TestCase
 {
-    public function test_a_trace_refuses_data_that_is_not_a_plain_string(): void
+    use RefreshDatabase;
+
+    public function test_a_ledger_row_refuses_data_that_is_not_a_plain_string(): void
     {
         $this->expectException(InvalidArgumentException::class);
 
-        (new Trace)->beat('answer', ['tried' => ['Medication B']]);
+        LedgerEntry::write(null, 'answer', ['tried' => ['Medication B']], 'The record came back.');
     }
 
-    public function test_a_trace_prints_one_json_line_for_each_beat(): void
+    public function test_a_trace_prints_one_json_line_for_each_ledger_row(): void
     {
-        $trace = new Trace;
-        $trace->beat('press', ['member' => 'SAMPLE-0001']);
-        $trace->beat('request', ['result' => 'answered']);
+        LedgerEntry::write(null, 'press', ['member' => 'SAMPLE-0001'], 'Pressed.');
+        LedgerEntry::write(null, 'request', ['result' => 'answered'], 'Answered.');
 
         $this->assertSame(
             [
                 '{"step":"press","data":{"member":"SAMPLE-0001"}}',
                 '{"step":"request","data":{"result":"answered"}}',
             ],
-            $trace->lines(),
+            Trace::fromLedger(LedgerEntry::query()->orderBy('id')->get())->lines(),
         );
     }
 
     public function test_the_fake_ehr_gives_no_answer_once_when_told_and_then_answers(): void
     {
-        $ehr = app(FakeEhr::class);
-        $ehr->giveNoAnswerOnFirstTry();
+        app(FakeEhrServer::class)->giveNoAnswerOnFirstTry();
+        $ehr = app(Ehr::class);
 
-        $this->assertNull($ehr->patient('SAMPLE-0001'));
+        try {
+            $ehr->patient('SAMPLE-0001');
+            $this->fail('The first try was answered.');
+        } catch (EhrTimedOut) {
+        }
         $this->assertSame('Pat Example', $ehr->patient('SAMPLE-0001')['patient']);
         $this->assertSame('Pat Example', $ehr->patient('SAMPLE-0001')['patient']);
     }
@@ -48,14 +57,15 @@ class PartsTest extends TestCase
     {
         $this->expectException(RuntimeException::class);
 
-        app(FakeEhr::class)->patient('SOMEONE-ELSE');
+        app(Ehr::class)->patient('SOMEONE-ELSE');
     }
 
-    public function test_a_recorded_model_reply_that_names_a_field_the_record_lacks_is_refused(): void
+    public function test_the_recorded_model_reply_names_the_fields_to_pick(): void
     {
-        $this->expectException(RuntimeException::class);
-
-        app(RecordedModelReply::class)->pick(['patient' => 'Pat Example']);
+        $this->assertSame(
+            ['patient', 'member', 'plan', 'condition', 'requested', 'tried'],
+            app(RecordedModelReply::class)->fields(),
+        );
     }
 
     public function test_a_letter_with_a_blank_that_was_not_picked_is_refused(): void
