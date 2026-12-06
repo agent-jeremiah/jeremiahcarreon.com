@@ -1,0 +1,45 @@
+// The prior authorization job's wiring for the stage. The player plays
+// it like any job. What this adds is the note: a new run sets aside the
+// fields the note names, and writes the note on the letter. Everything it
+// writes goes in as text.
+
+import { scene } from "../jobs/prior-authorization";
+import { demo } from "../lib/prior-auth-demo";
+import { planRun, type Run } from "../lib/prior-auth-run";
+import { startStage } from "./stage-player";
+
+function fill(root: HTMLElement, run: Run): void {
+  for (const part of root.querySelectorAll(
+    "[data-field], [data-letter-part]",
+  )) {
+    const field =
+      part.getAttribute("data-field") ??
+      part.getAttribute("data-letter-part") ??
+      "";
+    part.classList.toggle("set-aside", run.setAside.includes(field));
+  }
+  const names = run.lines
+    .filter((line) => line.setAside)
+    .map((line) => line.label);
+  for (const aside of root.querySelectorAll<HTMLElement>("[data-aside]")) {
+    aside.textContent =
+      names.length > 0 ? `Set aside, per your note: ${names.join(", ")}.` : "";
+    aside.hidden = names.length === 0;
+  }
+  for (const line of root.querySelectorAll<HTMLElement>("[data-note]")) {
+    line.textContent = run.note === "" ? "" : `Note: ${run.note}`;
+    line.hidden = run.note === "";
+  }
+}
+
+for (const root of document.querySelectorAll<HTMLElement>(
+  '[data-stage-job="prior-authorization"]',
+)) {
+  startStage(root, scene, demo.steps, {
+    rerun: (from, note) => {
+      const run = planRun(from, note);
+      fill(root, run);
+      return run.steps[0]?.id ?? from;
+    },
+  });
+}

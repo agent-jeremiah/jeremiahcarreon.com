@@ -11,16 +11,16 @@ const ids = (from: string, note = "") =>
   planRun(from, note).steps.map((step) => step.id);
 
 describe("running the flow again", () => {
-  test("from the first step runs all seven", () => {
+  test("from the first step runs all six", () => {
     expect(ids("press")).toEqual(demo.steps.map((step) => step.id));
   });
 
   test("from a named step runs that step and the ones after it", () => {
-    expect(ids("pick")).toEqual(["pick", "pass", "letter"]);
-    expect(ids("letter")).toEqual(["letter"]);
+    expect(ids("pick")).toEqual(["pick", "letter", "send"]);
+    expect(ids("send")).toEqual(["send"]);
   });
 
-  test("from a step it does not know runs all seven", () => {
+  test("from a step it does not know runs all six", () => {
     expect(ids("nowhere")).toEqual(demo.steps.map((step) => step.id));
   });
 

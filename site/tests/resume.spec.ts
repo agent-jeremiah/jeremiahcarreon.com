@@ -318,7 +318,7 @@ test.describe("the resume page", () => {
         .map((font) => font.family.replaceAll('"', ""))
         .sort(),
     );
-    expect(loaded).toEqual(["Archivo", "OCR B"]);
+    expect(loaded).toEqual(["Inter", "Sora"]);
   });
 
   test("the keyboard reaches every link in page order, and focus is visible", async ({

@@ -191,7 +191,7 @@ test.describe("the picture", () => {
     expect(bytes.length).toBeLessThan(150_000);
   });
 
-  test("is not blank: it is black ink on white stock, like the label", async ({
+  test("is not blank: light words on the dark ground, like the site", async ({
     page,
     request,
   }) => {
@@ -221,8 +221,8 @@ test.describe("the picture", () => {
       const pixels = data.length / 4;
       return { dark: dark / pixels, light: light / pixels };
     }, bytes.toString("base64"));
-    expect(share.light).toBeGreaterThan(0.5);
-    expect(share.dark).toBeGreaterThan(0.05);
+    expect(share.dark).toBeGreaterThan(0.5);
+    expect(share.light).toBeGreaterThan(0.02);
   });
 
   test("is a photo of the page at /link-preview, as this browser draws it", async ({
@@ -283,8 +283,17 @@ test.describe("the picture", () => {
 test.describe("the page the picture is a photo of", () => {
   const clean = (text: string | null) =>
     (text ?? "").replace(/\s+/g, " ").trim();
+  // On the picture's page the name is the heading. On the home page it
+  // is the top bar's first link, since the stage's headline took the
+  // heading.
   const nameAndRoles = async (page: Page) => ({
-    name: clean(await page.getByRole("heading", { level: 1 }).textContent()),
+    name: clean(
+      await (
+        page.url().endsWith("/link-preview")
+          ? page.getByRole("heading", { level: 1 })
+          : page.getByRole("banner").getByRole("link").first()
+      ).textContent(),
+    ),
     roles: (
       await page
         .getByRole("list", { name: "Roles" })
@@ -368,7 +377,7 @@ test.describe("the page the picture is a photo of", () => {
       });
       return families.sort();
     });
-    expect(loaded).toEqual(["Archivo", "OCR B"]);
+    expect(loaded).toEqual(["Inter", "Sora"]);
     await shown.context().close();
   });
 

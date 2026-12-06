@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Makes the two font files the site serves.
+# Makes the font files the site serves.
 #
 #   tools/subset-fonts.sh
 #
@@ -16,6 +16,8 @@
 #            below. 90 KB becomes about 33 KB.
 #   OCR B    Keeps only the characters listed below, and repacks it as
 #            WOFF2.
+#   Inter    Keeps weights 400 to 600 and the characters listed below.
+#   Sora     Keeps weights 600 to 800 and the characters listed below.
 #
 # Both licences allow changed copies. The licence files sit next to the
 # outputs.
@@ -48,7 +50,24 @@ characters='U+0020-007E,U+00A0,U+2014,U+2022'
   --unicodes="$characters" --flavor=woff2 --no-recalc-timestamp \
   --output-file="$out/ocr-b.woff2"
 
-cp "$sources/LICENSE-archivo.txt" "$out/"
+# The new look's two fonts, from Fontsource 5.3.0. Inter is the body, at
+# weights 400 to 600. Sora is the headings, at 600 to 800.
+"$work/env/bin/fonttools" varLib.instancer --quiet --no-recalc-timestamp \
+  "$sources/inter-latin-wght-normal.woff2" wght=400:600 \
+  --output "$work/inter.ttf"
+"$work/env/bin/pyftsubset" "$work/inter.ttf" \
+  --unicodes="$characters" --flavor=woff2 --no-recalc-timestamp \
+  --output-file="$out/inter.woff2"
+
+"$work/env/bin/fonttools" varLib.instancer --quiet --no-recalc-timestamp \
+  "$sources/sora-latin-wght-normal.woff2" wght=600:800 \
+  --output "$work/sora.ttf"
+"$work/env/bin/pyftsubset" "$work/sora.ttf" \
+  --unicodes="$characters" --flavor=woff2 --no-recalc-timestamp \
+  --output-file="$out/sora.woff2"
+
+cp "$sources/LICENSE-archivo.txt" "$sources/LICENSE-inter.txt" \
+  "$sources/LICENSE-sora.txt" "$out/"
 
 # The source's licence note ends by saying its font file is unmodified.
 # That is not true of the copy made here, so the last line is replaced.

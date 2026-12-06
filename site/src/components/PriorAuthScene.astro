@@ -1,0 +1,431 @@
+---
+// The prior authorization job on the stage: its drawing, and its letter.
+// Where each part sits at each step is data, in jobs/prior-authorization.ts.
+// The drawing is 1,000 by 300, and each station's middle is at the x the
+// data gives it.
+import { STATIONS } from "../jobs/prior-authorization";
+import { demo } from "../lib/prior-auth-demo";
+import { NOTE_LIMIT } from "../lib/prior-auth-run";
+import Stage from "./Stage.astro";
+
+const payer =
+  demo.record.find((field) => field.key === "payer")?.value ?? "the plan";
+
+const tiles = [
+  {
+    id: "desk",
+    label: "Front desk",
+    color: "blue",
+    icon: "M5 3l14 8-6 2-2 6L5 3z",
+  },
+  {
+    id: "ehr",
+    label: "The EHR",
+    color: "violet",
+    icon: "M4 6c0 1.7 3.6 3 8 3s8-1.3 8-3-3.6-3-8-3-8 1.3-8 3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
+  },
+  {
+    id: "agent",
+    label: "The agent",
+    color: "yellow",
+    icon: "M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4",
+  },
+  {
+    id: "out",
+    label: "Mail, fax, or email",
+    color: "coral",
+    icon: "M3 18v-6a4 4 0 0 1 8 0v6H3zM7 8h10a4 4 0 0 1 4 4v6H11M12 22v-4",
+  },
+] as const;
+
+const x = (id: keyof typeof STATIONS) => STATIONS[id];
+// The letter's lines, as parts of the page that fill in, one by one.
+const lines = [
+  { width: 0.46, tone: "dark" },
+  { width: 1, tone: "blue" },
+  { width: 0.88, tone: "blue" },
+  { width: 0.96, tone: "gray" },
+  { width: 0.72, tone: "gray" },
+  { width: 0.9, tone: "gray" },
+  { width: 0.38, tone: "dark" },
+];
+const chips = [
+  { field: "name", text: "Patient details" },
+  { field: "memberId", text: "Member ID" },
+  { field: "history", text: "What was tried first" },
+];
+---
+
+<Stage
+  steps={demo.steps}
+  notice={demo.notice}
+  sends={demo.sends.map((send) => ({
+    id: send.id,
+    label: send.label,
+    said: `${send.done} to ${payer}. This is a demo, so nothing was sent.`,
+  }))}
+  rerun={{
+    limit: NOTE_LIMIT,
+    rule: "No AI model reads your note. A simple rule looks for a field's name in it.",
+  }}
+>
+  <svg
+    slot="scene"
+    viewBox="0 0 1000 300"
+    role="img"
+    aria-label="A front desk, the EHR, the agent, the letter, and the way out, on one line."
+  >
+    <line class="track" x1={x("desk")} y1="98" x2={x("out")} y2="98"></line>
+    <line
+      class="wire"
+      data-part="wire"
+      x1={x("letter")}
+      y1="98"
+      x2={x("out")}
+      y2="98"
+    ></line>
+
+    {tiles.map((tile) => (
+      <g class="station" data-station={tile.id}>
+        <g class="lift">
+          <rect
+            class="ring"
+            x={x(tile.id) - 56}
+            y="42"
+            width="112"
+            height="112"
+            rx="30"
+          />
+          <rect
+            class:list={["tile", tile.color]}
+            x={x(tile.id) - 48}
+            y="50"
+            width="96"
+            height="96"
+            rx="24"
+          />
+          <path
+            class:list={["icon", tile.color]}
+            d={tile.icon}
+            transform={`translate(${String(x(tile.id) - 20)} 78) scale(1.6667)`}
+          />
+        </g>
+        <text class="label" x={x(tile.id)} y="186" text-anchor="middle">
+          {tile.label}
+        </text>
+      </g>
+    ))}
+
+    <rect
+      class="flag"
+      data-part="flag"
+      x={x("out") + 26}
+      y="62"
+      width="6"
+      height="22"
+      rx="2"
+    ></rect>
+
+    <g class="station" data-station="letter">
+      <g class="lift">
+        <rect
+          class="ring"
+          x={x("letter") - 66}
+          y="6"
+          width="132"
+          height="168"
+          rx="14"
+        ></rect>
+        <g class="sheet-part" data-part="sheet">
+          <rect
+            class="sheet"
+            x={x("letter") - 58}
+            y="14"
+            width="116"
+            height="152"
+            rx="8"
+          ></rect>
+          {lines.map((line, at) => (
+            <rect
+              class:list={["ln", line.tone]}
+              data-part={`line${String(at + 1)}`}
+              x={x("letter") - 44}
+              y={32 + at * 17}
+              width={88 * line.width}
+              height={at === 0 ? 6 : 5}
+              rx="3"
+            />
+          ))}
+        </g>
+      </g>
+      <text class="label" x={x("letter")} y="186" text-anchor="middle">
+        The letter
+      </text>
+    </g>
+
+    <circle
+      class="dot"
+      data-part="request"
+      cx={x("desk")}
+      cy="98"
+      r="13"
+    ></circle>
+    <rect
+      class="record"
+      data-part="record"
+      x={x("ehr") - 13}
+      y="82"
+      width="26"
+      height="32"
+      rx="4"
+    ></rect>
+
+    <g data-part="chips">
+      {chips.map((chip, at) => (
+        <g data-field={chip.field}>
+          <rect
+            class="chip"
+            x={x("agent") - 70}
+            y={204 + at * 30}
+            width="140"
+            height="24"
+            rx="12"
+          />
+          <text
+            class="chip-text"
+            x={x("agent")}
+            y={221 + at * 30}
+            text-anchor="middle"
+          >
+            {chip.text}
+          </text>
+        </g>
+      ))}
+    </g>
+
+    <rect
+      class="sheet"
+      data-part="page"
+      x={x("letter") - 20}
+      y="72"
+      width="40"
+      height="52"
+      rx="4"
+    ></rect>
+
+    <g data-part="envelope">
+      <rect
+        class="env"
+        x={x("letter") - 22}
+        y="83"
+        width="44"
+        height="30"
+        rx="5"
+      ></rect>
+      <path
+        class="env-flap"
+        d={`M${String(x("letter") - 22)} 85 l22 15 l22 -15`}
+      ></path>
+    </g>
+    <text
+      class="at"
+      data-part="atsign"
+      x={x("letter")}
+      y="74"
+      text-anchor="middle"
+    >
+      @
+    </text>
+  </svg>
+
+  <section
+    slot="panel"
+    class="letter"
+    aria-label="The letter"
+    data-from-step="letter"
+  >
+    <p class="head">To: {demo.letter.to}</p>
+    <p class="head">Re: {demo.letter.re}</p>
+    {demo.letter.parts.map((part) => (
+      <p data-letter-part={part.field}>{part.text}</p>
+    ))}
+    <p class="aside" data-aside hidden></p>
+    <p class="aside" data-note hidden></p>
+  </section>
+</Stage>
+
+<script>
+  import "../scripts/prior-auth-stage";
+</script>
+
+<style>
+  svg :global(*) {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .track {
+    stroke: var(--line-strong);
+    stroke-width: 2;
+    stroke-dasharray: 8 8;
+  }
+
+  .wire {
+    stroke: var(--accent);
+    stroke-width: 3;
+    stroke-dasharray: 6 6;
+  }
+
+  .tile.blue {
+    fill: var(--blue);
+  }
+
+  .tile.violet {
+    fill: var(--violet);
+  }
+
+  .tile.yellow {
+    fill: var(--accent);
+  }
+
+  .tile.coral {
+    fill: var(--coral);
+  }
+
+  /* The icon's own transform places it, from the drawing's corner. */
+  .icon {
+    transform-box: view-box;
+    transform-origin: 0 0;
+    fill: none;
+    stroke: var(--sheet);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .icon.yellow {
+    stroke: var(--ground);
+  }
+
+  .ring {
+    fill: none;
+    stroke: var(--accent-soft);
+    stroke-width: 8;
+    opacity: 0;
+  }
+
+  .label {
+    fill: var(--quiet);
+    font: 600 14px var(--sans);
+  }
+
+  /* The station at work lifts, and gets the ring. */
+  .working .lift {
+    transform: translateY(-6px) scale(1.05);
+  }
+
+  .working .ring {
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .lift,
+    .ring {
+      transition:
+        transform 0.45s var(--ease),
+        opacity 0.45s var(--ease);
+    }
+  }
+
+  .flag {
+    fill: var(--sheet);
+    transform-origin: 50% 100%;
+  }
+
+  .sheet {
+    fill: var(--sheet);
+  }
+
+  .ln {
+    transform-origin: 0 50%;
+  }
+
+  .ln.dark {
+    fill: var(--ground);
+  }
+
+  .ln.blue {
+    fill: var(--blue);
+  }
+
+  .ln.gray {
+    fill: #b9c0d0;
+  }
+
+  .dot {
+    fill: #6fa0ff;
+  }
+
+  .record {
+    fill: var(--sheet);
+  }
+
+  .chip {
+    fill: var(--line);
+  }
+
+  .chip-text {
+    fill: var(--ink);
+    font: 600 13px var(--sans);
+  }
+
+  .set-aside {
+    opacity: 0.4;
+    text-decoration: line-through;
+  }
+
+  .env {
+    fill: #fff4d6;
+    stroke: var(--ground);
+    stroke-width: 2;
+  }
+
+  .env-flap {
+    fill: none;
+    stroke: var(--ground);
+    stroke-width: 2;
+  }
+
+  .at {
+    fill: var(--accent);
+    font: 800 22px var(--head);
+  }
+
+  .letter {
+    max-width: 40em;
+    margin-top: 16px;
+    padding: 18px 20px;
+    border-radius: 12px;
+    background: var(--sheet);
+    color: var(--ground);
+  }
+
+  .letter p {
+    margin: 0 0 8px;
+  }
+
+  .letter .head {
+    margin: 0;
+    color: #3a466e;
+    font-weight: 600;
+  }
+
+  .letter .head + p:not(.head) {
+    margin-top: 12px;
+  }
+
+  .letter .aside {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+</style>
