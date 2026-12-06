@@ -75,7 +75,9 @@ class SiteFilesTest extends TestCase
     {
         $site = $this->site();
 
-        $this->assertSame(['language', 'framework', 'beta', 'flow', 'files', 'run', 'test'], array_keys($site));
+        $this->assertSame(['language', 'framework', 'beta', 'job', 'flow', 'files', 'run', 'test'], array_keys($site));
+        // The MCP server's blueprints read the job to tie the sample to it.
+        $this->assertSame('prior-authorization', $site['job']);
         $this->assertSame('PHP', $site['language']);
         $this->assertSame('Laravel', $site['framework']);
         $this->assertFalse($site['beta']);
@@ -152,6 +154,21 @@ class SiteFilesTest extends TestCase
                 $this->assertContains(json_decode($line, true)['step'], self::STEPS, basename($trace));
             }
         }
+    }
+
+    public function test_compose_has_the_command_service_and_a_queue_worker_and_no_network(): void
+    {
+        $compose = file_get_contents(base_path('compose.yaml'));
+        $servicesPart = explode("\nvolumes:", explode("\nservices:\n", $compose)[1])[0];
+        preg_match_all('/^  ([a-z-]+):$/m', $servicesPart, $services);
+
+        $this->assertSame(['sample', 'worker'], $services[1]);
+        // Every service runs with no network at all.
+        $this->assertSame(2, substr_count($compose, 'network_mode: none'));
+        $this->assertMatchesRegularExpression('/^  worker:\n(    .*\n)*?    command: .*php artisan queue:work/m', $compose);
+        // The command service only runs when it is named, so
+        // "docker compose up" starts the worker alone.
+        $this->assertMatchesRegularExpression('/^  sample:\n(    .*\n)*?    profiles: \["cli"\]/m', $compose);
     }
 
     public function test_the_sample_data_holds_no_number_but_the_member_id(): void
