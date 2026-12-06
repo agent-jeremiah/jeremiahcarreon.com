@@ -18,15 +18,20 @@
 // one in the middle is lifted.
 import { buildGroups, type BuildItem } from "../data/build-items";
 import { profile } from "../data/profile";
+import { stillOf } from "../kit/folders";
 
 interface Props {
   /** The job on the screen, if one is picked. */
   picked?: BuildItem;
-  /** The jobs that have a scene drawn. Each has a still in /stills. */
+  /**
+   * The jobs that have a scene drawn. Prior authorization's still is in
+   * /stills. A job folder's still is in its folder.
+   */
   drawn: Set<string>;
 }
 
 const { picked, drawn } = Astro.props;
+const stillFor = (id: string) => stillOf(id) ?? `/stills/${id}.webp`;
 const groupKeys = ["agents", "systems"];
 // The email "Your workflow here" opens: a subject, and three questions.
 const ask = `mailto:${profile.email}?${new URLSearchParams({
@@ -71,7 +76,7 @@ let number = 0;
                   {drawn.has(item.id) && (
                     <img
                       class="still"
-                      src={`/stills/${item.id}.webp`}
+                      src={stillFor(item.id)}
                       width="320"
                       height="180"
                       alt=""

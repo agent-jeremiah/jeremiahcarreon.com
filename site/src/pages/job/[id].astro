@@ -1,16 +1,17 @@
 ---
 // Each job's own address, so a link can open the stage on that job. A job
-// with a script in jobs/kit-scenes.ts plays its scene from the kit, when
-// its switch is on. The kit's drawings load here, and not on the home page.
+// with its own folder in src/jobs plays its scene from the kit, when its
+// switch is on. The kit's drawings load here, and not on the home page.
+// Base comes first. Astro orders a page's style sheets from where each
+// is imported, so this keeps the site's own styles ahead of the stage's.
+import Base from "../../layouts/Base.astro";
 import StagePage from "../../components/StagePage.astro";
 import { buildItems, type BuildItem } from "../../data/build-items";
 import { HEADLINE } from "../../data/headline";
 import { profile } from "../../data/profile";
-import { KIT_SCENES, KIT_SWITCHES } from "../../jobs/kit-scenes";
+import { folderOf } from "../../kit/folders";
 import KitScene from "../../kit/KitScene.astro";
-import Base from "../../layouts/Base.astro";
 import { hasScene, jobDescription } from "../../lib/link-preview";
-import { isOn } from "../../switches";
 
 export function getStaticPaths() {
   return buildItems.map((item) => ({
@@ -21,8 +22,7 @@ export function getStaticPaths() {
 
 const { item } = Astro.props as { item: BuildItem };
 const name = `${profile.firstName} ${profile.lastName}`;
-const fromKit =
-  Object.hasOwn(KIT_SCENES, item.id) && isOn(KIT_SWITCHES[item.id] ?? "");
+const fromKit = folderOf(item.id)?.on ?? false;
 ---
 
 <Base
