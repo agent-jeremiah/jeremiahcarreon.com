@@ -353,7 +353,11 @@ describe("the whole plan, for the sheet", () => {
 
   test("a row with an answer says which, in the answer's words, and who chose it", async () => {
     const script = clinic();
-    const first = (await next(script)).question;
+    // The plan's first question with an answer that is not the recommended one.
+    const first = (await next(script)).groups
+      .flatMap((one) => one.rows)
+      .map((one) => one.question)
+      .find((one) => one.answers.some((pick) => pick.recommended !== true));
     const other = first?.answers.find((one) => one.recommended !== true);
     if (first === undefined || other === undefined)
       throw new Error("No answer.");
