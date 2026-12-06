@@ -8,20 +8,39 @@
 // not one of the newer kind's own errors. So a version it does not speak
 // gets -32600, and never -32022.
 
+import {
+  blueprintList,
+  blueprintText,
+  JOB_IDS,
+  PARTS,
+  type Part,
+} from "./blueprints.ts";
+import type { Bundle } from "./bundle-types.ts";
+import {
+  checklistIndex,
+  checklistText,
+  CHECKLISTS,
+  findChecklist,
+} from "./checklists.ts";
 import { checkAnswers, stepText } from "./flow.ts";
+import { handOut } from "./samples.ts";
 
 export const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 
 const PATH = "/mcp";
 const SITE = "https://jeremiahcarreon.com";
-/** The largest body it reads, in bytes. A call to its one tool is small. */
+/** The largest body it reads, in bytes. A call to any of its tools is small. */
 const LIMIT = 16 * 1024;
 const TOOL = "build_prior_authorization";
 const PROMPT = "build-prior-authorization";
+const WALK = "walk-a-blueprint";
+/** A Worker with no samples bundled. The tests pass their own. */
+const EMPTY: Bundle = { samples: [], scenes: [] };
 
 const INSTRUCTIONS = [
   "This server walks a visitor through building their own prior authorization flow, one step at a time, with Jeremiah Carreon's defaults.",
   `Call ${TOOL} with step 1, ask the visitor each question in your own words, and call it again with the next step and the answers so far.`,
+  "For any other job on the site, call list_blueprints. Each blueprint has five parts: Watch, Read, Build, Deploy, and Operate. get_checklist gives practical checklists from Jeremiah's principles and approved defaults, and get_sample_files hands out the tested sample code and infrastructure files, exactly as CI ran them.",
   "Never paste a key or patient data into a call, and never ask the visitor to paste one into the chat. Keys and patient details stay in a file or a terminal on the visitor's own machine.",
 ].join(" ");
 
@@ -67,6 +86,80 @@ const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: "list_blueprints",
+    title: "List the blueprints",
+    description:
+      "Lists every job on jeremiahcarreon.com as a blueprint in five parts: Watch, Read, Build, Deploy, and Operate, and says which parts are ready.",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "get_blueprint",
+    title: "Walk through one blueprint",
+    description:
+      "One blueprint, part by part, or one part of it. Build walks an agent through building the job. Deploy and Operate hold the approved defaults and the tested infrastructure files.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        blueprint: {
+          type: "string",
+          enum: JOB_IDS,
+          description: "The job's id, from list_blueprints.",
+        },
+        part: {
+          type: "string",
+          enum: [...PARTS],
+          description: "One part. Leave it out for all five.",
+        },
+      },
+      required: ["blueprint"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "get_checklist",
+    title: "Get a checklist",
+    description:
+      "Practical engineering checklists from Jeremiah Carreon's principles and approved service defaults. Each item names its source. Call it with nothing to list them.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        checklist: {
+          type: "string",
+          enum: CHECKLISTS.map((list) => list.id),
+          description: "Which checklist. Leave it out to list them.",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "get_sample_files",
+    title: "Get the tested sample files",
+    description:
+      "Hands out a tested sample's code and infrastructure files, exactly as CI ran them, with a SHA-256 for each. Call it with nothing to list the samples, with sample to list its files, then with path for one file or all for every file.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        sample: {
+          type: "string",
+          maxLength: 60,
+          description: "A sample's name, from this tool's list.",
+        },
+        path: {
+          type: "string",
+          maxLength: 300,
+          description: "A file the sample lists.",
+        },
+        all: { type: "boolean", description: "Every file in the sample." },
+      },
+      additionalProperties: false,
+    },
+  },
 ];
 
 const PROMPTS = [
@@ -74,6 +167,19 @@ const PROMPTS = [
     name: PROMPT,
     title: "Build your own prior authorization flow",
     description: "Starts the guided build at step 1.",
+  },
+  {
+    name: WALK,
+    title: "Walk through a blueprint",
+    description:
+      "Walks through one job's blueprint, part by part: Watch, Read, Build, Deploy, and Operate.",
+    arguments: [
+      {
+        name: "blueprint",
+        description: `The job's id: ${JOB_IDS.join(", ")}.`,
+        required: true,
+      },
+    ],
   },
 ];
 
@@ -115,11 +221,92 @@ function plain(
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+const texts = (id: Id, parts: string[], isError = false) =>
+  ok(id, {
+    content: parts.map((text) => ({ type: "text", text })),
+    isError,
+  });
+
+const BLUEPRINT_REFUSED =
+  "This tool takes blueprint, one of the ids list_blueprints gives, and part: watch, read, build, deploy, or operate.";
+const CHECKLIST_REFUSED =
+  "This tool takes checklist, one of the ids it lists when called with nothing.";
+const NOTHING_REFUSED = "This tool takes no arguments.";
+
+const onlyKeys = (args: Record<string, unknown>, keys: string[]) =>
+  Object.keys(args).every((key) => keys.includes(key));
+
+/** One call to a tool, answered. Nothing a caller sends is said back. */
+function callTool(
+  id: Id,
+  name: unknown,
+  input: unknown,
+  bundle: Bundle,
+): Response {
+  const args = input ?? {};
+  switch (name) {
+    case TOOL: {
+      const checked = checkAnswers(args);
+      return texts(
+        id,
+        [checked.ok ? stepText(checked.step, checked.answers) : checked.reason],
+        !checked.ok,
+      );
+    }
+    case "list_blueprints":
+      if (!isRecord(args) || !onlyKeys(args, [])) {
+        return texts(id, [NOTHING_REFUSED], true);
+      }
+      return texts(id, [blueprintList(bundle)]);
+    case "get_blueprint": {
+      if (!isRecord(args) || !onlyKeys(args, ["blueprint", "part"])) {
+        return texts(id, [BLUEPRINT_REFUSED], true);
+      }
+      const { blueprint, part } = args;
+      if (typeof blueprint !== "string" || !JOB_IDS.includes(blueprint)) {
+        return texts(id, [BLUEPRINT_REFUSED], true);
+      }
+      if (part !== undefined && !(PARTS as readonly unknown[]).includes(part)) {
+        return texts(id, [BLUEPRINT_REFUSED], true);
+      }
+      return texts(id, [
+        blueprintText(blueprint, part as Part | undefined, bundle),
+      ]);
+    }
+    case "get_checklist": {
+      if (!isRecord(args) || !onlyKeys(args, ["checklist"])) {
+        return texts(id, [CHECKLIST_REFUSED], true);
+      }
+      if (args.checklist === undefined) return texts(id, [checklistIndex()]);
+      const list =
+        typeof args.checklist === "string"
+          ? findChecklist(args.checklist)
+          : undefined;
+      if (list === undefined) return texts(id, [CHECKLIST_REFUSED], true);
+      return texts(id, [checklistText(list)]);
+    }
+    case "get_sample_files": {
+      const handed = handOut(bundle, args);
+      return handed.ok
+        ? texts(id, handed.texts)
+        : texts(id, [handed.reason], true);
+    }
+    default:
+      return fail(
+        200,
+        id,
+        -32602,
+        "This server has no tool by that name. Call tools/list.",
+      );
+  }
+}
+
 /** One JSON-RPC request, answered. */
 function answer(
   id: Id,
   method: string,
   params: Record<string, unknown>,
+  bundle: Bundle,
 ): Response {
   switch (method) {
     case "initialize": {
@@ -143,24 +330,43 @@ function answer(
       return ok(id, {});
     case "tools/list":
       return ok(id, { tools: TOOLS });
-    case "tools/call": {
-      if (params.name !== TOOL) {
-        return fail(200, id, -32602, `This server has one tool, ${TOOL}.`);
-      }
-      const checked = checkAnswers(params.arguments ?? {});
-      const text = checked.ok
-        ? stepText(checked.step, checked.answers)
-        : checked.reason;
-      return ok(id, {
-        content: [{ type: "text", text }],
-        isError: !checked.ok,
-      });
-    }
+    case "tools/call":
+      return callTool(id, params.name, params.arguments, bundle);
     case "prompts/list":
       return ok(id, { prompts: PROMPTS });
     case "prompts/get": {
+      if (params.name === WALK) {
+        const given = isRecord(params.arguments)
+          ? params.arguments.blueprint
+          : undefined;
+        if (typeof given !== "string" || !JOB_IDS.includes(given)) {
+          return fail(
+            200,
+            id,
+            -32602,
+            `Give blueprint, one of: ${JOB_IDS.join(", ")}.`,
+          );
+        }
+        return ok(id, {
+          description: PROMPTS[1]?.description,
+          messages: [
+            {
+              role: "user",
+              content: {
+                type: "text",
+                text: `Walk the visitor through the ${given} blueprint. Call get_blueprint with blueprint "${given}", then take the five parts in turn: Watch, Read, Build, Deploy, and Operate. Use get_checklist and get_sample_files where a part points to them. Never ask for a key or patient data in the chat.`,
+              },
+            },
+          ],
+        });
+      }
       if (params.name !== PROMPT) {
-        return fail(200, id, -32602, `This server has one prompt, ${PROMPT}.`);
+        return fail(
+          200,
+          id,
+          -32602,
+          "This server has no prompt by that name. Call prompts/list.",
+        );
       }
       return ok(id, {
         description: PROMPTS[0]?.description,
@@ -181,7 +387,10 @@ function answer(
 }
 
 /** The Worker's whole handler. */
-export async function handle(request: Request): Promise<Response> {
+export async function handle(
+  request: Request,
+  bundle: Bundle = EMPTY,
+): Promise<Response> {
   const url = new URL(request.url);
   if (url.pathname !== PATH) {
     return plain(404, `This server answers at ${PATH}.`);
@@ -236,5 +445,5 @@ export async function handle(request: Request): Promise<Response> {
   }
 
   const params = isRecord(message.params) ? message.params : {};
-  return answer(theId, method, params);
+  return answer(theId, method, params, bundle);
 }

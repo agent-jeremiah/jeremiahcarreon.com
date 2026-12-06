@@ -10,4 +10,7 @@
   // Nothing a visitor sends is kept in logs at Cloudflare.
   "observability": { "enabled": false },
   "dependencies_instrumentation": { "enabled": false },
+  // Before each deploy, read the samples' files and the drawn scenes from
+  // the repo into src/generated/bundle.json, which the Worker imports.
+  "build": { "command": "node bundle-samples.ts" },
 }

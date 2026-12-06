@@ -3,8 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "tsc --noEmit",
-    "test": "vitest run"
+    "bundle": "node bundle-samples.ts",
+    "check": "node bundle-samples.ts && tsc --noEmit",
+    "test": "node bundle-samples.ts && vitest run"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
