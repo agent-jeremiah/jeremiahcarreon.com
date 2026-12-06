@@ -1,0 +1,197 @@
+{
+  "id": "sample-refunds",
+  "chip": "We answer refund requests by hand, one email at a time.",
+  "trade": "store",
+  "turns": [
+    {
+      "visitor": "We answer refund requests by hand, one email at a time.",
+      "replies": [
+        {
+          "content": [
+            {
+              "type": "text",
+              "text": "Here is a first sketch of your refunds."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_sample_1",
+              "name": "check_scene",
+              "input": {
+                "script": {
+                  "cast": [
+                    {
+                      "id": "desk",
+                      "object": "front-desk",
+                      "label": "Help desk"
+                    },
+                    {
+                      "id": "orders",
+                      "object": "cabinet",
+                      "label": "Order records"
+                    },
+                    {
+                      "id": "agent",
+                      "object": "robot",
+                      "label": "The agent"
+                    },
+                    {
+                      "id": "reply",
+                      "object": "writing-desk",
+                      "label": "The reply"
+                    },
+                    {
+                      "id": "out",
+                      "object": "way-out",
+                      "label": "Mail, fax, or email"
+                    }
+                  ],
+                  "values": ["Sam Sample", "Order A", "Arrived broken"],
+                  "beats": [
+                    {
+                      "id": "ask",
+                      "title": "A customer asks",
+                      "caption": "A customer asks for a refund.",
+                      "verb": "press",
+                      "at": "desk"
+                    },
+                    {
+                      "id": "find",
+                      "title": "Find the order",
+                      "caption": "The request goes to the order records.",
+                      "verb": "deliver",
+                      "at": "orders"
+                    },
+                    {
+                      "id": "order",
+                      "title": "The order comes back",
+                      "caption": "The order comes back.",
+                      "verb": "produce",
+                      "at": "agent",
+                      "from": "orders",
+                      "form": "record"
+                    },
+                    {
+                      "id": "pick",
+                      "title": "Pick the facts",
+                      "caption": "The agent picks what the reply needs.",
+                      "verb": "pick",
+                      "at": "agent"
+                    },
+                    {
+                      "id": "draft",
+                      "title": "Draft the reply",
+                      "caption": "It drafts the reply.",
+                      "verb": "fill",
+                      "at": "reply",
+                      "from": "agent"
+                    },
+                    {
+                      "id": "approve",
+                      "title": "A person approves",
+                      "caption": "A person reads it and signs.",
+                      "verb": "sign",
+                      "at": "reply"
+                    },
+                    {
+                      "id": "send",
+                      "title": "Send it",
+                      "caption": "The reply goes out by mail.",
+                      "verb": "send",
+                      "at": "out",
+                      "way": "mail",
+                      "tape": ["Sent by mail."]
+                    }
+                  ],
+                  "troubles": [
+                    {
+                      "id": "no-reason",
+                      "label": "No reason given",
+                      "from": "pick",
+                      "beats": [
+                        {
+                          "caption": "The reason is missing.",
+                          "verb": "pick",
+                          "at": "agent",
+                          "missing": 2
+                        },
+                        {
+                          "caption": "It asks a person. It does not guess.",
+                          "verb": "ask",
+                          "at": "agent"
+                        }
+                      ]
+                    }
+                  ],
+                  "ways": {
+                    "mail": "Sent by mail."
+                  }
+                }
+              }
+            }
+          ],
+          "stop_reason": "tool_use"
+        },
+        {
+          "content": [
+            {
+              "type": "text",
+              "text": "Who reads a reply before it goes out?"
+            }
+          ],
+          "stop_reason": "end_turn"
+        }
+      ]
+    },
+    {
+      "visitor": "Our shift lead reads each one.",
+      "replies": [
+        {
+          "content": [
+            {
+              "type": "text",
+              "text": "I put your shift lead at the signing step."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_sample_2",
+              "name": "change_scene",
+              "input": {
+                "changes": [
+                  {
+                    "op": "replace",
+                    "path": "/beats/5/caption",
+                    "value": "The shift lead reads it and signs."
+                  }
+                ]
+              }
+            }
+          ],
+          "stop_reason": "tool_use"
+        },
+        {
+          "content": [
+            {
+              "type": "text",
+              "text": "How long does one refund take by hand?"
+            }
+          ],
+          "stop_reason": "end_turn"
+        }
+      ]
+    },
+    {
+      "visitor": "About ten minutes, twenty times a day.",
+      "replies": [
+        {
+          "content": [
+            {
+              "type": "text",
+              "text": "Thank you. That is the normal run."
+            }
+          ],
+          "stop_reason": "end_turn"
+        }
+      ]
+    }
+  ]
+}
