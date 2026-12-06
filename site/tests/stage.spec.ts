@@ -1261,8 +1261,8 @@ test.describe("the second pass, fixed", () => {
     const ways = stage(page).getByRole("group", { name: "Send it" });
     await dots(page).nth(5).click();
     await expect(ways).toBeHidden();
+    // Play from a step plays the next one at once.
     await barButton(page, "Play").click();
-    await page.clock.runFor(stepTime(5));
     await expect(caption(page)).toHaveText(CAPTIONS[6] ?? "");
     await expect(ways).toBeVisible();
     await page.clock.runFor(stepTime(6));
