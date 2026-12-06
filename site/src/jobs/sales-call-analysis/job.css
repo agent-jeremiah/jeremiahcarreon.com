@@ -1,0 +1,41 @@
+/* Sales call analysis's own look: the classes only its drawings use, in
+   the one palette, with no outlines. Scoped by [data-shots], like the
+   kit's. The look its drawings share with other jobs is in
+   src/kit/kit-objects.css. */
+
+/* The clipboard's ticks, the cards already on the team board, and the
+   wave and the recorder's light while the call is on. */
+[data-shots] .check-tick {
+  fill: none;
+  stroke: #7fe0b0;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+[data-shots] .pinned {
+  opacity: 0.5;
+}
+
+/* The wave's bars are drawn lying down. A quarter turn around them stands
+   them up, so the part's sideways stretch flattens the wave. The turn
+   keeps its own center, so it does not take the drawing's middle. */
+[data-shots] .turn {
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-shots] .talk {
+    animation: talk 0.9s ease-in-out infinite alternate;
+  }
+  [data-shots] .rec-blink {
+    animation: glow 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes talk {
+  to {
+    transform: scaleX(0.45);
+  }
+}
