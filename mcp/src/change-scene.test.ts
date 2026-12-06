@@ -30,10 +30,14 @@ async function rpc(method: string, params: unknown) {
   return (await response.json()) as { result: unknown };
 }
 
-async function change(script: unknown, changes: unknown) {
+async function change(script: unknown, changes: unknown, caption?: unknown) {
   const body = await rpc("tools/call", {
     name: "change_scene",
-    arguments: { script, changes },
+    arguments: {
+      script,
+      changes,
+      ...(caption === undefined ? {} : { caption }),
+    },
   });
   const result = body.result as {
     isError?: boolean;
@@ -79,6 +83,71 @@ describe("the tool, as an agent sees it", () => {
         },
       },
     });
+  });
+});
+
+// Direction/20, fix B: a change's caption on the page is in the visitor's
+// own words, sent with the change. The server checks it, as it checks a
+// script, and keeps nothing.
+describe("a change's caption", () => {
+  test("the tool takes one line of at most 80 characters, in the visitor's words", async () => {
+    const body = await rpc("tools/list", {});
+    const tool = (
+      body.result as {
+        tools: {
+          name: string;
+          inputSchema: {
+            required: string[];
+            properties: Record<string, { description?: string }>;
+          };
+        }[];
+      }
+    ).tools.find((one) => one.name === "change_scene");
+    expect(tool?.inputSchema.required).toEqual(["script", "changes"]);
+    expect(tool?.inputSchema.properties.caption).toMatchObject({
+      type: "string",
+      maxLength: 80,
+    });
+    expect(tool?.inputSchema.properties.caption?.description).toMatch(
+      /visitor's own words/,
+    );
+  });
+
+  test("a change with a caption is made as one without, and the caption is not in the script", async () => {
+    const changes = [
+      { op: "replace", path: "/beats/0/caption", value: "A patient asks." },
+    ];
+    const plain = await change(example(), changes);
+    const told = await change(example(), changes, "Now a patient asks first");
+    expect(told.isError).toBe(false);
+    expect(told.parts).toEqual(plain.parts);
+    expect(told.text).not.toContain("Now a patient asks first");
+  });
+
+  test.each([
+    ["longer than 80 characters", "Added: ".padEnd(81, "a")],
+    ["not words", 5],
+    ["empty", " "],
+  ])("a caption %s is refused", async (_, caption) => {
+    const { isError, text } = await change(
+      example(),
+      [{ op: "replace", path: "/beats/0/caption", value: "A patient asks." }],
+      caption,
+    );
+    expect(isError).toBe(true);
+    expect(text).toMatch(/caption/);
+  });
+
+  test("a caption that holds a key is refused, and nothing in it is said back", async () => {
+    const marked = ["sk-live", "0123456789abcdefABCDEF"].join("-");
+    const { isError, text } = await change(
+      example(),
+      [{ op: "replace", path: "/beats/0/caption", value: "A patient asks." }],
+      `Added ${marked}`,
+    );
+    expect(isError).toBe(true);
+    expect(text).not.toContain(marked);
+    expect(text).toMatch(/sample data/i);
   });
 });
 
