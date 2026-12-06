@@ -251,6 +251,35 @@ describe("a job's own verbs", () => {
     expect(kept.steps[press]).toEqual(compile(script).steps[press]);
   });
 
+  test("a job's verb's pose sees where everything is before its beat, so it can cut to a later step", () => {
+    const at = stepAt("sign");
+    const scene = compile(withBeat(at, { verb: "dance" }), {
+      verbs: {
+        dance: {
+          frames: () => [],
+          // The pose takes the job to where it is at the end of the run.
+          pose: (_beat, now, ctx) => ({
+            job: { dx: now.poses.job.dx + ctx.born.x },
+          }),
+        },
+      },
+    });
+    const plain = compile(script);
+    const before = plain.steps
+      .slice(0, at)
+      .flatMap((step) => [
+        step.pose ?? {},
+        ...(step.frames ?? []).map((one) => one.pose),
+      ])
+      .reduce<number>(
+        (dx, pose) => (Object.hasOwn(pose, "job") ? (pose.job.dx ?? dx) : dx),
+        0,
+      );
+    expect(scene.steps[at]?.pose).toEqual({
+      job: { dx: before + STATIONS.desk - 65 },
+    });
+  });
+
   test("ctx holds the helpers inside compile, and base, so a job's verb needs no change to the engine", () => {
     let ctx: VerbContext | undefined;
     compile(withBeat(0, { verb: "dance" }), {
