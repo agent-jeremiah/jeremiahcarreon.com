@@ -23,7 +23,7 @@ export const objects = {
   "api-gate": drawing("ApiGate"),
   "erp-cabinet": drawing("ErpCabinet"),
   antenna: drawing("Antenna"),
-  warehouse: drawing("Warehouse"),
+  "warehouse-building": drawing("Warehouse"),
   office: drawing("Office"),
 };
 

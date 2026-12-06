@@ -102,7 +102,7 @@ const NEW_OBJECTS = {
   "api-gate": "ApiGate",
   "erp-cabinet": "ErpCabinet",
   antenna: "Antenna",
-  warehouse: "Warehouse",
+  "warehouse-building": "Warehouse",
   office: "Office",
 } as const;
 
@@ -218,7 +218,7 @@ describe("the cast", () => {
       ["gate", "api-gate", "The API"],
       ["erp", "erp-cabinet", "The ERP"],
       ["antenna", "antenna", "Antenna"],
-      ["warehouse", "warehouse", "Warehouse"],
+      ["warehouse", "warehouse-building", "Warehouse"],
       ["accounts", "office", "Accounts"],
     ]);
     const xs = places.map((one) => one.x);
@@ -442,7 +442,7 @@ describe("the main run", () => {
     const warehouse = placeOf("warehouse");
     const accounts = placeOf("accounts");
     expect(worldX(pose("word"))).toBe(
-      warehouse.x + OBJECTS.warehouse.points.in.x,
+      warehouse.x + OBJECTS["warehouse-building"].points.in.x,
     );
     expect(worldX(pose("word"), "pulse2")).toBe(
       accounts.x + OBJECTS.office.points.in.x,

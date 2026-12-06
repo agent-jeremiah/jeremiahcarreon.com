@@ -280,7 +280,10 @@ export const OBJECTS = {
   "api-gate": API_GATE,
   "erp-cabinet": ERP_CABINET,
   antenna: ANTENNA,
-  warehouse: WAREHOUSE,
+  // Its kit name is warehouse-building. The data warehouse job has an
+  // object named warehouse too, and no two folders may share a name. Its
+  // label on stage is still "Warehouse".
+  "warehouse-building": WAREHOUSE,
   office: OFFICE,
 } as const satisfies Record<string, KitObject>;
 

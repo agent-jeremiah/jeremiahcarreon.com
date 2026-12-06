@@ -25,7 +25,7 @@ export const script = {
     { id: "gate", object: "api-gate", label: "The API" },
     { id: "erp", object: "erp-cabinet", label: "The ERP" },
     { id: "antenna", object: "antenna", label: "Antenna" },
-    { id: "warehouse", object: "warehouse", label: "Warehouse" },
+    { id: "warehouse", object: "warehouse-building", label: "Warehouse" },
     { id: "accounts", object: "office", label: "Accounts" },
   ],
   beats: [
