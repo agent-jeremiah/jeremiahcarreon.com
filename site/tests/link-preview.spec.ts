@@ -6,6 +6,8 @@ import {
   type Browser,
   type Page,
 } from "@playwright/test";
+import { buildItems } from "../src/data/build-items";
+import { DRAWN, DRAWN_FOLDERS, stepOf } from "./folders";
 
 // When someone pastes this site's address into LinkedIn, Slack, or a
 // chat, the app shows a title, a line of text, and a picture. These tests
@@ -21,53 +23,64 @@ const HEIGHT = 627;
 // LinkedIn's help page on sharing: "Max file size: 5 MB".
 const LINKEDIN_LIMIT = 5_000_000;
 
+const NAME = "Jeremiah Carreon";
+const HOST = "jeremiahcarreon.com";
 const homeAlt =
   "A monitor with the robot at work, at the step where the agent picks the fields the letter needs. Jeremiah Carreon. Roles: Senior full-stack engineer, Forward deployed engineer, AI or solutions engineer. Southern California. Pacific time. Remote. Full time or contract. jeremiahcarreon.com";
-const ebayAlt =
-  "A monitor playing the eBay store agent scene, at the step where the agent checks the shelf. eBay store agent. Jeremiah Carreon. jeremiahcarreon.com";
-const restAlt =
-  "A monitor playing the REST APIs for ERP and order management scene, at the step where the API checks its shape. REST APIs for ERP and order management. Jeremiah Carreon. jeremiahcarreon.com";
 const priorAuthAlt =
   "A monitor playing the Prior authorization letters scene, at the step where it drafts the letter to the health plan. Prior authorization letters. Jeremiah Carreon. jeremiahcarreon.com";
 
+const titleOf = (id: string) =>
+  buildItems.find((item) => item.id === id)?.title ?? "";
+const lowerFirst = (text: string) =>
+  text.charAt(0).toLowerCase() + text.slice(1);
+
 // Each picture, the page it is a photo of, and the words for it. The home
-// page's comes first.
+// page's comes first, then prior authorization's. Each job drawn from the
+// kit, and switched on, has one too, stopped at the step its folder names.
+// Its own browser test, in its folder, checks its words as written.
 const pictures = [
   {
     path: "/link-preview.png",
     page: "/link-preview",
     screen: "/link-preview/screen/home.png",
     alt: homeAlt,
+    from: "/job/prior-authorization",
+    step: {
+      number: 4,
+      caption: "The agent picks the fields the letter needs.",
+    },
   },
   {
     path: "/link-preview/prior-authorization.png",
     page: "/link-preview/prior-authorization",
     screen: "/link-preview/screen/prior-authorization.png",
     alt: priorAuthAlt,
+    from: "/job/prior-authorization",
+    step: { number: 5, caption: "It drafts the letter to the health plan." },
   },
-  {
-    path: "/link-preview/ebay-store-agent.png",
-    page: "/link-preview/ebay-store-agent",
-    screen: "/link-preview/screen/ebay-store-agent.png",
-    alt: ebayAlt,
-  },
-  {
-    path: "/link-preview/rest-apis.png",
-    page: "/link-preview/rest-apis",
-    screen: "/link-preview/screen/rest-apis.png",
-    alt: restAlt,
-  },
-] as const;
+  ...DRAWN_FOLDERS.map((job) => {
+    const step = stepOf(job, job.preview);
+    const title = titleOf(job.id);
+    return {
+      path: `/link-preview/${job.id}.png`,
+      page: `/link-preview/${job.id}`,
+      screen: `/link-preview/screen/${job.id}.png`,
+      alt: `A monitor playing the ${title} scene, at the step where ${lowerFirst(step.caption)} ${title}. ${NAME}. ${HOST}`,
+      from: `/job/${job.id}`,
+      step,
+    };
+  }),
+];
 
 /** The picture a listed page should name: its job's own, or the home one. */
 const expectedPicture = (path: string) =>
-  path === "/job/prior-authorization"
-    ? pictures[1]
-    : path === "/job/ebay-store-agent"
-      ? pictures[2]
-      : path === "/job/rest-apis"
-        ? pictures[3]
-        : pictures[0];
+  pictures.slice(1).find((one) => one.from === path) ?? pictures[0];
+
+/** The jobs with no scene yet, so their pages use the home page's picture. */
+const COMING = buildItems.filter(
+  (item) => item.id !== "prior-authorization" && !DRAWN.has(item.id),
+);
 
 /** Every value a page gives for one preview tag. A tag given twice has two. */
 const tag = (page: Page, name: string) =>
@@ -91,7 +104,7 @@ test.describe("the pages the sitemap lists", () => {
     expect(paths).toContain("/");
     expect(paths).toContain("/short");
     expect(paths).toContain("/job/prior-authorization");
-    expect(paths).toContain("/job/ebay-store-agent");
+    for (const id of DRAWN) expect(paths).toContain(`/job/${id}`);
     expect(paths.filter((path) => path.startsWith("/job/"))).toHaveLength(9);
   });
 
@@ -132,13 +145,16 @@ test.describe("the pages the sitemap lists", () => {
   test("a job with no line and no scene says its scene is being drawn, and asks no one to press play", async ({
     page,
   }) => {
-    await page.goto("/job/rma-photo-review");
-    const description = await page
-      .locator('meta[name="description"]')
-      .getAttribute("content");
-    expect(description).toBe(
-      "RMA photo review, one of the jobs Jeremiah Carreon builds. Its scene is being drawn.",
-    );
+    const quiet = COMING.filter((item) => item.text === undefined);
+    for (const item of quiet) {
+      await page.goto(`/job/${item.id}`);
+      const description = await page
+        .locator('meta[name="description"]')
+        .getAttribute("content");
+      expect(description, item.id).toBe(
+        `${item.title}, one of the jobs ${NAME} builds. Its scene is being drawn.`,
+      );
+    }
   });
 
   test("each give their one true address", async ({ page, request }) => {
@@ -174,8 +190,12 @@ test.describe("the pages the sitemap lists", () => {
     expect(await tag(page, "og:image")).toEqual([
       `${site}/link-preview/prior-authorization.png`,
     ]);
-    await page.goto("/job/sql-reporting");
-    expect(await tag(page, "og:image")).toEqual([`${site}/link-preview.png`]);
+    for (const item of COMING) {
+      await page.goto(`/job/${item.id}`);
+      expect(await tag(page, "og:image"), item.id).toEqual([
+        `${site}/link-preview.png`,
+      ]);
+    }
     await page.goto("/");
     expect(await tag(page, "og:image")).toEqual([`${site}/link-preview.png`]);
   });
@@ -521,6 +541,21 @@ test.describe("the page the prior authorization picture is a photo of", () => {
 
 for (const one of pictures) {
   test.describe(`the page at ${one.page}`, () => {
+    // The print runs under Node, where the build's list of job folders
+    // can't be read. It reads each picture's facts from its built page.
+    test("carries its picture's facts for the print: where it goes, its screen, and the step that screen stops at", async ({
+      page,
+    }) => {
+      await page.goto(one.page);
+      const facts = page.locator("main[data-picture]");
+      await expect(facts).toHaveCount(1);
+      await expect(facts).toHaveAttribute("data-path", one.path);
+      await expect(facts).toHaveAttribute("data-screen", one.screen);
+      await expect(facts).toHaveAttribute("data-from", one.from);
+      await expect(facts).toHaveAttribute("data-step", String(one.step.number));
+      await expect(facts).toHaveAttribute("data-caption", one.step.caption);
+    });
+
     test("is 1,200 by 627 pixels exactly, with nothing cut off", async ({
       browser,
     }) => {

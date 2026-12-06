@@ -6,28 +6,33 @@ import {
   type BrowserContext,
   type Page,
 } from "@playwright/test";
-import { script } from "../src/jobs/ebay-store-agent.script";
-import { compile } from "../src/kit/script";
-import { durationOf, HOLD, troubleOf } from "../src/lib/stage";
+import { compileJob } from "../../kit/script";
+import { durationOf, HOLD, troubleOf } from "../../lib/stage";
+import job from "./job";
+import { script } from "./script";
 
-// The eBay store agent's page plays its scene: a suggested scene from
-// direction/02. He has not described this job yet. It is drawn by the
-// general renderer, src/kit/KitScene.astro, from its script. With reduced
-// motion each move lands at once, and the page's clock stands in for
-// time, so a test can step through the run beat by beat.
+// The REST APIs page plays its scene: a suggested scene from direction/02.
+// He has not described this job yet. It is drawn by the general renderer,
+// src/kit/KitScene.astro, from its script. With reduced motion each move
+// lands at once, and the page's clock stands in for time, so a test can
+// step through the run beat by beat.
 
-const PATH = "/job/ebay-store-agent";
-const scene = compile(script);
+const PATH = "/job/rest-apis";
+const scene = compileJob(job);
 const CAPTIONS = script.beats.map((beat) => beat.caption);
-const TROUBLE = "two-buyers";
 const WIDE = { width: 1280, height: 900 };
 const PHONE = { width: 390, height: 844 };
 const AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const TROUBLES = {
+  "wrong-shape": "The wrong shape",
+  "slow-erp": "The ERP is slow",
+} as const;
+type TroubleId = keyof typeof TROUBLES;
 
 const stepTime = (index: number) =>
   durationOf(scene.steps[index]?.frames ?? []) + HOLD;
-const beatTime = (index: number) =>
-  durationOf(troubleOf(scene, TROUBLE).beats[index]?.frames ?? []) + HOLD;
+const beatTime = (id: TroubleId, index: number) =>
+  durationOf(troubleOf(scene, id).beats[index]?.frames ?? []) + HOLD;
 
 const stage = (page: Page) => page.locator("[data-stage]");
 const caption = (page: Page) => page.locator("[data-caption]");
@@ -40,6 +45,13 @@ const opacity = (page: Page, part: string) =>
   stage(page)
     .locator(`[data-part="${part}"]`)
     .evaluate((one) => Number(getComputedStyle(one).opacity));
+const turned = (page: Page, part: string) =>
+  stage(page)
+    .locator(`[data-part="${part}"]`)
+    .evaluate((one) => {
+      const matrix = new DOMMatrix(getComputedStyle(one).transform);
+      return Math.round((Math.atan2(matrix.b, matrix.a) * 180) / Math.PI);
+    });
 const tape = (page: Page) =>
   stage(page).locator("[data-tape-lines] li").allTextContents();
 
@@ -57,11 +69,11 @@ async function still(
   return { context, page };
 }
 
-async function breakIt(page: Page): Promise<void> {
+async function breakIt(page: Page, id: TroubleId): Promise<void> {
   await barButton(page, "Break it").click();
   await stage(page)
     .locator("[data-tray]")
-    .getByRole("button", { name: "Two buyers, one box", exact: true })
+    .getByRole("button", { name: TROUBLES[id], exact: true })
     .click();
 }
 
@@ -147,25 +159,34 @@ async function stationWhole(page: Page, station: string): Promise<boolean> {
   );
 }
 
-test.describe("the eBay store agent's page", () => {
+test.describe("the REST APIs page", () => {
   test('shows its scene on the stage, not "Scene coming", with the line that says it is scripted', async ({
     page,
   }) => {
     await page.goto(PATH);
     await expect(stage(page).getByRole("heading", { level: 2 })).toHaveText(
-      "eBay store agent",
+      "REST APIs for ERP and order management",
     );
     await expect(stage(page)).not.toContainText("Scene coming");
+    await expect(stage(page)).not.toContainText("being drawn");
     await expect(barButton(page, "Play")).toBeVisible();
     await expect(
       stage(page).getByText(script.notice, { exact: true }),
     ).toBeVisible();
     await expect(
-      page.locator('[data-stage-job="ebay-store-agent"] [data-scene]'),
+      page.locator('[data-stage-job="rest-apis"] [data-scene]'),
     ).toHaveCount(1);
   });
 
-  test("plays the six beats in turn, then the end card says nothing was sold", async ({
+  test("has no robot on stage, since this job has no AI in it", async ({
+    page,
+  }) => {
+    await page.goto(PATH);
+    await expect(stage(page).locator('[data-part="pupils"]')).toHaveCount(0);
+    await expect(stage(page).locator('[data-object^="robot"]')).toHaveCount(0);
+  });
+
+  test("plays the five beats in turn, then the end card says no order was placed", async ({
     browser,
   }) => {
     const { context, page } = await still(browser);
@@ -196,59 +217,99 @@ test.describe("the eBay store agent's page", () => {
     await context.close();
   });
 
-  test("steps: Next, Back, and the dots move one beat, and stop at the ends", async ({
+  test("steps: Next, Back, and the dots move one beat, and each beat leaves its mark", async ({
     browser,
   }) => {
     const { context, page } = await still(browser);
     const label = stage(page).locator("[data-step-label]");
-    await expect(label).toHaveText("Step 1 of 6");
+    await expect(label).toHaveText("Step 1 of 5");
     await expect(barButton(page, "Back")).toBeDisabled();
     await barButton(page, "Next").click();
-    await expect(label).toHaveText("Step 2 of 6");
+    await expect(label).toHaveText("Step 2 of 5");
     await expect(caption(page)).toHaveText(CAPTIONS[1] ?? "");
+    // The parcel fits, and the arm is up.
+    expect(await turned(page, "barrier-arm")).toBeLessThan(-45);
     await barButton(page, "Back").click();
-    await expect(label).toHaveText("Step 1 of 6");
+    await expect(label).toHaveText("Step 1 of 5");
+    expect(await turned(page, "barrier-arm")).toBe(0);
+    // The twin is stamped seen, and gone.
+    await dots(page).nth(2).click();
+    await expect(caption(page)).toHaveText(CAPTIONS[2] ?? "");
+    expect(await opacity(page, "twin-seen")).toBe(1);
+    expect(await opacity(page, "job2")).toBe(0);
+    // The ledger has its line.
     await dots(page).nth(3).click();
-    await expect(caption(page)).toHaveText(CAPTIONS[3] ?? "");
+    expect(await opacity(page, "job")).toBe(0);
+    // Word reaches both buildings.
     await dots(page).last().click();
     await expect(barButton(page, "Next")).toBeDisabled();
-    // At the listing beat, the window shows one box fewer.
-    await dots(page).nth(3).click();
-    expect(await opacity(page, "win4")).toBe(0);
-    expect(await opacity(page, "win3")).toBe(1);
+    expect(await opacity(page, "warehouse-lit")).toBe(1);
+    expect(await opacity(page, "office-lit")).toBe(1);
     await context.close();
   });
 
-  test("Break it plays two buyers, one box: one sells, the other is told it is sold out, and it stops", async ({
+  test("Break it plays the wrong shape: it does not fit, the arm stays down, and a card says what is missing", async ({
     browser,
   }) => {
     const { context, page } = await still(browser);
-    await breakIt(page);
-    const captions = troubleOf(scene, TROUBLE).beats.map((one) => one.caption);
+    await breakIt(page, "wrong-shape");
+    const captions = troubleOf(scene, "wrong-shape").beats.map(
+      (one) => one.caption,
+    );
     for (const [index, line] of captions.entries()) {
       await expect(caption(page), String(index)).toHaveText(line);
-      if (index === 0) expect(await opacity(page, "job2")).toBe(1);
-      await page.clock.runFor(beatTime(index));
+      if (index === 0) expect(await opacity(page, "notched")).toBe(1);
+      await page.clock.runFor(beatTime("wrong-shape", index));
     }
-    await expect(caption(page)).toHaveText("The last one sells once.");
-    expect(await opacity(page, "sold-out")).toBe(1);
-    expect(await opacity(page, "sold-out-sign")).toBe(1);
-    for (const box of ["win1", "win2", "win3", "win4"]) {
-      expect(await opacity(page, box), box).toBe(0);
-    }
+    await expect(caption(page)).toHaveText(
+      "A bad request is turned back at the door, with the reason.",
+    );
+    expect(await opacity(page, "cutout-red")).toBe(1);
+    expect(await turned(page, "barrier-arm")).toBe(0);
+    expect(await opacity(page, "card")).toBe(1);
+    await expect(
+      stage(page).locator("[data-scene]").getByText(script.words.reason),
+    ).toBeVisible();
     await expect(
       stage(page).locator("[data-end-card]").getByRole("button", {
         name: "Play again",
       }),
     ).toBeVisible();
     expect(await tape(page)).toEqual([
-      "Two orders, one box.",
-      "Sold to the first order.",
-      "Second order: sold out.",
+      "Order in. A field is missing.",
+      "Shape check failed.",
+      "Turned back: missing address.",
     ]);
     await expect(
       stage(page).getByText(script.notice, { exact: true }),
     ).toBeVisible();
+    await context.close();
+  });
+
+  test("Break it plays the slow ERP: the order waits in the tray by its clock, goes in, and the run goes on to the end", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await breakIt(page, "slow-erp");
+    // It plays the first three beats, then its own.
+    for (let index = 0; index < 3; index += 1) {
+      await expect(caption(page), String(index)).toHaveText(
+        CAPTIONS[index] ?? "",
+      );
+      await page.clock.runFor(stepTime(index));
+    }
+    await expect(caption(page)).toHaveText("The ERP is slow to answer.");
+    expect(await opacity(page, "tray-clock")).toBe(1);
+    await page.clock.runFor(beatTime("slow-erp", 0));
+    await expect(caption(page)).toHaveText(
+      "The order waits its turn, then goes in.",
+    );
+    expect(await opacity(page, "tray-clock")).toBe(0);
+    await page.clock.runFor(beatTime("slow-erp", 1));
+    await expect(caption(page)).toHaveText(CAPTIONS.at(-1) ?? "");
+    await page.clock.runFor(stepTime(CAPTIONS.length - 1));
+    await expect(caption(page)).toHaveText(script.end);
+    expect(await opacity(page, "warehouse-lit")).toBe(1);
     await context.close();
   });
 
@@ -258,8 +319,8 @@ test.describe("the eBay store agent's page", () => {
     const { context, page } = await still(browser);
     await barButton(page, "Play").click();
     await page.clock.runFor(stepTime(0) + stepTime(1));
-    await breakIt(page);
-    await page.clock.runFor(beatTime(0));
+    await breakIt(page, "wrong-shape");
+    await page.clock.runFor(beatTime("wrong-shape", 0));
     await expect(page.locator("[style]")).toHaveCount(0);
     await expect(page.locator("script:not([src])")).toHaveCount(0);
     await context.close();
@@ -274,14 +335,36 @@ test.describe("the eBay store agent's page", () => {
     const list = page
       .getByRole("list", { name: "The steps" })
       .getByRole("listitem");
-    await expect(list).toHaveCount(6);
+    await expect(list).toHaveCount(5);
     await expect(list.first()).toContainText(CAPTIONS[0] ?? "");
     await expect(stage(page).getByRole("button")).toHaveCount(0);
     await context.close();
   });
 });
 
-test.describe("the eBay store agent's scene, on every screen", () => {
+test.describe("the REST APIs link preview", () => {
+  // Moved here from tests/link-preview.spec.ts, which now finds each job's
+  // picture from the job folders.
+  test("its page names its own picture, with words that say what it shows", async ({
+    page,
+  }) => {
+    await page.goto(PATH);
+    const tag = (name: string) =>
+      page
+        .locator(`meta[property="${name}"], meta[name="${name}"]`)
+        .evaluateAll((tags) =>
+          tags.map((item) => item.getAttribute("content")),
+        );
+    expect(await tag("og:image")).toEqual([
+      "https://jeremiahcarreon.com/link-preview/rest-apis.png",
+    ]);
+    expect(await tag("og:image:alt")).toEqual([
+      "A monitor playing the REST APIs for ERP and order management scene, at the step where the API checks its shape. REST APIs for ERP and order management. Jeremiah Carreon. jeremiahcarreon.com",
+    ]);
+  });
+});
+
+test.describe("the REST APIs scene, on every screen", () => {
   for (const size of [WIDE, PHONE]) {
     test(`at ${String(size.width)} wide, the station at work is whole and no word is cut by the edge, at every beat`, async ({
       browser,
@@ -295,20 +378,27 @@ test.describe("the eBay store agent's scene, on every screen", () => {
       await context.close();
     });
 
-    test(`at ${String(size.width)} wide, in Break it, the station at work is whole and no word is cut, at every beat`, async ({
-      browser,
-    }) => {
-      const { context, page } = await still(browser, size);
-      await breakIt(page);
-      const beats = script.troubles.at(0)?.beats ?? [];
-      for (const [index, beat] of beats.entries()) {
-        await expect(caption(page)).toHaveText(beat.caption);
-        expect(await stationWhole(page, beat.at), beat.caption).toBe(true);
-        expect(await cutWords(page), beat.caption).toEqual([]);
-        await page.clock.runFor(beatTime(index));
-      }
-      await context.close();
-    });
+    for (const id of Object.keys(TROUBLES) as TroubleId[]) {
+      test(`at ${String(size.width)} wide, in Break it, ${TROUBLES[id].toLowerCase()}: the station at work is whole and no word is cut, at every beat`, async ({
+        browser,
+      }) => {
+        const { context, page } = await still(browser, size);
+        await breakIt(page, id);
+        const trouble = script.troubles.find((one) => one.id === id);
+        const from = script.beats.findIndex((one) => one.id === trouble?.from);
+        for (let index = 0; index < from; index += 1) {
+          await page.clock.runFor(stepTime(index));
+        }
+        for (const [index, beat] of (trouble?.beats ?? []).entries()) {
+          await expect(caption(page)).toHaveText(beat.caption);
+          await page.clock.runFor(beatTime(id, index) - HOLD);
+          expect(await stationWhole(page, beat.at), beat.caption).toBe(true);
+          expect(await cutWords(page), beat.caption).toEqual([]);
+          await page.clock.runFor(HOLD);
+        }
+        await context.close();
+      });
+    }
   }
 
   test("words in the scene are at least 14 pixels tall on a phone, at every beat and in Break it", async ({
@@ -324,9 +414,9 @@ test.describe("the eBay store agent's scene, on every screen", () => {
         ).toBeGreaterThanOrEqual(14);
       }
     }
-    await breakIt(page);
+    await breakIt(page, "wrong-shape");
     for (let index = 0; index < 3; index += 1) {
-      await page.clock.runFor(beatTime(index) - HOLD);
+      await page.clock.runFor(beatTime("wrong-shape", index) - HOLD);
       for (const word of await wordSizes(page)) {
         expect(
           word.size,
@@ -365,7 +455,7 @@ test.describe("the eBay store agent's scene, on every screen", () => {
   });
 });
 
-test.describe("the eBay store agent's page, for every visitor", () => {
+test.describe("the REST APIs page, for every visitor", () => {
   test("passes the accessibility rules for WCAG 2.2 AA at rest", async ({
     page,
   }) => {

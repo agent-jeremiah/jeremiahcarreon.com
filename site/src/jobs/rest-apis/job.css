@@ -1,0 +1,57 @@
+/* The REST APIs job's own look: the classes only its drawings use, in the
+   one palette, with no outlines. Scoped by [data-shots], like the kit's.
+   The look its drawings share with other jobs is in
+   src/kit/kit-objects.css.
+
+   Its words are shown in a shot of two stations, so they are drawn a
+   little larger, to stay 14 pixels tall on a phone. A part that turns
+   about a pivot is drawn in a group moved to that pivot, and turns about
+   its own origin. */
+
+[data-shots] .at-pivot {
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+
+[data-shots] .mast {
+  fill: none;
+  stroke: #aeb6cc;
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+
+[data-shots] .mast.thin {
+  stroke-width: 4;
+  opacity: 0.7;
+}
+
+[data-shots] .wave {
+  fill: none;
+  stroke: #ffc83d;
+  stroke-width: 6;
+}
+
+[data-shots] .ledger-pen {
+  fill: none;
+  stroke: #2f5bff;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+}
+
+[data-shots] .reason-word {
+  fill: #0b1020;
+  font: 700 32px var(--sans);
+}
+
+[data-shots] .stamp-word {
+  fill: #ffffff;
+  font: 800 32px var(--head);
+}
+
+/* At rest the antenna's tip glints. With reduced motion, it is still. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-shots] .shine {
+    animation: breathe 2.6s ease-in-out infinite;
+  }
+}

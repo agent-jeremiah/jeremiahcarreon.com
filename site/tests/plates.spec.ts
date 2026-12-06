@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { DRAWN_FOLDERS, firstStation } from "./folders";
 
 // The name plates under the stations, from the workstation's notes of 6
 // December: about two thirds of their first size, the same in every job,
@@ -27,12 +28,16 @@ const shownNames = (page: Page) =>
         }),
     );
 
-// A close shot of one station, on each job's page. The first plates were
-// about 36 pixels tall here.
+// A close shot of one station, on each job's page: its first step, and
+// the station it happens at. Each job drawn from the kit comes from its
+// folder. The first plates were about 36 pixels tall here.
 const CLOSE = [
   { path: "/job/prior-authorization", step: 0, name: "Front desk" },
-  { path: "/job/ebay-store-agent", step: 0, name: "The store" },
-  { path: "/job/rest-apis", step: 0, name: "The API" },
+  ...DRAWN_FOLDERS.map((job) => ({
+    path: `/job/${job.id}`,
+    step: 0,
+    name: firstStation(job),
+  })),
 ];
 
 for (const { path, step, name } of CLOSE) {

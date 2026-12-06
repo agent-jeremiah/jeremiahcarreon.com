@@ -1,9 +1,11 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { buildItems } from "../data/build-items";
-import { FLOOR, JOBS, KIT } from "../kit/kit";
-import { compile, layout } from "../kit/script";
+import { buildItems } from "../../data/build-items";
+import { FOLDERS, stillOf } from "../../kit/folders";
+import { FLOOR, KIT as SHARED } from "../../kit/kit";
+import { compileJob, kitFor, layout, VERBS } from "../../kit/script";
+import { pictureFor } from "../../lib/link-preview";
 import {
   durationOf,
   HOLD,
@@ -12,10 +14,11 @@ import {
   troubleOf,
   type Frame,
   type Pose,
-} from "../lib/stage";
-import { isOn } from "../switches";
-import { KIT_SCENES } from "./kit-scenes";
-import { JOB_ID, script } from "./rest-apis.script";
+} from "../../lib/stage";
+import { SWITCHES } from "../../switches";
+import job from "./job";
+import { KINDS, OBJECTS } from "./objects";
+import { JOB_ID, script } from "./script";
 
 // REST APIs for ERP and order management, as a script: the storyboard in
 // direction/02, section "05. REST APIs for ERP and order management". A
@@ -27,7 +30,9 @@ import { JOB_ID, script } from "./rest-apis.script";
 // to the warehouse and accounts. This job has no AI in it, so it has no
 // robot. "Break it" has the wrong shape, and a slow ERP.
 
-const scene = compile(script);
+const scene = compileJob(job);
+/** The full kit for its script: the shared kit, and its own objects. */
+const KIT = kitFor(job);
 const ids = scene.steps.map((step) => step.id);
 const index = (id: string) => ids.indexOf(id);
 const pose = (id: string) => poseAt(scene, index(id));
@@ -40,7 +45,7 @@ const part = (poses: Record<string, Pose>, name: string): Pose => {
 };
 const framesOf = (id: string): Frame[] =>
   scene.steps.find((step) => step.id === id)?.frames ?? [];
-const places = layout(script.cast);
+const places = layout(script.cast, KIT);
 const placeOf = (id: string) => {
   const place = places.find((one) => one.id === id);
   if (place === undefined) throw new Error(`No station ${id}.`);
@@ -48,15 +53,15 @@ const placeOf = (id: string) => {
 };
 /** Where a part of the job is along the floor. Each is drawn in the cart. */
 const BORN = {
-  x: placeOf("store").x + KIT["cart-store"].points.in.x,
-  y: KIT["cart-store"].points.in.y,
+  x: placeOf("store").x + OBJECTS["cart-store"].points.in.x,
+  y: OBJECTS["cart-store"].points.in.y,
 };
 const worldX = (poses: Record<string, Pose>, name = "job") =>
   BORN.x + part(poses, name).dx;
 const worldY = (poses: Record<string, Pose>, name = "job") =>
   BORN.y + part(poses, name).dy;
-const GATE = KIT["api-gate"];
-const ERP = KIT["erp-cabinet"];
+const GATE = OBJECTS["api-gate"];
+const ERP = OBJECTS["erp-cabinet"];
 /** Every beat of the run and of each trouble: its frames, and the poses before it. */
 const everyBeat = () => [
   ...scene.steps.map((step, at) => ({
@@ -106,11 +111,54 @@ describe("the job", () => {
     expect(JOB_ID).toBe("rest-apis");
     const item = buildItems.find((one) => one.id === JOB_ID);
     expect(item?.title).toBe("REST APIs for ERP and order management");
-    expect(KIT_SCENES[JOB_ID]).toBe(script);
+    expect(job.id).toBe(JOB_ID);
+    expect(job.script).toBe(script);
+    // The build finds it in its own folder.
+    expect(FOLDERS).toContain(job);
   });
 
-  test("its switch is on", () => {
-    expect(isOn("restApisScene")).toBe(true);
+  test("its switch is on, and it is in its own folder, not in src/switches.ts", () => {
+    expect(job.on).toBe(true);
+    expect(Object.hasOwn(SWITCHES, "restApisScene")).toBe(false);
+  });
+
+  test("compiles to the scene it was before it moved into its own folder, value for value", () => {
+    // Frozen from the scene-rest branch at 7f6c179, before the job folders.
+    const before = JSON.parse(
+      readFileSync(join(import.meta.dirname, "scene.before.json"), "utf8"),
+    ) as unknown;
+    expect(JSON.parse(JSON.stringify(scene)) as unknown).toEqual(before);
+  });
+
+  test("its folder holds the objects, the job kind, and the verbs only it uses", () => {
+    expect(Object.keys(job.objects ?? {}).sort()).toEqual(
+      Object.keys(NEW_OBJECTS).sort(),
+    );
+    for (const name of Object.keys(job.objects ?? {})) {
+      expect(Object.keys(SHARED), name).not.toContain(name);
+    }
+    expect(Object.keys(job.kinds ?? {})).toEqual(["parcel"]);
+    // Fit and broadcast are its own verbs. It changes four shared verbs
+    // for its own objects: deliver next door in a new form, stamp a twin,
+    // wait in a tray, and refuse at a cut-out.
+    expect(Object.keys(job.verbs ?? {}).sort()).toEqual(
+      ["broadcast", "deliver", "fit", "refuse", "stamp", "wait"].sort(),
+    );
+    expect(VERBS).not.toContain("fit");
+    expect(VERBS).not.toContain("broadcast");
+  });
+
+  test("its link preview picture stops at the shape check, step 2", () => {
+    expect(job.preview).toBe("shape");
+    expect(pictureFor(JOB_ID)).toMatchObject({
+      path: "/link-preview/rest-apis.png",
+      from: "/job/rest-apis",
+      step: { number: 2, caption: "The API checks its shape." },
+    });
+  });
+
+  test("its still is the one in its folder", () => {
+    expect(stillOf(JOB_ID)).toMatch(/rest-apis\/still\.webp$/);
   });
 
   test("says it is a scripted demo with sample data, and how it ends", () => {
@@ -179,7 +227,7 @@ describe("the cast", () => {
 
   test("each object it adds is in the kit with the whole contract, and has its own drawing", () => {
     for (const [id, file] of Object.entries(NEW_OBJECTS)) {
-      const object = KIT[id as keyof typeof KIT];
+      const object = OBJECTS[id as keyof typeof OBJECTS];
       expect(object, id).toBeDefined();
       expect(object.width, id).toBeGreaterThan(0);
       expect(object.anchor, id).toBeGreaterThan(0);
@@ -208,20 +256,17 @@ describe("the cast", () => {
       }
       expect(object.line.length, id).toBeGreaterThan(20);
       expect(Array.isArray(object.slots), id).toBe(true);
-      expect(
-        existsSync(join(import.meta.dirname, "..", "kit", `${file}.astro`)),
-        file,
-      ).toBe(true);
+      expect(existsSync(join(import.meta.dirname, `${file}.astro`)), file).toBe(
+        true,
+      );
     }
   });
 
   test("the job is a parcel, with its own drawing and its forms", () => {
     expect(script.job).toBe("parcel");
-    expect(JOBS.parcel.forms).toEqual(["parcel", "notched", "pulse", "card"]);
-    expect(JOBS.parcel.line.length).toBeGreaterThan(20);
-    expect(
-      existsSync(join(import.meta.dirname, "..", "kit", "ParcelJob.astro")),
-    ).toBe(true);
+    expect(KINDS.parcel.forms).toEqual(["parcel", "notched", "pulse", "card"]);
+    expect(KINDS.parcel.line.length).toBeGreaterThan(20);
+    expect(existsSync(join(import.meta.dirname, "ParcelJob.astro"))).toBe(true);
   });
 
   test("the gate's cut-out fits a whole parcel and not one with a corner missing", () => {
@@ -358,7 +403,7 @@ describe("the main run", () => {
       ),
     ).toBe(true);
     expect(worldX(pose("again"), "receipt")).toBe(
-      store.x + KIT["cart-store"].points.out.x,
+      store.x + OBJECTS["cart-store"].points.out.x,
     );
     expect(part(pose("again"), "receipt").o).toBe(0);
     // The first order waits past the arm the whole time.
@@ -396,9 +441,11 @@ describe("the main run", () => {
     // One pulse lands on each building.
     const warehouse = placeOf("warehouse");
     const accounts = placeOf("accounts");
-    expect(worldX(pose("word"))).toBe(warehouse.x + KIT.warehouse.points.in.x);
+    expect(worldX(pose("word"))).toBe(
+      warehouse.x + OBJECTS.warehouse.points.in.x,
+    );
     expect(worldX(pose("word"), "pulse2")).toBe(
-      accounts.x + KIT.office.points.in.x,
+      accounts.x + OBJECTS.office.points.in.x,
     );
   });
 });
@@ -462,7 +509,7 @@ describe("the motion", () => {
       };
       const place = placeOf(beat.station);
       const object = KIT[place.object];
-      const height = "height" in object ? object.height : 0;
+      const height = object.height ?? 0;
       expect(box.left, beat.name).toBeLessThanOrEqual(place.left + 10);
       expect(box.right, beat.name).toBeGreaterThanOrEqual(
         place.left + place.width - 10,
@@ -596,7 +643,7 @@ describe("Break it: the wrong shape", () => {
     expect(part(end, "notched").o).toBe(0);
     expect(part(end, "job").o).toBe(1);
     const store = placeOf("store");
-    expect(worldX(end)).toBe(store.x + KIT["cart-store"].points.out.x);
+    expect(worldX(end)).toBe(store.x + OBJECTS["cart-store"].points.out.x);
     expect(script.words.reason).toBe("Missing: address");
   });
 

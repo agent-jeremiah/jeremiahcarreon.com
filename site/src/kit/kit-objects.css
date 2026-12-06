@@ -1,7 +1,8 @@
 /* The look of the kit objects added after prior authorization, in the one
    palette, with no outlines. A page that draws them loads this after
    kit.css. Prior authorization's page does not load it, so its look
-   cannot change through it. */
+   cannot change through it. The classes here are the ones more than one
+   job uses. A job's own look is in its folder's job.css. */
 
 [data-shots] .window-glow {
   fill: #ffc83d;
@@ -15,12 +16,6 @@
 
 [data-shots] .shelf-back {
   fill: #253052;
-}
-
-[data-shots] .box-glow {
-  fill: none;
-  stroke: #ffc83d;
-  stroke-width: 6;
 }
 
 [data-shots] .bell-arm {
@@ -42,28 +37,9 @@
   opacity: 0.7;
 }
 
-[data-shots] .stamp-ring {
-  fill: none;
-  stroke: #ff6b4a;
-  stroke-width: 5;
-}
-
-[data-shots] .stamp-tick {
-  fill: none;
-  stroke: #ff6b4a;
-  stroke-width: 6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 /* Words in the scene, at least 14 pixels tall on a phone. */
-[data-shots] .sign-text,
 [data-shots] .bubble-word {
   font: 700 28px var(--sans);
-}
-
-[data-shots] .sign-text {
-  fill: #0b1020;
 }
 
 [data-shots] .bubble-word {
@@ -75,71 +51,9 @@
   font: 800 44px var(--head);
 }
 
-[data-shots] .coin-mark {
-  fill: #0b1020;
-  font: 800 28px var(--head);
-}
-
-[data-shots] .bay-text {
-  fill: #ffffff;
-  font: 800 36px var(--head);
-}
-
 /* When a trouble stops the run, the end card's button sits under the
    stations, so their names on the floor go. */
 [data-kit-scene].stopped [data-shots] .plate,
 [data-kit-scene].stopped [data-shots] .name {
   opacity: 0;
-}
-
-/* The REST APIs job's objects. Its words are shown in a shot of two
-   stations, so they are drawn a little larger, to stay 14 pixels tall on
-   a phone. A part that turns about a pivot is drawn
-   in a group moved to that pivot, and turns about its own origin. */
-[data-shots] .at-pivot {
-  transform-box: view-box;
-  transform-origin: 0 0;
-}
-
-[data-shots] .mast {
-  fill: none;
-  stroke: #aeb6cc;
-  stroke-width: 9;
-  stroke-linecap: round;
-}
-
-[data-shots] .mast.thin {
-  stroke-width: 4;
-  opacity: 0.7;
-}
-
-[data-shots] .wave {
-  fill: none;
-  stroke: #ffc83d;
-  stroke-width: 6;
-}
-
-[data-shots] .ledger-pen {
-  fill: none;
-  stroke: #2f5bff;
-  stroke-width: 5;
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-}
-
-[data-shots] .reason-word {
-  fill: #0b1020;
-  font: 700 32px var(--sans);
-}
-
-[data-shots] .stamp-word {
-  fill: #ffffff;
-  font: 800 32px var(--head);
-}
-
-/* At rest the antenna's tip glints. With reduced motion, it is still. */
-@media (prefers-reduced-motion: no-preference) {
-  [data-shots] .shine {
-    animation: breathe 2.6s ease-in-out infinite;
-  }
 }

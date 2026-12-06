@@ -15,6 +15,7 @@
 // parts named here are the parts those drawings carry.
 
 import type { Change, Frame } from "../lib/stage";
+import type { VerbContext } from "./script";
 
 export const STATES = [
   "rest",
@@ -75,17 +76,6 @@ export interface KitObject {
   marks?: readonly string[];
   /** A job rides it in a straight line, from in to out. What moves meanwhile. */
   ride?: Record<string, Change>;
-  /** A cut-out in the shape of a job, where a job is held to check its shape. */
-  cutout?: Point;
-  /** The job's forms that fit its cut-out. Any other is turned back. */
-  fits?: readonly string[];
-  /**
-   * Its stamp arm: where it comes down on a job that came before, the part
-   * that swings, how that part lies when down, and the mark it leaves.
-   */
-  stamps?: { at: Point; arm: string; down: Change; mark: string };
-  /** A tray where a job waits, and the clock on it as it runs. */
-  tray?: { at: Point; clock: readonly Frame[] };
 }
 
 /** The floor line. Everything stands on it. */
@@ -240,93 +230,10 @@ export const KIT = {
     shot: { dx: 0, dy: 560, s: 520, sx: 375 },
   },
 
-  // The objects the eBay store agent added. Each is drawn about its anchor,
-  // in its own component, and stands its name on a plate under it.
-  storefront: {
-    line: "A shop front with an awning, a bell over the door, and a window row of small boxes that shows the stock. Orders and questions come out of its door.",
-    width: 400,
-    anchor: 190,
-    height: 370,
-    points: { in: { x: 110, y: 490 }, out: { x: 230, y: 410 } },
-    parts: {
-      bell: {},
-      door: {},
-      "store-glow": { o: 0 },
-      "store-lamp": {},
-      "sold-out-sign": { o: 0 },
-      win1: {},
-      win2: {},
-      win3: {},
-      win4: {},
-    },
-    states: {
-      rest: {},
-      // Something comes in: the window glows.
-      receiving: { "store-glow": { o: 1 } },
-      // The bell swells as it rings.
-      working: { bell: { s: 1.15 } },
-      // The door opens.
-      sending: { door: { o: 0.15 } },
-      // A sign in the window says it is out.
-      failed: { "sold-out-sign": { o: 1 } },
-      dimmed: { "store-lamp": { o: 0.2 } },
-    },
-    slots: ["sign"],
-    shot: { dx: 20, dy: 430, s: 640, sx: 480 },
-    motion: {
-      // The bell swings, and settles.
-      working: [
-        { pose: { bell: { r: 16 } }, duration: 110 },
-        { pose: { bell: { r: -14 } }, duration: 110 },
-        { pose: { bell: { r: 10 } }, duration: 110 },
-        { pose: { bell: { r: -6 } }, duration: 110 },
-        { pose: { bell: { r: 0, s: 1 } }, duration: 120 },
-      ],
-    },
-    // The window's boxes, the right one first.
-    stock: [
-      { part: "win4", x: -4, y: 481 },
-      { part: "win3", x: -46, y: 481 },
-      { part: "win2", x: -88, y: 481 },
-      { part: "win1", x: -130, y: 481 },
-    ],
-  },
-  shelf: {
-    line: "A shelf of boxes: the stock in the back room. A box lights when it is picked.",
-    width: 250,
-    anchor: 125,
-    height: 320,
-    points: { in: { x: 50, y: 371 }, out: { x: 50, y: 371 } },
-    parts: {
-      box1: {},
-      box2: {},
-      box3: {},
-      box4: {},
-      "box1-glow": { o: 0 },
-      "box2-glow": { o: 0 },
-      "box3-glow": { o: 0 },
-      "box4-glow": { o: 0 },
-      "shelf-lamp": { o: 0.35 },
-      "shelf-red": { o: 0 },
-    },
-    states: {
-      rest: {},
-      receiving: { "shelf-lamp": { o: 1 } },
-      working: { "shelf-lamp": { o: 1 } },
-      sending: { "shelf-lamp": { o: 1 } },
-      failed: { "shelf-red": { o: 1 } },
-      dimmed: { "shelf-lamp": { o: 0.1 } },
-    },
-    slots: [],
-    shot: { dx: 0, dy: 430, s: 640, sx: 480 },
-    // The top right box goes first, the one nearest the agent.
-    stock: [
-      { part: "box2", x: 50, y: 371 },
-      { part: "box1", x: -50, y: 371 },
-      { part: "box4", x: 50, y: 511 },
-      { part: "box3", x: -50, y: 511 },
-    ],
-  },
+  // Objects more than one job uses, first added by the eBay store agent.
+  // The data warehouse job uses the robot at its counter, and RMA photo
+  // review uses the label printer. Each is drawn about its anchor, in its
+  // own component, and stands its name on a plate under it.
   "robot-counter": {
     line: "The agent: the site's robot behind a shop counter. It takes a job in, reads it, packs it, and hands on what a person must decide.",
     width: 360,
@@ -389,296 +296,6 @@ export const KIT = {
     shot: { dx: 0, dy: 500, s: 520, sx: 390 },
     marks: ["parcel-label"],
   },
-  conveyor: {
-    line: "A short belt that carries a box into a bay with a sign over it. The sign is the label the script gives it.",
-    width: 400,
-    anchor: 180,
-    height: 198,
-    points: { in: { x: -150, y: 459 }, out: { x: 170, y: 459 } },
-    parts: {
-      belt: {},
-      "out-light": { o: 0.25 },
-      "out-red": { o: 0 },
-    },
-    states: {
-      rest: {},
-      // The bay's light comes on as a box arrives.
-      receiving: { "out-light": { o: 1 } },
-      working: { belt: { dx: -28 } },
-      sending: { "out-light": { o: 1 } },
-      failed: { "out-red": { o: 1 } },
-      dimmed: { "out-light": { o: 0 } },
-    },
-    slots: ["sign"],
-    // Close in: the belt is low, so it fills half the picture. Wide
-    // enough for the whole belt and its Out bay.
-    shot: { dx: 10, dy: 500, s: 560, sx: 390 },
-    // The belt's marks run back under the box as it rides.
-    ride: { belt: { dx: -84 } },
-  },
-  "person-desk": {
-    line: "A person at a desk, drawn as a round-headed figure, with a hand that holds a stamp. Decisions that need a person go here.",
-    width: 320,
-    anchor: 150,
-    height: 320,
-    points: { in: { x: -40, y: 420 }, out: { x: -40, y: 420 } },
-    parts: {
-      // The hand rests on its ink pad.
-      "stamp-hand": { dx: 135, dy: 60 },
-      "person-eyes": {},
-    },
-    states: {
-      rest: {},
-      // The person looks at what came in.
-      receiving: { "person-eyes": { dx: -6, dy: 3 } },
-      // The hand brings the stamp down.
-      working: { "stamp-hand": { dx: 0, dy: 0 } },
-      sending: { "person-eyes": { dx: 6 } },
-      failed: { "person-eyes": { dy: 5 } },
-      dimmed: { "person-eyes": { o: 0.3 } },
-    },
-    slots: [],
-    shot: { dx: 0, dy: 430, s: 640, sx: 480 },
-    marks: ["stamped"],
-  },
-
-  // The objects the REST APIs job added. Each is drawn about its anchor, in
-  // its own component, and stands its name on a plate under it.
-  "cart-store": {
-    line: "A small shop with an awning, and a cart in front of it. Orders roll out of the cart, and receipts come back to it.",
-    width: 250,
-    anchor: 125,
-    height: 330,
-    points: { in: { x: 75, y: 515 }, out: { x: 75, y: 440 } },
-    parts: {
-      cart: {},
-      "cart-front": {},
-      "store-glow": { o: 0 },
-      "store-lamp": {},
-      "store-red": { o: 0 },
-    },
-    states: {
-      rest: {},
-      // Something comes back: the window glows.
-      receiving: { "store-glow": { o: 1 } },
-      // The cart hops.
-      working: { cart: { dy: -8 }, "cart-front": { dy: -8 } },
-      // The cart tips forward, toward the next station.
-      sending: { cart: { r: 8 }, "cart-front": { r: 8 } },
-      failed: { "store-red": { o: 1 } },
-      dimmed: { "store-lamp": { o: 0.2 } },
-    },
-    slots: [],
-    shot: { dx: 0, dy: 430, s: 640, sx: 480 },
-    motion: {
-      working: [
-        {
-          pose: { cart: { dy: -12 }, "cart-front": { dy: -12 } },
-          duration: 120,
-        },
-        { pose: { cart: { dy: 0 }, "cart-front": { dy: 0 } }, duration: 120 },
-      ],
-    },
-  },
-  "api-gate": {
-    line: "An API's gate: a booth with a cut-out in the shape of an order, a barrier arm, and a stamp arm. It lets in a request of the right shape, once.",
-    width: 420,
-    anchor: 200,
-    height: 310,
-    points: { in: { x: -150, y: 480 }, out: { x: 175, y: 480 } },
-    parts: {
-      "barrier-arm": {},
-      "stamp-arm": { r: 30 },
-      "cutout-glow": { o: 0 },
-      "cutout-good": { o: 0 },
-      "cutout-red": { o: 0 },
-      "gate-light": { o: 0.35 },
-    },
-    states: {
-      rest: {},
-      // A job comes up to it: the cut-out lights.
-      receiving: { "cutout-glow": { o: 1 } },
-      // It checks: the shape fits, and the light comes on.
-      working: { "cutout-good": { o: 1 }, "gate-light": { o: 1 } },
-      // The barrier arm lifts.
-      sending: { "barrier-arm": { r: -80 } },
-      // The shape does not fit.
-      failed: { "cutout-red": { o: 1 } },
-      dimmed: { "gate-light": { o: 0.1 } },
-    },
-    slots: [],
-    shot: { dx: 0, dy: 430, s: 640, sx: 480 },
-    cutout: { x: -10, y: 480 },
-    fits: ["parcel"],
-    stamps: {
-      at: { x: -150, y: 480 },
-      arm: "stamp-arm",
-      down: { r: 0 },
-      mark: "twin-seen",
-    },
-  },
-  "erp-cabinet": {
-    line: "The ERP: a tall cabinet of records with a ledger book open on top, a slot to take orders in, and a tray with a clock where an order waits.",
-    width: 300,
-    anchor: 150,
-    height: 400,
-    points: { in: { x: 0, y: 285 }, out: { x: 0, y: 285 } },
-    parts: {
-      "slot-glow": { o: 0 },
-      "erp-light1": { o: 0.3 },
-      "erp-light2": { o: 0.3 },
-      "erp-light3": { o: 0.3 },
-      "ledger-line": { d: 0 },
-      "erp-red": { o: 0 },
-      "tray-clock": { o: 0, s: 0.6 },
-      "clock-hand": {},
-      "clock-fill": { d: 0 },
-    },
-    states: {
-      rest: {},
-      // The slot lights to take the order in.
-      receiving: { "slot-glow": { o: 1 }, "erp-red": { o: 0 } },
-      working: { "erp-light1": { o: 1 } },
-      // What waited leaves the tray: the clock goes.
-      sending: { "tray-clock": { o: 0, s: 0.6 } },
-      // It is slow: a red light.
-      failed: { "erp-red": { o: 1 } },
-      dimmed: {
-        "erp-light1": { o: 0.1 },
-        "erp-light2": { o: 0.1 },
-        "erp-light3": { o: 0.1 },
-      },
-    },
-    slots: [],
-    // A little taller than most, so the ledger on top clears the edge.
-    shot: { dx: 0, dy: 412, s: 664, sx: 500 },
-    // The order goes into the slot, and out of sight.
-    takes: { x: 0, y: 306 },
-    motion: {
-      // At work, its lights blink in turn, and a line draws itself in the ledger.
-      working: [
-        { pose: { "erp-light1": { o: 1 } }, duration: 150 },
-        {
-          pose: { "erp-light1": { o: 0.3 }, "erp-light2": { o: 1 } },
-          duration: 150,
-        },
-        {
-          pose: { "erp-light2": { o: 0.3 }, "erp-light3": { o: 1 } },
-          duration: 150,
-        },
-        {
-          pose: { "erp-light3": { o: 0.3 }, "ledger-line": { d: 1 } },
-          duration: 600,
-          ease: "inOut",
-        },
-      ],
-    },
-    tray: {
-      at: { x: -30, y: 520 },
-      clock: [
-        {
-          pose: { "tray-clock": { o: 1, s: 1.1 } },
-          duration: 300,
-          ease: "out",
-        },
-        { pose: { "tray-clock": { s: 1 } }, duration: 150 },
-        {
-          pose: { "clock-fill": { d: 1 }, "clock-hand": { r: 360 } },
-          duration: 900,
-          ease: "linear",
-        },
-      ],
-    },
-  },
-  antenna: {
-    line: "An antenna on a mast. It sends word out, in rings that pulse from its tip.",
-    width: 180,
-    anchor: 90,
-    height: 330,
-    points: { in: { x: 0, y: 290 }, out: { x: 0, y: 290 } },
-    parts: {
-      "antenna-tip": {},
-      "wave-a": { o: 0, s: 0.5 },
-      "wave-b": { o: 0, s: 0.5 },
-      "antenna-light": { o: 0.3 },
-      "antenna-red": { o: 0 },
-    },
-    states: {
-      rest: {},
-      // Word reaches its tip, which swells.
-      receiving: { "antenna-tip": { s: 1.3 } },
-      working: { "antenna-light": { o: 1 } },
-      sending: { "antenna-tip": { s: 1.15 }, "antenna-light": { o: 1 } },
-      failed: { "antenna-red": { o: 1 } },
-      dimmed: { "antenna-light": { o: 0.1 } },
-    },
-    slots: [],
-    shot: { dx: 0, dy: 430, s: 640, sx: 480 },
-    motion: {
-      // It pulses twice.
-      working: [
-        {
-          pose: { "antenna-light": { o: 1 }, "wave-a": { o: 1, s: 0.6 } },
-          duration: 100,
-        },
-        { pose: { "wave-a": { o: 0, s: 2.2 } }, duration: 400, ease: "out" },
-        {
-          pose: { "wave-a": { s: 0.5 }, "wave-b": { o: 1, s: 0.6 } },
-          duration: 100,
-        },
-        { pose: { "wave-b": { o: 0, s: 2.2 } }, duration: 400, ease: "out" },
-        { pose: { "wave-b": { s: 0.5 } }, duration: 0 },
-      ],
-    },
-  },
-  warehouse: {
-    line: "A small warehouse with a roller door. Its windows light when word reaches it.",
-    width: 230,
-    anchor: 115,
-    height: 250,
-    points: { in: { x: 0, y: 380 }, out: { x: 0, y: 380 } },
-    parts: {
-      "warehouse-lit": { o: 0 },
-      "warehouse-lamp": { o: 0.35 },
-      "warehouse-red": { o: 0 },
-      roller: {},
-    },
-    states: {
-      rest: {},
-      receiving: { "warehouse-lit": { o: 1 }, "warehouse-lamp": { o: 1 } },
-      // The roller door rolls up a little.
-      working: { roller: { dy: -24 } },
-      sending: { "warehouse-lamp": { o: 1 } },
-      failed: { "warehouse-red": { o: 1 } },
-      dimmed: { "warehouse-lamp": { o: 0.1 } },
-    },
-    slots: [],
-    shot: { dx: 0, dy: 430, s: 640, sx: 480 },
-  },
-  office: {
-    line: "A small office building with rows of windows, such as accounts. Its windows light when word reaches it.",
-    width: 200,
-    anchor: 100,
-    height: 290,
-    points: { in: { x: 0, y: 330 }, out: { x: 0, y: 330 } },
-    parts: {
-      "office-lit": { o: 0 },
-      "office-lamp": { o: 0.35 },
-      "office-red": { o: 0 },
-      "office-door": {},
-    },
-    states: {
-      rest: {},
-      receiving: { "office-lit": { o: 1 }, "office-lamp": { o: 1 } },
-      // The door opens.
-      working: { "office-door": { o: 0.4 } },
-      sending: { "office-lamp": { o: 1 } },
-      failed: { "office-red": { o: 1 } },
-      dimmed: { "office-lamp": { o: 0.1 } },
-    },
-    slots: [],
-    shot: { dx: 0, dy: 430, s: 640, sx: 480 },
-  },
 } as const satisfies Record<string, KitObject>;
 
 /** The drawing's own box, for its viewBox. The camera moves inside it. */
@@ -717,41 +334,16 @@ export const JOB_PARTS: Record<string, Change> = {
 const SHEET_FORMS = ["slip", "record", "letterform", "envelope", "plane"];
 
 /**
- * The order ticket's forms and marks, and where each sits before the first
- * step. It is drawn at the door of the first station. A second ticket
- * rides with it when two buyers want the same box.
+ * A kind of job: a line on what it is, its forms in order, and where its
+ * parts sit before the first step. A kind that names no parts starts as
+ * the sheet does. A job's folder may add a kind of its own.
  */
-export const TICKET_PARTS: Record<string, Change> = {
-  job: { o: 0, s: 0.5 },
-  ticket: { o: 0 },
-  parcel: { o: 0 },
-  "parcel-label": { o: 0 },
-  pulse: { o: 0 },
-  bubble: { o: 0 },
-  reply: { o: 0 },
-  refund: { o: 0 },
-  stamped: { o: 0 },
-  job2: { o: 0, s: 0.5 },
-  "sold-out": { o: 0, s: 0.4 },
-};
-
-/**
- * The parcel's forms and marks, and where each sits before the first
- * step. It is drawn in the cart of the first station. A twin rides with
- * it when the same order comes twice, a receipt goes back, and a second
- * pulse goes out when word goes to two places.
- */
-export const PARCEL_PARTS: Record<string, Change> = {
-  job: { o: 0, s: 0.6 },
-  parcel: { o: 0 },
-  notched: { o: 0 },
-  pulse: { o: 0 },
-  card: { o: 0 },
-  job2: { o: 0, s: 0.6 },
-  "twin-seen": { o: 0 },
-  receipt: { o: 0, s: 0.6 },
-  pulse2: { o: 0, s: 0.6 },
-};
+export interface JobKindSpec {
+  line: string;
+  forms: readonly string[];
+  parts?:
+    Record<string, Change> | ((ctx: VerbContext) => Record<string, Change>);
+}
 
 /** The job's kinds: each with its forms. A script names its kind. */
 export const JOBS = {
@@ -759,15 +351,7 @@ export const JOBS = {
     line: "One sheet of paper: a slip, a record, a letter, an envelope, or a paper plane.",
     forms: SHEET_FORMS,
   },
-  ticket: {
-    line: "An order ticket: a ticket, a parcel with its label, a pulse of light, a question, a reply, or a refund with a coin on it.",
-    forms: ["ticket", "parcel", "pulse", "bubble", "reply", "refund"],
-  },
-  parcel: {
-    line: "An order, drawn as a flat parcel with a coral star tag: a parcel, one with a corner missing, a pulse of light, or a card that says what is wrong.",
-    forms: ["parcel", "notched", "pulse", "card"],
-  },
-} as const;
+} as const satisfies Record<string, JobKindSpec>;
 export type JobKind = keyof typeof JOBS;
 
 /** The beacon, the bolts, the devices, and the cable. */

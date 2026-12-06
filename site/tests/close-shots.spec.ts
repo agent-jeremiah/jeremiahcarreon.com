@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { KIT_SCENES } from "../src/jobs/kit-scenes";
-import { KIT, type KitObject } from "../src/kit/kit";
+import { kitFor } from "../src/kit/script";
+import { DRAWN_FOLDERS } from "./folders";
 
 // The height each kit object gives in its contract is what its close shot
 // is sized from (src/kit/script.test.ts). This holds that number to the
@@ -8,7 +8,11 @@ import { KIT, type KitObject } from "../src/kit/kit";
 
 const FLOOR = 600;
 
-for (const id of Object.keys(KIT_SCENES)) {
+// Each job drawn from the kit, from its folder, with its full kit: the
+// shared objects and its own.
+for (const job of DRAWN_FOLDERS) {
+  const id = job.id;
+  const KIT = kitFor(job);
   test(`/job/${id}: each object is drawn as tall as its contract says`, async ({
     page,
   }) => {
@@ -25,8 +29,7 @@ for (const id of Object.keys(KIT_SCENES)) {
     const checked = drawn.filter(([name]) => Object.hasOwn(KIT, name));
     expect(checked.length).toBeGreaterThan(0);
     for (const [name, top] of checked) {
-      const object: KitObject = KIT[name as keyof typeof KIT];
-      const said = object.height ?? 0;
+      const said = KIT[name].height ?? 0;
       expect(FLOOR - top, name).toBeGreaterThanOrEqual(0.9 * said);
     }
   });

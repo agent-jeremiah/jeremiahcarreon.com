@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { scene } from "../src/jobs/prior-authorization";
 import { durationOf, HOLD, troubleOf } from "../src/lib/stage";
+import { DRAWN, DRAWN_FOLDERS } from "./folders";
 
 // The home page is a stage. The design the owner picked on 5 December
 // 2026: a headline, his nine items as channels, and a stage that plays a
@@ -44,8 +45,13 @@ const ITEMS = [
   },
 ];
 
-/** The jobs, past prior authorization, whose scenes are drawn and switched on. */
-const DRAWN = new Set(["ebay-store-agent", "rest-apis"]);
+// The jobs, past prior authorization, whose scenes are drawn and switched
+// on: DRAWN, from the job folders in src/jobs. The rest are coming.
+const COMING = ITEMS.filter(
+  (item) => item.id !== "prior-authorization" && !DRAWN.has(item.id),
+);
+/** Each job's place in the drawer, from 0. */
+const folderAt = (id: string) => ITEMS.findIndex((item) => item.id === id);
 
 const CAPTIONS = [
   "Staff clicks one button.",
@@ -257,16 +263,26 @@ test.describe("the drawer", () => {
     page,
   }) => {
     await page.goto("/");
-    const sql = folders(page).nth(7);
-    await expect(sql).toHaveAttribute("data-state", "coming");
-    // Two marks, each its own: one about the scene, one about the job.
-    await expect(
-      sql.getByText("Scene coming soon", { exact: true }),
-    ).toHaveCount(1);
-    await expect(sql.getByText("In production", { exact: true })).toHaveCount(
-      1,
-    );
-    await expect(sql).not.toContainText("Coming soon");
+    for (const item of COMING) {
+      const coming = folders(page).nth(folderAt(item.id));
+      await expect(coming, item.id).toHaveAttribute("data-state", "coming");
+      // Two marks, each its own: one about the scene, one about the job.
+      await expect(
+        coming.getByText("Scene coming soon", { exact: true }),
+        item.id,
+      ).toHaveCount(1);
+      await expect(
+        coming.getByText("In production", { exact: true }),
+        item.id,
+      ).toHaveCount(item.live ? 1 : 0);
+      await expect(coming, item.id).not.toContainText("Coming soon");
+    }
+    for (const id of DRAWN) {
+      await expect(folders(page).nth(folderAt(id)), id).toHaveAttribute(
+        "data-state",
+        "ready",
+      );
+    }
     const first = folders(page).first();
     await expect(first).not.toContainText(/coming soon/i);
   });
@@ -452,10 +468,16 @@ test.describe("the drawer", () => {
         (one) => one instanceof HTMLImageElement && one.naturalWidth > 0,
       ),
     ).toBe(true);
-    await expect(folders(page).nth(7).locator("img")).toHaveCount(0);
-    // Every job with a scene has its still: the eBay store agent's, and
-    // the REST APIs job's, too.
-    for (const at of [0, 1, 4]) {
+    // A job with no scene yet shows none.
+    for (const item of COMING) {
+      await expect(
+        folders(page).nth(folderAt(item.id)).locator("img"),
+        item.id,
+      ).toHaveCount(0);
+    }
+    // Every job with a scene has its still: prior authorization's, and
+    // each job folder's that is switched on.
+    for (const at of [0, ...[...DRAWN].map(folderAt)]) {
       const one = folders(page).nth(at).locator("img[data-still]");
       await one.scrollIntoViewIfNeeded();
       expect(
@@ -1435,7 +1457,7 @@ test.describe("for every visitor", () => {
       viewport: { width: 320, height: 640 },
     });
     const page = await context.newPage();
-    for (const path of ["/", "/job/sql-reporting"]) {
+    for (const path of ["/", ...COMING.map((item) => `/job/${item.id}`)]) {
       await page.goto(path);
       const overflow = await page.evaluate(
         () =>
@@ -1447,7 +1469,7 @@ test.describe("for every visitor", () => {
     await context.close();
   });
 
-  for (const path of ["/", "/job/sql-reporting"]) {
+  for (const path of ["/", ...COMING.map((item) => `/job/${item.id}`)]) {
     test(`${path} passes the accessibility rules for WCAG 2.2 AA`, async ({
       page,
     }) => {
@@ -1867,4 +1889,52 @@ test.describe("the second pass, fixed", () => {
     expect(clear).toBe(true);
     await context.close();
   });
+});
+
+// Each job drawn from the kit lives in its own folder, and the browser
+// loads its script only on its own page. So the home page carries no
+// job's script, and a new job adds nothing to any other page.
+test.describe("the scripts each page loads", () => {
+  /** Every script a page loads, as text. */
+  async function scriptsOn(browser: Browser, path: string): Promise<string[]> {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const bodies: Promise<string>[] = [];
+    page.on("response", (response) => {
+      if (response.request().resourceType() === "script") {
+        bodies.push(response.text());
+      }
+    });
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    const texts = await Promise.all(bodies);
+    await context.close();
+    return texts;
+  }
+
+  for (const job of DRAWN_FOLDERS) {
+    test(`only /job/${job.id} loads that job's own script`, async ({
+      browser,
+    }) => {
+      // Its first caption is in its own script, and in no shared one.
+      const mark = job.script.beats.at(0)?.caption ?? "";
+      expect(mark.length).toBeGreaterThan(5);
+      const own = await scriptsOn(browser, `/job/${job.id}`);
+      expect(own.some((text) => text.includes(mark))).toBe(true);
+      const others = [
+        "/",
+        ...ITEMS.filter((item) => item.id !== job.id).map(
+          (item) => `/job/${item.id}`,
+        ),
+      ];
+      for (const path of others) {
+        const texts = await scriptsOn(browser, path);
+        expect(texts.length, path).toBeGreaterThan(0);
+        expect(
+          texts.some((text) => text.includes(mark)),
+          path,
+        ).toBe(false);
+      }
+    });
+  }
 });
