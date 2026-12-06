@@ -1,16 +1,23 @@
-// The prior authorization demo's player. Without it, the page still shows
-// every step, and CSS moves them. With it, the demo runs once, stops on
-// the draft, and offers Print, Fax, Retry, a note, and a run again from a
-// named step. Everything it writes into the page goes in as text.
+// The prior authorization demo's player. Without it, the page shows the
+// steps as a plain list. With it, the demo waits on step 1 for Play. The
+// step names jump to a step, and Previous, Next, the arrow keys, and a
+// swipe move one step. Any of those pauses the run. On the letter, Mail,
+// Fax, and Email each play their own animation, and Retry, a note, and a
+// run again from a named step start a new run. Everything the script
+// writes into the page goes in as text.
 
 import { demo } from "../lib/prior-auth-demo";
 import { planRun, type Run } from "../lib/prior-auth-run";
 
-/** How long each step shows, in milliseconds. The CSS uses the same. */
+/** How long each step shows while the demo plays, in milliseconds. */
 const STEP = 3500;
+/** How far a swipe has to go sideways, in pixels. */
+const SWIPE = 50;
 
 const payer =
   demo.record.find((field) => field.key === "payer")?.value ?? "the plan";
+const last = demo.steps.length - 1;
+const first = demo.steps[0]?.id ?? "";
 
 function need(root: ParentNode, selector: string): HTMLElement {
   const found = root.querySelector(selector);
@@ -45,48 +52,98 @@ function needButton(root: ParentNode, selector: string): HTMLButtonElement {
 }
 
 export function startPlayer(root: HTMLElement): void {
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const items = [...root.querySelectorAll<HTMLElement>("[data-step]")];
-  const nodes = [...root.querySelectorAll<HTMLElement>("[data-node]")];
+  const nodes = [...root.querySelectorAll<HTMLButtonElement>("[data-node]")];
+  const scenes = [...root.querySelectorAll<SVGElement>("[data-scene]")];
+  const stage = need(root, "[data-stage]");
   const player = need(root, "[data-player]");
   const status = need(player, "[data-status]");
   const note = needInput(player, "[data-note-input]");
   const from = needSelect(player, "[data-from]");
-  const button = (action: string) =>
-    needButton(player, `[data-action="${action}"]`);
-  const pause = button("pause");
-  const atDraft = [button("print"), button("fax"), button("retry")];
+  const play = needButton(player, '[data-action="play"]');
+  const previous = needButton(player, '[data-action="previous"]');
+  const next = needButton(player, '[data-action="next"]');
+  const retry = needButton(player, '[data-action="retry"]');
+  const again = needButton(player, '[data-action="again"]');
+  const sends = demo.sends.map((send) => ({
+    ...send,
+    button: needButton(player, `[data-send="${send.id}"]`),
+  }));
 
-  let run: Run = planRun("press", "");
-  let number = 0;
+  let run: Run = planRun(first, "");
   let at = 0;
+  let playing = false;
   let timer: number | undefined;
-  let paused = false;
 
   const say = (text: string) => {
     status.textContent = text;
   };
 
-  /** Shows one step, and plays its motion from the start. */
-  const show = (id: string) => {
-    for (const item of [...items, ...nodes]) item.classList.remove("current");
+  const where = () =>
+    `Step ${String(at + 1)} of ${String(demo.steps.length)}: ${demo.steps[at]?.title ?? ""}.`;
+
+  /** Puts one step on screen, and plays its motion from the start. */
+  const show = (index: number) => {
+    at = Math.min(Math.max(index, 0), last);
+    const id = demo.steps[at]?.id;
+    for (const item of items) item.classList.remove("current");
     // Read the layout once, so the browser starts the motion again.
     root.getBoundingClientRect();
     for (const item of items) {
       if (item.dataset.step === id) item.classList.add("current");
     }
     for (const node of nodes) {
-      if (node.dataset.node === id) node.classList.add("current");
+      if (node.dataset.node === id) node.setAttribute("aria-current", "step");
+      else node.removeAttribute("aria-current");
     }
+    for (const scene of scenes) scene.classList.remove("on");
+    previous.disabled = at === 0;
+    next.disabled = at === last;
+    for (const send of sends) send.button.disabled = at !== last;
+    retry.disabled = at !== last;
+    say(where());
   };
 
-  /** Marks the fields the note named, and writes the note on the draft. */
+  const halt = () => {
+    window.clearTimeout(timer);
+    timer = undefined;
+    playing = false;
+    play.textContent = "Play";
+  };
+
+  const tick = () => {
+    if (at >= last) {
+      halt();
+      root.classList.remove("paused");
+      say("The letter is ready.");
+      return;
+    }
+    show(at + 1);
+    timer = window.setTimeout(tick, STEP);
+  };
+
+  const go = () => {
+    playing = true;
+    root.classList.remove("paused");
+    play.textContent = "Pause";
+    timer = window.setTimeout(tick, STEP);
+  };
+
+  /** A jump to a step, by any means, pauses the run. */
+  const jump = (index: number) => {
+    if (playing) {
+      halt();
+      root.classList.add("paused");
+    }
+    show(index);
+  };
+
+  /** Marks the fields the note named, and writes the note on the letter. */
   const fill = () => {
-    for (const row of root.querySelectorAll<SVGElement>("[data-field]")) {
-      row.classList.toggle(
-        "set-aside",
-        run.setAside.includes(row.dataset.field ?? ""),
-      );
+    for (const part of root.querySelectorAll("[data-field], [data-part]")) {
+      const field =
+        part.getAttribute("data-field") ?? part.getAttribute("data-part") ?? "";
+      part.classList.toggle("set-aside", run.setAside.includes(field));
     }
     const names = run.lines
       .filter((line) => line.setAside)
@@ -104,72 +161,89 @@ export function startPlayer(root: HTMLElement): void {
     }
   };
 
-  const ready = (on: boolean) => {
-    for (const one of atDraft) one.disabled = !on;
-    pause.disabled = on;
-  };
-
-  const finish = () => {
-    timer = undefined;
-    say(`Run ${String(number)} is done. The draft is ready.`);
-    ready(true);
-  };
-
-  const next = () => {
-    if (at >= run.steps.length) {
-      finish();
-      return;
-    }
-    const step = run.steps[at];
-    show(step.id);
-    say(
-      `Run ${String(number)}, step ${String(at + 1)} of ${String(run.steps.length)}: ${step.title}.`,
-    );
-    at += 1;
-    timer = window.setTimeout(next, STEP);
-  };
-
+  /** A new run, from a named step, with the note in the box. */
   const start = (step: string) => {
-    window.clearTimeout(timer);
+    halt();
     run = planRun(step, note.value);
-    number += 1;
-    at = 0;
-    paused = false;
-    root.classList.remove("paused");
-    pause.textContent = "Pause";
-    ready(false);
     fill();
-    if (reduce) {
-      finish();
-      return;
-    }
-    next();
+    show(demo.steps.findIndex((one) => one.id === run.steps[0]?.id));
+    go();
   };
 
-  pause.addEventListener("click", () => {
-    paused = !paused;
-    root.classList.toggle("paused", paused);
-    pause.textContent = paused ? "Play" : "Pause";
-    if (paused) {
-      window.clearTimeout(timer);
-    } else {
-      timer = window.setTimeout(next, STEP);
+  play.addEventListener("click", () => {
+    if (playing) {
+      halt();
+      root.classList.add("paused");
+      return;
     }
+    // From the letter, Play starts over. Elsewhere it goes on.
+    if (at === last) show(0);
+    else say(where());
+    go();
   });
-  button("print").addEventListener("click", () => {
-    window.print();
+  previous.addEventListener("click", () => {
+    jump(at - 1);
   });
-  button("fax").addEventListener("click", () => {
-    say(`Faxed to ${payer}. This is a demo, so nothing was sent.`);
+  next.addEventListener("click", () => {
+    jump(at + 1);
   });
-  button("retry").addEventListener("click", () => {
-    start("press");
+  nodes.forEach((node, index) => {
+    node.addEventListener("click", () => {
+      jump(index);
+    });
   });
-  button("again").addEventListener("click", () => {
+  for (const send of sends) {
+    send.button.addEventListener("click", () => {
+      for (const scene of scenes) scene.classList.remove("on");
+      // Read the layout once, so the animation starts from its start.
+      root.getBoundingClientRect();
+      for (const scene of scenes) {
+        if (scene.dataset.scene === send.id) scene.classList.add("on");
+      }
+      say(`${send.done} to ${payer}. This is a demo, so nothing was sent.`);
+    });
+  }
+  retry.addEventListener("click", () => {
+    start(first);
+  });
+  again.addEventListener("click", () => {
     start(from.value);
   });
 
+  // The arrow keys move one step, but not in the note box or the list.
+  root.addEventListener("keydown", (event) => {
+    const target = event.target;
+    if (target instanceof HTMLInputElement) return;
+    if (target instanceof HTMLSelectElement) return;
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      jump(at - 1);
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      jump(at + 1);
+    }
+  });
+
+  // A swipe: a press and a release far enough apart, mostly sideways.
+  let down: { x: number; y: number } | undefined;
+  stage.addEventListener("pointerdown", (event) => {
+    down = { x: event.clientX, y: event.clientY };
+  });
+  stage.addEventListener("pointerup", (event) => {
+    if (down === undefined) return;
+    const dx = event.clientX - down.x;
+    const dy = event.clientY - down.y;
+    down = undefined;
+    if (Math.abs(dx) < SWIPE || Math.abs(dx) < Math.abs(dy)) return;
+    jump(dx < 0 ? at + 1 : at - 1);
+  });
+
+  for (const list of root.querySelectorAll<HTMLElement>("[data-nodes]")) {
+    list.hidden = false;
+  }
   player.hidden = false;
   root.classList.add("live");
-  start("press");
+  fill();
+  show(0);
+  say(`${where()} Press Play to start.`);
 }

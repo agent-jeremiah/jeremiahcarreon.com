@@ -1,7 +1,7 @@
 // A run of the prior authorization demo after the first: from a named
 // step, with an optional note. The demo is scripted. No model reads the
 // note. A simple rule looks for a field's name in it, as a whole word,
-// and that field is set aside in the new draft.
+// and that field is set aside in the new letter.
 
 import { demo, picked, type Step } from "./prior-auth-demo";
 
@@ -14,8 +14,9 @@ const NAMES: Record<string, string[]> = {
   birthDate: ["birth", "dob"],
   memberId: ["member"],
   payer: ["plan", "payer", "insurance"],
-  diagnosis: ["diagnosis", "icd"],
-  procedure: ["procedure", "cpt"],
+  diagnosis: ["diagnosis", "condition"],
+  medication: ["medication", "drug"],
+  history: ["tried", "history"],
 };
 
 export interface DraftLine {
