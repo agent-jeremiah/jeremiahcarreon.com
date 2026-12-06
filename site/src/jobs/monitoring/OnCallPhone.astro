@@ -1,0 +1,121 @@
+---
+// A phone on a small table, for the person on call. A kit object, drawn
+// about its anchor. It buzzes and shows an alarm when an alert reaches
+// it. A person's hand, in steel, comes in from the lower right and taps
+// it, and it shows that someone has it. The hand is drawn over the job.
+import { OBJECTS } from "./objects";
+import { FLOOR, n } from "../../kit/draw";
+import Plate from "../../kit/Plate.astro";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+  /** Its words: what it shows once someone has taken the alert. */
+  slots?: Record<string, string>;
+  layer?: "base" | "over";
+}
+
+const { x, station, label, slots = {}, layer = "base" } = Astro.props;
+const { hand, ring, body } = OBJECTS["on-call-phone"].taps;
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="0" cy="360" rx="230" ry="240" />
+      <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="130" ry="12" />
+      <g class="lift" data-object="on-call-phone">
+        <rect class="steel dim" x="-86" y="532" width="12" height="68" />
+        <rect class="steel dim" x="74" y="532" width="12" height="68" />
+        <rect class="blue" x="-106" y="516" width="212" height="18" rx="6" />
+        <g data-part={body}>
+          <rect
+            class="steel"
+            x="-66"
+            y="286"
+            width="132"
+            height="232"
+            rx="24"
+          />
+          <rect class="ground" x="-28" y="296" width="56" height="7" rx="3.5" />
+          <rect
+            class="ink"
+            data-part="phone-screen"
+            x="-56"
+            y="310"
+            width="112"
+            height="186"
+            rx="12"
+          />
+          <rect
+            class="phone-glow"
+            data-part="phone-glow"
+            x="-56"
+            y="310"
+            width="112"
+            height="186"
+            rx="12"
+          />
+          <g data-part="phone-alarm">
+            <rect
+              class="bad"
+              x="-56"
+              y="310"
+              width="112"
+              height="186"
+              rx="12"
+            />
+            <path
+              class="paper"
+              d="M-22 420 q0 -40 22 -42 q22 2 22 42 l8 10 h-60 Z"
+            />
+            <circle class="paper" cx="0" cy="440" r="7" />
+          </g>
+          <g data-part="phone-on-it">
+            <rect
+              class="yellow"
+              x="-56"
+              y="310"
+              width="112"
+              height="186"
+              rx="12"
+            />
+          </g>
+          <rect class="steel" x="-14" y="502" width="28" height="8" rx="4" />
+        </g>
+      </g>
+      <Plate label={label} />
+    </g>
+  </g>
+)}
+{layer === "over" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g class="station" data-station={station} aria-hidden="true">
+      {/* What it shows once taken, out of the button, so its name is its label. */}
+      <g class="lift">
+        <g data-part="phone-on-it-words">
+          <path class="on-it-tick" d="M-20 370 l14 14 l26 -28" />
+          <text class="on-it-text" x="0" y="446" text-anchor="middle">
+            {slots.taken ?? ""}
+          </text>
+        </g>
+      </g>
+      <circle class="tap-ring" data-part={ring} cx="6" cy="412" r="26" />
+      <g class="hand" data-part={hand}>
+        <path class="finger-line" d="M58 470 L12 418" />
+        <path
+          class="skin"
+          d="M44 478 q8 -24 34 -20 q28 6 30 34 q2 30 -26 36 q-34 4 -40 -22 Z"
+        />
+        <path class="cuff" d="M84 522 L118 494 L132 510 L98 538 Z" />
+      </g>
+    </g>
+  </g>
+)}

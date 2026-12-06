@@ -1,0 +1,105 @@
+---
+// The alert: three devices, pinned to the top right of the screen, and
+// a bolt from the beacon to each. The player draws the bolts' paths. It
+// is the shared alert, src/kit/Alert.astro, with its bolts from the big
+// beacon's lamp. On a phone its devices show their shape and their name,
+// with no lines: job.css says why.
+import { BIG_BEACON } from "./beacon";
+
+interface Props {
+  /** The alert's two lines, the same on each device. */
+  message: readonly string[];
+}
+
+const { message } = Astro.props;
+const ALERT = message;
+const lamp = BIG_BEACON.lamp;
+const devices = [
+  {
+    way: "slack",
+    label: "Slack",
+    wide: "tr:-888,16,1.2",
+    tall: "tr:-356,18,1.45",
+  },
+  {
+    way: "email",
+    label: "Email",
+    wide: "tr:-592,16,1.2",
+    tall: "tr:-356,262,1.45",
+  },
+  {
+    way: "text",
+    label: "Text",
+    wide: "tr:-296,16,1.2",
+    tall: "tr:-356,506,1.45",
+  },
+];
+---
+
+{/* The bolts from the beacon to each device. The player draws their paths. */}
+{devices.map((device, at) => (
+  <path
+    class="bolt"
+    data-part={`bolt${String(at + 1)}`}
+    pathLength="1"
+    data-bolt={`${lamp.wide}>${device.wide}`}
+    data-bolt-tall={`${lamp.tall}>${device.tall}`}
+    d="M0 0"
+  />
+))}
+
+{/* The three devices an alert lands on. */}
+{devices.map((device) => (
+  <g data-at={device.wide} data-at-tall={device.tall}>
+    <g class="device" data-part={`dev-${device.way}`} data-alert={device.way}>
+      {device.way === "slack" && (
+        <>
+          <rect class="paper" x="0" y="0" width="230" height="130" rx="12" />
+          <rect class="violet" x="0" y="0" width="230" height="30" rx="12" />
+          <rect class="violet" x="0" y="16" width="230" height="14" />
+          <circle class="paper faint" cx="18" cy="15" r="5" />
+          <circle class="paper faint" cx="34" cy="15" r="5" />
+          <circle class="paper faint" cx="50" cy="15" r="5" />
+        </>
+      )}
+      {device.way === "email" && (
+        <>
+          <rect class="paper" x="0" y="0" width="230" height="130" rx="10" />
+          <path class="flap" d="M0 4 L115 44 L230 4" />
+        </>
+      )}
+      {device.way === "text" && (
+        <>
+          <rect class="steel" x="0" y="0" width="230" height="130" rx="24" />
+          <rect class="ground" x="85" y="8" width="60" height="8" rx="4" />
+          <rect class="paper" x="12" y="24" width="206" height="94" rx="16" />
+        </>
+      )}
+      <text
+        aria-hidden="true"
+        class="alert-text big-alert-text"
+        x="20"
+        y={device.way === "email" ? 80 : 68}
+      >
+        {`${ALERT[0]} `}
+      </text>
+      <text
+        aria-hidden="true"
+        class="alert-text big-alert-text"
+        x="20"
+        y={device.way === "email" ? 108 : 96}
+      >
+        {`${ALERT[1]} `}
+      </text>
+      <text
+        aria-hidden="true"
+        class="device-name"
+        x="115"
+        y="160"
+        text-anchor="middle"
+      >
+        {device.label}
+      </text>
+    </g>
+  </g>
+))}
