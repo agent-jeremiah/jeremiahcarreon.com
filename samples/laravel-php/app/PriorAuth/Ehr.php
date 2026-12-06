@@ -3,8 +3,8 @@
 namespace App\PriorAuth;
 
 /**
- * Where patient records come from. A real clinic would plug its EHR in
- * here. The sample uses FakeEhr.
+ * Where patient records come from. The sample asks over HTTP, through
+ * HttpEhr. A real clinic would point it at its own EHR.
  */
 interface Ehr
 {
@@ -12,10 +12,11 @@ interface Ehr
     public function name(): string;
 
     /**
-     * The patient's record as plain strings, or null when the EHR gives
-     * no answer.
+     * The patient's record as plain strings.
      *
-     * @return array<string, string>|null
+     * @return array<string, string>
+     *
+     * @throws EhrTimedOut when the EHR gives no answer in time
      */
-    public function patient(string $member): ?array;
+    public function patient(string $member): array;
 }

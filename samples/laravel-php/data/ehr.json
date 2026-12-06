@@ -1,6 +1,5 @@
 {
-  "note": "Invented sample data. The fake EHR reads this file. No real patient, plan, or drug.",
-  "name": "Sample EHR",
+  "note": "Invented sample data. The fake EHR answers from this file. No real patient, plan, or drug.",
   "patients": {
     "SAMPLE-0001": {
       "patient": "Pat Example",
