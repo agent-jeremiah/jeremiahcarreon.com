@@ -55,6 +55,7 @@ describe("where a request stands", () => {
   test("the first turn, first reply", () => {
     expect(placeOf([{ role: "user", content: CHIP }])).toEqual({
       first: CHIP,
+      latest: CHIP,
       turn: 0,
       reply: 0,
     });
@@ -63,6 +64,7 @@ describe("where a request stands", () => {
   test("the first turn, after one tool round", () => {
     expect(placeOf([{ role: "user", content: CHIP }, ...toolRound])).toEqual({
       first: CHIP,
+      latest: CHIP,
       turn: 0,
       reply: 1,
     });
@@ -82,12 +84,38 @@ describe("where a request stands", () => {
       ...toolRound,
       ...toolRound,
     ];
-    expect(placeOf(messages)).toEqual({ first: CHIP, turn: 1, reply: 2 });
+    expect(placeOf(messages)).toEqual({
+      first: CHIP,
+      latest: "Our shift lead.",
+      turn: 1,
+      reply: 2,
+    });
   });
 });
 
 describe("the recorded driver", () => {
   const driver = recordedDriver(FIXTURES);
+
+  // Direction/20, fix A: a turn plays only when the visitor said its words.
+  test("a line the recording doesn't hold at that turn gets the no-match line, never that turn's words", async () => {
+    const second = SAMPLE.turns[1];
+    if (second === undefined) throw new Error("The sample has one turn.");
+    const reply = await driver.call(
+      {
+        model: "recorded",
+        system: [],
+        tools: [],
+        messages: [
+          { role: "user", content: CHIP },
+          { role: "assistant", content: "A sketch." },
+          { role: "user", content: `Not ${second.visitor}` },
+        ],
+        maxTokens: 100,
+      },
+      () => undefined,
+    );
+    expect(reply.content).toEqual([{ type: "text", text: NO_MATCH }]);
+  });
 
   test("picks a recording by its first line, with whitespace and case set aside", async () => {
     const pieces: string[] = [];
