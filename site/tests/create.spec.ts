@@ -911,6 +911,7 @@ const Q1 = eventsOf("plan-start").find((one) => one.type === "question")
   ?.question as {
   id: string;
   text: string;
+  kind: "call" | "safeguard";
   answers: {
     id: string;
     label: string;
@@ -957,7 +958,7 @@ test.describe("the failure plan", () => {
     await expect(progress(page)).toBeHidden();
     await say(page, "Yes, that is the picture.");
     await expect(progress(page)).toHaveText(
-      `Failure plan: 0 of ${String(PLAN_TOTAL)}`,
+      `Your calls: 0 of ${String(PLAN_TOTAL)}`,
     );
     await expect(progress(page)).toBeVisible();
     await expect(progress(page)).toHaveAttribute("aria-live", "polite");
@@ -968,11 +969,11 @@ test.describe("the failure plan", () => {
     expect(form.y - (line.y + line.height)).toBeLessThan(40);
     await taps(page).getByRole("button", { name: OTHER?.label }).click();
     await expect(progress(page)).toHaveText(
-      `Failure plan: 1 of ${String(PLAN_TOTAL)}`,
+      `Your calls: 1 of ${String(PLAN_TOTAL)}`,
     );
     await taps(page).getByRole("button", { name: REST }).click();
     await expect(progress(page)).toHaveText(
-      `Failure plan: 3 of ${String(PLAN_TOTAL)}`,
+      `Your calls: 3 of ${String(PLAN_TOTAL)}`,
     );
     await expect(log(page)).toContainText(
       "Your failure plan is complete. Every trouble is under Break it, and each one plays.",
@@ -1049,20 +1050,21 @@ test.describe("the failure plan", () => {
       { role: "visitor", text: "Yes, that is the picture." },
       {
         role: "chat",
-        text: "Now let's plan for what can go wrong. There are 3 questions. Each takes a tap. Patient records doesn't answer at all. What should happen?",
+        text: "I found 5 things that can go wrong with this. 2 have one safe answer, so I built those in. You can watch each one. 3 need your call. Patient records doesn't answer at all. What should happen?",
       },
     ]);
-    // No answers yet, so none are sent.
+    // No answers yet, so none are sent. The script is the one part two
+    // drew, with its built-in troubles (direction/21).
     expect(sent).toEqual({
       talk: sent.talk,
-      script: scriptOf("first"),
+      script: scriptOf("plan-start"),
       tap: { question: Q1.id, choice: OTHER?.id },
     });
 
     // The next tap carries the answers from the last answers line, and
     // the script the tap's turn drew.
     await taps(page).getByRole("button", { name: REST }).click();
-    await expect(progress(page)).toHaveText("Failure plan: 3 of 3");
+    await expect(progress(page)).toHaveText("Your calls: 3 of 3");
     const answers = eventsOf("plan-tap").find(
       (one) => one.type === "answers",
     )?.answers;
@@ -1097,7 +1099,7 @@ test.describe("the failure plan", () => {
     // A typed answer carries the question on show (direction/20, fix A).
     expect(chat.posts[2]).toEqual({
       talk: expect.anything() as unknown,
-      script: scriptOf("first"),
+      script: scriptOf("plan-start"),
       question: Q1.id,
     });
   });
@@ -1118,7 +1120,7 @@ test.describe("the failure plan", () => {
       text: "Use the recommended answer for the rest.",
     });
     // The plan is complete, so no taps are left.
-    await expect(progress(page)).toHaveText("Failure plan: 3 of 3");
+    await expect(progress(page)).toHaveText("Your calls: 3 of 3");
     await expect(taps(page)).toBeHidden();
   });
 
@@ -1198,7 +1200,7 @@ test.describe("the failure plan", () => {
     ).toBeDisabled();
     await expect(box(page)).toBeDisabled();
     release();
-    await expect(progress(page)).toHaveText("Failure plan: 3 of 3");
+    await expect(progress(page)).toHaveText("Your calls: 3 of 3");
     await expect(taps(page)).toBeHidden();
     await expect(page.getByRole("button", { name: REST })).toHaveCount(0);
   });
@@ -1215,7 +1217,7 @@ test.describe("the failure plan", () => {
     const breakIt = stage(page).locator('.player-bar [data-action="break"]');
 
     await taps(page).getByRole("button", { name: OTHER?.label }).click();
-    await expect(progress(page)).toHaveText("Failure plan: 1 of 3");
+    await expect(progress(page)).toHaveText("Your calls: 1 of 3");
     await breakIt.click();
     await expect(sheet(page)).toBeVisible();
     await expect(stage(page).locator("[data-tray]")).toBeHidden();
@@ -1235,7 +1237,7 @@ test.describe("the failure plan", () => {
 
     // The rest: every row has its answer, and the new ones play too.
     await taps(page).getByRole("button", { name: REST }).click();
-    await expect(progress(page)).toHaveText("Failure plan: 3 of 3");
+    await expect(progress(page)).toHaveText("Your calls: 3 of 3");
     // The rest opens Your failure plan by itself.
     await expect(sheet(page)).toBeVisible();
     await expect(sheet(page).getByText("Not planned yet")).toHaveCount(0);
@@ -1356,7 +1358,7 @@ test.describe("the failure plan", () => {
       });
     });
     await taps(page).getByRole("button", { name: REST }).click();
-    await expect(progress(page)).toHaveText("Failure plan: 3 of 3");
+    await expect(progress(page)).toHaveText("Your calls: 3 of 3");
     await expect(sheet(page)).toBeVisible();
     await expect(
       sheet(page).getByRole("heading", { name: "Your failure plan" }),
@@ -1374,7 +1376,7 @@ test.describe("the failure plan", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await toFirstQuestion(page, ["plan-rest"]);
     await taps(page).getByRole("button", { name: REST }).click();
-    await expect(progress(page)).toHaveText("Failure plan: 3 of 3");
+    await expect(progress(page)).toHaveText("Your calls: 3 of 3");
     await expect(stage(page).locator("[data-trouble]")).toHaveCount(3);
     // Every step the stage shows from here on, in order.
     await page.evaluate(() => {
@@ -1419,7 +1421,7 @@ test.describe("the failure plan", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await toFirstQuestion(page, ["plan-rest"]);
     await taps(page).getByRole("button", { name: REST }).click();
-    await expect(progress(page)).toHaveText("Failure plan: 3 of 3");
+    await expect(progress(page)).toHaveText("Your calls: 3 of 3");
     await expect(stage(page).locator("[data-trouble]")).toHaveCount(3);
     await expect(sheet(page)).toBeVisible();
     // The tallest name plate on the wide shot, before the trouble plays.
@@ -1482,9 +1484,9 @@ test.describe("the failure plan", () => {
   }) => {
     await toFirstQuestion(page, ["plan-tap"]);
     await taps(page).getByRole("button", { name: OTHER?.label }).click();
-    await expect(progress(page)).toHaveText("Failure plan: 1 of 3");
+    await expect(progress(page)).toHaveText("Your calls: 1 of 3");
     const opener = progress(page).getByRole("button", {
-      name: "Failure plan: 1 of 3",
+      name: "Your calls: 1 of 3",
     });
     await opener.click();
     await expect(sheet(page)).toBeVisible();
@@ -1493,10 +1495,15 @@ test.describe("the failure plan", () => {
     });
     await expect(heading).toBeInViewport();
     expect(await sheet(page).evaluate((one) => one.scrollTop)).toBe(0);
+    // Direction/21: two parts, the calls, and the built-in ones by where
+    // they happen.
     await expect(sheet(page).getByRole("heading", { level: 3 })).toHaveText([
-      "At Patient records",
-      "The agent",
-      "Signing",
+      "Your calls",
+      "Built in",
+    ]);
+    await expect(sheet(page).getByRole("heading", { level: 4 })).toHaveText([
+      "At the start",
+      "Sending",
     ]);
     // A row with an answer: the trouble, the answer chosen, Play, Change.
     const done = rowOf(page, "Patient records doesn't answer");
@@ -1520,6 +1527,42 @@ test.describe("the failure plan", () => {
     await expect(sheet(page)).toBeHidden();
   });
 
+  // Direction/21: a built-in row says the trouble and what happens, and
+  // plays. It opens to "Something else", for a visitor who wants to differ.
+  test("a built-in row says what happens, plays, and opens to Something else, which asks for the visitor's own words", async ({
+    page,
+  }) => {
+    const chat = await toFirstQuestion(page);
+    await progress(page).getByRole("button").click();
+    const safe = rowOf(page, "Started twice");
+    await expect(safe).toContainText(
+      "Do it once. The second start does nothing new.",
+    );
+    await expect(safe.getByText("Not planned yet")).toHaveCount(0);
+    const other = safe.getByRole("button", { name: "Something else" });
+    await expect(other).toBeHidden();
+    const change = safe.getByRole("button", { name: "Change" });
+    await change.click();
+    await expect(change).toHaveAttribute("aria-expanded", "true");
+    await other.click();
+    await expect(sheet(page)).toBeHidden();
+    await expect(box(page)).toBeFocused();
+    await page.keyboard.type("Let a second start through after a day.");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => chat.posts.length).toBe(3);
+    expect(chat.posts[2]).toMatchObject({ question: "start-twice-0" });
+    // Play plays it.
+    await progress(page).getByRole("button").click();
+    await rowOf(page, "Started twice")
+      .getByRole("button", { name: "Play" })
+      .click();
+    await expect(stage(page)).toHaveAttribute(
+      "data-trouble",
+      "fp-start-twice-0",
+      { timeout: 30_000 },
+    );
+  });
+
   test("a tap in the sheet plans any row, in any order: it sends that question's tap, and shuts the sheet", async ({
     page,
   }) => {
@@ -1540,7 +1583,7 @@ test.describe("the failure plan", () => {
   }) => {
     const chat = await toFirstQuestion(page, ["plan-tap", "plan-tap"]);
     await taps(page).getByRole("button", { name: OTHER?.label }).click();
-    await expect(progress(page)).toHaveText("Failure plan: 1 of 3");
+    await expect(progress(page)).toHaveText("Your calls: 1 of 3");
     await progress(page).getByRole("button").click();
     const done = rowOf(page, "Patient records doesn't answer");
     const change = done.getByRole("button", { name: "Change" });
@@ -1569,7 +1612,7 @@ test.describe("the failure plan", () => {
       await page.setViewportSize({ width, height });
       await toFirstQuestion(page, ["plan-tap"]);
       await taps(page).getByRole("button", { name: OTHER?.label }).click();
-      await expect(progress(page)).toHaveText("Failure plan: 1 of 3");
+      await expect(progress(page)).toHaveText("Your calls: 1 of 3");
       await progress(page).getByRole("button").click();
       await rowOf(page, "Patient records doesn't answer")
         .getByRole("button", { name: "Change" })
@@ -1606,9 +1649,9 @@ test.describe("the failure plan", () => {
   }) => {
     await toFirstQuestion(page, ["plan-tap", "plan-rest"]);
     await taps(page).getByRole("button", { name: OTHER?.label }).click();
-    await expect(progress(page)).toHaveText("Failure plan: 1 of 3");
+    await expect(progress(page)).toHaveText("Your calls: 1 of 3");
     await taps(page).getByRole("button", { name: REST }).click();
-    await expect(progress(page)).toHaveText("Failure plan: 3 of 3");
+    await expect(progress(page)).toHaveText("Your calls: 3 of 3");
     const kept = await page.evaluate(async () => ({
       local: localStorage.length,
       session: sessionStorage.length,
@@ -1624,7 +1667,7 @@ test.describe("the failure plan", () => {
   }) => {
     const chat = await toFirstQuestion(page, ["plan-tap", "first"]);
     await taps(page).getByRole("button", { name: OTHER?.label }).click();
-    await expect(progress(page)).toHaveText("Failure plan: 1 of 3");
+    await expect(progress(page)).toHaveText("Your calls: 1 of 3");
     await page.getByRole("button", { name: "Start over" }).click();
     await expect(taps(page)).toBeHidden();
     await expect(progress(page)).toBeHidden();
@@ -1648,7 +1691,7 @@ test.describe("the failure plan", () => {
     await expect(bubble).toHaveText(Q1.text);
     // The count is in the line under it.
     await expect(progress(page)).toHaveText(
-      `Failure plan: 0 of ${String(PLAN_TOTAL)}`,
+      `Your calls: 0 of ${String(PLAN_TOTAL)}`,
     );
     // The talk keeps the chat's whole reply.
     await expect(log(page)).toContainText(

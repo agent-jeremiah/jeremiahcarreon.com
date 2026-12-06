@@ -93,7 +93,7 @@ test.describe("/create with the real chat Worker", () => {
       // Part two goes by taps, written by code (direction/20, fix A): the
       // recommended answer to the first question, then the rest.
       const progress = page.locator("[data-plan]");
-      await expect(progress).toHaveText(/^Failure plan: 0 of \d+$/);
+      await expect(progress).toHaveText(/^Your calls: 0 of \d+$/);
       const total = /of (\d+)$/.exec((await progress.textContent()) ?? "")?.[1];
       expect(total).toBeDefined();
       const taps = page.getByRole("group", { name: "Answers to tap" });
@@ -101,14 +101,14 @@ test.describe("/create with the real chat Worker", () => {
         .getByRole("button")
         .filter({ has: page.locator("[data-recommended]") })
         .click();
-      await expect(progress).toHaveText(`Failure plan: 1 of ${String(total)}`);
+      await expect(progress).toHaveText(`Your calls: 1 of ${String(total)}`);
       await taps
         .getByRole("button", {
           name: "Use the recommended answer for the rest",
         })
         .click();
       await expect(progress).toHaveText(
-        `Failure plan: ${String(total)} of ${String(total)}`,
+        `Your calls: ${String(total)} of ${String(total)}`,
       );
       await expect(page.getByRole("log")).toContainText(
         "Your failure plan is complete.",
@@ -119,15 +119,24 @@ test.describe("/create with the real chat Worker", () => {
       // The rest opens Your failure plan by itself (direction/20, fix B).
       const sheet = page.getByRole("dialog", { name: "Your failure plan" });
       await expect(sheet).toBeVisible();
+      // Every row: each call, and each safe one built in, as many as the
+      // chat said it found (direction/21).
+      const found = /I found (\d+) things/.exec(
+        (await page.getByRole("log").textContent()) ?? "",
+      )?.[1];
+      expect(found).toBeDefined();
       const rows = sheet.getByRole("listitem");
-      await expect(rows).toHaveCount(Number(total));
+      await expect(rows).toHaveCount(Number(found));
+      await expect(
+        sheet.getByRole("region", { name: "Your calls" }).getByRole("listitem"),
+      ).toHaveCount(Number(total));
       const troubles = await sheet
         .locator("[data-row-trouble]")
         .allTextContents();
       expect(new Set(troubles).size, troubles.join(", ")).toBe(troubles.length);
       await expect(sheet.getByText("Not planned yet")).toHaveCount(0);
       await expect(sheet.getByRole("button", { name: "Play" })).toHaveCount(
-        Number(total),
+        Number(found),
       );
       await page.keyboard.press("Escape");
 

@@ -107,76 +107,86 @@ describe("reading the failure plan's lines", () => {
     });
   });
 
-  // Direction/20, fix C: the plan line carries the sheet's rows, grouped
-  // by where each trouble happens. Only the named fields are kept, and a
-  // bad group is dropped with the rest of the rows, never half read.
-  test("reads the sheet's rows from a plan line, and keeps only the named fields", () => {
-    const row = {
+  // Direction/20, fix C, and direction/21: the plan line carries the
+  // sheet, in two parts, and the counts. Only the named fields are kept,
+  // and a bad sheet is dropped whole, never half read.
+  test("reads the sheet and its counts from a plan line, and keeps only the named fields", () => {
+    const call = {
       id: QUESTION.id,
       trouble: "Patient records doesn't answer",
-      question: QUESTION,
+      question: { ...QUESTION, kind: "call" },
       chosen: { choice: "person-now", label: "Stop at once.", by: "visitor" },
     };
-    const open = {
-      id: "sign-slow-6",
-      trouble: "No one signs the letter",
-      question: { ...QUESTION, id: "sign-slow-6" },
+    const safe = {
+      id: "start-twice-0",
+      trouble: "Started twice",
+      question: { ...QUESTION, id: "start-twice-0", kind: "safeguard" },
+      chosen: { choice: "once", label: "Do it once.", by: "built-in" },
     };
-    const groups = [
-      { heading: "At Patient records", rows: [row] },
-      { heading: "Signing", rows: [open] },
-    ];
-    expect(
+    const sheet = {
+      calls: [call],
+      builtIn: [{ heading: "At the start", rows: [safe] }],
+    };
+    const line = (more: Record<string, unknown>) =>
       parseEvent(
         JSON.stringify({
           type: "plan",
           answered: 1,
           total: 2,
           complete: false,
-          groups: [
-            {
-              ...groups[0],
-              style: "x",
-              rows: [
-                { ...row, html: "<b>x</b>", chosen: { ...row.chosen, x: 1 } },
-              ],
-            },
-            groups[1],
-          ],
-        }),
-      ),
-    ).toEqual({ type: "plan", answered: 1, total: 2, complete: false, groups });
-    const bad = (change: unknown) =>
-      parseEvent(
-        JSON.stringify({
-          type: "plan",
-          answered: 1,
-          total: 2,
-          complete: false,
-          groups: change,
+          found: 5,
+          builtIn: 3,
+          ...more,
         }),
       );
-    for (const one of [
-      "rows",
-      [{ heading: 3, rows: [row] }],
-      [{ heading: "Signing", rows: "x" }],
-      [{ heading: "Signing", rows: [{ ...row, trouble: 2 }] }],
-      [{ heading: "Signing", rows: [{ ...row, question: { id: "x" } }] }],
-      [{ heading: "Signing", rows: [{ ...row, chosen: { choice: "a" } }] }],
-      [
-        {
-          heading: "Signing",
-          rows: [{ ...row, chosen: { ...row.chosen, by: "model" } }],
+    expect(
+      line({
+        sheet: {
+          calls: [
+            { ...call, html: "<b>x</b>", chosen: { ...call.chosen, x: 1 } },
+          ],
+          builtIn: [{ heading: "At the start", style: "x", rows: [safe] }],
+          more: true,
         },
-      ],
+      }),
+    ).toEqual({
+      type: "plan",
+      answered: 1,
+      total: 2,
+      complete: false,
+      found: 5,
+      builtIn: 3,
+      sheet,
+    });
+    const plain = {
+      type: "plan",
+      answered: 1,
+      total: 2,
+      complete: false,
+      found: 5,
+      builtIn: 3,
+    };
+    for (const bad of [
+      "rows",
+      { calls: "x", builtIn: [] },
+      { calls: [], builtIn: [{ heading: 3, rows: [] }] },
+      { calls: [{ ...call, trouble: 2 }], builtIn: [] },
+      { calls: [{ ...call, question: { id: "x" } }], builtIn: [] },
+      { calls: [{ ...call, chosen: { choice: "a" } }], builtIn: [] },
+      {
+        calls: [{ ...call, chosen: { ...call.chosen, by: "model" } }],
+        builtIn: [],
+      },
     ]) {
-      expect(bad(one), JSON.stringify(one)).toEqual({
-        type: "plan",
-        answered: 1,
-        total: 2,
-        complete: false,
-      });
+      expect(line({ sheet: bad }), JSON.stringify(bad)).toEqual(plain);
     }
+    // Counts that are not counts are left out, and the line is still read.
+    expect(line({ found: -1, builtIn: "3" })).toEqual({
+      type: "plan",
+      answered: 1,
+      total: 2,
+      complete: false,
+    });
   });
 
   test("gives nothing for a failure plan line that is not one", () => {
@@ -245,8 +255,9 @@ describe("reading the failure plan's lines", () => {
 
 describe("the failure plan's words", () => {
   test("the progress line", () => {
-    expect(planLine(4, 11)).toBe("Failure plan: 4 of 11");
-    expect(planLine(0, 3)).toBe("Failure plan: 0 of 3");
+    // Direction/21: the line counts the visitor's calls.
+    expect(planLine(4, 11)).toBe("Your calls: 4 of 11");
+    expect(planLine(0, 3)).toBe("Your calls: 0 of 3");
   });
 
   test("a tap's line in the talk is the answer's label, or the line for the rest", () => {
