@@ -55,6 +55,8 @@ const PHASES: Record<string, { action: string } | undefined> = {
   // Rewrites of an address. Cloudflare's dashboard calls them URL
   // rewrite rules.
   http_request_transform: { action: "rewrite" },
+  // Redirects. Cloudflare's dashboard calls them single redirects.
+  http_request_dynamic_redirect: { action: "redirect" },
 };
 
 // A rule's own name: plain, and short enough to print.
