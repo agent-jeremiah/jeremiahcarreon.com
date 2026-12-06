@@ -120,7 +120,8 @@ test.describe("the robot's eyes", () => {
 
 // The nod and the wipe are moves on top of the drawing. They are not
 // frames of any scene, so the frozen scenes in the unit tests do not
-// change. Here a test notes each move the player starts, by its id.
+// change. Here a test notes each move the player starts, by its id, once
+// per move: both move the head.
 
 /** A page that notes every robot move started in the scene. */
 async function watched(
@@ -136,12 +137,16 @@ async function watched(
   await page.addInitScript(() => {
     const seen: string[] = [];
     Object.assign(window, { robotMoves: seen });
-    const animate = Element.prototype.animate;
+    const animate: (
+      this: Element,
+      ...args: Parameters<Element["animate"]>
+    ) => Animation = Reflect.get(Element.prototype, "animate");
     Element.prototype.animate = function (frames, options) {
       if (
         typeof options === "object" &&
         (options.id === "nod" || options.id === "wipe") &&
-        this.closest("[data-shots]") !== null
+        this.closest("[data-shots]") !== null &&
+        this.hasAttribute("data-robot-head")
       ) {
         seen.push(options.id);
       }
