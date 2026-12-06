@@ -744,15 +744,23 @@ describe("the rules in infra/zone/settings.json", () => {
   };
   const all = () => phases().flatMap((one) => one.rules);
 
-  test("are one rule in one phase: curl and wget get the text card at the front door", () => {
-    expect(phases().map((one) => one.phase)).toEqual([PHASE]);
+  test("are two phases: the rewrite, and then the redirect", () => {
+    expect(phases().map((one) => one.phase)).toEqual([
+      PHASE,
+      "http_request_dynamic_redirect",
+    ]);
+  });
+
+  test("the rewrite phase holds one rule: curl and wget get the text card at the front door", () => {
     expect(
-      all().map((rule) => ({
-        ref: rule.ref,
-        action: rule.action,
-        parameters: rule.parameters,
-        expression: rule.expression,
-      })),
+      (phases().find((one) => one.phase === PHASE)?.rules ?? []).map(
+        (rule) => ({
+          ref: rule.ref,
+          action: rule.action,
+          parameters: rule.parameters,
+          expression: rule.expression,
+        }),
+      ),
     ).toEqual([
       {
         ref: "curl_gets_the_card",
@@ -796,5 +804,157 @@ describe("the rules in infra/zone/settings.json", () => {
         false,
       );
     }
+  });
+});
+
+// The www redirect. Cloudflare's single redirects are one more phase,
+// with the action redirect:
+//
+//   GET /zones/{zone}/rulesets/phases/http_request_dynamic_redirect/entrypoint
+//   PUT the same address with { rules: [...] }
+const REDIRECT = "http_request_dynamic_redirect";
+const REDIRECT_PATH = `/rulesets/phases/${REDIRECT}/entrypoint`;
+const www: Rule = {
+  ref: "www_goes_to_the_bare_domain",
+  name: "Send www to the bare domain",
+  why: "The site is served at the bare domain alone.",
+  expression: `(http.host eq "www.${ZONE}")`,
+  action: "redirect",
+  parameters: {
+    from_value: {
+      target_url: {
+        expression: `concat("https://${ZONE}", http.request.uri.path)`,
+      },
+      status_code: 301,
+      preserve_query_string: true,
+    },
+  },
+};
+const withRedirect: Wanted = {
+  ...wanted,
+  rules: [...(wanted.rules ?? []), { phase: REDIRECT, rules: [www] }],
+};
+
+describe("the redirect phase", () => {
+  test("is read at its own address, after the rewrite phase", async () => {
+    const zone = new Zone();
+    zone.phases.set(REDIRECT, [live(www)]);
+    expect(await checkZone(input(zone, { wanted: withRedirect }))).toBe(0);
+    expect(zone.calls.filter((call) => call.includes("rulesets"))).toEqual([
+      `GET ${PATH}`,
+      `GET ${REDIRECT_PATH}`,
+    ]);
+    expect(zone.said).toContain(
+      "ok       rule www_goes_to_the_bare_domain is as the file says",
+    );
+  });
+
+  test("with no list yet: the rule is missing, and an apply sends it to the phase's own address", async () => {
+    const zone = new Zone();
+    expect(await checkZone(input(zone, { wanted: withRedirect }))).toBe(1);
+    expect(zone.said).toContain(
+      `MISSING  rule www_goes_to_the_bare_domain is not in the zone. ${www.why}`,
+    );
+    const again = new Zone();
+    expect(
+      await checkZone(input(again, { wanted: withRedirect, mode: "apply" })),
+    ).toBe(0);
+    expect(again.calls.filter((call) => call.startsWith("PUT"))).toEqual([
+      `PUT ${REDIRECT_PATH}`,
+    ]);
+    expect(again.phases.get(REDIRECT)).toMatchObject([
+      {
+        ref: www.ref,
+        description: www.name,
+        expression: www.expression,
+        action: "redirect",
+        action_parameters: www.parameters,
+        enabled: true,
+      },
+    ]);
+  });
+
+  test("a redirect that sends elsewhere differs, and its target is not printed", async () => {
+    const zone = new Zone();
+    zone.phases.set(REDIRECT, [
+      live(www, {
+        action_parameters: {
+          from_value: {
+            target_url: { expression: '"https://elsewhere.example"' },
+            status_code: 301,
+            preserve_query_string: true,
+          },
+        },
+      }),
+    ]);
+    expect(await checkZone(input(zone, { wanted: withRedirect }))).toBe(1);
+    expect(zone.said).toContain(
+      `DIFFERS  rule www_goes_to_the_bare_domain is not as the file says: what its action does. ${www.why}`,
+    );
+    expect(zone.said.join("\n")).not.toContain("elsewhere");
+  });
+
+  const file = (rules: unknown) =>
+    JSON.stringify({
+      zone: ZONE,
+      settings: [{ id: "email_obfuscation", value: "off", why: "A reason." }],
+      rules,
+    });
+
+  test("is read from a file, with its rule", () => {
+    const read = readWanted(file([{ phase: REDIRECT, rules: [www] }]));
+    expect(read.ok && read.wanted.rules).toEqual([
+      { phase: REDIRECT, rules: [www] },
+    ]);
+  });
+
+  test("a rewrite in the redirect phase is refused", () => {
+    expect(
+      readWanted(
+        file([{ phase: REDIRECT, rules: [{ ...www, action: "rewrite" }] }]),
+      ).ok,
+    ).toBe(false);
+  });
+});
+
+describe("the redirect in infra/zone/settings.json", () => {
+  const top = join(import.meta.dirname, "..");
+  const result = readWanted(
+    readFileSync(join(top, "infra", "zone", "settings.json"), "utf8"),
+  );
+  const real = result.ok ? result.wanted : undefined;
+  const zone = real?.zone ?? "";
+  const rules = real?.rules?.find((one) => one.phase === REDIRECT)?.rules ?? [];
+
+  test("is one rule: a request for www goes to the same path at the bare domain, over https, for good", () => {
+    expect(
+      rules.map((rule) => ({
+        ref: rule.ref,
+        expression: rule.expression,
+        action: rule.action,
+        parameters: rule.parameters,
+      })),
+    ).toEqual([
+      {
+        ref: "www_goes_to_the_bare_domain",
+        expression: `(http.host eq "www.${zone}")`,
+        action: "redirect",
+        parameters: {
+          from_value: {
+            target_url: {
+              expression: `concat("https://${zone}", http.request.uri.path)`,
+            },
+            status_code: 301,
+            preserve_query_string: true,
+          },
+        },
+      },
+    ]);
+  });
+
+  test("the name it sends on has a record of the file's own, with Cloudflare in front", () => {
+    expect(
+      real?.dns?.records.find((one) => one.name === `www.${zone}`),
+    ).toMatchObject({ type: "CNAME", content: zone, proxied: true });
   });
 });
