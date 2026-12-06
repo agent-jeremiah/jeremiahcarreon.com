@@ -28,6 +28,9 @@ export const SWITCHES: Record<string, boolean> = {
   // Build your own: the MCP server's address and a first prompt, under the
   // jobs list on the stage page. Pull request #70.
   buildYourOwn: true,
+  // A second prompt in Build your own, to start from any job's blueprint
+  // on the MCP server. Pull request on top of #70.
+  blueprintPrompt: true,
 };
 
 /** Whether a new thing is on. A switch that is not in the file is off. */

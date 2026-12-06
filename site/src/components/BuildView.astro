@@ -4,6 +4,9 @@
 // on what the server will ask. It is the "Build your own" block, moved
 // onto the screen. No command is printed until it has a CI run.
 import { ASKS, KEEPS, PROMPT, SERVER } from "../lib/build-your-own";
+import { isOn } from "../switches";
+
+const blueprintPrompt = `Use the MCP server at ${SERVER}. Call list_blueprints, help me pick the one closest to my project, then walk me through it part by part: Watch, Read, Build, Deploy, and Operate.`;
 ---
 
 <section class="build" aria-label="Build it" data-panel="build" hidden>

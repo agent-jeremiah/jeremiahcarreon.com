@@ -126,15 +126,14 @@ describe("the handshake", () => {
 });
 
 describe("the tool and the prompt", () => {
-  test("lists one tool, with a schema that has no place for a key or patient data", async () => {
+  test("lists the guided build first, with a schema that has no place for a key or patient data", async () => {
     const out = await result(post(rpc("tools/list")));
     const tools = out.tools as {
       name: string;
       inputSchema: Record<string, unknown>;
     }[];
-    expect(tools.map((tool) => tool.name)).toEqual([
-      "build_prior_authorization",
-    ]);
+    // blueprints.test.ts holds the whole list of tools.
+    expect(tools[0]?.name).toBe("build_prior_authorization");
     const schema = JSON.stringify(tools[0]?.inputSchema);
     expect(schema).not.toMatch(
       /key"|token|secret|password|patient_id|letter_text/i,
@@ -172,10 +171,11 @@ describe("the tool and the prompt", () => {
     expect(body.error).toMatchObject({ code: -32602 });
   });
 
-  test("lists one prompt, and gives its text", async () => {
+  test("lists the guided build's prompt first, and gives its text", async () => {
     const list = await result(post(rpc("prompts/list")));
-    expect((list.prompts as { name: string }[]).map((one) => one.name)).toEqual(
-      ["build-prior-authorization"],
+    // blueprints.test.ts holds the whole list of prompts.
+    expect((list.prompts as { name: string }[])[0]?.name).toBe(
+      "build-prior-authorization",
     );
     const got = await result(
       post(rpc("prompts/get", { name: "build-prior-authorization" })),
