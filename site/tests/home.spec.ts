@@ -69,10 +69,11 @@ test("the keyboard reaches the bar, then the screen's Play, and focus shows", as
       ),
     ).toBe("solid");
   }
-  expect(seen.slice(0, 4)).toEqual([
+  expect(seen.slice(0, 5)).toEqual([
     "Jeremiah Carreon",
     "Resume",
     "Email me",
+    "Copy address",
     // The title card's Play. Its name, for a screen reader, is "Play the
     // demo".
     "Play",
