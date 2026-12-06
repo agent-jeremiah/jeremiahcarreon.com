@@ -408,11 +408,16 @@ function startChat(page: HTMLElement): void {
     if (typed && !message.disabled) message.focus();
   }
 
-  // Start over: the talk, the stage, and the tape as the page opened.
+  // Start over: the talk, the stage, the tape, and the failure plan as the
+  // page opened.
   over.addEventListener("click", () => {
     if (busy) return;
     talk = [];
     script = null;
+    answers = null;
+    showTaps(undefined);
+    plan.hidden = true;
+    plan.textContent = "";
     log.replaceChildren(
       ...(opening === undefined ? [] : [opening.cloneNode(true)]),
     );
