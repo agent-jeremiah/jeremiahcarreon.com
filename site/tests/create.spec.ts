@@ -1189,6 +1189,24 @@ test.describe("the failure plan", () => {
     await expect(page.locator("[style]")).toHaveCount(0);
   });
 
+  test("Start over in the failure plan clears the answers, the taps, and the progress line", async ({
+    page,
+  }) => {
+    const chat = await toFirstQuestion(page, ["plan-tap", "first"]);
+    await taps(page).getByRole("button", { name: OTHER?.label }).click();
+    await expect(progress(page)).toHaveText("Failure plan: 1 of 3");
+    await page.getByRole("button", { name: "Start over" }).click();
+    await expect(taps(page)).toBeHidden();
+    await expect(progress(page)).toBeHidden();
+    await page.getByRole("button", { name: CHIPS[0].text }).click();
+    await expect.poll(() => chat.posts.length).toBe(4);
+    // A new talk carries no answers from the old one.
+    expect(chat.posts[3]).toEqual({
+      talk: [{ role: "visitor", text: CHIPS[0].text }],
+      script: null,
+    });
+  });
+
   test("phone: the taps sit between the chat's latest words and the box", async ({
     page,
   }) => {
