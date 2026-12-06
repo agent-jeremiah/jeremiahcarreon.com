@@ -3,3 +3,5 @@
 // kit.
 import "./drawer";
 import "./stages";
+// "Copy address" in the bar. Every page with the cabinet offers it.
+import "./copy-address";

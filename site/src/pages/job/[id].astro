@@ -23,15 +23,13 @@ export function getStaticPaths() {
 const { item } = Astro.props as { item: BuildItem };
 const name = `${profile.firstName} ${profile.lastName}`;
 const fromKit = folderOf(item.id)?.on ?? false;
-// Only a job whose scene is drawn runs a script, and "Copy address" needs
-// one. The prior authorization job is the one drawn today.
 ---
 
 <Base
   title={`${item.title}, ${name}`}
   description={jobDescription(item, name, hasScene(item.id))}
   job={item}
-  copy={item.id === "prior-authorization"}
+  copy
 >
   <StagePage picked={item} fromKit={fromKit}>
     {fromKit && <KitScene slot="scene" job={item} headline={HEADLINE} />}
