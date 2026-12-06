@@ -3,6 +3,10 @@
 // it streams in: the chat's words, a line on the server's tape for each
 // tool call, a script to draw, and replies to offer. One reply at a time.
 //
+// On a phone the whole talk waits behind "More", as a sheet. The chat's
+// latest words sit in a bubble right above the box, and the calls to the
+// server wait behind their own button.
+//
 // The talk and the last script are kept in memory only. Nothing goes in
 // the browser's storage. Every word from the chat is shown as text, never
 // as markup. A message shaped like a key is never sent.
@@ -43,6 +47,11 @@ function startChat(page: HTMLElement): void {
   const suggest = find("[data-suggest]", HTMLElement);
   const mine = find("[data-mine]", HTMLDetailsElement);
   const tape = find("[data-tool-lines]", HTMLElement);
+  const server = find("[data-calls]", HTMLElement);
+  const callsButton = find("[data-calls-toggle]", HTMLButtonElement);
+  const latest = find("[data-latest]", HTMLElement);
+  const more = find("[data-more]", HTMLButtonElement);
+  const closeTalk = find("[data-close-talk]", HTMLButtonElement);
   const chips = [
     ...page.querySelectorAll<HTMLButtonElement>("[data-chips] button"),
   ];
@@ -68,15 +77,51 @@ function startChat(page: HTMLElement): void {
     })
     .catch(() => undefined);
 
-  /** A line in the talk, as text. */
+  /** A line in the talk, as text. The chat's latest words show by the box. */
   const line = (kind: "from-chat" | "from-visitor" | "note", text = "") => {
     const one = document.createElement("p");
     one.className = `msg ${kind}`;
     one.textContent = text;
     log.append(one);
     log.scrollTop = log.scrollHeight;
+    if (kind !== "from-visitor") latest.textContent = text;
     return one;
   };
+
+  // "More" opens the whole talk as a sheet. Close, or Escape, shuts it.
+  const showTalk = (open: boolean) => {
+    page.classList.toggle("talk-open", open);
+    more.setAttribute("aria-expanded", String(open));
+    closeTalk.hidden = !open;
+    if (open) {
+      log.scrollTop = log.scrollHeight;
+      closeTalk.focus();
+    } else {
+      more.focus();
+    }
+  };
+  more.addEventListener("click", () => {
+    showTalk(true);
+  });
+  closeTalk.addEventListener("click", () => {
+    showTalk(false);
+  });
+  page.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && page.classList.contains("talk-open")) {
+      showTalk(false);
+    }
+  });
+
+  // The calls to the server: always shown on a wide screen. On a phone
+  // they wait behind their button.
+  callsButton.addEventListener("click", () => {
+    const open = !server.classList.contains("open");
+    server.classList.toggle("open", open);
+    callsButton.setAttribute("aria-expanded", String(open));
+    callsButton.textContent = open
+      ? "Hide calls to the server"
+      : "Show calls to the server";
+  });
 
   const setBusy = (now: boolean) => {
     busy = now;
@@ -145,10 +190,11 @@ function startChat(page: HTMLElement): void {
     calls.delete(event.call);
   };
 
-  const draw = (next: Record<string, unknown>) => {
+  /** Draws a script, with the chat's reply as it stands when it came. */
+  const draw = (next: Record<string, unknown>, said: string) => {
     drawing = drawing
       .then(() => import("./create-stage"))
-      .then((stage) => stage.drawScript(next))
+      .then((stage) => stage.drawScript(next, said))
       .catch(() => undefined);
   };
 
@@ -188,6 +234,7 @@ function startChat(page: HTMLElement): void {
           // A text node: the words as they are, never markup.
           bubble.append(event.text);
           reply += event.text;
+          latest.textContent = reply;
           log.scrollTop = log.scrollHeight;
           break;
         case "tool":
@@ -195,7 +242,7 @@ function startChat(page: HTMLElement): void {
           break;
         case "script":
           script = event.script;
-          draw(event.script);
+          draw(event.script, reply);
           break;
         case "suggest":
           offer(event.replies);
