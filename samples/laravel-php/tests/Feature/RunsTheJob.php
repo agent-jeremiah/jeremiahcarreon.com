@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Artisan;
 trait RunsTheJob
 {
     /** The command's output, exactly as it printed it. */
-    protected function output(array $options = []): string
+    protected function runOutput(array $options = []): string
     {
         $code = Artisan::call('prior-auth:run', $options);
         $this->assertSame(0, $code, 'The run did not finish.');
@@ -25,7 +25,7 @@ trait RunsTheJob
      */
     protected function beats(array $options = []): array
     {
-        $lines = explode("\n", rtrim($this->output($options), "\n"));
+        $lines = explode("\n", rtrim($this->runOutput($options), "\n"));
 
         return array_map(
             fn (string $line) => json_decode($line, true, 512, JSON_THROW_ON_ERROR),

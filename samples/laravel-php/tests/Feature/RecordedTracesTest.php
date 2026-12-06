@@ -29,11 +29,11 @@ class RecordedTracesTest extends TestCase
         $committed = file_get_contents(base_path($file));
 
         $this->assertNotSame('', $committed);
-        $this->assertSame($committed, $this->output($options));
+        $this->assertSame($committed, $this->runOutput($options));
     }
 
     #[DataProvider('traces')]
-    public function test_the_committed_trace_holds_no_number_but_the_member_id(string $file): void
+    public function test_the_committed_trace_holds_no_number_but_the_member_id(string $file, array $options): void
     {
         // No timings, counts, or percentages. The sample member id is the
         // only text with a digit in it.
@@ -46,6 +46,6 @@ class RecordedTracesTest extends TestCase
     {
         Notification::fake();
 
-        $this->assertNotSame($this->output(), $this->output(['--fail-at' => 'request']));
+        $this->assertNotSame($this->runOutput(), $this->runOutput(['--fail-at' => 'request']));
     }
 }

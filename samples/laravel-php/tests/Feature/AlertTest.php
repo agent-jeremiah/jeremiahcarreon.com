@@ -13,10 +13,9 @@ class AlertTest extends TestCase
 {
     public static function steps(): array
     {
-        return array_map(
-            fn (string $step) => [$step],
-            ['press', 'request', 'answer', 'pick', 'letter', 'send'],
-        );
+        $steps = ['press', 'request', 'answer', 'pick', 'letter', 'send'];
+
+        return array_combine($steps, array_map(fn (string $step) => [$step], $steps));
     }
 
     #[DataProvider('steps')]
