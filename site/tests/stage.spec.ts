@@ -518,36 +518,6 @@ test.describe("the motion", () => {
       )
       .toBe("0px");
   });
-
-  test("on a phone, the scene follows a way out to the far end", async ({
-    browser,
-  }) => {
-    const context = await browser.newContext({
-      viewport: { width: 375, height: 812 },
-      reducedMotion: "reduce",
-    });
-    const page = await context.newPage();
-    await page.goto("/");
-    await dots(page).nth(5).click();
-    // Scrolled back to the start, as a visitor might.
-    await page.locator("[data-scene]").evaluate((scene) => {
-      scene.scrollLeft = 0;
-    });
-    await button(page, "Fax").click();
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const scene = document.querySelector("[data-scene]");
-          const out = document.querySelector('[data-station="out"]');
-          if (scene === null || out === null) return false;
-          const box = scene.getBoundingClientRect();
-          const spot = out.getBoundingClientRect();
-          return spot.left >= box.left - 1 && spot.right <= box.right + 1;
-        }),
-      )
-      .toBe(true);
-    await context.close();
-  });
 });
 
 test.describe("for every visitor", () => {
@@ -619,30 +589,6 @@ test.describe("for every visitor", () => {
     await context.close();
   });
 
-  test("on a phone, the scene follows the job, so the station at work stays in view", async ({
-    browser,
-  }) => {
-    const context = await browser.newContext({
-      viewport: { width: 375, height: 812 },
-      reducedMotion: "reduce",
-    });
-    const page = await context.newPage();
-    await page.goto("/");
-    for (const at of [1, 3, 4, 5]) {
-      await dots(page).nth(at).click();
-      const seen = await page.evaluate(() => {
-        const scene = document.querySelector("[data-scene]");
-        const station = document.querySelector("[data-station].working");
-        if (scene === null || station === null) return false;
-        const box = scene.getBoundingClientRect();
-        const spot = station.getBoundingClientRect();
-        return spot.left >= box.left - 1 && spot.right <= box.right + 1;
-      });
-      expect(seen, String(at)).toBe(true);
-    }
-    await context.close();
-  });
-
   test("no page of the stage scrolls sideways at 320 pixels", async ({
     browser,
   }) => {
@@ -683,5 +629,172 @@ test.describe("for every visitor", () => {
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
       .analyze();
     expect(results.violations).toEqual([]);
+  });
+});
+
+// The owner's yes, on 6 December 2026, to bigger changes: one job the eye
+// can follow, a camera, real values that move, and a machine that is the
+// control. Reduced motion makes each move land at once, so a test can
+// read where it lands.
+test.describe("the camera, the job, and the machine as the control", () => {
+  const still = async (
+    browser: import("@playwright/test").Browser,
+    size = { width: 1280, height: 900 },
+  ) => {
+    const context = await browser.newContext({
+      viewport: size,
+      reducedMotion: "reduce",
+    });
+    const page = await context.newPage();
+    await page.goto("/");
+    return { context, page };
+  };
+  /** How far the camera has moved in, from its transform. */
+  const zoom = (page: Page) =>
+    page.locator('[data-part="camera"]').evaluate((camera) => {
+      const matrix = new DOMMatrix(getComputedStyle(camera).transform);
+      return matrix.a;
+    });
+  const boxOf = async (page: Page, selector: string) => {
+    const box = await page.locator(selector).first().boundingBox();
+    if (box === null) throw new Error(`${selector} has no box.`);
+    return box;
+  };
+
+  test("the scene opens wide, moves in on Play, and pulls back at the end", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    expect(await zoom(page)).toBe(1);
+    await button(page, "Play").click();
+    expect(await zoom(page)).toBeGreaterThan(1.3);
+    await dots(page).nth(5).click();
+    expect(await zoom(page)).toBe(1);
+    await context.close();
+  });
+
+  test("the path is lit at the end", async ({ browser }) => {
+    const { context, page } = await still(browser);
+    const track = page.locator(".track").first();
+    const before = await track.evaluate(
+      (line) => getComputedStyle(line).stroke,
+    );
+    await dots(page).nth(5).click();
+    const after = await track.evaluate((line) => getComputedStyle(line).stroke);
+    expect(before).not.toBe(after);
+    expect(after).toBe("rgb(255, 200, 61)");
+    await context.close();
+  });
+
+  test("on a phone, the camera keeps the station at work in the scene", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser, { width: 375, height: 812 });
+    for (const at of [1, 3, 4]) {
+      await dots(page).nth(at).click();
+      const scene = await boxOf(page, "[data-scene]");
+      const spot = await boxOf(page, "[data-station].working");
+      expect(spot.x, String(at)).toBeGreaterThanOrEqual(scene.x - 1);
+      expect(spot.x + spot.width, String(at)).toBeLessThanOrEqual(
+        scene.x + scene.width + 1,
+      );
+    }
+    await context.close();
+  });
+
+  test("a click on a station jumps to its step, and so do Enter and Space", async ({
+    page,
+  }) => {
+    await open(page);
+    await stage(page)
+      .getByRole("button", { name: "The EHR: go to its step" })
+      .click();
+    await expect(caption(page)).toHaveText(CAPTIONS[1] ?? "");
+    await stage(page)
+      .getByRole("button", { name: "The letter: go to its step" })
+      .focus();
+    await page.keyboard.press("Enter");
+    await expect(caption(page)).toHaveText(CAPTIONS[4] ?? "");
+    await stage(page)
+      .getByRole("button", { name: "Front desk: go to its step" })
+      .focus();
+    await page.keyboard.press("Space");
+    await expect(caption(page)).toHaveText(CAPTIONS[0] ?? "");
+  });
+
+  test("the timeline scrubs like a video: between steps the job is between stations, and it settles on the nearest step", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    const timeline = stage(page).getByRole("slider", { name: "Timeline" });
+    const jobX = () =>
+      page
+        .locator('[data-part="job"]')
+        .evaluate((job) => new DOMMatrix(getComputedStyle(job).transform).e);
+    await timeline.evaluate((input: HTMLInputElement) => {
+      input.value = "1.5";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    // Half way from the EHR to the agent: 220 to 440 units along.
+    expect(await jobX()).toBeCloseTo(330, 0);
+    await timeline.evaluate((input: HTMLInputElement) => {
+      input.value = "2.4";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await expect(caption(page)).toHaveText(CAPTIONS[2] ?? "");
+    expect(await jobX()).toBeCloseTo(440, 0);
+    await expect(timeline).toHaveValue("2");
+    await context.close();
+  });
+
+  test("the timeline's arrow keys move one whole step", async ({ page }) => {
+    await open(page);
+    const timeline = stage(page).getByRole("slider", { name: "Timeline" });
+    await timeline.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(caption(page)).toHaveText(CAPTIONS[1] ?? "");
+    await expect(timeline).toHaveValue("1");
+    await page.keyboard.press("ArrowLeft");
+    await expect(caption(page)).toHaveText(CAPTIONS[0] ?? "");
+  });
+
+  test("the record's real values drop into the letter's blanks", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await dots(page).nth(4).click();
+    const letter = await boxOf(page, '[data-part="letterform"]');
+    for (const name of ["Pat Example", "SAMPLE-0001", "Medication A"]) {
+      const value = await boxOf(page, `[data-value="${name}"]`);
+      expect(value.x, name).toBeGreaterThanOrEqual(letter.x - 1);
+      expect(value.x + value.width, name).toBeLessThanOrEqual(
+        letter.x + letter.width + 1,
+      );
+      expect(value.y, name).toBeGreaterThanOrEqual(letter.y - 1);
+      expect(value.y + value.height, name).toBeLessThanOrEqual(
+        letter.y + letter.height + 1,
+      );
+    }
+    await context.close();
+  });
+
+  test("a note rides on the job as a sticky note, and the job rides back to the step picked", async ({
+    page,
+  }) => {
+    await open(page);
+    await dots(page).nth(5).click();
+    const sticky = stage(page).locator("[data-sticky]");
+    await expect(sticky).toBeHidden();
+    await page
+      .getByLabel("Add a note for the next run")
+      .fill("skip the diagnosis");
+    await page
+      .getByLabel("Run again from")
+      .selectOption({ label: "Pick the fields" });
+    await button(page, "Run again").click();
+    await expect(sticky).toBeVisible();
+    await expect(sticky).toContainText("skip the diagnosis");
+    await expect(caption(page)).toHaveText(CAPTIONS[3] ?? "");
   });
 });

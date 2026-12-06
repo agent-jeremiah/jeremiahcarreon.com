@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
 import {
   keyframesFor,
+  openingPose,
   poseAt,
+  poseBetween,
   transformOf,
   type Pose,
   type Scene,
@@ -142,5 +144,49 @@ describe("the frames of a move", () => {
     expect(frames.map((frame) => frame.offset)).toEqual([0, 1]);
     expect(frames[0]?.pose).toEqual(from);
     expect(frames[1]?.pose).toEqual(to);
+  });
+});
+
+// A timeline under the scene can be dragged, like a video. Between two
+// steps, every part sits part of the way from one to the other.
+describe("where each part sits between two steps", () => {
+  test("on a step, it sits where the step puts it", () => {
+    expect(poseBetween(scene, 1)).toEqual(poseAt(scene, 1));
+    expect(poseBetween(scene, 0)).toEqual(poseAt(scene, 0));
+  });
+
+  test("half way, it sits half way, in every value", () => {
+    expect(poseBetween(scene, 0.5).dot).toEqual({
+      dx: 50,
+      dy: 0,
+      s: 1,
+      sx: 1,
+      r: 0,
+      o: 0.5,
+      d: 1,
+    });
+  });
+
+  test("a quarter of the way from the third step to the last", () => {
+    expect(poseBetween(scene, 2.25).dot).toMatchObject({ dx: 100, o: 0.75 });
+  });
+
+  test("past the ends, it is held to the first or the last step", () => {
+    expect(poseBetween(scene, -1)).toEqual(poseAt(scene, 0));
+    expect(poseBetween(scene, 9)).toEqual(poseAt(scene, 3));
+  });
+});
+
+// The scene opens wide, before the first Play. A scene may say how the
+// parts sit then, and only then.
+describe("how the scene opens", () => {
+  test("with no opening of its own, it opens as the first step", () => {
+    expect(openingPose(scene)).toEqual(poseAt(scene, 0));
+  });
+
+  test("an opening changes only what it names, on top of the first step", () => {
+    const wide: Scene = { ...scene, opening: { sheet: { s: 0.5 } } };
+    expect(openingPose(wide).sheet).toMatchObject({ s: 0.5, o: 0.25 });
+    expect(openingPose(wide).dot).toEqual(poseAt(scene, 0).dot);
   });
 });
