@@ -38,7 +38,7 @@
                     {
                       "id": "out",
                       "object": "way-out",
-                      "label": "Fax, mail, or email"
+                      "label": "Fax"
                     }
                   ],
                   "values": ["Pat Sample", "Knee pain", "Dr. Sample"],

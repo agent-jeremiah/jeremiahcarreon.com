@@ -370,7 +370,7 @@ describe("the whole plan, for the sheet", () => {
     expect(store.groups.map((one) => one.heading)).toEqual([
       "At the start",
       "The agent",
-      "At Warehouse system",
+      "At Warehouse",
       "Sending",
       "The whole run",
     ]);
