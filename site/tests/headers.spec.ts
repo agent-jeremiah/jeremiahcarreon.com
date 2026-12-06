@@ -75,6 +75,11 @@ async function loadWith(
   });
   await page.goto(path);
   await page.evaluate(() => document.fonts.ready);
+  // A folder's still loads lazily, and can still be on its way when the
+  // test ends. The page's policy came with the page itself, so the
+  // handler can go now. It waits for any request still in flight, so none
+  // is answered after its page has closed.
+  await page.unrouteAll({ behavior: "wait" });
   return blocked;
 }
 
