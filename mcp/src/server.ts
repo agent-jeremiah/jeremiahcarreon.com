@@ -23,6 +23,7 @@ import {
   findChecklist,
 } from "./checklists.ts";
 import { checkAnswers, stepText } from "./flow.ts";
+import * as scene from "./generated/scene.js";
 import { planAWorkflow, QUESTIONS } from "./plan-a-workflow.ts";
 import { handOut } from "./samples.ts";
 import { testPlan } from "./test-plan.ts";
@@ -44,6 +45,7 @@ const INSTRUCTIONS = [
   "This server walks a visitor through building their own prior authorization flow, one step at a time, with Jeremiah Carreon's defaults.",
   `Call ${TOOL} with step 1, ask the visitor each question in your own words, and call it again with the next step and the answers so far.`,
   "For a job that is not on the site, call plan_a_workflow. For any job on the site, call list_blueprints. Each blueprint has five parts: Watch, Read, Build, Deploy, and Operate. get_test_plan gives the tests to write first for a job. get_checklist gives practical checklists from Jeremiah's principles and approved defaults, and get_sample_files hands out the tested sample code and infrastructure files, exactly as CI ran them.",
+  "To draw a workflow as a scene on the site, call get_scene_format, write a script in it, and call check_scene, which gives a link that plays it.",
   "Never paste a key or patient data into a call, and never ask the visitor to paste one into the chat. Keys and patient details stay in a file or a terminal on the visitor's own machine.",
 ].join(" ");
 
@@ -205,6 +207,34 @@ const TOOLS = [
     },
   },
   {
+    name: "get_scene_format",
+    title: "Get the scene format",
+    description:
+      "The script format for an animated scene, as a JSON Schema, with the kits of drawn objects, kinds of job, and verbs, and one small worked example. A script says who is on stage and what happens, and the site's stage does the motion. Use it to draw a workflow of your own, then call check_scene.",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "check_scene",
+    title: "Check a scene",
+    description:
+      "Checks a scene's script against the format, and plays it on the stage's own engine. Gives every problem by where it is, or a link to the site with the script carried after the #. Sample data only: a script that looks like it holds a key, a patient's details, or an address is refused.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        script: {
+          type: "object",
+          description: "A script in the format get_scene_format gives.",
+        },
+      },
+      required: ["script"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "about_this_server",
     title: "About this server",
     description:
@@ -306,6 +336,14 @@ const BLUEPRINT_REFUSED =
 const CHECKLIST_REFUSED =
   "This tool takes checklist, one of the ids it lists when called with nothing.";
 const NOTHING_REFUSED = "This tool takes no arguments.";
+const SCENE_REFUSED =
+  "This tool takes script, one object in the format get_scene_format gives.";
+const SCENE_FORMAT = [
+  "The script format for a scene as a JSON Schema, then the kits, then a worked example, each as JSON.",
+  "A script says who is on stage and what happens. The cast is a list of stations, left to right, each played by a kit object. Each beat has a caption, the station it happens at, and one verb. The stage turns each verb into motion. Troubles are runs where something goes wrong. A script has no poses and no pixels.",
+  "A script draws from the shared kit, and from at most one job's kit, which it names in kit. That kit's objects, kinds of job, and verbs join the shared ones. Each verb's line says which beat fields it reads. An object marked once may stand once in a scene.",
+  "Use sample data only, never a key or a patient's details. Then call check_scene with the script.",
+].join(" ");
 
 const onlyKeys = (args: Record<string, unknown>, keys: string[]) =>
   Object.keys(args).every((key) => keys.includes(key));
@@ -375,6 +413,43 @@ function callTool(
       return planned.ok
         ? texts(id, [planned.text])
         : texts(id, [planned.reason], true);
+    }
+    case "get_scene_format":
+      if (!isRecord(args) || !onlyKeys(args, [])) {
+        return texts(id, [NOTHING_REFUSED], true);
+      }
+      return texts(id, [
+        SCENE_FORMAT,
+        JSON.stringify(scene.SCRIPT_SCHEMA, null, 2),
+        JSON.stringify(scene.KITS, null, 2),
+        JSON.stringify(scene.EXAMPLE_SCRIPT, null, 2),
+      ]);
+    case "check_scene": {
+      if (
+        !isRecord(args) ||
+        !onlyKeys(args, ["script"]) ||
+        !isRecord(args.script)
+      ) {
+        return texts(id, [SCENE_REFUSED], true);
+      }
+      const checked = scene.checkScript(args.script, { forLink: true });
+      if (!checked.ok) {
+        return texts(
+          id,
+          [
+            checked.refused === true
+              ? checked.problems.join("\n")
+              : [
+                  "The script has these problems:",
+                  ...checked.problems.map((one) => `- ${one}`),
+                ].join("\n"),
+          ],
+          true,
+        );
+      }
+      return texts(id, [
+        `The script is good. Play it here: ${scene.playerLink(args.script)}`,
+      ]);
     }
     case "about_this_server":
       if (!isRecord(args) || !onlyKeys(args, [])) {
