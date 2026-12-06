@@ -85,10 +85,25 @@ test("marks Watch and Read for prior authorization, with links, and nothing else
     "href",
     "https://github.com/jeremiahcarreon/jeremiahcarreon.com/tree/main/samples/laravel-php",
   );
-  // Every other cell says it is coming: 9 jobs times 5 parts, less 2.
-  await expect(table(page).getByText("Coming", { exact: true })).toHaveCount(
-    43,
-  );
+  // Every other cell is a small hollow dot with no word on it. A screen
+  // reader hears "Not ready yet". 9 jobs times 5 parts, less 2.
+  const notReady = table(page).getByRole("img", { name: "Not ready yet" });
+  await expect(notReady).toHaveCount(43);
+  expect(
+    (await notReady.allTextContents()).every((text) => text.trim() === ""),
+  ).toBe(true);
+  await expect(page.getByText("Coming")).toHaveCount(0);
+});
+
+test("each Ready mark is a link to that part", async ({ page }) => {
+  await page.goto("/blueprints");
+  const marks = table(page).locator(".ready");
+  await expect(marks).toHaveCount(2);
+  for (const mark of await marks.all()) {
+    expect(await mark.evaluate((element) => element.tagName)).toBe("A");
+    await expect(mark).toHaveAttribute("href", /\S/);
+    await expect(mark).toHaveText("Ready");
+  }
 });
 
 test("its Watch link opens a page that plays the scene", async ({ page }) => {
