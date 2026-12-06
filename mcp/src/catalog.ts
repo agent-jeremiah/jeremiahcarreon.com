@@ -117,6 +117,8 @@ export interface Answer {
 
 /** What a step must be for an entry to ask about it. */
 export type Applies =
+  | "run-who"
+  | "run-how"
   | "start"
   | "timer"
   | "read"
@@ -148,6 +150,11 @@ export const kindOf = (entry: Entry): "call" | "safeguard" =>
   entry.answers.length >= 2 ? "call" : "safeguard";
 
 const RUN = "app/PriorAuth/PriorAuthRun.php";
+const SEND = "app/PriorAuth/SendLetter.php";
+const CHECK = "app/Console/Commands/CheckSignatures.php";
+const ALERTS = "app/PriorAuth/Alerts.php";
+const STUCK = "app/Notifications/StepStuck.php";
+const SETTINGS = "tests/Feature/SettingsTest.php";
 const POLICY = "app/Policies/PriorAuthorizationPolicy.php";
 const TROUBLES = "tests/Feature/TroublesTest.php";
 const FAILING = "tests/Feature/FailingRunTest.php";
@@ -155,6 +162,145 @@ const MORE = "tests/Feature/MoreTroublesTest.php";
 const EVEN_MORE = "tests/Feature/EvenMoreTroublesTest.php";
 
 export const CATALOG: readonly Entry[] = [
+  // Direction/21 and 22: who hears when a job needs a person, then how.
+  // They come first, and every "tell a person" names the role chosen.
+  {
+    id: "who-hears",
+    applies: "run-who",
+    question: "When {a thing} needs a person, who should hear about it?",
+    label: "Who hears",
+    answers: [
+      {
+        id: "in-charge",
+        label: "The person in charge of this.",
+        recommended: true,
+        reason:
+          "One person sees every problem, and nothing waits on whoever is away.",
+        trouble: [
+          { caption: "This {thing} needs someone.", verb: "ask", at: "agent" },
+          {
+            caption: "The person in charge hears.",
+            verb: "alert",
+            at: "agent",
+          },
+        ],
+        ends: "stop",
+        code: {
+          file: ALERTS,
+          symbol: "public static function people",
+          what: "An alert reaches the person who started the job, or whoever holds the role in charge, as the plan's setting says. Roles only, never a name.",
+        },
+        test: {
+          file: SETTINGS,
+          name: "test_an_alert_reaches_the_role_the_plan_names",
+        },
+      },
+      {
+        id: "starter",
+        label: "Whoever started it.",
+        trouble: [
+          { caption: "This {thing} needs someone.", verb: "ask", at: "agent" },
+          {
+            caption: "The person who started it hears.",
+            verb: "alert",
+            at: "agent",
+          },
+        ],
+        ends: "stop",
+        code: {
+          file: ALERTS,
+          symbol: "public static function people",
+          what: "An alert reaches the person who started the job, or whoever holds the role in charge, as the plan's setting says. Roles only, never a name.",
+        },
+        test: {
+          file: SETTINGS,
+          name: "test_an_alert_reaches_the_role_the_plan_names",
+        },
+      },
+    ],
+  },
+  {
+    id: "how-hears",
+    applies: "run-how",
+    question: "How should they hear?",
+    label: "How they hear",
+    answers: [
+      {
+        id: "email",
+        label: "Email.",
+        trouble: [
+          { caption: "They hear by email.", verb: "alert", at: "agent" },
+        ],
+        ends: "stop",
+        code: {
+          file: STUCK,
+          symbol: "public function via",
+          what: "Each alert goes only by the ways the plan's setting lists.",
+        },
+        test: {
+          file: SETTINGS,
+          name: "test_an_alert_goes_only_by_the_ways_the_plan_names",
+        },
+      },
+      {
+        id: "text",
+        label: "Text.",
+        trouble: [
+          { caption: "They hear by text.", verb: "alert", at: "agent" },
+        ],
+        ends: "stop",
+        code: {
+          file: STUCK,
+          symbol: "public function via",
+          what: "Each alert goes only by the ways the plan's setting lists.",
+        },
+        test: {
+          file: SETTINGS,
+          name: "test_an_alert_goes_only_by_the_ways_the_plan_names",
+        },
+      },
+      {
+        id: "chat",
+        label: "Chat, such as Slack or Teams.",
+        trouble: [
+          { caption: "They hear in chat.", verb: "alert", at: "agent" },
+        ],
+        ends: "stop",
+        code: {
+          file: STUCK,
+          symbol: "public function via",
+          what: "Each alert goes only by the ways the plan's setting lists.",
+        },
+        test: {
+          file: SETTINGS,
+          name: "test_an_alert_goes_only_by_the_ways_the_plan_names",
+        },
+      },
+      {
+        id: "email-and-text",
+        label: "Email and text.",
+        recommended: true,
+        reason: "Email keeps a record. A text gets seen.",
+        trouble: [
+          {
+            caption: "They hear by email and text.",
+            verb: "alert",
+            at: "agent",
+          },
+        ],
+        ends: "stop",
+        code: {
+          file: STUCK,
+          symbol: "public function via",
+          what: "Each alert goes only by the ways the plan's setting lists.",
+        },
+        test: {
+          file: SETTINGS,
+          name: "test_an_alert_goes_only_by_the_ways_the_plan_names",
+        },
+      },
+    ],
+  },
   {
     id: "start-twice",
     applies: "start",
@@ -311,15 +457,15 @@ export const CATALOG: readonly Entry[] = [
     label: "{station} is down",
     answers: [
       {
-        id: "retry-then-person",
-        label: "Try again a little later, then stop and tell a person.",
+        id: "three-tries",
+        label: "Try 3 times over ten minutes, then stop and tell a person.",
         recommended: true,
         reason:
           "Most outages are short. If it stays down, a person finishes the job.",
         trouble: [
           { caption: "{station} doesn't answer.", verb: "wait", at: "system" },
           {
-            caption: "It tries again later. Still no answer.",
+            caption: "It tries 3 times over ten minutes. Still no answer.",
             verb: "retry",
             at: "system",
             again: true,
@@ -334,21 +480,27 @@ export const CATALOG: readonly Entry[] = [
         ends: "stop",
         code: {
           file: RUN,
-          symbol: "public $tries",
-          what: "The job's own tries and wait decide how often it tries again. When they run out, it stops and says so.",
+          symbol: "private function tryAgainLater",
+          what: "The records system's tries and waits come from the plan's setting, retry.ehr. When they run out, the job stops and a person hears.",
         },
         test: {
-          file: TROUBLES,
-          name: "test_when_the_ehr_never_answers_the_job_stops_after_its_tries_and_says_so",
+          file: SETTINGS,
+          name: "test_the_records_system_is_tried_as_often_and_as_far_apart_as_the_plan_sets",
         },
       },
       {
-        id: "person-now",
-        label: "Stop at once and tell a person.",
+        id: "five-tries",
+        label: "Try 5 times over an hour, then stop and tell a person.",
         trouble: [
           { caption: "{station} doesn't answer.", verb: "wait", at: "system" },
           {
-            caption: "It stops at once and tells a person.",
+            caption: "It tries 5 times over an hour. Still no answer.",
+            verb: "retry",
+            at: "system",
+            again: true,
+          },
+          {
+            caption: "It stops and tells a person to finish it.",
             verb: "alert",
             at: "system",
             again: true,
@@ -357,12 +509,12 @@ export const CATALOG: readonly Entry[] = [
         ends: "stop",
         code: {
           file: RUN,
-          symbol: "public $tries",
-          what: "With tries set to one, the job stops on the first failure and says so.",
+          symbol: "private function tryAgainLater",
+          what: "The records system's tries and waits come from the plan's setting, retry.ehr. When they run out, the job stops and a person hears.",
         },
         test: {
-          file: FAILING,
-          name: "test_the_job_sets_its_own_tries_and_backoff",
+          file: SETTINGS,
+          name: "test_the_records_system_is_tried_as_often_and_as_far_apart_as_the_plan_sets",
         },
       },
     ],
@@ -693,8 +845,8 @@ export const CATALOG: readonly Entry[] = [
     label: "The model is down",
     answers: [
       {
-        id: "retry-then-person",
-        label: "Try again a little later, then stop and tell a person.",
+        id: "three-tries",
+        label: "Try 3 times over ten minutes, then stop and tell a person.",
         recommended: true,
         reason:
           "Most outages are short. If it stays down, a person finishes the job.",
@@ -705,7 +857,7 @@ export const CATALOG: readonly Entry[] = [
             at: "agent",
           },
           {
-            caption: "It tries again later. Still nothing.",
+            caption: "It tries 3 times over ten minutes. Still no answer.",
             verb: "retry",
             at: "agent",
             again: true,
@@ -721,11 +873,44 @@ export const CATALOG: readonly Entry[] = [
         code: {
           file: RUN,
           symbol: "private function modelDown",
-          what: "When the model is down, the job tries again with its own tries, then stops and a person hears.",
+          what: "The model's tries and waits come from the plan's setting, retry.model. When they run out, the job stops and a person hears.",
         },
         test: {
-          file: EVEN_MORE,
-          name: "test_when_the_model_is_down_the_job_tries_again_then_tells_a_person",
+          file: SETTINGS,
+          name: "test_the_model_is_tried_as_often_and_as_far_apart_as_the_plan_sets",
+        },
+      },
+      {
+        id: "five-tries",
+        label: "Try 5 times over an hour, then stop and tell a person.",
+        trouble: [
+          {
+            caption: "The model behind the agent doesn't answer.",
+            verb: "wait",
+            at: "agent",
+          },
+          {
+            caption: "It tries 5 times over an hour. Still no answer.",
+            verb: "retry",
+            at: "agent",
+            again: true,
+          },
+          {
+            caption: "It stops and tells a person to finish it.",
+            verb: "alert",
+            at: "agent",
+            again: true,
+          },
+        ],
+        ends: "stop",
+        code: {
+          file: RUN,
+          symbol: "private function modelDown",
+          what: "The model's tries and waits come from the plan's setting, retry.model. When they run out, the job stops and a person hears.",
+        },
+        test: {
+          file: SETTINGS,
+          name: "test_the_model_is_tried_as_often_and_as_far_apart_as_the_plan_sets",
         },
       },
     ],
@@ -880,12 +1065,10 @@ export const CATALOG: readonly Entry[] = [
     label: "Nobody signs in time",
     answers: [
       {
-        id: "mark-late",
-        label: "After a set time, mark it late and tell a person.",
-        recommended: true,
-        reason: "Something waiting quietly is something nobody sends.",
+        id: "four-hours",
+        label: "After 4 hours, mark it late and tell a person.",
         trouble: [
-          { caption: "Nobody has signed yet.", verb: "wait", at: "step" },
+          { caption: "Nobody signs within 4 hours.", verb: "wait", at: "step" },
           {
             caption: "It is marked late, and a person hears.",
             verb: "alert",
@@ -894,13 +1077,59 @@ export const CATALOG: readonly Entry[] = [
         ],
         ends: "stop",
         code: {
-          file: "app/Console/Commands/CheckSignatures.php",
-          symbol: "public function handle",
-          what: "Every hour a check marks anything unsigned past its time as late, and a person hears.",
+          file: CHECK,
+          symbol: "sign_within_hours",
+          what: "Every hour a check marks anything unsigned for longer than the plan's setting as late, and a person hears.",
         },
         test: {
-          file: MORE,
-          name: "test_a_letter_unsigned_past_its_time_is_marked_overdue_and_a_person_hears",
+          file: SETTINGS,
+          name: "test_a_letter_is_marked_late_after_the_hours_the_plan_sets",
+        },
+      },
+      {
+        id: "one-day",
+        label: "After 1 day, mark it late and tell a person.",
+        recommended: true,
+        reason: "Something waiting quietly is something nobody sends.",
+        trouble: [
+          { caption: "Nobody signs within 1 day.", verb: "wait", at: "step" },
+          {
+            caption: "It is marked late, and a person hears.",
+            verb: "alert",
+            at: "step",
+          },
+        ],
+        ends: "stop",
+        code: {
+          file: CHECK,
+          symbol: "sign_within_hours",
+          what: "Every hour a check marks anything unsigned for longer than the plan's setting as late, and a person hears.",
+        },
+        test: {
+          file: SETTINGS,
+          name: "test_a_letter_is_marked_late_after_the_hours_the_plan_sets",
+        },
+      },
+      {
+        id: "two-days",
+        label: "After 2 days, mark it late and tell a person.",
+        trouble: [
+          { caption: "Nobody signs within 2 days.", verb: "wait", at: "step" },
+          {
+            caption: "It is marked late, and a person hears.",
+            verb: "alert",
+            at: "step",
+          },
+        ],
+        ends: "stop",
+        code: {
+          file: CHECK,
+          symbol: "sign_within_hours",
+          what: "Every hour a check marks anything unsigned for longer than the plan's setting as late, and a person hears.",
+        },
+        test: {
+          file: SETTINGS,
+          name: "test_a_letter_is_marked_late_after_the_hours_the_plan_sets",
         },
       },
     ],
@@ -912,10 +1141,10 @@ export const CATALOG: readonly Entry[] = [
     label: "The signer says no",
     answers: [
       {
-        id: "stop",
-        label: "Stop. Nothing is sent, and the reason is kept.",
+        id: "tell-starter",
+        label: "Stop. Nothing is sent. The person who started it hears why.",
         recommended: true,
-        reason: "A no from the person who signs is the answer.",
+        reason: "The person who started it knows the case best.",
         trouble: [
           {
             caption: "The person who signs says no.",
@@ -923,7 +1152,8 @@ export const CATALOG: readonly Entry[] = [
             at: "step",
           },
           {
-            caption: "It stops. Nothing goes out.",
+            caption:
+              "It stops. Nothing goes out. The person who started it hears why.",
             verb: "refuse",
             at: "step",
           },
@@ -931,12 +1161,65 @@ export const CATALOG: readonly Entry[] = [
         ends: "stop",
         code: {
           file: RUN,
-          symbol: "public static function decline",
-          what: "The signer can say no, with one of a short list of reasons, and nothing is ever sent after.",
+          symbol: "sign_no_tells",
+          what: "A no stops the letter for good, and the people the plan's setting names are told why.",
         },
         test: {
-          file: MORE,
-          name: "test_a_signer_who_says_no_stops_the_letter_and_nothing_is_sent",
+          file: SETTINGS,
+          name: "test_a_no_is_told_to_the_role_the_plan_names",
+        },
+      },
+      {
+        id: "tell-in-charge",
+        label: "Stop. Nothing is sent. The person in charge hears why.",
+        trouble: [
+          {
+            caption: "The person who signs says no.",
+            verb: "sign",
+            at: "step",
+          },
+          {
+            caption:
+              "It stops. Nothing goes out. The person in charge hears why.",
+            verb: "refuse",
+            at: "step",
+          },
+        ],
+        ends: "stop",
+        code: {
+          file: RUN,
+          symbol: "sign_no_tells",
+          what: "A no stops the letter for good, and the people the plan's setting names are told why.",
+        },
+        test: {
+          file: SETTINGS,
+          name: "test_a_no_is_told_to_the_role_the_plan_names",
+        },
+      },
+      {
+        id: "tell-both",
+        label: "Stop. Nothing is sent. Both of them hear why.",
+        trouble: [
+          {
+            caption: "The person who signs says no.",
+            verb: "sign",
+            at: "step",
+          },
+          {
+            caption: "It stops. Nothing goes out. Both of them hear why.",
+            verb: "refuse",
+            at: "step",
+          },
+        ],
+        ends: "stop",
+        code: {
+          file: RUN,
+          symbol: "sign_no_tells",
+          what: "A no stops the letter for good, and the people the plan's setting names are told why.",
+        },
+        test: {
+          file: SETTINGS,
+          name: "test_a_no_is_told_to_the_role_the_plan_names",
         },
       },
     ],
@@ -1053,27 +1336,50 @@ export const CATALOG: readonly Entry[] = [
     label: "The line is busy",
     answers: [
       {
-        id: "try-later",
-        label: "Try again a little later, a few times.",
+        id: "three-tries",
+        label: "Try 3 times over ten minutes, then tell a person.",
         recommended: true,
-        reason: "A busy line is usually free in a minute.",
+        reason:
+          "A busy line is free again soon, and a person hears if it never is.",
         trouble: [
           { caption: "The line is busy.", verb: "wait", at: "step" },
           {
-            caption: "It tries again a little later, and it goes.",
+            caption: "It tries again, 3 times over ten minutes, and it goes.",
             verb: "retry",
             at: "step",
           },
         ],
         ends: "stop",
         code: {
-          file: "app/PriorAuth/SendLetter.php",
-          symbol: "public $backoff",
-          what: "A send that finds the line busy waits its turn and tries again, with its own tries and waits.",
+          file: SEND,
+          symbol: "prior-auth.retry.send",
+          what: "A send that finds the line busy tries again with the plan's setting, retry.send. When the tries run out, a person hears.",
         },
         test: {
-          file: EVEN_MORE,
-          name: "test_a_busy_fax_line_is_tried_again_later",
+          file: SETTINGS,
+          name: "test_a_busy_line_is_tried_as_often_and_as_far_apart_as_the_plan_sets",
+        },
+      },
+      {
+        id: "five-tries",
+        label: "Try 5 times over an hour, then tell a person.",
+        trouble: [
+          { caption: "The line is busy.", verb: "wait", at: "step" },
+          {
+            caption: "It tries again, 5 times over an hour, and it goes.",
+            verb: "retry",
+            at: "step",
+          },
+        ],
+        ends: "stop",
+        code: {
+          file: SEND,
+          symbol: "prior-auth.retry.send",
+          what: "A send that finds the line busy tries again with the plan's setting, retry.send. When the tries run out, a person hears.",
+        },
+        test: {
+          file: SETTINGS,
+          name: "test_a_busy_line_is_tried_as_often_and_as_far_apart_as_the_plan_sets",
         },
       },
     ],
@@ -1191,7 +1497,7 @@ export const CATALOG: readonly Entry[] = [
     answers: [
       {
         id: "tell-all",
-        label: "Mark it stuck, and tell a person by chat, email, and text.",
+        label: "Mark it stuck, and tell a person.",
         recommended: true,
         reason: "A stuck job nobody hears about is a job nobody finishes.",
         trouble: [

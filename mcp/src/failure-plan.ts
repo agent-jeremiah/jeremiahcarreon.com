@@ -126,6 +126,12 @@ export function questionsFor(script: Record<string, unknown>): Question[] {
   // step's own station, or the one its job comes from, if that one starts it.
   const first = beats[0];
   const startAt = roleOf(first?.from) === "start" ? first?.from : first?.at;
+  // Who hears when a job needs a person, and how, come first (direction/21).
+  const firstAt = first?.at;
+  if (firstAt !== undefined) {
+    ask("run-who", 0, firstAt);
+    ask("run-how", 0, firstAt);
+  }
   if (startAt !== undefined) ask("start", 0, startAt);
   // A timed start, only where the script says its work starts on a timer.
   if (startAt !== undefined && typeof script.timer === "string") {
@@ -185,9 +191,13 @@ export function questionsFor(script: Record<string, unknown>): Question[] {
   // Step by step, each step's questions in the catalog's order, and the
   // two about the whole run last.
   const order = (one: Question) =>
-    one.entry.applies.startsWith("run-")
-      ? 1_000 + CATALOG.indexOf(one.entry)
-      : one.index;
+    one.entry.applies === "run-who"
+      ? -2
+      : one.entry.applies === "run-how"
+        ? -1
+        : one.entry.applies.startsWith("run-")
+          ? 1_000 + CATALOG.indexOf(one.entry)
+          : one.index;
   return found
     .map((one, at) => ({ one, at }))
     .sort(
@@ -216,10 +226,36 @@ export function keptAnswers(
 }
 
 /** The trouble one answer adds, for its question in this script. */
+/** Who hears, as the plan's first call says, for "a person" in a caption. */
+const PERSON: Readonly<Record<string, string>> = {
+  "in-charge": "the person in charge",
+  starter: "the person who started it",
+};
+
+/** The role the visitor chose to hear, or a person, if they haven't yet. */
+export function personOf(
+  questions: readonly Question[],
+  answers: Answers,
+): string {
+  const who = questions.find((one) => one.entry.applies === "run-who");
+  const chosen = who === undefined ? undefined : answers[who.id]?.choice;
+  return (chosen === undefined ? undefined : PERSON[chosen]) ?? "a person";
+}
+
+/** A caption with "a person" as the role chosen. */
+const named = (caption: string, person: string) =>
+  caption
+    .replaceAll(/\ba person\b/g, person)
+    .replaceAll(
+      /\bA person\b/g,
+      `${person.charAt(0).toUpperCase()}${person.slice(1)}`,
+    );
+
 function troubleFor(
   question: Question,
   answer: Answer,
   script: Record<string, unknown>,
+  person = "a person",
 ): Trouble {
   const cast = records<Member>(script.cast);
   const beats = records<Beat>(script.beats);
@@ -241,7 +277,7 @@ function troubleFor(
     }
   };
   const beatOf = (one: TroubleBeat): Record<string, unknown> => ({
-    caption: fill(one.caption, question),
+    caption: named(fill(one.caption, question), person),
     verb: one.verb,
     at: where(one.at),
     ...(one.from === undefined ? {} : { from: where(one.from) }),
@@ -313,12 +349,15 @@ export function withPlan(
     (one) => typeof one.id !== "string" || !one.id.startsWith("fp-"),
   );
   const all = withBuiltIns(questions, answers);
+  const person = personOf(questions, all);
   const planned = questions.flatMap((question) => {
     const given = all[question.id];
     const answer = question.entry.answers.find(
       (one) => one.id === given?.choice,
     );
-    return answer === undefined ? [] : [troubleFor(question, answer, script)];
+    return answer === undefined
+      ? []
+      : [troubleFor(question, answer, script, person)];
   });
   const troubles = [...own, ...planned];
   const changed: Record<string, unknown> = { ...script };
@@ -394,6 +433,8 @@ function headingOf(question: Question): string {
     case "out-signed":
     case "out-second":
       return "Sending";
+    case "run-who":
+    case "run-how":
     case "run-stuck":
     case "run-record":
       return "The whole run";
