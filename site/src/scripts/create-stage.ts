@@ -561,7 +561,19 @@ function showChange(
   };
 
   let wideNow = show.first;
+  let timer: number | undefined;
   const sync = () => {
+    // A run that starts, by Play or by a trouble from Break it, ends the
+    // change on show. The wide shot must not cut in on it.
+    // A class removed that is not there still writes the attribute, and
+    // this would hear itself, so it checks first.
+    if (
+      !root.classList.contains("at-start") &&
+      root.classList.contains("changing")
+    ) {
+      window.clearTimeout(timer);
+      root.classList.remove("changing");
+    }
     const resting =
       root.classList.contains("at-start") &&
       root.classList.contains("redrawn") &&
@@ -586,7 +598,6 @@ function showChange(
     sync();
   };
 
-  let timer: number | undefined;
   if (!show.first) {
     if (caption !== null && show.caption !== "") {
       caption.textContent = show.caption;
@@ -597,13 +608,6 @@ function showChange(
       root.classList.add("changing");
       handle.shoot(closeOn(show.focus.x), reduce ? 0 : 600);
       timer = window.setTimeout(toWide, (reduce ? 0 : 950) + HOLD);
-      // Play before the hold is over goes straight on.
-      root
-        .querySelector('[data-action="play"]')
-        ?.addEventListener("click", () => {
-          window.clearTimeout(timer);
-          root.classList.remove("changing");
-        });
     }
   }
 
