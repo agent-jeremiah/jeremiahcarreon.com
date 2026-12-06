@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { script as priorAuthorization } from "../jobs/prior-authorization.script";
 import { FOLDERS } from "../kit/job-folders";
@@ -267,29 +266,18 @@ describe("the kits, as a visitor's agent reads them", () => {
     expect(at(at(KITS, 0).kinds, 0).forms).toEqual([...JOBS.sheet.forms]);
   });
 
-  // Prior authorization's five drawings take no station, so their parts
-  // have fixed names, and a scene can hold only one of each.
-  test("an object whose drawing takes no station is marked one per scene", () => {
-    const pascal = (name: string) =>
-      name
-        .split("-")
-        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-        .join("");
-    for (const one of at(KITS, 0).objects) {
-      const drawing = readFileSync(
-        new URL(`../kit/${pascal(one.object)}.astro`, import.meta.url),
-        "utf8",
-      );
-      const props = /interface Props \{([\s\S]*?)\n\}/.exec(drawing)?.[1];
-      expect(props, one.object).toBeDefined();
-      const takesStation = /^\s*station\??:/m.test(props ?? "");
-      expect(one.once === true, one.object).toBe(!takesStation);
+  test("says each object may stand once, and marks no object apart", () => {
+    for (const kit of KITS) {
+      for (const one of kit.objects) {
+        expect(Object.keys(one).sort(), `${kit.kit}: ${one.object}`).toEqual([
+          "line",
+          "object",
+        ]);
+      }
     }
-    expect(
-      at(KITS, 0)
-        .objects.filter((one) => one.once === true)
-        .map((one) => one.object),
-    ).toEqual(["front-desk", "cabinet", "robot", "writing-desk", "way-out"]);
+    expect(SCRIPT_SCHEMA.$defs.member.properties.object.description).toMatch(
+      /once in a scene/,
+    );
   });
 });
 
@@ -434,23 +422,26 @@ describe("one folder per script", () => {
     );
   });
 
-  test("an object whose parts have fixed names may stand once", () => {
-    const script = example();
-    script.cast.push({ id: "desk-two", object: "front-desk", label: "Desk" });
-    expect(problemsOf(script)).toContain(
-      "/cast/5/object: front-desk may stand once in a scene",
-    );
-  });
-
-  test("an object that takes a station may stand more than once", () => {
-    const script = example();
-    script.cast.push(
-      { id: "printer-one", object: "label-printer", label: "Labels" },
-      { id: "printer-two", object: "label-printer", label: "More labels" },
-    );
-    expect(problemsOf(script)).not.toContain(
-      "/cast/6/object: label-printer may stand once in a scene",
-    );
+  // The player finds each part by its name alone, and two of one object
+  // would share every name. So no object may stand twice.
+  test("every object, in every kit, may stand once in a scene", () => {
+    for (const kit of KITS) {
+      const base = kit.kit === SHARED ? example() : visitor(kit.kit);
+      for (const one of kit.objects) {
+        const script = clone(base);
+        script.kit = kit.kit === SHARED ? undefined : kit.kit;
+        if (script.kit === undefined) delete script.kit;
+        script.cast = [
+          ...script.cast.filter((member) => member.object !== one.object),
+          { id: "first-one", object: one.object, label: "One" },
+          { id: "second-one", object: one.object, label: "Two" },
+        ];
+        const second = script.cast.length - 1;
+        expect(problemsOf(script), `${kit.kit}: ${one.object}`).toContain(
+          `/cast/${String(second)}/object: ${one.object} may stand once in a scene`,
+        );
+      }
+    }
   });
 });
 
