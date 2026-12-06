@@ -1,0 +1,1382 @@
+{
+  "stations": [
+    {
+      "id": "person",
+      "label": "A person"
+    },
+    {
+      "id": "database",
+      "label": "The database"
+    },
+    {
+      "id": "easel",
+      "label": "The chart"
+    },
+    {
+      "id": "calendar",
+      "label": "The schedule"
+    }
+  ],
+  "parts": {
+    "camera": {
+      "dx": 600,
+      "dy": 430,
+      "s": 1280,
+      "sx": 480
+    },
+    "asker-arm": {},
+    "asker-eyes": {},
+    "asker-mouth": {
+      "o": 0
+    },
+    "db-slot-glow": {
+      "o": 0
+    },
+    "db-drawer1": {},
+    "db-glow1": {
+      "o": 0
+    },
+    "db-glow2": {
+      "o": 0
+    },
+    "db-light1": {
+      "o": 0.3
+    },
+    "db-light2": {
+      "o": 0.3
+    },
+    "db-light3": {
+      "o": 0.3
+    },
+    "db-light4": {
+      "o": 0.3
+    },
+    "db-light5": {
+      "o": 0.3
+    },
+    "db-lamp": {
+      "o": 0.35
+    },
+    "db-red": {
+      "o": 0
+    },
+    "index-tab": {
+      "dx": -60,
+      "dy": 220,
+      "o": 0
+    },
+    "db-hand": {
+      "dx": -60,
+      "dy": 220,
+      "o": 0
+    },
+    "easel-board": {},
+    "easel-lamp": {
+      "o": 0.35
+    },
+    "easel-red": {
+      "o": 0
+    },
+    "bar1": {
+      "o": 0
+    },
+    "bar2": {
+      "o": 0
+    },
+    "bar3": {
+      "o": 0
+    },
+    "cal-page": {},
+    "cal-mark": {
+      "o": 0
+    },
+    "cal-lamp": {
+      "o": 0.35
+    },
+    "cal-red": {
+      "o": 0
+    },
+    "job": {
+      "o": 0,
+      "s": 0.5
+    },
+    "question": {
+      "o": 0
+    },
+    "query": {
+      "o": 0
+    },
+    "sql1": {
+      "o": 0
+    },
+    "sql2": {
+      "o": 0
+    },
+    "sql3": {
+      "o": 0
+    },
+    "table": {
+      "o": 0
+    },
+    "rowbar1": {},
+    "rowbar2": {},
+    "rowbar3": {},
+    "chart": {
+      "o": 0
+    },
+    "envelope": {
+      "o": 0
+    },
+    "beacon-red": {
+      "o": 0
+    },
+    "bolt1": {
+      "d": 0,
+      "o": 0
+    },
+    "bolt2": {
+      "d": 0,
+      "o": 0
+    },
+    "bolt3": {
+      "d": 0,
+      "o": 0
+    },
+    "dev-slack": {
+      "dx": 520,
+      "o": 0
+    },
+    "dev-email": {
+      "dx": 520,
+      "o": 0
+    },
+    "dev-text": {
+      "dx": 520,
+      "o": 0
+    },
+    "cable-lit": {
+      "o": 0
+    }
+  },
+  "opening": {
+    "camera": {
+      "dx": 600,
+      "dy": 430,
+      "s": 1280,
+      "sx": 480
+    }
+  },
+  "steps": [
+    {
+      "id": "ask",
+      "station": "person",
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 160,
+              "dy": 410,
+              "s": 640,
+              "sx": 520
+            }
+          },
+          "duration": 600,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "asker-arm": {
+              "r": -140
+            }
+          },
+          "duration": 150,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "asker-arm": {
+              "r": -152
+            }
+          },
+          "duration": 200,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "asker-arm": {
+              "r": -128
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "asker-arm": {
+              "r": -152
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "asker-arm": {
+              "r": 0
+            }
+          },
+          "duration": 300,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "asker-mouth": {
+              "o": 1
+            }
+          },
+          "duration": 250,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 0,
+              "dy": 0,
+              "o": 1,
+              "s": 0.4
+            },
+            "question": {
+              "o": 1
+            }
+          },
+          "duration": 0
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 20,
+              "dy": -170,
+              "s": 0.8
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "asker-mouth": {
+              "o": 0
+            },
+            "job": {
+              "dx": 40,
+              "dy": -120,
+              "s": 1
+            }
+          },
+          "duration": 300,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "job": {
+              "dy": -114
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "job": {
+              "dy": -120
+            }
+          },
+          "duration": 150
+        }
+      ],
+      "tape": ["Question asked."]
+    },
+    {
+      "id": "query",
+      "station": "person",
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 160,
+              "dy": 410,
+              "s": 640,
+              "sx": 520
+            },
+            "asker-eyes": {
+              "dx": 5,
+              "dy": -6
+            }
+          },
+          "duration": 500,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "job": {
+              "s": 1.06
+            }
+          },
+          "duration": 200,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "sx": 0.06,
+              "s": 0.92
+            }
+          },
+          "duration": 300,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "question": {
+              "o": 0
+            },
+            "query": {
+              "o": 1
+            }
+          },
+          "duration": 0
+        },
+        {
+          "pose": {
+            "job": {
+              "sx": 1,
+              "s": 1.04
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "s": 1
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "sql1": {
+              "o": 1
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "sql2": {
+              "o": 1
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "sql3": {
+              "o": 1
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "asker-eyes": {
+              "dx": 0,
+              "dy": 0
+            }
+          },
+          "duration": 300
+        }
+      ],
+      "tape": ["Query written."]
+    },
+    {
+      "id": "answer",
+      "station": "database",
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 340,
+              "dy": 410,
+              "s": 710,
+              "sx": 520
+            },
+            "job": {
+              "s": 0.55
+            }
+          },
+          "duration": 400,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "camera": {
+              "dx": 490,
+              "dy": 410,
+              "s": 640,
+              "sx": 500
+            },
+            "job": {
+              "dx": 190,
+              "dy": -160
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "db-slot-glow": {
+              "o": 1
+            },
+            "job": {
+              "dx": 340,
+              "dy": -135
+            }
+          },
+          "duration": 300,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 340,
+              "dy": -98,
+              "o": 0,
+              "s": 0.4
+            }
+          },
+          "duration": 300,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "db-slot-glow": {
+              "o": 0
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "db-glow1": {
+              "o": 1
+            },
+            "db-glow2": {
+              "o": 1
+            }
+          },
+          "duration": 200,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "db-light1": {
+              "o": 1
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "db-light2": {
+              "o": 1
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "db-light1": {
+              "o": 0.3
+            },
+            "db-light2": {
+              "o": 0.3
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "db-light1": {
+              "o": 1
+            },
+            "db-light2": {
+              "o": 1
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "db-drawer1": {
+              "s": 1.05
+            }
+          },
+          "duration": 250,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 400,
+              "dy": -53,
+              "s": 0.5
+            }
+          },
+          "duration": 0
+        },
+        {
+          "pose": {
+            "job": {
+              "o": 1
+            },
+            "query": {
+              "o": 0
+            },
+            "table": {
+              "o": 1
+            }
+          },
+          "duration": 0
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 450,
+              "dy": -113,
+              "s": 0.85
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "db-drawer1": {
+              "s": 1
+            },
+            "db-glow1": {
+              "o": 0
+            },
+            "db-glow2": {
+              "o": 0
+            },
+            "job": {
+              "dx": 500,
+              "dy": 20,
+              "s": 1
+            }
+          },
+          "duration": 300,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "job": {
+              "dy": 26
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "job": {
+              "dy": 20
+            }
+          },
+          "duration": 150
+        }
+      ],
+      "tape": ["Query run. Rows back."]
+    },
+    {
+      "id": "chart",
+      "station": "easel",
+      "also": ["database"],
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 650,
+              "dy": 410,
+              "s": 690,
+              "sx": 500
+            },
+            "easel-lamp": {
+              "o": 1
+            }
+          },
+          "duration": 600,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "job": {
+              "s": 1.06
+            }
+          },
+          "duration": 200,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "s": 1
+            }
+          },
+          "duration": 150,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "rowbar1": {
+              "dx": 69,
+              "dy": -60,
+              "r": -45,
+              "s": 1.25
+            }
+          },
+          "duration": 350,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "rowbar2": {
+              "dx": 92.5,
+              "dy": -105,
+              "r": -45,
+              "s": 1.25
+            },
+            "rowbar1": {
+              "dx": 138,
+              "dy": 17.5,
+              "r": -90,
+              "s": 1.5
+            }
+          },
+          "duration": 350,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "rowbar3": {
+              "dx": 137.25,
+              "dy": -103.75,
+              "r": -45,
+              "s": 1.25
+            },
+            "rowbar2": {
+              "dx": 185,
+              "dy": -45,
+              "r": -90,
+              "s": 1.5
+            }
+          },
+          "duration": 350,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "rowbar3": {
+              "dx": 274.5,
+              "dy": -43.75,
+              "r": -90,
+              "s": 1.5
+            }
+          },
+          "duration": 350,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "bar1": {
+              "o": 1
+            },
+            "bar2": {
+              "o": 1
+            },
+            "bar3": {
+              "o": 1
+            },
+            "rowbar1": {
+              "o": 0
+            },
+            "rowbar2": {
+              "o": 0
+            },
+            "rowbar3": {
+              "o": 0
+            }
+          },
+          "duration": 0
+        },
+        {
+          "pose": {
+            "easel-board": {
+              "s": 1.03
+            }
+          },
+          "duration": 250,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "easel-board": {
+              "s": 1
+            },
+            "easel-lamp": {
+              "o": 0.35
+            },
+            "job": {
+              "o": 0
+            }
+          },
+          "duration": 300,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "rowbar1": {
+              "dx": 0,
+              "dy": 0,
+              "r": 0,
+              "s": 1
+            },
+            "rowbar2": {
+              "dx": 0,
+              "dy": 0,
+              "r": 0,
+              "s": 1
+            },
+            "rowbar3": {
+              "dx": 0,
+              "dy": 0,
+              "r": 0,
+              "s": 1
+            }
+          },
+          "duration": 0
+        }
+      ],
+      "tape": ["Chart drawn."]
+    },
+    {
+      "id": "report",
+      "station": "calendar",
+      "also": ["easel"],
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 960,
+              "dy": 410,
+              "s": 640,
+              "sx": 500
+            },
+            "cal-lamp": {
+              "o": 1
+            }
+          },
+          "duration": 500,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "cal-page": {
+              "s": 1.02
+            }
+          },
+          "duration": 150,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "cal-page": {
+              "r": 4
+            }
+          },
+          "duration": 120
+        },
+        {
+          "pose": {
+            "cal-page": {
+              "r": -3
+            }
+          },
+          "duration": 120
+        },
+        {
+          "pose": {
+            "cal-page": {
+              "r": 0
+            }
+          },
+          "duration": 120
+        },
+        {
+          "pose": {
+            "cal-page": {
+              "s": 1,
+              "dy": -80,
+              "r": -14,
+              "o": 0
+            },
+            "cal-mark": {
+              "o": 1
+            }
+          },
+          "duration": 400,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 700,
+              "dy": -5,
+              "s": 1
+            }
+          },
+          "duration": 0
+        },
+        {
+          "pose": {
+            "job": {
+              "o": 1
+            },
+            "table": {
+              "o": 0
+            },
+            "chart": {
+              "o": 1
+            },
+            "bar1": {
+              "o": 0
+            },
+            "bar2": {
+              "o": 0
+            },
+            "bar3": {
+              "o": 0
+            }
+          },
+          "duration": 0
+        },
+        {
+          "pose": {
+            "job": {
+              "s": 1.05
+            }
+          },
+          "duration": 150,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "s": 0.3
+            }
+          },
+          "duration": 300,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "chart": {
+              "o": 0
+            },
+            "envelope": {
+              "o": 1
+            },
+            "job": {
+              "s": 1
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 1015,
+              "dy": -120
+            }
+          },
+          "duration": 450,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 1330,
+              "dy": -60
+            }
+          },
+          "duration": 450,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "cal-lamp": {
+              "o": 0.35
+            },
+            "job": {
+              "o": 0,
+              "s": 0.6
+            }
+          },
+          "duration": 250,
+          "ease": "in"
+        }
+      ],
+      "tape": ["Report sent on schedule."]
+    }
+  ],
+  "end": [
+    {
+      "pose": {
+        "camera": {
+          "dx": 600,
+          "dy": 505,
+          "s": 1280,
+          "sx": 300
+        },
+        "cable-lit": {
+          "o": 1
+        }
+      },
+      "duration": 900,
+      "ease": "inOut"
+    }
+  ],
+  "troubles": [
+    {
+      "id": "slow-query",
+      "label": "A slow query",
+      "from": "answer",
+      "beats": [
+        {
+          "caption": "The query runs slow.",
+          "station": "database",
+          "frames": [
+            {
+              "pose": {
+                "camera": {
+                  "dx": 340,
+                  "dy": 410,
+                  "s": 710,
+                  "sx": 520
+                },
+                "job": {
+                  "s": 0.55
+                }
+              },
+              "duration": 400,
+              "ease": "inOut"
+            },
+            {
+              "pose": {
+                "camera": {
+                  "dx": 490,
+                  "dy": 410,
+                  "s": 640,
+                  "sx": 500
+                },
+                "job": {
+                  "dx": 190,
+                  "dy": -160
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "db-slot-glow": {
+                  "o": 1
+                },
+                "job": {
+                  "dx": 340,
+                  "dy": -135
+                }
+              },
+              "duration": 300,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 340,
+                  "dy": -98,
+                  "o": 0,
+                  "s": 0.4
+                }
+              },
+              "duration": 300,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "db-slot-glow": {
+                  "o": 0
+                }
+              },
+              "duration": 150
+            },
+            {
+              "pose": {
+                "db-red": {
+                  "o": 1
+                }
+              },
+              "duration": 250,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "db-light1": {
+                  "o": 1
+                }
+              },
+              "duration": 270,
+              "ease": "linear"
+            },
+            {
+              "pose": {
+                "db-light1": {
+                  "o": 0.3
+                },
+                "db-light2": {
+                  "o": 1
+                }
+              },
+              "duration": 270,
+              "ease": "linear"
+            },
+            {
+              "pose": {
+                "db-light2": {
+                  "o": 0.3
+                },
+                "db-light3": {
+                  "o": 1
+                }
+              },
+              "duration": 270,
+              "ease": "linear"
+            },
+            {
+              "pose": {
+                "db-light3": {
+                  "o": 0.3
+                },
+                "db-light4": {
+                  "o": 1
+                }
+              },
+              "duration": 270,
+              "ease": "linear"
+            },
+            {
+              "pose": {
+                "db-light4": {
+                  "o": 0.3
+                },
+                "db-light5": {
+                  "o": 1
+                }
+              },
+              "duration": 270,
+              "ease": "linear"
+            },
+            {
+              "pose": {
+                "db-light5": {
+                  "o": 0.3
+                }
+              },
+              "duration": 270,
+              "ease": "linear"
+            }
+          ],
+          "tape": ["Query slow."]
+        },
+        {
+          "caption": "A tab is added to one drawer.",
+          "station": "database",
+          "frames": [
+            {
+              "pose": {
+                "camera": {
+                  "dx": 490,
+                  "dy": 410,
+                  "s": 640,
+                  "sx": 500
+                }
+              },
+              "duration": 300,
+              "ease": "inOut"
+            },
+            {
+              "pose": {
+                "db-hand": {
+                  "dx": -30,
+                  "dy": -50,
+                  "o": 1
+                },
+                "index-tab": {
+                  "dx": -30,
+                  "dy": -50,
+                  "o": 1
+                }
+              },
+              "duration": 350,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "db-hand": {
+                  "dx": 0,
+                  "dy": 0
+                },
+                "index-tab": {
+                  "dx": 0,
+                  "dy": 0
+                }
+              },
+              "duration": 350,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "db-hand": {
+                  "dx": 6
+                },
+                "index-tab": {
+                  "dx": 6,
+                  "s": 1.12
+                }
+              },
+              "duration": 150,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "db-hand": {
+                  "dx": 0
+                },
+                "index-tab": {
+                  "dx": 0,
+                  "s": 1
+                },
+                "db-red": {
+                  "o": 0
+                },
+                "db-slot-glow": {
+                  "o": 1
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "db-hand": {
+                  "dx": -60,
+                  "dy": 180,
+                  "o": 0
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "db-hand": {
+                  "dx": -60,
+                  "dy": 220,
+                  "o": 0
+                }
+              },
+              "duration": 300,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "db-slot-glow": {
+                  "o": 0
+                }
+              },
+              "duration": 300
+            }
+          ],
+          "tape": ["Index added."]
+        },
+        {
+          "caption": "A slow report gets an index, and not a bigger server.",
+          "station": "database",
+          "frames": [
+            {
+              "pose": {
+                "camera": {
+                  "dx": 490,
+                  "dy": 410,
+                  "s": 640,
+                  "sx": 500
+                },
+                "db-red": {
+                  "o": 0
+                }
+              },
+              "duration": 300,
+              "ease": "inOut"
+            },
+            {
+              "pose": {
+                "db-glow1": {
+                  "o": 1
+                },
+                "db-glow2": {
+                  "o": 1
+                }
+              },
+              "duration": 200,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "db-light1": {
+                  "o": 1
+                }
+              },
+              "duration": 150
+            },
+            {
+              "pose": {
+                "db-light2": {
+                  "o": 1
+                }
+              },
+              "duration": 150
+            },
+            {
+              "pose": {
+                "db-light1": {
+                  "o": 0.3
+                },
+                "db-light2": {
+                  "o": 0.3
+                }
+              },
+              "duration": 150
+            },
+            {
+              "pose": {
+                "db-light1": {
+                  "o": 1
+                },
+                "db-light2": {
+                  "o": 1
+                }
+              },
+              "duration": 150
+            },
+            {
+              "pose": {
+                "db-drawer1": {
+                  "s": 1.05
+                }
+              },
+              "duration": 250,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 400,
+                  "dy": -53,
+                  "s": 0.5
+                }
+              },
+              "duration": 0
+            },
+            {
+              "pose": {
+                "job": {
+                  "o": 1
+                },
+                "query": {
+                  "o": 0
+                },
+                "table": {
+                  "o": 1
+                }
+              },
+              "duration": 0
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 450,
+                  "dy": -113,
+                  "s": 0.85
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "db-drawer1": {
+                  "s": 1
+                },
+                "db-glow1": {
+                  "o": 0
+                },
+                "db-glow2": {
+                  "o": 0
+                },
+                "job": {
+                  "dx": 500,
+                  "dy": 20,
+                  "s": 1
+                }
+              },
+              "duration": 300,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "job": {
+                  "dy": 26
+                }
+              },
+              "duration": 150
+            },
+            {
+              "pose": {
+                "job": {
+                  "dy": 20
+                }
+              },
+              "duration": 150
+            }
+          ],
+          "tape": ["Query run again. Rows back at once."]
+        }
+      ]
+    }
+  ],
+  "sends": {}
+}
