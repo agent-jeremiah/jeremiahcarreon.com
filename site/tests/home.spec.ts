@@ -50,28 +50,42 @@ for (const { name, width, height } of widths) {
       const group = (name: string) =>
         section.getByRole("region", { name }).getByRole("listitem");
       await expect(group("AI agents").getByRole("heading")).toHaveText([
-        "Prior authorization drafts",
-        "eBay agent to manage entire store operations",
-        "RMA image reviewer",
-        "Sales call analyzer",
+        "Prior authorization letters",
+        "eBay store agent",
+        "RMA photo review",
+        "Sales call analysis",
       ]);
       await expect(group("Systems and data").getByRole("heading")).toHaveText([
-        "REST API for ERP and OMS",
-        "Monitoring and observability added to systems",
-        "Automation without AI, real time inventory updates across all marketplace channels",
-        "Custom SQL queries for reporting",
-        "Large data warehouse ETLs for Databricks or Snowflake, and then using that as the context or data for an internal company chat bot with RAG or LangChain",
+        "REST APIs for ERP and order management",
+        "Monitoring and observability",
+        "Real-time inventory sync across marketplaces",
+        "SQL reporting",
+        "Data warehouse pipelines and a company chat bot",
       ]);
       const first = group("AI agents").first();
       await expect(
         first.getByRole("link", { name: "Watch the demo" }),
       ).toHaveAttribute("href", "/demo/prior-authorization");
-      // Every other item is a name only: no words of mine, and no link.
+      // No other item has a link. Three have one line under the name, and
+      // the rest have none.
       const items = section.getByRole("listitem");
       await expect(items).toHaveCount(9);
+      const lines = new Map([
+        [1, "Runs the day-to-day work of a store."],
+        [6, "Automation with no AI in it."],
+        [
+          8,
+          "ETL into Databricks or Snowflake, and a chat bot that answers from that data.",
+        ],
+      ]);
       for (let at = 1; at < 9; at += 1) {
         await expect(items.nth(at).getByRole("link")).toHaveCount(0);
-        await expect(items.nth(at).locator("p")).toHaveCount(0);
+        const line = lines.get(at);
+        if (line === undefined) {
+          await expect(items.nth(at).locator("p")).toHaveCount(0);
+        } else {
+          await expect(items.nth(at).locator("p")).toHaveText([line]);
+        }
       }
     });
 
@@ -87,10 +101,10 @@ for (const { name, width, height } of widths) {
           items.nth(at).getByText("In production", { exact: true }),
         ).toBeVisible();
       }
-      // The data warehouse ETLs with the chat bot are in my capacity, and
+      // The data warehouse pipelines and chat bot are in my capacity, and
       // not shipped. Nothing on the page may say they ran in production.
       const ninth = items.nth(8);
-      await expect(ninth).toContainText("Databricks or Snowflake");
+      await expect(ninth).toContainText("Data warehouse pipelines");
       await expect(ninth).not.toContainText(
         /production|shipped|built|deployed/i,
       );
