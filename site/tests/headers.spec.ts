@@ -170,19 +170,14 @@ test.describe("the Content Security Policy", () => {
           .map((font) => font.family.replaceAll('"', ""))
           .sort(),
       );
-      expect(fonts).toEqual(["Archivo", "OCR B"]);
-      // The stylesheet applied: the text is the label's ink, not the
-      // browser's own black.
-      const ink = await page
-        .locator("body")
-        .evaluate((element) => getComputedStyle(element).color);
-      expect(ink).toBe("rgb(11, 11, 12)");
-      if (BARE.has(path)) return;
-      // The top bar is the label's ink too, not the default.
-      const bar = await page
-        .locator(".bar")
-        .evaluate((element) => getComputedStyle(element).backgroundColor);
-      expect(bar).toBe("rgb(11, 11, 12)");
+      expect(fonts).toEqual(["Inter", "Sora"]);
+      // The stylesheet applied: light text on the dark ground, not the
+      // browser's own black on white.
+      const body = await page.locator("body").evaluate((element) => {
+        const style = getComputedStyle(element);
+        return [style.color, style.backgroundColor];
+      });
+      expect(body).toEqual(["rgb(242, 245, 251)", "rgb(11, 16, 32)"]);
     });
   }
 
