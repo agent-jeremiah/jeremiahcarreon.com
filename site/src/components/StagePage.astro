@@ -1,0 +1,339 @@
+---
+// The home page, and each job's own page: one headline, the nine jobs as
+// channels, the stage for the picked job, and about me. The design the
+// owner picked on 5 December 2026.
+//
+// The channels are links, so each job has its own address and the page
+// works with no script. The prior authorization job is drawn. A job with
+// no scene yet says so, and never shows an empty stage.
+import { buildGroups, type BuildItem } from "../data/build-items";
+import { profile } from "../data/profile";
+import PriorAuthScene from "./PriorAuthScene.astro";
+
+interface Props {
+  picked: BuildItem;
+}
+
+const { picked } = Astro.props;
+const drawn = new Set(["prior-authorization"]);
+const hrefOf = (item: BuildItem) =>
+  item.id === "prior-authorization" ? "/" : `/job/${item.id}`;
+let number = 0;
+
+// The headline is the session's placeholder. He has not confirmed it.
+const HEADLINE = "I build software that takes the busywork off your team.";
+const LEAD = "Pick a job. Press play. Watch it run.";
+---
+
+<main class="wrap stage-page">
+  <section
+    class="stage"
+    aria-labelledby="stage-title"
+    data-stage
+    data-stage-job={drawn.has(picked.id) ? picked.id : undefined}
+  >
+    {drawn.has(picked.id) ? (
+      <PriorAuthScene headline={HEADLINE} lead={LEAD} />
+    ) : (
+      <div class="monitor">
+        <div class="now">
+          <h2 id="stage-title">{picked.title}</h2>
+          {picked.production && <span class="mark">In production</span>}
+        </div>
+        <div class="screen">
+          <div class="card">
+            <p class="who">
+              {profile.firstName} {profile.lastName}
+            </p>
+            <h1 id="headline">{HEADLINE}</h1>
+            {picked.text && <p class="line">{picked.text}</p>}
+            <p class="coming-title">Scene coming</p>
+            <p class="coming-text">
+              Every job gets its own stage, and plays the same way: press play,
+              step back, jump ahead.
+            </p>
+          </div>
+        </div>
+      </div>
+    )}
+  </section>
+
+  <nav class="jobs" aria-label="Jobs" data-jobs>
+    {buildGroups.map((group, at) => (
+      <div class="group">
+        <h2 class="fl" id={`group-${String(at)}`}>
+          {group.name}
+        </h2>
+        <ul aria-labelledby={`group-${String(at)}`}>
+          {group.items.map((item) => {
+            number += 1;
+            return (
+              <li>
+                <a
+                  class="job"
+                  href={hrefOf(item)}
+                  aria-current={item.id === picked.id ? "page" : undefined}
+                >
+                  <span class="num" aria-hidden="true">
+                    {String(number).padStart(2, "0")}
+                  </span>{" "}
+                  <span>{item.title}</span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    ))}
+  </nav>
+
+  <section class="about" id="about" aria-labelledby="about-title">
+    <h2 id="about-title" class="hidden-heading">
+      About
+    </h2>
+    <ul class="roles" aria-label="Roles">
+      {profile.roles.map((role) => (
+        <li>{role}</li>
+      ))}
+    </ul>
+    <div class="about-main">
+      <p class="summary">{profile.summary}</p>
+      <p class="links">
+        <a class="pill light" href="/resume">
+          See the resume
+        </a>
+        <a href="/resume.pdf">Resume (PDF)</a>
+        <a href={`mailto:${profile.email}`}>{profile.email}</a>
+        <a href={profile.linkedin}>LinkedIn</a>
+        <a href={profile.github}>GitHub</a>
+      </p>
+    </div>
+  </section>
+</main>
+
+<style>
+  .stage-page {
+    padding-top: 8px;
+  }
+
+  /* A job with no scene yet: the same monitor, with the title card and
+     "Scene coming" on its screen. */
+  .monitor {
+    padding: 14px 16px 16px;
+    border: 1px solid var(--line-strong);
+    border-radius: 28px;
+    background: linear-gradient(180deg, #1a2238, #121a2d);
+  }
+
+  .now {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 16px;
+    padding: 2px 6px 12px;
+  }
+
+  .now h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 800;
+  }
+
+  .mark {
+    color: var(--good);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .screen {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 16 / 9;
+    padding: 24px;
+    border-radius: 14px;
+    background: radial-gradient(ellipse at center, #141c36, #080c18);
+  }
+
+  .card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    max-width: 44em;
+    text-align: center;
+  }
+
+  .who {
+    color: var(--accent);
+    font: 600 clamp(13px, 1.4vw, 17px) var(--head);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .card h1 {
+    margin: 0;
+    font-size: clamp(22px, 3.6vw, 46px);
+    font-weight: 800;
+    line-height: 1.06;
+    letter-spacing: -0.03em;
+  }
+
+  .line {
+    color: var(--ink);
+    font-size: clamp(14px, 1.6vw, 18px);
+  }
+
+  .coming-title {
+    margin-top: 8px;
+    padding: 6px 14px;
+    border: 2px dashed var(--line-strong);
+    border-radius: 999px;
+    font: 600 clamp(14px, 1.6vw, 19px) var(--head);
+  }
+
+  .coming-text {
+    max-width: 30em;
+    color: var(--quiet);
+    font-size: clamp(13px, 1.4vw, 16px);
+  }
+
+  .jobs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 40px;
+    margin-top: 32px;
+  }
+
+  .jobs .group {
+    flex: 1 1 320px;
+  }
+
+  .jobs ul {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .jobs .fl {
+    margin: 4px 0 6px 14px;
+  }
+
+  .job {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+    padding: 10px 14px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    color: #b8c2d9;
+    font-size: 16px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .job:hover {
+    background: var(--panel);
+    color: var(--ink);
+  }
+
+  .job[aria-current] {
+    border-color: var(--accent);
+    background: var(--raised);
+    color: var(--ink);
+  }
+
+  .num {
+    font: 600 12px var(--head);
+    opacity: 0.7;
+  }
+
+  .about {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px 56px;
+    margin-top: 48px;
+    padding: 36px 0 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .hidden-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .roles {
+    display: flex;
+    flex: 0 1 240px;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    color: var(--quiet);
+    font-size: 15px;
+    font-weight: 500;
+    list-style: none;
+  }
+
+  .about-main {
+    flex: 1 1 480px;
+    min-width: 0;
+  }
+
+  .summary {
+    color: #dce2f0;
+    font-size: 19px;
+    line-height: 1.55;
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 22px;
+    margin-top: 24px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  /* On a phone the stage comes first, under one row of channels that
+     scrolls sideways. */
+  @media (max-width: 860px) {
+    .monitor {
+      padding: 10px;
+      border-radius: 20px;
+    }
+
+    .jobs {
+      flex-wrap: nowrap;
+      gap: 16px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+    }
+
+    .jobs .group {
+      flex: 0 0 auto;
+    }
+
+    .jobs ul {
+      flex-direction: row;
+    }
+
+    .jobs .fl {
+      margin-left: 4px;
+    }
+
+    .job {
+      white-space: nowrap;
+    }
+  }
+</style>

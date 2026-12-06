@@ -95,7 +95,7 @@ test.describe("the verify page", () => {
     );
   });
 
-  test("is in the sitemap, and the top bar links to it", async ({
+  test("is in the sitemap, and the foot line links to it", async ({
     page,
     request,
   }) => {
@@ -103,7 +103,9 @@ test.describe("the verify page", () => {
     expect(sitemap).toContain(`<loc>${site}${PATH}</loc>`);
     await page.goto("/");
     await expect(
-      page.getByRole("banner").getByRole("link", { name: "Verify" }),
+      page
+        .getByRole("contentinfo")
+        .getByRole("link", { name: "Verify this build" }),
     ).toHaveAttribute("href", PATH);
   });
 
@@ -474,7 +476,7 @@ test.describe("the verify page on any screen", () => {
         .map((font) => font.family.replaceAll('"', ""))
         .sort(),
     );
-    expect(loaded).toEqual(["Archivo", "OCR B"]);
+    expect(loaded).toEqual(["Inter", "Sora"]);
   });
 
   for (const width of [1024, 1280, 1440]) {
@@ -515,10 +517,11 @@ test.describe("the verify page on any screen", () => {
         wrap: computed.whiteSpace,
       };
     });
-    expect(style.font).toContain("OCR B");
-    // Liner gray, with the signal orange that marks something you can run.
-    expect(style.background).toBe("rgb(238, 238, 234)");
-    expect(style.mark).toBe("rgb(212, 56, 13)");
+    expect(style.font).toContain("ui-monospace");
+    // The panel's shade, with the yellow accent that marks something you
+    // can run.
+    expect(style.background).toBe("rgb(19, 26, 46)");
+    expect(style.mark).toBe("rgb(255, 200, 61)");
     // A command is never wrapped or cut. A long line scrolls.
     expect(style.scroll).toBe("auto");
     expect(style.wrap).toBe("pre");

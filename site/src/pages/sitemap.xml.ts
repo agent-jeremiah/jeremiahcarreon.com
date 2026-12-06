@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+import { buildItems } from "../data/build-items";
 import { picture } from "../lib/link-preview";
 
 // Every page file in this folder, found at build time. A new page joins
@@ -7,7 +8,13 @@ const pageFiles = Object.keys(import.meta.glob("./**/*.astro"));
 
 // Two pages are not places to send anyone: the page for addresses that
 // don't exist, and the page the link preview picture is a photo of.
-const LEFT_OUT = new Set<string>(["/404", picture.page]);
+// The old address of the demo stays for old links, and is not listed:
+// /job/prior-authorization is the same page.
+const LEFT_OUT = new Set<string>([
+  "/404",
+  picture.page,
+  "/demo/prior-authorization",
+]);
 
 function toPath(file: string): string {
   const path = file.replace(/^\./, "").replace(/\.astro$/, "");
@@ -16,8 +23,12 @@ function toPath(file: string): string {
 
 export const GET: APIRoute = ({ site }) => {
   if (!site) throw new Error("Set `site` in astro.config.mjs.");
+  // A page made from one file for many addresses, such as /job/[id], is
+  // listed once for each of its addresses.
+  const jobs = buildItems.map((item) => `/job/${item.id}`);
   const urls = pageFiles
     .map(toPath)
+    .flatMap((path) => (path === "/job/[id]" ? jobs : [path]))
     .filter((path) => !LEFT_OUT.has(path))
     .sort()
     .map((path) => new URL(path, site).href);

@@ -1,0 +1,588 @@
+---
+// The stage is a screen: a monitor the full width of the page, about 16
+// by 9, with a stand. The owner's idea, with his yes on 6 December 2026.
+//
+// On the screen: the scene, a title card before Play, the step's caption
+// as a subtitle, and the line that says the demo is scripted. Under it, a
+// slim player bar: Play, Back, Next, and a timeline with a mark for each
+// step. A job's ways out and its note show inside the screen from the
+// step the job names, and on a phone they drop below the picture.
+//
+// Any job uses this frame. The job gives its name and mark ("head"), the
+// title card ("title"), the drawing ("scene"), and anything to read, such
+// as a letter ("panel").
+//
+// Without a script, the screen shows the title card, the steps show as a
+// plain list under it, and no control shows. The list is in a noscript
+// block, and the bar keeps its room, so nothing jumps when the player in
+// scripts/stage-player.ts starts.
+import type { StageStep } from "../scripts/stage-player";
+
+interface Props {
+  steps: StageStep[];
+  notice: string;
+  /** Ways out at the end, such as mail, with what the status says after. */
+  sends?: { id: string; label: string; said: string }[];
+  /** The step from which the ways out and the note show. */
+  sendsFrom?: string;
+  /** Offer a note and a run again from a named step. */
+  rerun?: { limit: number; rule: string };
+}
+
+const { steps, notice, sends, sendsFrom, rerun } = Astro.props;
+---
+
+<div class="monitor">
+  <div class="bezel-top">
+    <slot name="head" />
+  </div>
+  <div class="screen" data-screen>
+    <div class="picture">
+      <div class="title-card" data-title-card>
+        <slot name="title" />
+      </div>
+      <div class="scene" data-scene data-live-only hidden>
+        <slot name="scene" />
+      </div>
+      <p class="subtitle" data-caption aria-live="polite" data-live-only hidden>
+        {steps[0]?.caption}
+      </p>
+      <p class="notice">{notice}</p>
+    </div>
+
+    <div class="side">
+      <slot name="panel" />
+
+      {(sends || rerun) && (
+        <div
+          class="send-panel"
+          data-send-panel
+          data-from-step={sendsFrom}
+          data-live-only
+          hidden
+        >
+          {sends && (
+            <>
+              <p class="buttons" role="group" aria-label="Send it">
+                {sends.map((send) => (
+                  <button
+                    type="button"
+                    class="ghost"
+                    data-send={send.id}
+                    data-said={send.said}
+                    disabled
+                  >
+                    {send.label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  class="ghost"
+                  data-action="retry"
+                  disabled
+                >
+                  Retry
+                </button>
+              </p>
+              <p class="status" role="status" data-status />
+            </>
+          )}
+          {rerun && (
+            <div class="rerun">
+              <p class="rule">{rerun.rule}</p>
+              <p class="field">
+                <label for="stage-note">Add a note for the next run</label>
+                <input
+                  id="stage-note"
+                  type="text"
+                  maxlength={rerun.limit}
+                  autocomplete="off"
+                  data-note-input
+                />
+              </p>
+              <p class="field">
+                <label for="stage-from">Run again from</label>
+                <select id="stage-from" data-from>
+                  {steps.map((step) => (
+                    <option value={step.id}>{step.title}</option>
+                  ))}
+                </select>
+              </p>
+              <p>
+                <button type="button" class="ghost" data-action="again">
+                  Run again
+                </button>
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  </div>
+
+  <div class="bar-room">
+    <div class="player-bar" data-player-bar data-live-only hidden>
+      <button type="button" class="play" data-action="play">
+        Play
+      </button>
+      <button type="button" class="ghost small" data-action="back">
+        Back
+      </button>
+      <button type="button" class="ghost small" data-action="next">
+        Next
+      </button>
+      <div class="track-wrap">
+        <input
+          class="timeline"
+          type="range"
+          min="0"
+          max={String(steps.length - 1)}
+          step="0.01"
+          value="0"
+          aria-label="Timeline"
+          data-timeline
+        />
+        <div class="dots" role="group" aria-label="Steps">
+          {steps.map((step, at) => (
+            <button
+              type="button"
+              class="dot"
+              data-dot
+              aria-label={`Step ${String(at + 1)}: ${step.caption}`}
+            >
+              <span />
+            </button>
+          ))}
+        </div>
+      </div>
+      <span class="step-label" data-step-label>
+        Step 1 of {String(steps.length)}
+      </span>
+    </div>
+  </div>
+</div>
+<div class="stand" aria-hidden="true">
+  <span class="neck"></span>
+  <span class="base"></span>
+</div>
+
+<noscript>
+  <ol class="steps-list" aria-label="The steps">
+    {steps.map((step, at) => (
+      <li>
+        <h3>
+          {at + 1}. {step.title}
+        </h3>
+        <p>{step.caption}</p>
+      </li>
+    ))}
+  </ol>
+</noscript>
+
+<style>
+  /* The monitor: a bezel, the screen, and the player bar. */
+  .monitor {
+    padding: 14px 16px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 28px;
+    background: linear-gradient(180deg, #1a2238, #121a2d);
+    box-shadow: 0 30px 80px rgb(0 0 0 / 45%);
+  }
+
+  .bezel-top {
+    padding: 2px 6px 12px;
+  }
+
+  .screen {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid #070b16;
+    border-radius: 14px;
+    background: #080c18;
+  }
+
+  .picture {
+    position: relative;
+    aspect-ratio: 16 / 9;
+  }
+
+  .scene {
+    position: absolute;
+    inset: 0;
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .scene :global(svg) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Before Play, a title card, like a video before it starts. */
+  /* First in the page, so its Play is the first thing the keyboard
+     reaches. On top of the scene. */
+  .title-card {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 24px;
+    background: radial-gradient(
+      ellipse at center,
+      rgb(11 16 32 / 72%),
+      rgb(11 16 32 / 94%)
+    );
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .title-card :global(button) {
+    pointer-events: auto;
+  }
+
+  :global(.started) .title-card {
+    opacity: 0;
+  }
+
+  :global(.started) .title-card :global(button) {
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .title-card {
+      transition: opacity 0.6s var(--ease);
+    }
+  }
+
+  /* The caption, as a subtitle. */
+  .subtitle {
+    position: absolute;
+    left: 50%;
+    bottom: 44px;
+    max-width: 80%;
+    margin: 0;
+    padding: 8px 16px;
+    border-radius: 10px;
+    background: rgb(11 16 32 / 78%);
+    font: 600 clamp(14px, 1.7vw, 22px) / 1.3 var(--head);
+    letter-spacing: -0.01em;
+    text-align: center;
+    transform: translateX(-50%);
+  }
+
+  .notice {
+    position: absolute;
+    left: 16px;
+    bottom: 12px;
+    margin: 0;
+    color: var(--dim);
+    font-size: 12px;
+  }
+
+  /* The letter, the ways out, and the note, in one column on the left of
+     the screen from the letter step. The scene's ways out sit on the
+     right, so nothing covers them. */
+  .side {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    bottom: 86px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: min(36%, 400px);
+    overflow: auto;
+    pointer-events: none;
+  }
+
+  .side > :global(*) {
+    pointer-events: auto;
+  }
+
+  .send-panel {
+    padding: 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 12px;
+    background: rgb(19 26 46 / 94%);
+  }
+
+  .send-panel p {
+    margin: 0;
+  }
+
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  button {
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .play {
+    min-height: 44px;
+    padding: 0 24px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--ground);
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .ghost {
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .ghost.small {
+    padding: 0 14px;
+    font-size: 14px;
+  }
+
+  .ghost:disabled {
+    border-color: var(--line);
+    color: var(--dim);
+    cursor: not-allowed;
+  }
+
+  .status {
+    margin-top: 10px;
+    color: var(--good);
+    font-weight: 600;
+  }
+
+  .status:empty {
+    display: none;
+  }
+
+  .rerun {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 10px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+
+  .rerun > .rule,
+  .rerun > p:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .rule {
+    color: var(--quiet);
+    font-size: 13px;
+  }
+
+  .field {
+    display: grid;
+    gap: 4px;
+    margin-top: 10px;
+  }
+
+  .field label {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  input[type="text"],
+  select {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 6px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    background: var(--ground);
+    color: var(--ink);
+    font: 400 15px/1.2 var(--sans);
+  }
+
+  .rerun > p:last-child {
+    margin-top: 10px;
+  }
+
+  /* The slim player bar under the picture. Its room is kept before the
+     script shows it, so the page does not jump. */
+  .bar-room {
+    min-height: 44px;
+    padding-top: 12px;
+    box-sizing: content-box;
+  }
+
+  .player-bar:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .track-wrap {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .timeline {
+    display: block;
+    width: 100%;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+
+  /* A mark on the timeline for each step. */
+  .dots {
+    display: flex;
+    justify-content: space-between;
+    margin-top: -4px;
+  }
+
+  .dot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .dot span {
+    display: block;
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+    background: var(--line-strong);
+    transition:
+      width 0.3s var(--ease),
+      background 0.3s var(--ease);
+  }
+
+  .dot[aria-current] span {
+    width: 20px;
+    background: var(--accent);
+  }
+
+  .step-label {
+    color: var(--quiet);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  /* The stand: a neck and a base. */
+  .stand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .neck {
+    width: 120px;
+    height: 26px;
+    background: linear-gradient(180deg, #121a2d, #1a2238);
+  }
+
+  .base {
+    width: 300px;
+    height: 12px;
+    border-radius: 0 0 12px 12px;
+    background: #1a2238;
+  }
+
+  .steps-list {
+    margin: 16px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .steps-list li {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .steps-list h3 {
+    margin: 0;
+    font-size: 17px;
+  }
+
+  .steps-list p {
+    margin: 4px 0 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* Play glows, while it waits for the first press. */
+    :global(.at-start) .play {
+      animation: nudge 1.6s var(--ease) infinite;
+    }
+  }
+
+  /* A ring that swells and fades. The button stays still. */
+  @keyframes nudge {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 var(--accent-soft);
+    }
+    50% {
+      box-shadow: 0 0 0 10px var(--accent-soft);
+    }
+  }
+
+  /* On a narrow screen, the letter and the ways out drop below the
+     picture, and the bar wraps. */
+  @media (max-width: 860px) {
+    .monitor {
+      padding: 10px;
+      border-radius: 20px;
+    }
+
+    .side {
+      position: static;
+      width: auto;
+      margin: 10px;
+      overflow: visible;
+    }
+
+    .subtitle {
+      bottom: 30px;
+      max-width: 92%;
+      padding: 4px 10px;
+    }
+
+    .notice {
+      left: 8px;
+      bottom: 6px;
+      font-size: 10px;
+    }
+
+    .bar-room {
+      min-height: 96px;
+    }
+
+    .player-bar:not([hidden]) {
+      flex-wrap: wrap;
+    }
+
+    .track-wrap {
+      flex-basis: 100%;
+      order: 5;
+    }
+
+    .base {
+      width: 200px;
+    }
+  }
+</style>

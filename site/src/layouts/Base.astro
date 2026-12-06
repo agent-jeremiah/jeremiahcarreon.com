@@ -1,8 +1,5 @@
 ---
 import "../styles/global.css";
-import Receipt from "../components/Receipt.astro";
-import ReceiptLine from "../components/ReceiptLine.astro";
-import { nav } from "../data/nav";
 import { profile } from "../data/profile";
 import { picture, pictureAlt } from "../lib/link-preview";
 
@@ -15,11 +12,8 @@ interface Props {
   structuredData?: Record<string, unknown>;
   /** Leave out the bar at the top. The page in the link preview picture does. */
   bare?: boolean;
-  /**
-   * How the build receipt shows at the foot of the page. A page that has
-   * to stay one screen takes it as one line.
-   */
-  receipt?: "label" | "line";
+  /** A slimmer bar and foot, for a page that has to stay one screen. */
+  tight?: boolean;
 }
 
 const {
@@ -28,7 +22,7 @@ const {
   noindex = false,
   structuredData,
   bare = false,
-  receipt = "label",
+  tight = false,
 } = Astro.props;
 
 // The address search engines should file this page under. A page that
@@ -58,8 +52,7 @@ const preview = canonical && {
 const dataBlock =
   structuredData && JSON.stringify(structuredData).replaceAll("<", "\\u003c");
 
-// The bar marks the link to the page it is on.
-const current = (href: string) => (href === path ? "page" : undefined);
+const name = `${profile.firstName} ${profile.lastName}`;
 ---
 
 <!doctype html>
@@ -89,46 +82,48 @@ const current = (href: string) => (href === path ? "page" : undefined);
     {dataBlock && <script type="application/ld+json" set:html={dataBlock} />}
     <link
       rel="preload"
-      href="/fonts/archivo.woff2"
+      href="/fonts/inter.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/fonts/sora.woff2"
       as="font"
       type="font/woff2"
       crossorigin
     />
   </head>
-  <body>
+  <body class:list={{ tight }}>
     {!bare && (
       <header class="bar">
         <div class="wrap bar-in">
-          <a class="site" href="/" aria-current={current("/")}>
-            jeremiahcarreon.com
+          <a class="site" href="/">
+            {name}
           </a>
           <nav aria-label="Site">
-            {/* A phone has no room for the site's name. There, every page
-                but the home page gets a link named Home in its place. */}
-            {path !== "/" && (
-              <a class="home" href="/">
-                Home
-              </a>
-            )}
-            {nav.map((link) => (
-              <a href={link.href} aria-current={current(link.href)}>
-                {link.text}
-              </a>
-            ))}
+            <a class="pill" href="/resume">
+              Resume
+            </a>
+            <a class="pill fill" href={`mailto:${profile.email}`}>
+              Email me
+            </a>
           </nav>
         </div>
       </header>
     )}
     <slot />
-    {!bare &&
-      (receipt === "line" ? (
-        <footer class="foot slim">
-          <ReceiptLine />
-        </footer>
-      ) : (
-        <footer class="foot">
-          <Receipt />
-        </footer>
-      ))}
+    {!bare && (
+      <footer class="foot">
+        <div class="wrap foot-in">
+          <span>An AI coding agent writes most of the code.</span>
+          <span>
+            <a href="/how-this-was-built">How this was built</a> /{" "}
+            <a href="/verify">Verify this build</a>
+          </span>
+        </div>
+      </footer>
+    )}
   </body>
 </html>

@@ -55,7 +55,7 @@ test.describe("the page on how this site was built", () => {
     );
   });
 
-  test("is in the sitemap, and the top bar links to it", async ({
+  test("is in the sitemap, and the foot line links to it", async ({
     page,
     request,
   }) => {
@@ -64,7 +64,7 @@ test.describe("the page on how this site was built", () => {
     await page.goto("/");
     await expect(
       page
-        .getByRole("banner")
+        .getByRole("contentinfo")
         .getByRole("link", { name: "How this was built" }),
     ).toHaveAttribute("href", PATH);
   });
@@ -433,7 +433,7 @@ test.describe("the page on any screen", () => {
         .map((font) => font.family.replaceAll('"', ""))
         .sort(),
     );
-    expect(loaded).toEqual(["Archivo", "OCR B"]);
+    expect(loaded).toEqual(["Inter", "Sora"]);
   });
 
   test("on paper, the top bar is left out and the words stay", async ({
