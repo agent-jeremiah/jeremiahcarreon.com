@@ -140,6 +140,7 @@ const RUN = "app/PriorAuth/PriorAuthRun.php";
 const POLICY = "app/Policies/PriorAuthorizationPolicy.php";
 const TROUBLES = "tests/Feature/TroublesTest.php";
 const FAILING = "tests/Feature/FailingRunTest.php";
+const MORE = "tests/Feature/MoreTroublesTest.php";
 
 export const CATALOG: readonly Entry[] = [
   {
@@ -388,6 +389,144 @@ export const CATALOG: readonly Entry[] = [
     ],
   },
   {
+    id: "read-pass",
+    applies: "read",
+    question: "{station} turns the job's pass away. What should happen?",
+    label: "{station} turns the pass away",
+    answers: [
+      {
+        id: "renew",
+        label: "Stop, and tell a person to renew the pass.",
+        recommended: true,
+        reason: "Trying again with a pass that's no good only gets it locked.",
+        trouble: [
+          {
+            caption: "{station} turns the pass away.",
+            verb: "refuse",
+            at: "system",
+          },
+          {
+            caption: "It stops. A person must renew the pass.",
+            verb: "alert",
+            at: "system",
+            again: true,
+          },
+        ],
+        ends: "stop",
+        code: {
+          file: RUN,
+          symbol: "private function refusedAccess",
+          what: "When the system turns the pass away, the job stops without trying again, and a person hears they must renew it.",
+        },
+        test: {
+          file: MORE,
+          name: "test_when_the_ehr_turns_the_pass_away_the_job_stops_and_asks_a_person_to_renew_it",
+        },
+      },
+    ],
+  },
+  {
+    id: "read-wait",
+    applies: "read",
+    question: "{station} is busy and asks the job to wait. What should happen?",
+    label: "{station} asks it to wait",
+    answers: [
+      {
+        id: "wait-as-asked",
+        label: "Wait as long as it asks, then try again.",
+        recommended: true,
+        reason: "Asking again right away only makes the wait longer.",
+        trouble: [
+          {
+            caption: "{station} asks the job to wait.",
+            verb: "wait",
+            at: "system",
+          },
+          {
+            caption: "It waits as long as it was asked, then tries again.",
+            verb: "retry",
+            at: "system",
+          },
+        ],
+        ends: "next",
+        code: {
+          file: RUN,
+          symbol: "private function askedToWait",
+          what: "The job waits as long as the system asks, then tries again.",
+        },
+        test: {
+          file: MORE,
+          name: "test_when_the_ehr_says_wait_the_job_waits_as_long_as_it_was_told_then_tries_again",
+        },
+      },
+      {
+        id: "stop-if-long",
+        label: "If it asks for too long a wait, stop and tell a person.",
+        trouble: [
+          {
+            caption: "{station} asks for a long wait.",
+            verb: "wait",
+            at: "system",
+          },
+          {
+            caption: "The wait is too long, so it stops and tells a person.",
+            verb: "alert",
+            at: "system",
+            again: true,
+          },
+        ],
+        ends: "stop",
+        code: {
+          file: "config/prior-auth.php",
+          symbol: "max_wait_seconds",
+          what: "The longest wait the job takes is one setting. Past it, the job stops and says so.",
+        },
+        test: {
+          file: MORE,
+          name: "test_a_wait_longer_than_the_limit_stops_the_job_and_tells_a_person",
+        },
+      },
+    ],
+  },
+  {
+    id: "read-which",
+    applies: "read",
+    question:
+      "{station} has no record for this, or has two. What should happen?",
+    label: "No record, or two, at {station}",
+    answers: [
+      {
+        id: "ask-which",
+        label: "Stop and ask a person. Never pick one.",
+        recommended: true,
+        reason: "A guess could put one person's details on another's paper.",
+        trouble: [
+          {
+            caption: "{station} has no record, or two.",
+            verb: "look",
+            at: "agent",
+            from: "system",
+          },
+          {
+            caption: "It stops and asks a person. It picks neither.",
+            verb: "ask",
+            at: "agent",
+          },
+        ],
+        ends: "stop",
+        code: {
+          file: RUN,
+          symbol: "private function notOneRecord",
+          what: "With no record or more than one, the job stops for a person and picks none.",
+        },
+        test: {
+          file: MORE,
+          name: "test_when_the_ehr_has_two_records_the_job_stops_for_a_person_and_picks_neither",
+        },
+      },
+    ],
+  },
+  {
     id: "agent-blank",
     applies: "agent",
     question:
@@ -453,6 +592,111 @@ export const CATALOG: readonly Entry[] = [
         test: {
           file: TROUBLES,
           name: "test_staff_may_not_sign_and_only_a_prescriber_may",
+        },
+      },
+    ],
+  },
+  {
+    id: "sign-late",
+    applies: "sign",
+    question: "Nobody signs at {station} in time. What should happen?",
+    label: "Nobody signs in time",
+    answers: [
+      {
+        id: "mark-late",
+        label: "After a set time, mark it late and tell a person.",
+        recommended: true,
+        reason: "Something waiting quietly is something nobody sends.",
+        trouble: [
+          { caption: "Nobody has signed yet.", verb: "wait", at: "step" },
+          {
+            caption: "It is marked late, and a person hears.",
+            verb: "alert",
+            at: "step",
+          },
+        ],
+        ends: "stop",
+        code: {
+          file: "app/Console/Commands/CheckSignatures.php",
+          symbol: "public function handle",
+          what: "Every hour a check marks anything unsigned past its time as late, and a person hears.",
+        },
+        test: {
+          file: MORE,
+          name: "test_a_letter_unsigned_past_its_time_is_marked_overdue_and_a_person_hears",
+        },
+      },
+    ],
+  },
+  {
+    id: "sign-no",
+    applies: "sign",
+    question: "The person at {station} says no. What should happen?",
+    label: "The signer says no",
+    answers: [
+      {
+        id: "stop",
+        label: "Stop. Nothing is sent, and the reason is kept.",
+        recommended: true,
+        reason: "A no from the person who signs is the answer.",
+        trouble: [
+          {
+            caption: "The person who signs says no.",
+            verb: "sign",
+            at: "step",
+          },
+          {
+            caption: "It stops. Nothing goes out.",
+            verb: "refuse",
+            at: "step",
+          },
+        ],
+        ends: "stop",
+        code: {
+          file: RUN,
+          symbol: "public static function decline",
+          what: "The signer can say no, with one of a short list of reasons, and nothing is ever sent after.",
+        },
+        test: {
+          file: MORE,
+          name: "test_a_signer_who_says_no_stops_the_letter_and_nothing_is_sent",
+        },
+      },
+    ],
+  },
+  {
+    id: "sign-change",
+    applies: "sign",
+    question: "The person at {station} asks for a change. What should happen?",
+    label: "The signer asks for a change",
+    answers: [
+      {
+        id: "redo",
+        label: "Do it again from that step, and ask for a new signature.",
+        recommended: true,
+        reason: "What they sign must be what goes out.",
+        trouble: [
+          {
+            caption: "The person who signs asks for a change.",
+            verb: "sign",
+            at: "step",
+          },
+          {
+            caption: "It is done again, and the old signature is cleared.",
+            verb: "work",
+            at: "agent",
+          },
+          { caption: "It is signed again.", verb: "sign", at: "step" },
+        ],
+        ends: "next",
+        code: {
+          file: RUN,
+          symbol: "public static function redoFrom",
+          what: "A change asked for does the work again from that step and clears the signature. Nothing goes out until it is signed again.",
+        },
+        test: {
+          file: MORE,
+          name: "test_a_change_asked_for_drafts_the_letter_again_and_clears_the_signature",
         },
       },
     ],
