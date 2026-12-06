@@ -422,9 +422,6 @@ export function startStage(
   for (const live of root.querySelectorAll<HTMLElement>("[data-live-only]")) {
     live.hidden = false;
   }
-  for (const list of root.querySelectorAll<HTMLElement>("[data-steps-list]")) {
-    list.hidden = true;
-  }
   root.classList.add("live");
   // The scene opens wide, on the first step, before the first Play.
   mark(0);

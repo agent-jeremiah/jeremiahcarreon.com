@@ -13,8 +13,9 @@
 // as a letter ("panel").
 //
 // Without a script, the screen shows the title card, the steps show as a
-// plain list under it, and no control shows. The player in
-// scripts/stage-player.ts swaps them.
+// plain list under it, and no control shows. The list is in a noscript
+// block, and the bar keeps its room, so nothing jumps when the player in
+// scripts/stage-player.ts starts.
 import type { StageStep } from "../scripts/stage-player";
 
 interface Props {
@@ -119,43 +120,45 @@ const { steps, notice, sends, sendsFrom, rerun } = Astro.props;
     </div>
   </div>
 
-  <div class="player-bar" data-player-bar data-live-only hidden>
-    <button type="button" class="play" data-action="play">
-      Play
-    </button>
-    <button type="button" class="ghost small" data-action="back">
-      Back
-    </button>
-    <button type="button" class="ghost small" data-action="next">
-      Next
-    </button>
-    <div class="track-wrap">
-      <input
-        class="timeline"
-        type="range"
-        min="0"
-        max={String(steps.length - 1)}
-        step="0.01"
-        value="0"
-        aria-label="Timeline"
-        data-timeline
-      />
-      <div class="dots" role="group" aria-label="Steps">
-        {steps.map((step, at) => (
-          <button
-            type="button"
-            class="dot"
-            data-dot
-            aria-label={`Step ${String(at + 1)}: ${step.caption}`}
-          >
-            <span />
-          </button>
-        ))}
+  <div class="bar-room">
+    <div class="player-bar" data-player-bar data-live-only hidden>
+      <button type="button" class="play" data-action="play">
+        Play
+      </button>
+      <button type="button" class="ghost small" data-action="back">
+        Back
+      </button>
+      <button type="button" class="ghost small" data-action="next">
+        Next
+      </button>
+      <div class="track-wrap">
+        <input
+          class="timeline"
+          type="range"
+          min="0"
+          max={String(steps.length - 1)}
+          step="0.01"
+          value="0"
+          aria-label="Timeline"
+          data-timeline
+        />
+        <div class="dots" role="group" aria-label="Steps">
+          {steps.map((step, at) => (
+            <button
+              type="button"
+              class="dot"
+              data-dot
+              aria-label={`Step ${String(at + 1)}: ${step.caption}`}
+            >
+              <span />
+            </button>
+          ))}
+        </div>
       </div>
+      <span class="step-label" data-step-label>
+        Step 1 of {String(steps.length)}
+      </span>
     </div>
-    <span class="step-label" data-step-label>
-      Step 1 of {String(steps.length)}
-    </span>
   </div>
 </div>
 <div class="stand" aria-hidden="true">
@@ -163,16 +166,18 @@ const { steps, notice, sends, sendsFrom, rerun } = Astro.props;
   <span class="base"></span>
 </div>
 
-<ol class="steps-list" aria-label="The steps" data-steps-list>
-  {steps.map((step, at) => (
-    <li>
-      <h3>
-        {at + 1}. {step.title}
-      </h3>
-      <p>{step.caption}</p>
-    </li>
-  ))}
-</ol>
+<noscript>
+  <ol class="steps-list" aria-label="The steps">
+    {steps.map((step, at) => (
+      <li>
+        <h3>
+          {at + 1}. {step.title}
+        </h3>
+        <p>{step.caption}</p>
+      </li>
+    ))}
+  </ol>
+</noscript>
 
 <style>
   /* The monitor: a bezel, the screen, and the player bar. */
@@ -412,12 +417,18 @@ const { steps, notice, sends, sendsFrom, rerun } = Astro.props;
     margin-top: 10px;
   }
 
-  /* The slim player bar under the picture. */
+  /* The slim player bar under the picture. Its room is kept before the
+     script shows it, so the page does not jump. */
+  .bar-room {
+    min-height: 44px;
+    padding-top: 12px;
+    box-sizing: content-box;
+  }
+
   .player-bar:not([hidden]) {
     display: flex;
     align-items: center;
     gap: 10px;
-    margin-top: 12px;
   }
 
   .track-wrap {
@@ -555,6 +566,10 @@ const { steps, notice, sends, sendsFrom, rerun } = Astro.props;
       left: 8px;
       bottom: 6px;
       font-size: 10px;
+    }
+
+    .bar-room {
+      min-height: 96px;
     }
 
     .player-bar:not([hidden]) {

@@ -83,19 +83,21 @@ const fields = ["name", "memberId", "medication"] as const;
     </p>
     <h1 id="headline">{headline}</h1>
     <p class="lead">{lead}</p>
-    <button
-      type="button"
-      class="big-play"
-      data-action="start"
-      aria-label="Play the demo"
-      data-live-only
-      hidden
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <path d="M8 5v14l11-7z"></path>
-      </svg>
-      <span>Play</span>
-    </button>
+    <p class="go">
+      <button
+        type="button"
+        class="big-play"
+        data-action="start"
+        aria-label="Play the demo"
+        data-live-only
+        hidden
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M8 5v14l11-7z"></path>
+        </svg>
+        <span>Play</span>
+      </button>
+    </p>
   </div>
 
   <svg
@@ -795,6 +797,13 @@ const fields = ["name", "memberId", "medication"] as const;
     margin: 0;
     color: var(--quiet);
     font-size: clamp(14px, 1.6vw, 19px);
+  }
+
+  /* Room for Play, kept before the script shows it, so the card does
+     not move when it does. */
+  .go {
+    min-height: 62px;
+    margin: 0;
   }
 
   .big-play:not([hidden]) {
