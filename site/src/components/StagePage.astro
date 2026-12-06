@@ -72,6 +72,14 @@ const priorAuth = home || picked.id === "prior-authorization";
     )}
   </section>
 
+  {isOn("createPage") && (
+    <p class="create-link">
+      <a class="pill" href="/create">
+        Create your own time saving workflow
+      </a>
+    </p>
+  )}
+
   <div class="below">
     <Drawer picked={picked} drawn={drawn} />
     <Badge />
@@ -85,6 +93,19 @@ const priorAuth = home || picked.id === "prior-authorization";
 </script>
 
 <style>
+  /* The way to /create, small, between the monitor and the cabinet. */
+  .create-link {
+    display: flex;
+    justify-content: center;
+    margin: 4px 0 0;
+  }
+
+  .create-link .pill {
+    border-color: var(--accent);
+    color: var(--accent);
+    font-size: 14px;
+  }
+
   /* Under the monitor: the drawer, and the badge beside it. On a phone,
      one above the other. */
   .below {
