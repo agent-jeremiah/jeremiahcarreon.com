@@ -8,6 +8,7 @@ import {
   REST_LINE,
   settleTalk,
   tapLine,
+  type Answers,
   type Question,
 } from "./create-chat";
 import { KEY_REFUSAL } from "./key-shapes";
@@ -28,7 +29,7 @@ const QUESTION: Question = {
     { id: "person-now", label: "Stop at once and tell a person." },
   ],
 };
-const ANSWERS = {
+const ANSWERS: Answers = {
   "read-down-2": { choice: "retry-then-person", by: "visitor" },
   "send-twice-6": { choice: "once", by: "recommended" },
   "read-slow-2": {
@@ -195,9 +196,9 @@ describe("the failure plan's words", () => {
         QUESTION,
       ),
     ).toEqual(["Our records system is old."]);
-    expect(offerable(["Stop at once and tell a person."], undefined)).toEqual(
-      ["Stop at once and tell a person."],
-    );
+    expect(offerable(["Stop at once and tell a person."], undefined)).toEqual([
+      "Stop at once and tell a person.",
+    ]);
   });
 });
 
@@ -385,10 +386,9 @@ describe("a message, checked before it is sent", () => {
       script: null,
     });
     // Nothing else: no answers yet, and no tap.
-    expect(ready.send && Object.keys(JSON.parse(ready.body))).toEqual([
-      "talk",
-      "script",
-    ]);
+    expect(ready.send && Object.keys(JSON.parse(ready.body) as object)).toEqual(
+      ["talk", "script"],
+    );
   });
 
   test("a number or a tracking code is not taken for a key", () => {
