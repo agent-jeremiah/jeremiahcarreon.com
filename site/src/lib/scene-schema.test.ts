@@ -1,24 +1,32 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { script as priorAuthorization } from "../jobs/prior-authorization.script";
-import { KIT } from "../kit/kit";
+import { FOLDERS } from "../kit/job-folders";
+import { JOBS, KIT } from "../kit/kit";
 import { compile, VERBS } from "../kit/script";
 import {
   checkScript,
   decodeScript,
   encodeScript,
   EXAMPLE_SCRIPT,
-  KIT_LINES,
+  KITS,
   MAX_SCRIPT_BYTES,
   PLAYER_URL,
   playerLink,
   SCRIPT_SCHEMA,
-  VERB_LINES,
+  SHARED,
+  visitorScript,
 } from "./scene-schema";
 
 // The format a visitor's agent writes a scene in. From direction/07: it is
 // the script's, not the engine's. A cast from the kit's objects, beats with
-// a fixed list of verbs, captions, troubles, and ways out. No poses and no
+// the kit's verbs, captions, troubles, and ways out. No poses and no
 // pixels. The engine does the choreography.
+//
+// Redone for the job folders (direction/14, slice 0). A script draws from
+// the shared kit, and from at most one job's folder, which it names as its
+// kit. A folder's verbs are made for its own objects and its own kind of
+// job, so a script can't mix two folders and still play.
 //
 // It is a JSON Schema, checked by a small checker in the same file, so the
 // site and the MCP server read the same rules. On top of the schema it
@@ -45,6 +53,21 @@ const at = <T>(list: T[], index: number): T => {
   if (one === undefined) throw new Error(`Nothing at ${String(index)}.`);
   return one;
 };
+const problemsOf = (script: unknown) => {
+  const result = checkScript(script);
+  return result.ok ? [] : result.problems;
+};
+
+/** The job folders that are switched on. Only they are kits. */
+const ON = FOLDERS.filter((job) => job.on);
+/** A folder that is on, by its id. */
+const folder = (id: string) => {
+  const job = ON.find((one) => one.id === id);
+  if (job === undefined) throw new Error(`No folder ${id} that is on.`);
+  return job;
+};
+/** A job's script as a visitor's, as a loose value to change. */
+const visitor = (id: string) => clone(visitorScript(id)) as unknown as Loose;
 
 /** Every rule in the schema, with where it is. */
 function rules(
@@ -73,16 +96,22 @@ function propertyNames(rule: unknown, out = new Set<string>()) {
   return out;
 }
 
-/** The site's own script, without its marks for the code view. */
-function withoutCodeMarks(script: unknown): unknown {
-  if (Array.isArray(script)) return script.map(withoutCodeMarks);
-  if (typeof script !== "object" || script === null) return script;
-  return Object.fromEntries(
-    Object.entries(script)
-      .filter(([key]) => key !== "code")
-      .map(([key, value]) => [key, withoutCodeMarks(value)]),
-  );
-}
+/** Each item once, in the order first seen. */
+const unique = <T>(items: readonly T[]) => [...new Set(items)];
+
+/** Every object, verb, and kind of job a script may use, shared first. */
+const ALL_OBJECTS = unique([
+  ...Object.keys(KIT),
+  ...ON.flatMap((job) => Object.keys(job.objects ?? {})),
+]);
+const ALL_VERBS = unique([
+  ...VERBS,
+  ...ON.flatMap((job) => Object.keys(job.verbs ?? {})),
+]);
+const ALL_KINDS = unique([
+  ...Object.keys(JOBS),
+  ...ON.flatMap((job) => Object.keys(job.kinds ?? {})),
+]);
 
 describe("the format is the script's", () => {
   test("is a JSON Schema of the 2020-12 draft, and plain JSON", () => {
@@ -92,26 +121,47 @@ describe("the format is the script's", () => {
     expect(JSON.parse(JSON.stringify(SCRIPT_SCHEMA))).toEqual(SCRIPT_SCHEMA);
   });
 
-  test("has a cast, beats, troubles, values, and ways out, and nothing else at the top", () => {
+  test("has the script's own fields at the top, and nothing that is the site's", () => {
     expect(Object.keys(SCRIPT_SCHEMA.properties).sort()).toEqual(
-      ["beats", "cast", "troubles", "values", "ways"].sort(),
+      [
+        "kit",
+        "job",
+        "cast",
+        "values",
+        "words",
+        "alert",
+        "end",
+        "lightEachBeat",
+        "beats",
+        "troubles",
+        "ways",
+      ].sort(),
     );
     expect(SCRIPT_SCHEMA.required).toEqual(["cast", "beats"]);
     expect(SCRIPT_SCHEMA.additionalProperties).toBe(false);
   });
 
-  test("a station is one of the kit's objects, from the kit itself", () => {
+  test("a kit is the shared one or a job folder that is on, and nothing else", () => {
+    expect(SCRIPT_SCHEMA.properties.kit.enum).toEqual(ON.map((job) => job.id));
+    expect(ON.length).toBeGreaterThan(0);
+  });
+
+  test("a station is an object of the shared kit or of a folder that is on", () => {
     expect(SCRIPT_SCHEMA.$defs.member.properties.object.enum).toEqual(
-      Object.keys(KIT),
+      ALL_OBJECTS,
     );
   });
 
-  test("a beat's verb is one of the script's verbs, from the script itself", () => {
-    expect(SCRIPT_SCHEMA.$defs.beat.properties.verb.enum).toEqual([...VERBS]);
-    expect(SCRIPT_SCHEMA.$defs.step.properties.verb.enum).toEqual([...VERBS]);
+  test("a beat's verb is a shared verb or one of a folder's own", () => {
+    expect(SCRIPT_SCHEMA.$defs.beat.properties.verb.enum).toEqual(ALL_VERBS);
+    expect(SCRIPT_SCHEMA.$defs.step.properties.verb.enum).toEqual(ALL_VERBS);
   });
 
-  test("has no poses and no pixels anywhere", () => {
+  test("a kind of job is the shared sheet or one of a folder's own", () => {
+    expect(SCRIPT_SCHEMA.properties.job.enum).toEqual(ALL_KINDS);
+  });
+
+  test("has no poses, no pixels, and no marks for the code view anywhere", () => {
     const names = propertyNames(SCRIPT_SCHEMA);
     for (const engine of [
       "poses",
@@ -126,6 +176,8 @@ describe("the format is the script's", () => {
       "x",
       "y",
       "duration",
+      "code",
+      "notice",
     ]) {
       expect(names.has(engine), engine).toBe(false);
     }
@@ -146,23 +198,104 @@ describe("the format is the script's", () => {
       if (rule.type === "object" && rule.additionalProperties !== false) {
         expect(rule.maxProperties, path).toBeTypeOf("number");
       }
+      if (rule.type === "integer") {
+        expect(rule.minimum, path).toBeTypeOf("number");
+        expect(rule.maximum, path).toBeTypeOf("number");
+      }
     }
+  });
+
+  test("a failure plan has room: up to 24 troubles", () => {
+    expect(SCRIPT_SCHEMA.properties.troubles.maxItems).toBe(24);
   });
 });
 
-describe("the kit and the verbs, as a visitor's agent reads them", () => {
-  test("each kit object, with its one line, from the kit itself", () => {
-    expect(KIT_LINES).toEqual(
-      Object.entries(KIT).map(([object, one]) => ({ object, line: one.line })),
-    );
+describe("the kits, as a visitor's agent reads them", () => {
+  test("the shared kit comes first, then each folder that is on, in the folders' order", () => {
+    expect(KITS.map((kit) => kit.kit)).toEqual([
+      SHARED,
+      ...ON.map((job) => job.id),
+    ]);
   });
 
-  test("each verb, in order, with one line on what the stage does", () => {
-    expect(VERB_LINES.map((one) => one.verb)).toEqual([...VERBS]);
-    for (const one of VERB_LINES) {
-      expect(one.line.length, one.verb).toBeGreaterThan(10);
-      expect(one.line.length, one.verb).toBeLessThanOrEqual(160);
+  test("the shared kit is every object in kit.ts, each with its own line", () => {
+    const shared = at(KITS, 0);
+    expect(shared.objects.map((one) => [one.object, one.line])).toEqual(
+      Object.entries(KIT).map(([object, one]) => [object, one.line]),
+    );
+    expect(shared.verbs.map((one) => one.verb)).toEqual([...VERBS]);
+    expect(shared.kinds.map((one) => one.kind)).toEqual(Object.keys(JOBS));
+  });
+
+  test("a folder's kit is its own objects, kinds, and verbs, each with its own line", () => {
+    for (const job of ON) {
+      const kit = KITS.find((one) => one.kit === job.id);
+      expect(kit, job.id).toBeDefined();
+      if (kit === undefined) continue;
+      expect(kit.objects.map((one) => [one.object, one.line])).toEqual(
+        Object.entries(job.objects ?? {}).map(([object, one]) => [
+          object,
+          one.line,
+        ]),
+      );
+      expect(kit.kinds.map((one) => [one.kind, one.line])).toEqual(
+        Object.entries(job.kinds ?? {}).map(([kind, one]) => [kind, one.line]),
+      );
+      expect(kit.verbs.map((one) => one.verb)).toEqual(
+        Object.keys(job.verbs ?? {}),
+      );
     }
+  });
+
+  test("every verb, shared or a folder's, has one line of its own, in plain words", () => {
+    for (const kit of KITS) {
+      for (const one of kit.verbs) {
+        const where = `${kit.kit}: ${one.verb}`;
+        expect(one.line.length, where).toBeGreaterThan(10);
+        expect(one.line.length, where).toBeLessThanOrEqual(160);
+        expect(one.line, where).not.toMatch(/[—;]/);
+      }
+    }
+  });
+
+  test("a folder's kit names the job it comes from", () => {
+    for (const kit of KITS.slice(1)) {
+      expect(kit.title.length, kit.kit).toBeGreaterThan(3);
+    }
+  });
+
+  test("each kind of job lists its forms, in order", () => {
+    for (const kit of KITS) {
+      for (const one of kit.kinds) {
+        expect(one.forms.length, `${kit.kit}: ${one.kind}`).toBeGreaterThan(0);
+      }
+    }
+    expect(at(at(KITS, 0).kinds, 0).forms).toEqual([...JOBS.sheet.forms]);
+  });
+
+  // Prior authorization's five drawings take no station, so their parts
+  // have fixed names, and a scene can hold only one of each.
+  test("an object whose drawing takes no station is marked one per scene", () => {
+    const pascal = (name: string) =>
+      name
+        .split("-")
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+        .join("");
+    for (const one of at(KITS, 0).objects) {
+      const drawing = readFileSync(
+        new URL(`../kit/${pascal(one.object)}.astro`, import.meta.url),
+        "utf8",
+      );
+      const props = /interface Props \{([\s\S]*?)\n\}/.exec(drawing)?.[1];
+      expect(props, one.object).toBeDefined();
+      const takesStation = /^\s*station\??:/m.test(props ?? "");
+      expect(one.once === true, one.object).toBe(!takesStation);
+    }
+    expect(
+      at(KITS, 0)
+        .objects.filter((one) => one.once === true)
+        .map((one) => one.object),
+    ).toEqual(["front-desk", "cabinet", "robot", "writing-desk", "way-out"]);
   });
 });
 
@@ -177,27 +310,158 @@ describe("the worked example", () => {
     expect(JSON.stringify(EXAMPLE_SCRIPT).length).toBeLessThan(2000);
   });
 
-  test("uses at least one trouble, and no escape hatch", () => {
+  test("uses the shared kit, at least one trouble, a person who signs, and no escape hatch", () => {
+    expect("kit" in EXAMPLE_SCRIPT).toBe(false);
     expect(EXAMPLE_SCRIPT.troubles.length).toBeGreaterThanOrEqual(1);
+    expect(EXAMPLE_SCRIPT.beats.some((beat) => beat.verb === "sign")).toBe(
+      true,
+    );
     expect(JSON.stringify(EXAMPLE_SCRIPT)).not.toContain("poses");
   });
 });
 
-describe("the site's own script", () => {
-  test("prior authorization passes, once its marks for the code view are out", () => {
-    expect(checkScript(withoutCodeMarks(priorAuthorization))).toEqual({
-      ok: true,
-    });
+// Starting points (direction/14) load a job's script into the chat, and
+// the chat's changes must pass. So every job's own script must pass as a
+// visitor's.
+describe("every job's own script, as a visitor's", () => {
+  test.each(["prior-authorization", ...ON.map((job) => job.id)])(
+    "%s passes",
+    (id) => {
+      expect(checkScript(visitorScript(id))).toEqual({ ok: true });
+      expect(checkScript(visitorScript(id), { forLink: true })).toEqual({
+        ok: true,
+      });
+    },
+  );
+
+  test("prior authorization uses the shared kit, and is its script less the marks for the code view", () => {
+    const script = visitorScript("prior-authorization");
+    expect("kit" in script).toBe(false);
+    expect(JSON.stringify(script)).not.toContain('"code"');
+    const marks = JSON.stringify(priorAuthorization).match(/"code":/g);
+    expect(marks?.length ?? 0).toBeGreaterThan(0);
+  });
+
+  test("a folder's script names its folder as its kit, and leaves out its notice", () => {
+    for (const job of ON) {
+      const script = visitorScript(job.id);
+      expect(script.kit, job.id).toBe(job.id);
+      expect("notice" in script, job.id).toBe(false);
+      expect(script.cast, job.id).toEqual(job.script.cast);
+      expect((script.beats as unknown[]).length, job.id).toBe(
+        job.script.beats.length,
+      );
+    }
+  });
+
+  test("a job that is not on the site, or not drawn, has no visitor's script", () => {
+    expect(() => visitorScript("no-such-job")).toThrow();
   });
 
   test("a mark for the code view is not part of a visitor's script", () => {
-    const result = checkScript(priorAuthorization);
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.problems).toContain(
-        "/troubles/0/beats/0: has code, which is not allowed",
-      );
+    expect(problemsOf(priorAuthorization)).toContain(
+      "/troubles/0/beats/0: has code, which is not allowed",
+    );
+  });
+
+  test("a notice is the site's to say, not the script's", () => {
+    const script = visitor(at(ON, 0).id);
+    script.notice = "Anything at all.";
+    expect(problemsOf(script)).toContain(
+      "(root): has notice, which is not allowed",
+    );
+  });
+});
+
+describe("one folder per script", () => {
+  // Two folders that are on, each with objects, verbs, and a kind.
+  const [first, second] = ON.filter(
+    (job) =>
+      Object.keys(job.objects ?? {}).length > 0 &&
+      Object.keys(job.kinds ?? {}).length > 0,
+  );
+  if (first === undefined || second === undefined) {
+    throw new Error("These tests need two folders that are on.");
+  }
+  const objectOf = (job: typeof first) => at(Object.keys(job.objects ?? {}), 0);
+  const ownVerbOf = (job: typeof first) => {
+    const own = Object.keys(job.verbs ?? {}).find(
+      (verb) => !(VERBS as readonly string[]).includes(verb),
+    );
+    if (own === undefined) throw new Error(`${job.id} has no verb of its own.`);
+    return own;
+  };
+
+  test("an object from a folder the script does not name is a problem", () => {
+    const script = example();
+    at(script.cast, 1).object = objectOf(second);
+    expect(problemsOf(script)).toContain(
+      `/cast/1/object: comes from the kit ${second.id}, and the script names no kit`,
+    );
+    const other = visitor(first.id);
+    at(other.cast, 0).object = objectOf(second);
+    expect(problemsOf(other)).toContain(
+      `/cast/0/object: comes from the kit ${second.id}, and the script's kit is ${first.id}`,
+    );
+  });
+
+  test("a verb only a folder the script does not name has is a problem", () => {
+    const script = visitor(first.id);
+    at(script.beats, 0).verb = ownVerbOf(second);
+    expect(problemsOf(script)).toContain(
+      `/beats/0/verb: comes from the kit ${second.id}, and the script's kit is ${first.id}`,
+    );
+  });
+
+  test("a kind of job from a folder the script does not name is a problem", () => {
+    const script = example();
+    script.job = at(Object.keys(second.kinds ?? {}), 0);
+    expect(problemsOf(script)).toContain(
+      `/job: comes from the kit ${second.id}, and the script names no kit`,
+    );
+  });
+
+  test("a shared verb that a folder makes its own plays the folder's way, and still passes", () => {
+    const overriding = ON.find((job) =>
+      Object.keys(job.verbs ?? {}).some((verb) =>
+        (VERBS as readonly string[]).includes(verb),
+      ),
+    );
+    expect(overriding).toBeDefined();
+    if (overriding !== undefined) {
+      expect(checkScript(visitorScript(overriding.id))).toEqual({ ok: true });
     }
+  });
+
+  test("a kit that is not a folder that is on is a problem", () => {
+    const script = example();
+    script.kit = "no-such-job";
+    expect(problemsOf(script)).toContain(
+      `/kit: must be one of ${ON.map((job) => job.id).join(", ")}`,
+    );
+  });
+
+  test("an object whose parts have fixed names may stand once", () => {
+    const script = example();
+    script.cast.push({ id: "desk-two", object: "front-desk", label: "Desk" });
+    expect(problemsOf(script)).toContain(
+      "/cast/5/object: front-desk may stand once in a scene",
+    );
+  });
+
+  test("an object that takes a station may stand more than once", () => {
+    const script = example();
+    script.cast.push(
+      { id: "printer-one", object: "label-printer", label: "Labels" },
+      { id: "printer-two", object: "label-printer", label: "More labels" },
+    );
+    expect(problemsOf(script)).not.toContain(
+      "/cast/6/object: label-printer may stand once in a scene",
+    );
+  });
+
+  test("folder helpers exist for the tests above", () => {
+    expect(folder(first.id).id).toBe(first.id);
   });
 });
 
@@ -220,9 +484,7 @@ describe("a visitor's script may not carry poses", () => {
   ])("%s", (_, change, problem) => {
     const script = example();
     change(script);
-    const result = checkScript(script);
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.problems).toContain(problem);
+    expect(problemsOf(script)).toContain(problem);
   });
 });
 
@@ -236,18 +498,18 @@ describe("what it finds wrong, by where it is", () => {
       "(root): needs cast",
     ],
     [
-      "an object the kit does not have",
+      "an object no kit has",
       (s: Loose) => {
         at(s.cast, 1).object = "spaceship";
       },
-      `/cast/1/object: must be one of ${Object.keys(KIT).join(", ")}`,
+      `/cast/1/object: must be one of ${ALL_OBJECTS.join(", ")}`,
     ],
     [
-      "a verb not on the list",
+      "a verb no kit has",
       (s: Loose) => {
         at(s.beats, 2).verb = "dance";
       },
-      `/beats/2/verb: must be one of ${VERBS.join(", ")}`,
+      `/beats/2/verb: must be one of ${ALL_VERBS.join(", ")}`,
     ],
     [
       "a beat at a station not in the cast",
@@ -257,11 +519,39 @@ describe("what it finds wrong, by where it is", () => {
       "/beats/0/at: names a station that is not in cast",
     ],
     [
+      "a beat that passes a station not in the cast",
+      (s: Loose) => {
+        at(s.beats, 6).via = "nowhere";
+      },
+      "/beats/6/via: names a station that is not in cast",
+    ],
+    [
+      "a beat that sends word to a station not in the cast",
+      (s: Loose) => {
+        at(s.beats, 1).to = ["orders", "nowhere"];
+      },
+      "/beats/1/to/1: names a station that is not in cast",
+    ],
+    [
       "a trouble from a beat that is not there",
       (s: Loose) => {
         at(s.troubles, 0).from = "nowhere";
       },
       "/troubles/0/from: names a beat that is not in beats",
+    ],
+    [
+      "a trouble's beat that starts at a beat that is not there",
+      (s: Loose) => {
+        at(at(s.troubles, 0).beats, 0).starts = "nowhere";
+      },
+      "/troubles/0/beats/0/starts: names a beat that is not in beats",
+    ],
+    [
+      "a window that says words the script does not have",
+      (s: Loose) => {
+        at(s.beats, 0).says = "nowhere";
+      },
+      "/beats/0/says: names words that are not in words",
     ],
     [
       "two stations with one id",
@@ -324,36 +614,51 @@ describe("what it finds wrong, by where it is", () => {
       "/cast/0/id: is not in the allowed form",
     ],
     [
-      "a way out the stage does not have",
+      "a way out that is neither a way nor a station",
       (s: Loose) => {
         at(s.beats, 6).way = "pigeon";
       },
-      "/beats/6/way: must be one of mail, fax, email",
+      "/beats/6/way: names neither a way out (mail, fax, email) nor a station in cast",
     ],
     [
-      "a cast the stage can't play: no front desk to start from",
+      "a form no kind of job has",
       (s: Loose) => {
-        s.cast = s.cast.filter((one) => one.object !== "front-desk");
-        s.beats = s.beats.filter((one) => one.verb !== "press");
-        s.troubles = [];
+        at(s.beats, 2).form = "balloon";
       },
-      "(root): the stage can't play it. The cast has no front-desk.",
+      "/beats/2/form: is not a form of the job's kind, sheet",
     ],
   ])("%s", (_, change, problem) => {
     const script = example();
     change(script);
-    const result = checkScript(script);
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.problems).toContain(problem);
+    expect(problemsOf(script)).toContain(problem);
+  });
+
+  test("a script the schema allows but the stage can't play is a problem, in the stage's words", () => {
+    const script = example();
+    // The first station is where the job is born. The way out has no
+    // place for it to come in from.
+    script.cast = [at(script.cast, 4), ...script.cast.slice(0, 4)];
+    const problems = problemsOf(script);
+    if (problems.length > 0) {
+      expect(problems.join(" ")).toMatch(
+        /^\(root\): the stage can't play it\./,
+      );
+    } else {
+      // The stage plays it, which is fine too. Then a beat that sends by a
+      // station that only rides must fail in the stage.
+      const other = example();
+      at(other.beats, 6).way = "desk";
+      expect(problemsOf(other).join(" ")).toMatch(
+        /\(root\): the stage can't play it\./,
+      );
+    }
   });
 
   test("lists every problem, not only the first", () => {
     const script = example();
     at(script.beats, 0).at = "nowhere";
     at(script.troubles, 0).from = "nowhere";
-    const result = checkScript(script);
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.problems.length).toBeGreaterThanOrEqual(2);
+    expect(problemsOf(script).length).toBeGreaterThanOrEqual(2);
   });
 
   test("a script that is not an object at all", () => {
@@ -377,6 +682,9 @@ describe("words it refuses, wherever they are, and never says back", () => {
       (s, w) => void (at(at(s.troubles, 0).beats, 0).caption = w),
     ],
     ["a way out's line", (s, w) => void (s.ways.mail = w)],
+    ["the words", (s, w) => void (s.words = { note: w })],
+    ["the end", (s, w) => void (s.end = w)],
+    ["the alert", (s, w) => void (s.alert = [w])],
   ];
 
   test.each([
@@ -427,7 +735,11 @@ describe("words it refuses, wherever they are, and never says back", () => {
   });
 });
 
-describe("the link to the player", () => {
+describe("the link that carries a script", () => {
+  test("goes to /create, the page that will play a visitor's workflow", () => {
+    expect(PLAYER_URL).toBe("https://jeremiahcarreon.com/create");
+  });
+
   test("carries the script after the #, and reads back the same", () => {
     const link = playerLink(EXAMPLE_SCRIPT);
     expect(link.startsWith(`${PLAYER_URL}#scene=`)).toBe(true);

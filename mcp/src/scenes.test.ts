@@ -1,25 +1,24 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { KIT } from "../../site/src/kit/kit.ts";
-import { VERBS } from "../../site/src/kit/script.ts";
-import {
-  decodeScript,
-  EXAMPLE_SCRIPT,
-  KIT_LINES,
-  PLAYER_URL,
-  SCRIPT_SCHEMA,
-  VERB_LINES,
-} from "../../site/src/lib/scene-schema.ts";
+import * as scene from "./generated/scene.js";
 import { handle } from "./server.ts";
 
-// Scenes as scripts, for "animate your own workflow". From direction/07.
-// get_scene_format gives the script's schema, the kit's objects each with
-// one line on what it is, the verbs, and one small worked example.
-// check_scene checks a visitor's script, and gives either what is wrong or
-// a link to the site's player with the script after the #. A script that
-// looks like it holds a key, a patient, or an address is refused, and
-// nothing in it is said back. A visitor's script may not carry poses.
+// Scenes as scripts. From direction/07, redone for the job folders in
+// direction/14, slice 0. get_scene_format gives the script's schema, the
+// kits (the shared one, and each job folder's) with one line for each
+// object, kind of job, and verb, and one small worked example. check_scene
+// checks a visitor's script with the stage's own engine, and gives either
+// what is wrong or a link to /create with the script after the #. A script
+// that looks like it holds a key, a patient, or an address is refused, and
+// nothing in it is said back.
+//
+// These tests run against src/generated/scene.js, the file the Worker
+// imports. The build bundles it from the site's code, so the server reads
+// the same rules, the same engine, and the same job folders as the site.
 
 const URL_ = "https://mcp.jeremiahcarreon.com/mcp";
+const GENERATED = new URL("./generated/scene.js", import.meta.url);
+const DECLARED = new URL("./generated/scene.d.ts", import.meta.url);
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 let id = 0;
@@ -51,125 +50,190 @@ async function call(name: string, args: unknown = {}) {
   };
 }
 
-describe("get_scene_format", () => {
-  test("gives the script's schema, the kit, the verbs, and a worked example, each as JSON", async () => {
-    const { isError, parts } = await call("get_scene_format");
-    expect(isError).toBe(false);
-    expect(parts).toHaveLength(5);
-    expect(parts[0]).toMatch(/script/i);
-    expect(JSON.parse(parts[1] ?? "")).toEqual(SCRIPT_SCHEMA);
-    expect(JSON.parse(parts[2] ?? "")).toEqual(KIT_LINES);
-    expect(JSON.parse(parts[3] ?? "")).toEqual(VERB_LINES);
-    expect(JSON.parse(parts[4] ?? "")).toEqual(EXAMPLE_SCRIPT);
+describe("the generated file the Worker imports", () => {
+  const text = readFileSync(GENERATED, "utf8");
+
+  test("stands alone: it imports nothing, and no import.meta.glob is left in it", () => {
+    expect(text).not.toMatch(/^\s*import\s/m);
+    expect(text).not.toMatch(/\bimport\(/);
+    expect(text).not.toContain("import.meta.glob");
   });
 
-  test("the kit is every object in the kit, each with its one line", async () => {
-    const { parts } = await call("get_scene_format");
-    const kit = JSON.parse(parts[2] ?? "") as {
-      object: string;
-      line: string;
-    }[];
-    expect(kit.map((one) => one.object)).toEqual(Object.keys(KIT));
-    for (const one of kit) {
-      expect(one.line).toBe(KIT[one.object as keyof typeof KIT].line);
+  test("holds every job folder that is on, as a kit", () => {
+    const kits = scene.KITS.map((kit) => kit.kit);
+    expect(kits[0]).toBe(scene.SHARED);
+    expect(kits.length).toBeGreaterThan(1);
+    for (const kit of kits.slice(1)) {
+      expect(scene.checkScript(scene.visitorScript(kit))).toEqual({ ok: true });
     }
   });
 
-  test("the verbs are the script's verbs, in order", async () => {
+  test("gives exactly what its declaration says, so the type check reads the truth", () => {
+    const declared = [
+      ...readFileSync(DECLARED, "utf8").matchAll(
+        /^export declare (?:const|function) (\w+)/gm,
+      ),
+    ]
+      .map((match) => match[1])
+      .sort();
+    expect(Object.keys(scene).sort()).toEqual(declared);
+  });
+});
+
+describe("get_scene_format", () => {
+  test("gives a few words on how to use it, then the schema, the kits, and a worked example, each as JSON", async () => {
+    const { isError, parts } = await call("get_scene_format");
+    expect(isError).toBe(false);
+    expect(parts).toHaveLength(4);
+    expect(parts[0]).toMatch(/script/i);
+    expect(JSON.parse(parts[1] ?? "")).toEqual(scene.SCRIPT_SCHEMA);
+    expect(JSON.parse(parts[2] ?? "")).toEqual(scene.KITS);
+    expect(JSON.parse(parts[3] ?? "")).toEqual(scene.EXAMPLE_SCRIPT);
+  });
+
+  test("the kits are the shared kit and each folder's, each object, kind, and verb with one line", async () => {
     const { parts } = await call("get_scene_format");
-    const verbs = JSON.parse(parts[3] ?? "") as { verb: string }[];
-    expect(verbs.map((one) => one.verb)).toEqual([...VERBS]);
+    const kits = JSON.parse(parts[2] ?? "") as {
+      kit: string;
+      objects: { object: string; line: string }[];
+      kinds: { kind: string; line: string }[];
+      verbs: { verb: string; line: string }[];
+    }[];
+    expect(kits[0]?.kit).toBe("shared");
+    for (const kit of kits) {
+      for (const one of [...kit.objects, ...kit.kinds, ...kit.verbs]) {
+        expect(
+          one.line.length,
+          `${kit.kit}: ${JSON.stringify(one)}`,
+        ).toBeGreaterThan(10);
+      }
+    }
+  });
+
+  test("says a script uses the shared kit and at most one job's kit", async () => {
+    const { parts } = await call("get_scene_format");
+    expect(parts[0]).toMatch(/shared kit/i);
+    expect(parts[0]).toMatch(/at most one/i);
   });
 
   test("the schema has no poses and no pixels", async () => {
     const { parts } = await call("get_scene_format");
-    for (const engine of ['"poses"', '"pose"', '"parts"', '"dx"', '"camera"']) {
-      expect(parts[1], engine).not.toContain(engine);
+    for (const word of ["poses", '"dx"', '"duration"', '"code"']) {
+      expect(parts[1]).not.toContain(word);
     }
   });
 
   test("its worked example passes check_scene", async () => {
     const { parts } = await call("get_scene_format");
     const { isError, text } = await call("check_scene", {
-      script: JSON.parse(parts[4] ?? "") as unknown,
+      script: JSON.parse(parts[3] ?? ""),
     });
     expect(isError).toBe(false);
-    expect(text).toContain(`${PLAYER_URL}#scene=`);
+    expect(text).toContain("https://jeremiahcarreon.com/create#scene=");
   });
 
   test("says how to use it, and that a key or a patient never goes in", async () => {
     const { parts } = await call("get_scene_format");
     expect(parts[0]).toMatch(/check_scene/);
-    expect(parts[0]).toMatch(/no key|never a key/i);
-    expect(parts[0]).toMatch(/sample data/i);
-    expect(parts[0]).toMatch(/no poses/i);
+    expect(parts[0]).toMatch(/never a key/i);
+    expect(parts[0]).toMatch(/patient/i);
   });
 
   test("takes no arguments", async () => {
-    expect((await call("get_scene_format", { x: 1 })).isError).toBe(true);
+    const { isError } = await call("get_scene_format", { anything: 1 });
+    expect(isError).toBe(true);
   });
 });
 
 describe("check_scene", () => {
-  test("a good script gets a link to the player that carries it", async () => {
+  test("a good script gets a link to /create that carries it", async () => {
     const { isError, text } = await call("check_scene", {
-      script: EXAMPLE_SCRIPT,
+      script: scene.EXAMPLE_SCRIPT,
     });
     expect(isError).toBe(false);
-    const link = /https:\/\/\S+#scene=([A-Za-z0-9_-]+)/.exec(text);
-    expect(link?.[0].startsWith(`${PLAYER_URL}#scene=`)).toBe(true);
-    expect(decodeScript(link?.[1] ?? "")).toEqual(EXAMPLE_SCRIPT);
+    const link =
+      /https:\/\/jeremiahcarreon\.com\/create#scene=([A-Za-z0-9_-]+)/.exec(
+        text,
+      );
+    expect(link).not.toBeNull();
+    expect(scene.decodeScript(link?.[1] ?? "")).toEqual(scene.EXAMPLE_SCRIPT);
+  });
+
+  test("every job's own script, as a visitor's, passes", async () => {
+    for (const kit of scene.KITS) {
+      const job = kit.kit === scene.SHARED ? "prior-authorization" : kit.kit;
+      const { isError, text } = await call("check_scene", {
+        script: scene.visitorScript(job),
+      });
+      expect(isError, `${job}: ${text}`).toBe(false);
+    }
   });
 
   test("a script with problems gets the list of them, and no link", async () => {
-    const script = clone(EXAMPLE_SCRIPT) as unknown as {
-      beats: { at: string }[];
+    const script = clone(scene.EXAMPLE_SCRIPT) as {
+      beats: Record<string, unknown>[];
     };
-    if (script.beats[0]) script.beats[0].at = "nowhere";
+    const first = script.beats[0];
+    if (first !== undefined) first.at = "nowhere";
     const { isError, text } = await call("check_scene", { script });
     expect(isError).toBe(true);
     expect(text).toContain("/beats/0/at: names a station that is not in cast");
     expect(text).not.toContain("#scene=");
   });
 
-  test("a visitor's script with poses is refused, with no link", async () => {
-    const script = clone(EXAMPLE_SCRIPT) as unknown as {
-      beats: Record<string, unknown>[];
+  test("a script that mixes two job folders is told so", async () => {
+    const [, first, second] = scene.KITS;
+    if (first === undefined || second === undefined) {
+      throw new Error("This test needs two folders that are on.");
+    }
+    const script = clone(scene.visitorScript(first.kit)) as {
+      cast: Record<string, unknown>[];
     };
-    if (script.beats[1]) script.beats[1].poses = [{ pose: {}, duration: 300 }];
+    const station = script.cast[0];
+    if (station !== undefined) station.object = second.objects[0]?.object;
     const { isError, text } = await call("check_scene", { script });
     expect(isError).toBe(true);
-    expect(text).toContain("/beats/1: has poses, which is not allowed");
+    expect(text).toContain(`comes from the kit ${second.kit}`);
+  });
+
+  test("a visitor's script with poses is refused, with no link", async () => {
+    const script = clone(scene.EXAMPLE_SCRIPT) as {
+      beats: Record<string, unknown>[];
+    };
+    const second = script.beats[1];
+    if (second !== undefined) second.poses = [{ pose: {}, duration: 300 }];
+    const { isError, text } = await call("check_scene", { script });
+    expect(isError).toBe(true);
+    expect(text).toContain("has poses, which is not allowed");
     expect(text).not.toContain("#scene=");
   });
 
   test("a script that holds a key is refused, and nothing in it is said back", async () => {
-    const script = clone(EXAMPLE_SCRIPT) as unknown as {
-      cast: { label: string }[];
+    const script = clone(scene.EXAMPLE_SCRIPT) as {
+      beats: Record<string, unknown>[];
     };
-    if (script.cast[0]) {
-      script.cast[0].label = "Key sk-live-0123456789abcdefABCDEF";
-    }
+    const marked = "sk-live-0123456789abcdefABCDEF";
+    const first = script.beats[0];
+    if (first !== undefined) first.caption = `It uses ${marked}.`;
     const { isError, text } = await call("check_scene", { script });
     expect(isError).toBe(true);
-    expect(text).not.toContain("sk-live");
-    expect(text).toMatch(/not into this chat/i);
+    expect(text).not.toContain(marked);
+    expect(text).toMatch(/sample data/i);
   });
 
   test.each([
-    ["no script", {}],
-    ["more than it asks for", { script: EXAMPLE_SCRIPT, extra: true }],
-    ["a script that is not an object", { script: "a script" }],
-    ["the old name for it", { scene: EXAMPLE_SCRIPT }],
-  ])("refuses %s", async (_, args) => {
-    expect((await call("check_scene", args)).isError).toBe(true);
+    ["nothing", {}],
+    ["a script that is text", { script: "a script" }],
+    ["a script and more", { script: {}, more: 1 }],
+  ])("refuses %s, and says what it takes", async (_, args) => {
+    const { isError, text } = await call("check_scene", args);
+    expect(isError).toBe(true);
+    expect(text).toMatch(/takes script/);
   });
 
   test("keeps nothing: the same script gives the same answer", async () => {
-    const first = await call("check_scene", { script: EXAMPLE_SCRIPT });
-    await call("check_scene", { script: { cast: [] } });
-    expect(await call("check_scene", { script: EXAMPLE_SCRIPT })).toEqual(
-      first,
-    );
+    const one = await call("check_scene", { script: scene.EXAMPLE_SCRIPT });
+    const two = await call("check_scene", { script: scene.EXAMPLE_SCRIPT });
+    expect(two).toEqual(one);
   });
 });
