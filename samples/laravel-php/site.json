@@ -1,0 +1,22 @@
+{
+  "language": "PHP",
+  "framework": "Laravel",
+  "beta": false,
+  "flow": "app/PriorAuth/PriorAuthRun.php",
+  "files": [
+    { "path": "app/PriorAuth/PriorAuthRun.php", "title": "The run" },
+    { "path": "app/Notifications/StepStuck.php", "title": "The alert" },
+    { "path": "app/PriorAuth/FakeEhr.php", "title": "The fake EHR" },
+    {
+      "path": "app/PriorAuth/RecordedModelReply.php",
+      "title": "The recorded model reply"
+    },
+    { "path": "app/PriorAuth/LetterTemplate.php", "title": "The letter" },
+    {
+      "path": "app/Console/Commands/RunPriorAuth.php",
+      "title": "The command"
+    }
+  ],
+  "run": "docker compose run --rm sample php artisan prior-auth:run",
+  "test": "docker compose run --rm sample php artisan test"
+}

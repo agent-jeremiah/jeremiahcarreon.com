@@ -1,0 +1,51 @@
+# Runs the Laravel on PHP sample's two commands, exactly as its site.json
+# lists them. It runs only when the sample or this file changes, so the
+# site's own checks never wait on it.
+#
+# A pull request comes from the agent's fork, so this workflow gets no
+# secrets and a read-only token. It never uses pull_request_target or
+# workflow_run. It publishes nothing.
+name: Samples
+
+on:
+  pull_request:
+    paths:
+      - samples/laravel-php/**
+      - .github/workflows/samples.yml
+  push:
+    branches: [main]
+    paths:
+      - samples/laravel-php/**
+      - .github/workflows/samples.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: samples-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  laravel-php:
+    name: "Sample: Laravel on PHP"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: samples/laravel-php
+    steps:
+      # Each action is pinned to a full commit. A tag can be moved. A commit can't.
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The first command builds the image from the Dockerfile, on base
+      # images pinned by digest, and installs what composer.lock lists.
+      - name: Run the job, as site.json prints it
+        run: docker compose run --rm sample php artisan prior-auth:run
+
+      # The tests include one that checks a fresh run prints trace.json
+      # and trace-fail.json exactly.
+      - name: Run the tests, as site.json prints them
+        run: docker compose run --rm sample php artisan test

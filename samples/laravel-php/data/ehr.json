@@ -1,0 +1,17 @@
+{
+  "note": "Invented sample data. The fake EHR reads this file. No real patient, plan, or drug.",
+  "name": "Sample EHR",
+  "patients": {
+    "SAMPLE-0001": {
+      "patient": "Pat Example",
+      "member": "SAMPLE-0001",
+      "plan": "Sample Health Plan",
+      "plan_takes": "fax",
+      "condition": "Condition X",
+      "requested": "Medication A",
+      "tried": "Medication B and Medication C",
+      "allergies": "None listed",
+      "clinic": "Sample Clinic"
+    }
+  }
+}

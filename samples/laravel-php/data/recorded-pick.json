@@ -1,0 +1,6 @@
+{
+  "note": "A recorded model reply. No model is called when this sample runs, and no API key is used. A live agent would ask a model which fields the letter needs. This file holds the reply, so every run is the same.",
+  "reply": {
+    "fields": ["patient", "member", "plan", "condition", "requested", "tried"]
+  }
+}

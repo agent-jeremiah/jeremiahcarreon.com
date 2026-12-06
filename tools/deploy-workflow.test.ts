@@ -124,7 +124,10 @@ describe("the deploy workflow", () => {
       });
     });
 
-    test("it is the only workflow that runs on a push", () => {
+    // The samples workflow runs on a push to main too. It only reads the
+    // repo and runs the samples' own commands. It publishes nothing, and
+    // samples-workflow.test.ts holds it to that.
+    test("it is the only workflow that runs on a push, besides the samples workflow", () => {
       const onPush = readdirSync(workflows)
         .filter((name) => /\.ya?ml$/.test(name))
         .filter((name) => {
@@ -133,7 +136,7 @@ describe("the deploy workflow", () => {
             ? "push" in on
             : list(on).includes("push") || on === "push";
         });
-      expect(onPush).toEqual(["deploy.yml"]);
+      expect(onPush).toEqual(["deploy.yml", "samples.yml"]);
     });
   });
 

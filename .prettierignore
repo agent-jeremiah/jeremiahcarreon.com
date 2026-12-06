@@ -11,5 +11,10 @@ docs/design/mocks/
 .github/rulesets/
 
 # A recorded run is one JSON line per beat, as each sample prints it.
+# A test checks each byte for byte.
 trace.json
 trace-fail.json
+
+# The PHP sample. Composer writes its lock file and its installed packages.
+samples/laravel-php/composer.lock
+samples/laravel-php/vendor/
