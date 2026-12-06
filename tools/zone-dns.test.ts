@@ -211,8 +211,24 @@ class Zone {
     }
     if (path === PATH && method === "GET") return this.list();
     if (path === PATH && method === "POST") {
-      const { type, name, content } = body as Record<string, string>;
-      return ok(this.add(type ?? "", name ?? "", content ?? ""));
+      const { type, name, content, proxied } = body as Record<string, unknown>;
+      // Cloudflare's rule: a CNAME shares its name with no other record.
+      const taken = this.records.some(
+        (one) =>
+          one.name === name && (type === "CNAME" || one.type === "CNAME"),
+      );
+      if (taken) {
+        return refused(
+          400,
+          81053,
+          "An A, AAAA, or CNAME record with that host already exists.",
+        );
+      }
+      return ok(
+        this.add(String(type), String(name), String(content), {
+          proxied: proxied === true,
+        }),
+      );
     }
     const id = /^\/dns_records\/([0-9a-f]{32})$/.exec(path)?.[1];
     const found = this.records.find((one) => one.id === id);
@@ -1136,5 +1152,402 @@ describe("the real file", () => {
       `TXT cf2024-1._domainkey.${real?.zone ?? ""} -`,
     ]);
     expect(kept[0]?.proxied).toBe(true);
+  });
+});
+
+// Seen on the live zone on 6 December 2026: the registrar's import left
+// three proxied A records, at the bare domain, at www, and at the
+// wildcard, all to one old address. The file says what takes their place.
+//
+//   the bare domain  the Worker's custom domain makes its own record, at
+//                    the first deploy. The file lists it as Cloudflare's.
+//   www              a record of the file's own: a CNAME to the bare
+//                    domain, with Cloudflare in front, so a rule can send
+//                    visitors on to the bare domain.
+//   the wildcard     nothing. The file lists the name as one that holds
+//                    no record.
+const www = {
+  type: "CNAME" as const,
+  name: `www.${ZONE}`,
+  content: ZONE,
+  proxied: true as const,
+  why: "Visitors are sent on to the bare domain.",
+};
+const star = {
+  name: `*.${ZONE}`,
+  why: "No name under the domain serves anything.",
+};
+const full: Dns = {
+  records: [dmarc, key, www],
+  cloudflare_keeps: [site, mailOne, mailTwo, mailKey],
+  absent: [star],
+};
+const wantedFull: Wanted = { ...wanted, dns: full };
+
+/** A zone that holds the file's www record, and nothing at the wildcard. */
+const fullZone = () => {
+  const zone = new Zone();
+  zone.add("CNAME", www.name, ZONE, { proxied: true });
+  return zone;
+};
+const report = (zone: Zone) => checkZone(input(zone, { wanted: wantedFull }));
+const applyFull = (zone: Zone) =>
+  checkZone(input(zone, { wanted: wantedFull, mode: "apply" }));
+
+const FULL_FINE =
+  "All 1 settings are as the file says. All 7 DNS records are as the file says, and the zone holds no other.";
+
+describe("a record of the file's own that sends a name on to another", () => {
+  test("a CNAME to the bare domain, with Cloudflare in front: it holds, and the run ends with 0", async () => {
+    const zone = fullZone();
+    expect(await report(zone)).toBe(0);
+    expect(lines(zone)).toContain(
+      `ok       CNAME ${www.name} holds what the file says`,
+    );
+    expect(zone.said.at(-1)).toBe(FULL_FINE);
+  });
+
+  test("the name it points at holds in any mix of capitals, and with a dot at its end", async () => {
+    const zone = new Zone();
+    zone.add("CNAME", www.name, `${ZONE.toUpperCase()}.`, { proxied: true });
+    expect(await report(zone)).toBe(0);
+  });
+
+  test("pointing somewhere else: it differs, and where it points is not printed", async () => {
+    const zone = new Zone();
+    zone.add("CNAME", www.name, "elsewhere.example", { proxied: true });
+    expect(await report(zone)).toBe(1);
+    expect(lines(zone)).toContain(
+      `DIFFERS  CNAME ${www.name} does not hold what the file says. ${www.why}`,
+    );
+    expect(zone.log()).not.toContain("elsewhere");
+  });
+
+  test("with Cloudflare not in front of it: it differs", async () => {
+    const zone = new Zone();
+    zone.add("CNAME", www.name, ZONE, { proxied: false });
+    expect(await report(zone)).toBe(1);
+    expect(lines(zone)).toContain(
+      `DIFFERS  CNAME ${www.name} is in the zone, but Cloudflare is not in front of it as the file says. ${www.why}`,
+    );
+  });
+
+  test("missing: the run ends with 1", async () => {
+    const zone = new Zone();
+    expect(await report(zone)).toBe(1);
+    expect(lines(zone)).toContain(
+      `MISSING  CNAME ${www.name} is not in the zone. ${www.why}`,
+    );
+  });
+
+  test("missing, with a record of another type at its name: the line says a person takes that one out first", async () => {
+    const zone = new Zone();
+    zone.add("A", www.name, UNLISTED, { proxied: true });
+    expect(await report(zone)).toBe(1);
+    expect(lines(zone)).toContain(
+      `MISSING  CNAME ${www.name} is not in the zone. The zone holds another record at this name, and a CNAME can't be next to one. A person takes that record out first. ${www.why}`,
+    );
+    expect(lines(zone)).toContain(
+      `EXTRA    a record of type A at ${www.name} is in the zone, and the file does not name it.`,
+    );
+    expect(zone.log()).not.toContain(UNLISTED);
+  });
+
+  test("an apply makes a missing one with one call, with Cloudflare in front", async () => {
+    const zone = new Zone();
+    expect(await applyFull(zone)).toBe(0);
+    expect(zone.changes()).toEqual([`POST ${PATH}`]);
+    expect(zone.sent).toEqual([
+      {
+        type: "CNAME",
+        name: www.name,
+        content: ZONE,
+        proxied: true,
+        ttl: 1,
+        comment: "Kept by infra/zone/settings.json in the site's repo.",
+      },
+    ]);
+    expect(lines(zone)).toContain(
+      `CHANGED  CNAME ${www.name} was not in the zone. It is now.`,
+    );
+  });
+
+  test.each<[string, string, boolean]>([
+    ["one with Cloudflare not in front", ZONE, false],
+    ["one that points somewhere else", "elsewhere.example", true],
+  ])(
+    "an apply changes %s where it is, with one call",
+    async (_, content, proxied) => {
+      const zone = new Zone();
+      const old = zone.add("CNAME", www.name, content, { proxied });
+      expect(await applyFull(zone)).toBe(0);
+      expect(zone.changes()).toEqual([`PATCH ${PATH}/${String(old.id)}`]);
+      expect(zone.sent).toEqual([
+        {
+          type: "CNAME",
+          name: www.name,
+          content: ZONE,
+          proxied: true,
+          ttl: 1,
+        },
+      ]);
+      expect(zone.find("CNAME", www.name)).toMatchObject([
+        { content: ZONE, proxied: true },
+      ]);
+    },
+  );
+
+  test("an apply sends nothing while another record is at its name, and that record stays", async () => {
+    const zone = new Zone();
+    zone.add("A", www.name, UNLISTED, { proxied: true });
+    expect(await applyFull(zone)).toBe(1);
+    expect(zone.changes()).toEqual([]);
+    expect(zone.find("A", www.name)).toHaveLength(1);
+  });
+
+  test.each<[string, Live]>([
+    ["with Cloudflare not in front", { proxied: false }],
+    ["pointing somewhere else", { content: "elsewhere.example" }],
+    ["of another type", { type: "A" }],
+  ])("an answer to the change that is %s is not trusted", async (_, change) => {
+    const zone = new Zone();
+    zone.instead = (method, path) =>
+      method === "POST" && path === PATH
+        ? ok(
+            zone.record("CNAME", www.name, ZONE, {
+              proxied: true,
+              ...change,
+            }),
+          )
+        : undefined;
+    expect(await applyFull(zone)).toBe(1);
+    expect(lines(zone)).toContain(
+      `MISSING  CNAME ${www.name} is not in the zone. It was not made. Cloudflare answered with the status 200.`,
+    );
+  });
+
+  test("a text record of the file's is still sent with no word on Cloudflare in front", async () => {
+    const zone = fullZone();
+    zone.drop("TXT", dmarc.name);
+    expect(await applyFull(zone)).toBe(0);
+    expect(zone.sent).toEqual([
+      {
+        type: "TXT",
+        name: dmarc.name,
+        content: `"${dmarc.content}"`,
+        ttl: 1,
+        comment: "Kept by infra/zone/settings.json in the site's repo.",
+      },
+    ]);
+  });
+});
+
+describe("a name the file says holds no record", () => {
+  test("with no record there: a line says so, and the run ends with 0", async () => {
+    const zone = fullZone();
+    expect(await report(zone)).toBe(0);
+    expect(lines(zone)).toContain(
+      `ok       no record is at ${star.name}, as the file says`,
+    );
+  });
+
+  test("with a record there: it is one too many, its name and type are printed, and what it holds is not", async () => {
+    const zone = fullZone();
+    zone.add("A", star.name, UNLISTED, { proxied: true });
+    expect(await report(zone)).toBe(1);
+    expect(lines(zone)).toContain(
+      `EXTRA    a record of type A at ${star.name} is in the zone, and the file says no record belongs at this name. ${star.why}`,
+    );
+    // Said once, and not again as a record the file does not name.
+    expect(lines(zone).filter((line) => line.startsWith("EXTRA"))).toHaveLength(
+      1,
+    );
+    expect(zone.log()).not.toContain(UNLISTED);
+    expect(zone.said.at(-1)).toBe(
+      "All 1 settings are as the file says. 1 thing about the DNS records differs from the file. This tool never takes a record out. A person does that, or writes the record into the file.",
+    );
+  });
+
+  test("two records there: each is one too many", async () => {
+    const zone = fullZone();
+    zone.add("A", star.name, UNLISTED, { proxied: true });
+    zone.add("AAAA", star.name, UNLISTED, { proxied: true });
+    expect(await report(zone)).toBe(1);
+    expect(lines(zone).filter((line) => line.startsWith("EXTRA"))).toHaveLength(
+      2,
+    );
+  });
+
+  test("a record there whose type is no plain word: its type is not printed", async () => {
+    const zone = fullZone();
+    zone.add("TXT; see quiet.example", star.name, UNLISTED);
+    expect(await report(zone)).toBe(1);
+    expect(lines(zone)).toContain(
+      `EXTRA    a record at ${star.name} is in the zone, and the file says no record belongs at this name. ${star.why}`,
+    );
+    expect(zone.log()).not.toContain("quiet");
+  });
+
+  test("an apply never takes it out", async () => {
+    const zone = fullZone();
+    zone.add("A", star.name, UNLISTED, { proxied: true });
+    expect(await applyFull(zone)).toBe(1);
+    expect(zone.changes()).toEqual([]);
+    expect(zone.find("A", star.name)).toHaveLength(1);
+  });
+
+  test("a record at a name under the wildcard is not at the wildcard, and its name is not printed", async () => {
+    const zone = fullZone();
+    zone.add("A", HIDDEN_NAME, UNLISTED, { proxied: true });
+    expect(await report(zone)).toBe(1);
+    expect(lines(zone)).toContain(
+      `ok       no record is at ${star.name}, as the file says`,
+    );
+    expect(zone.log()).not.toContain("quiet");
+  });
+
+  test("the live zone as it was found: three imported records, and what the file says of each", async () => {
+    const zone = new Zone();
+    zone.drop("AAAA", ZONE);
+    for (const name of [ZONE, www.name, star.name]) {
+      zone.add("A", name, UNLISTED, { proxied: true });
+    }
+    expect(await report(zone)).toBe(1);
+    expect(lines(zone)).toEqual(
+      expect.arrayContaining([
+        // The tool can't tell the imported record from the Worker's.
+        `ok       A or AAAA ${ZONE} is there. Cloudflare keeps it.`,
+        `MISSING  CNAME ${www.name} is not in the zone. The zone holds another record at this name, and a CNAME can't be next to one. A person takes that record out first. ${www.why}`,
+        `EXTRA    a record of type A at ${www.name} is in the zone, and the file does not name it.`,
+        `EXTRA    a record of type A at ${star.name} is in the zone, and the file says no record belongs at this name. ${star.why}`,
+      ]),
+    );
+    expect(zone.log()).not.toContain(UNLISTED);
+  });
+});
+
+describe("the DNS section of the file, with a CNAME and names that hold no record", () => {
+  const file = (section: unknown) =>
+    JSON.stringify({ zone: ZONE, settings: wanted.settings, dns: section });
+  const cname = (change: Record<string, unknown>) => ({
+    records: [dmarc, { ...www, ...change }],
+  });
+  const none = (list: unknown) => ({ records: [dmarc], absent: list });
+
+  test("is read whole", () => {
+    const read = readWanted(file(full));
+    expect(read.ok && read.wanted.dns).toEqual(full);
+  });
+
+  test.each([
+    ["the wildcard of the zone", `*.${ZONE}`],
+    ["the wildcard of a name under it", `*.a.${ZONE}`],
+    ["a plain name", `old.${ZONE}`],
+  ])("takes %s as a name that holds no record", (_, name) => {
+    expect(readWanted(file(none([{ name, why: "x" }]))).ok).toBe(true);
+  });
+
+  test.each<[string, unknown]>([
+    [
+      "a CNAME with no word on Cloudflare in front",
+      cname({ proxied: undefined }),
+    ],
+    ["a CNAME with Cloudflare not in front", cname({ proxied: false })],
+    ["a CNAME whose proxy setting is no yes or no", cname({ proxied: "yes" })],
+    [
+      "a CNAME that points outside the zone",
+      cname({ content: "elsewhere.example" }),
+    ],
+    [
+      "a CNAME that points at a name that only ends like the zone",
+      cname({ content: `x${ZONE}` }),
+    ],
+    ["a CNAME that points at a wildcard", cname({ content: `*.${ZONE}` })],
+    [
+      "a CNAME that points at a name with a capital",
+      cname({ content: ZONE.toUpperCase() }),
+    ],
+    [
+      "a CNAME that points at a name with a dot at its end",
+      cname({ content: `${ZONE}.` }),
+    ],
+    ["a CNAME that points at itself", cname({ content: www.name })],
+    ["a CNAME that points at nothing", cname({ content: "" })],
+    [
+      "a CNAME at the bare domain",
+      cname({ name: ZONE, content: `www.${ZONE}` }),
+    ],
+    ["a CNAME at a wildcard", cname({ name: `*.${ZONE}` })],
+    [
+      "a text record that says Cloudflare is in front",
+      { records: [{ ...dmarc, proxied: true }] },
+    ],
+    [
+      "a CNAME next to another record of its own",
+      { records: [{ ...dmarc, name: www.name }, www] },
+    ],
+    [
+      "a CNAME at a name Cloudflare keeps a record at",
+      {
+        records: [{ ...www, name: mailKey.name }],
+        cloudflare_keeps: [mailKey],
+      },
+    ],
+    ["an empty list of names that hold no record", none([])],
+    ["a list of names that is no list", none({ name: star.name, why: "x" })],
+    [
+      "a name that holds no record, with no reason",
+      none([{ name: star.name, why: " " }]),
+    ],
+    [
+      "a name that holds no record, with a part this tool does not know",
+      none([{ ...star, type: "A" }]),
+    ],
+    [
+      "a name that holds no record, outside the zone",
+      none([{ name: "*.elsewhere.example", why: "x" }]),
+    ],
+    [
+      "a name that holds no record, with a star inside it",
+      none([{ name: `a.*.${ZONE}`, why: "x" }]),
+    ],
+    [
+      "a name that holds no record, with two stars",
+      none([{ name: `*.*.${ZONE}`, why: "x" }]),
+    ],
+    [
+      "a name that holds no record, with a star and a letter",
+      none([{ name: `*a.${ZONE}`, why: "x" }]),
+    ],
+    ["a name that holds no record, twice", none([star, star])],
+    [
+      "a name that holds no record, and a record of its own",
+      none([{ name: dmarc.name, why: "x" }]),
+    ],
+    [
+      "a name that holds no record, and a record Cloudflare keeps",
+      { ...full, absent: [{ name: ZONE, why: "x" }] },
+    ],
+  ])("is refused with %s", (_, section) => {
+    expect(readWanted(file(section)).ok).toBe(false);
+  });
+});
+
+describe("the real file, for the records the registrar's import left", () => {
+  const root = join(import.meta.dirname, "..");
+  const read = readWanted(
+    readFileSync(join(root, "infra", "zone", "settings.json"), "utf8"),
+  );
+  const real = read.ok ? read.wanted : undefined;
+  const zone = real?.zone ?? "";
+
+  test("www is a record of its own: a CNAME to the bare domain, with Cloudflare in front", () => {
+    expect(
+      real?.dns?.records.find((one) => one.name === `www.${zone}`),
+    ).toMatchObject({ type: "CNAME", content: zone, proxied: true });
+  });
+
+  test("the wildcard is a name that holds no record", () => {
+    expect(real?.dns?.absent?.map((one) => one.name)).toEqual([`*.${zone}`]);
   });
 });
