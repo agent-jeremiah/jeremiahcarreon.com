@@ -83,6 +83,7 @@ describe("the verbs", () => {
       "wait",
       "ask",
       "look",
+      "reply",
     ]);
   });
 

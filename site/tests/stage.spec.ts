@@ -44,6 +44,9 @@ const ITEMS = [
   },
 ];
 
+/** The jobs, past prior authorization, whose scenes are drawn and switched on. */
+const DRAWN = new Set(["ebay-store-agent"]);
+
 const CAPTIONS = [
   "Staff clicks one button.",
   "The request goes to the EHR.",
@@ -188,6 +191,13 @@ test.describe("each job's own page", () => {
       ).toHaveCount(item.live ? 1 : 0);
       if (item.line !== undefined)
         await expect(stage(page)).toContainText(item.line);
+      if (DRAWN.has(item.id)) {
+        // Its scene is drawn: the stage plays it, and tests/<job>.spec.ts
+        // checks the scene itself.
+        await expect(stage(page)).not.toContainText("Scene coming");
+        await expect(button(page, "Play")).toHaveCount(1);
+        return;
+      }
       // No empty stage: its scene is coming, and it says so.
       await expect(stage(page)).toContainText("Scene coming");
       await expect(button(page, "Play")).toHaveCount(0);
