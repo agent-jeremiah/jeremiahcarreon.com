@@ -424,6 +424,34 @@ describe("the whole plan, for the sheet", () => {
     ]);
   });
 
+  test("puts 1d's timed runs at the start, and the second part of a send with sending", async () => {
+    const got = await next({ ...clinic(), timer: "Every Monday at 9" });
+    const where = (id: string) =>
+      got.groups.find((group) =>
+        group.rows.some((row) => row.id.startsWith(id)),
+      )?.heading;
+    expect(where("timer-")).toBe("At the start");
+    // A sketch whose work goes out to a second place, as 1d's own test makes one.
+    const twice = clinic() as { beats: Record<string, unknown>[] };
+    twice.beats.push({
+      id: "file",
+      title: "File a copy",
+      caption: "A copy goes back to the patient records.",
+      verb: "deliver",
+      at: "records",
+    });
+    const sent = await next(twice);
+    const half = sent.groups.find((group) =>
+      group.rows.some((row) => row.id.startsWith("send-half-")),
+    );
+    expect(half?.heading).toBe("Sending");
+    // Each heading shows once, in the plan's own order.
+    const headings = got.groups.map((group) => group.heading);
+    expect(new Set(headings).size).toBe(headings.length);
+    expect(headings[0]).toBe("At the start");
+    expect(headings.at(-1)).toBe("The whole run");
+  });
+
   test("holds every question once, in the plan's own order, each with its trouble's name in the visitor's words", async () => {
     let answers: Answers = {};
     const script = clinic();
