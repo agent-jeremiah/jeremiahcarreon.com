@@ -1,0 +1,1484 @@
+{
+  "stations": [
+    {
+      "id": "store",
+      "label": "The store"
+    },
+    {
+      "id": "gate",
+      "label": "The API"
+    },
+    {
+      "id": "erp",
+      "label": "The ERP"
+    },
+    {
+      "id": "antenna",
+      "label": "Antenna"
+    },
+    {
+      "id": "warehouse",
+      "label": "Warehouse"
+    },
+    {
+      "id": "accounts",
+      "label": "Accounts"
+    }
+  ],
+  "parts": {
+    "camera": {
+      "dx": 770,
+      "dy": 430,
+      "s": 1620,
+      "sx": 480
+    },
+    "cart": {},
+    "cart-front": {},
+    "store-glow": {
+      "o": 0
+    },
+    "store-lamp": {},
+    "store-red": {
+      "o": 0
+    },
+    "barrier-arm": {},
+    "stamp-arm": {
+      "r": 30
+    },
+    "cutout-glow": {
+      "o": 0
+    },
+    "cutout-good": {
+      "o": 0
+    },
+    "cutout-red": {
+      "o": 0
+    },
+    "gate-light": {
+      "o": 0.35
+    },
+    "slot-glow": {
+      "o": 0
+    },
+    "erp-light1": {
+      "o": 0.3
+    },
+    "erp-light2": {
+      "o": 0.3
+    },
+    "erp-light3": {
+      "o": 0.3
+    },
+    "ledger-line": {
+      "d": 0
+    },
+    "erp-red": {
+      "o": 0
+    },
+    "tray-clock": {
+      "o": 0,
+      "s": 0.6
+    },
+    "clock-hand": {},
+    "clock-fill": {
+      "d": 0
+    },
+    "antenna-tip": {},
+    "wave-a": {
+      "o": 0,
+      "s": 0.5
+    },
+    "wave-b": {
+      "o": 0,
+      "s": 0.5
+    },
+    "antenna-light": {
+      "o": 0.3
+    },
+    "antenna-red": {
+      "o": 0
+    },
+    "warehouse-lit": {
+      "o": 0
+    },
+    "warehouse-lamp": {
+      "o": 0.35
+    },
+    "warehouse-red": {
+      "o": 0
+    },
+    "roller": {},
+    "office-lit": {
+      "o": 0
+    },
+    "office-lamp": {
+      "o": 0.35
+    },
+    "office-red": {
+      "o": 0
+    },
+    "office-door": {},
+    "job": {
+      "o": 0,
+      "s": 0.6
+    },
+    "parcel": {
+      "o": 0
+    },
+    "notched": {
+      "o": 0
+    },
+    "pulse": {
+      "o": 0
+    },
+    "card": {
+      "o": 0
+    },
+    "job2": {
+      "o": 0,
+      "s": 0.6
+    },
+    "twin-seen": {
+      "o": 0
+    },
+    "receipt": {
+      "o": 0,
+      "s": 0.6
+    },
+    "pulse2": {
+      "o": 0,
+      "s": 0.6
+    },
+    "beacon-red": {
+      "o": 0
+    },
+    "bolt1": {
+      "d": 0,
+      "o": 0
+    },
+    "bolt2": {
+      "d": 0,
+      "o": 0
+    },
+    "bolt3": {
+      "d": 0,
+      "o": 0
+    },
+    "dev-slack": {
+      "dx": 520,
+      "o": 0
+    },
+    "dev-email": {
+      "dx": 520,
+      "o": 0
+    },
+    "dev-text": {
+      "dx": 520,
+      "o": 0
+    },
+    "cable-lit": {
+      "o": 0
+    }
+  },
+  "opening": {
+    "camera": {
+      "dx": 770,
+      "dy": 430,
+      "s": 1620,
+      "sx": 480
+    }
+  },
+  "steps": [
+    {
+      "id": "order",
+      "station": "gate",
+      "also": ["store"],
+      "frames": [
+        {
+          "pose": {
+            "cart": {
+              "r": 8
+            },
+            "cart-front": {
+              "r": 8
+            },
+            "job": {
+              "dx": 0,
+              "dy": -75,
+              "o": 1,
+              "s": 1
+            },
+            "parcel": {
+              "o": 1
+            },
+            "camera": {
+              "dx": 335,
+              "dy": 430,
+              "s": 700,
+              "sx": 480
+            }
+          },
+          "duration": 400,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "s": 1.3
+            }
+          },
+          "duration": 200,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "s": 1
+            }
+          },
+          "duration": 200,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "camera": {
+              "dx": 335,
+              "dy": 430,
+              "s": 700,
+              "sx": 480
+            },
+            "cart": {
+              "r": 8
+            },
+            "cart-front": {
+              "r": 8
+            }
+          },
+          "duration": 600
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 50,
+              "dy": -145
+            }
+          },
+          "duration": 450,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "cart": {
+              "r": 0
+            },
+            "cart-front": {
+              "r": 0
+            },
+            "job": {
+              "dx": 100,
+              "dy": -35
+            }
+          },
+          "duration": 450,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "cutout-glow": {
+              "o": 1
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "cutout-glow": {
+              "o": 0
+            }
+          },
+          "duration": 300
+        }
+      ],
+      "tape": ["Order in from the store."]
+    },
+    {
+      "id": "shape",
+      "station": "gate",
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 450,
+              "dy": 430,
+              "s": 640,
+              "sx": 480
+            },
+            "cutout-glow": {
+              "o": 1
+            },
+            "job": {
+              "s": 1.06
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 170,
+              "dy": -51
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 240,
+              "dy": -35
+            }
+          },
+          "duration": 300,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "cutout-glow": {
+              "o": 0
+            },
+            "cutout-good": {
+              "o": 1
+            },
+            "gate-light": {
+              "o": 1
+            },
+            "job": {
+              "s": 0.92
+            }
+          },
+          "duration": 300,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "job": {
+              "s": 0.96
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "barrier-arm": {
+              "r": -80
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 332.5,
+              "dy": -195
+            }
+          },
+          "duration": 450,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "cutout-good": {
+              "o": 0
+            },
+            "gate-light": {
+              "o": 0.35
+            },
+            "job": {
+              "dx": 425,
+              "dy": -35
+            }
+          },
+          "duration": 450,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "job": {
+              "s": 1,
+              "dy": -29
+            }
+          },
+          "duration": 150,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dy": -35
+            }
+          },
+          "duration": 150
+        }
+      ],
+      "tape": ["Shape checked. Let in."]
+    },
+    {
+      "id": "again",
+      "station": "gate",
+      "also": ["store"],
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 335,
+              "dy": 430,
+              "s": 700,
+              "sx": 480
+            },
+            "cart": {
+              "dy": -8
+            },
+            "cart-front": {
+              "dy": -8
+            },
+            "job2": {
+              "dx": 0,
+              "dy": 0,
+              "o": 0,
+              "s": 0.6
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "cart": {
+              "dy": 0
+            },
+            "cart-front": {
+              "dy": 0
+            },
+            "job2": {
+              "dx": 0,
+              "dy": -75,
+              "o": 1,
+              "s": 1
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job2": {
+              "dx": 50,
+              "dy": -135
+            }
+          },
+          "duration": 350,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job2": {
+              "dx": 100,
+              "dy": -35
+            }
+          },
+          "duration": 350,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "stamp-arm": {
+              "r": 42
+            }
+          },
+          "duration": 150,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "stamp-arm": {
+              "r": 0
+            }
+          },
+          "duration": 150,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "twin-seen": {
+              "o": 1,
+              "s": 1.25
+            },
+            "job2": {
+              "s": 0.94
+            }
+          },
+          "duration": 120,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "twin-seen": {
+              "s": 1
+            },
+            "job2": {
+              "s": 1
+            },
+            "stamp-arm": {
+              "r": 30
+            }
+          },
+          "duration": 250
+        },
+        {
+          "pose": {
+            "receipt": {
+              "dx": 100,
+              "dy": -35,
+              "o": 0,
+              "s": 0.6
+            }
+          },
+          "duration": 0
+        },
+        {
+          "pose": {
+            "job2": {
+              "o": 0,
+              "s": 0.8
+            },
+            "receipt": {
+              "o": 1,
+              "s": 1
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "receipt": {
+              "dx": 50,
+              "dy": -145
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "receipt": {
+              "dx": 0,
+              "dy": -75
+            }
+          },
+          "duration": 300,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "store-glow": {
+              "o": 1
+            },
+            "receipt": {
+              "o": 0,
+              "s": 0.5
+            }
+          },
+          "duration": 300,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "store-glow": {
+              "o": 0
+            }
+          },
+          "duration": 200
+        }
+      ],
+      "tape": ["Seen before. Same receipt sent back."]
+    },
+    {
+      "id": "write",
+      "station": "erp",
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 820,
+              "dy": 412,
+              "s": 664,
+              "sx": 500
+            },
+            "barrier-arm": {
+              "r": -80
+            }
+          },
+          "duration": 600
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 522.5,
+              "dy": -300
+            }
+          },
+          "duration": 450,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 620,
+              "dy": -230
+            }
+          },
+          "duration": 450,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "slot-glow": {
+              "o": 1
+            },
+            "erp-red": {
+              "o": 0
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 620,
+              "dy": -209,
+              "o": 0
+            }
+          },
+          "duration": 300,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "slot-glow": {
+              "o": 0
+            },
+            "erp-red": {
+              "o": 0
+            }
+          },
+          "duration": 300
+        },
+        {
+          "pose": {
+            "erp-light1": {
+              "o": 1
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "erp-light1": {
+              "o": 0.3
+            },
+            "erp-light2": {
+              "o": 1
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "erp-light2": {
+              "o": 0.3
+            },
+            "erp-light3": {
+              "o": 1
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "erp-light3": {
+              "o": 0.3
+            },
+            "ledger-line": {
+              "d": 1
+            }
+          },
+          "duration": 600,
+          "ease": "inOut"
+        }
+      ],
+      "tape": ["Order written to the ERP."]
+    },
+    {
+      "id": "word",
+      "station": "antenna",
+      "also": ["warehouse", "accounts"],
+      "frames": [
+        {
+          "pose": {
+            "tray-clock": {
+              "o": 0,
+              "s": 0.6
+            },
+            "job": {
+              "dx": 620,
+              "dy": -230,
+              "o": 1,
+              "s": 1
+            },
+            "parcel": {
+              "o": 0
+            },
+            "pulse": {
+              "o": 1
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 740,
+              "dy": -270
+            },
+            "camera": {
+              "dx": 1275,
+              "dy": 430,
+              "s": 640,
+              "sx": 480
+            }
+          },
+          "duration": 350,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "tray-clock": {
+              "o": 0,
+              "s": 0.6
+            },
+            "job": {
+              "dx": 860,
+              "dy": -225
+            }
+          },
+          "duration": 350,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "antenna-tip": {
+              "s": 1.3
+            },
+            "pulse2": {
+              "dx": 860,
+              "dy": -225,
+              "o": 0,
+              "s": 1
+            }
+          },
+          "duration": 200,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "antenna-light": {
+              "o": 1
+            },
+            "wave-a": {
+              "o": 1,
+              "s": 0.6
+            }
+          },
+          "duration": 100
+        },
+        {
+          "pose": {
+            "wave-a": {
+              "o": 0,
+              "s": 2.2
+            }
+          },
+          "duration": 400,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "wave-a": {
+              "s": 0.5
+            },
+            "wave-b": {
+              "o": 1,
+              "s": 0.6
+            }
+          },
+          "duration": 100
+        },
+        {
+          "pose": {
+            "wave-b": {
+              "o": 0,
+              "s": 2.2
+            }
+          },
+          "duration": 400,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "wave-b": {
+              "s": 0.5
+            }
+          },
+          "duration": 0
+        },
+        {
+          "pose": {
+            "antenna-tip": {
+              "s": 1
+            },
+            "job": {
+              "dx": 1070,
+              "dy": -285,
+              "o": 1
+            }
+          },
+          "duration": 350,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 1065,
+              "dy": -135
+            },
+            "pulse2": {
+              "dx": 1280,
+              "dy": -185
+            }
+          },
+          "duration": 350,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "warehouse-lit": {
+              "o": 1
+            },
+            "warehouse-lamp": {
+              "o": 1
+            },
+            "office-lit": {
+              "o": 1
+            },
+            "office-lamp": {
+              "o": 1
+            },
+            "job": {
+              "o": 0,
+              "s": 0.6
+            },
+            "pulse2": {
+              "o": 0,
+              "s": 0.6
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "antenna-light": {
+              "o": 0.3
+            }
+          },
+          "duration": 200
+        }
+      ],
+      "tape": ["Warehouse and accounts told."]
+    }
+  ],
+  "end": [
+    {
+      "pose": {
+        "camera": {
+          "dx": 770,
+          "dy": 505,
+          "s": 1620,
+          "sx": 300
+        },
+        "cable-lit": {
+          "o": 1
+        }
+      },
+      "duration": 900,
+      "ease": "inOut"
+    }
+  ],
+  "troubles": [
+    {
+      "id": "wrong-shape",
+      "label": "The wrong shape",
+      "from": "order",
+      "beats": [
+        {
+          "caption": "An order comes in with a field left out.",
+          "station": "gate",
+          "also": ["store"],
+          "frames": [
+            {
+              "pose": {
+                "cart": {
+                  "r": 8
+                },
+                "cart-front": {
+                  "r": 8
+                },
+                "job": {
+                  "dx": 0,
+                  "dy": -75,
+                  "o": 1,
+                  "s": 1
+                },
+                "parcel": {
+                  "o": 0
+                },
+                "notched": {
+                  "o": 1
+                },
+                "camera": {
+                  "dx": 335,
+                  "dy": 430,
+                  "s": 700,
+                  "sx": 480
+                }
+              },
+              "duration": 400,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "job": {
+                  "s": 1.3
+                }
+              },
+              "duration": 200,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "job": {
+                  "s": 1
+                }
+              },
+              "duration": 200,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "camera": {
+                  "dx": 335,
+                  "dy": 430,
+                  "s": 700,
+                  "sx": 480
+                },
+                "cart": {
+                  "r": 8
+                },
+                "cart-front": {
+                  "r": 8
+                }
+              },
+              "duration": 600
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 50,
+                  "dy": -145
+                }
+              },
+              "duration": 450,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "cart": {
+                  "r": 0
+                },
+                "cart-front": {
+                  "r": 0
+                },
+                "job": {
+                  "dx": 100,
+                  "dy": -35
+                }
+              },
+              "duration": 450,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "cutout-glow": {
+                  "o": 1
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "cutout-glow": {
+                  "o": 0
+                }
+              },
+              "duration": 300
+            }
+          ],
+          "tape": ["Order in. A field is missing."]
+        },
+        {
+          "caption": "It does not fit the shape.",
+          "station": "gate",
+          "frames": [
+            {
+              "pose": {
+                "camera": {
+                  "dx": 450,
+                  "dy": 430,
+                  "s": 640,
+                  "sx": 480
+                },
+                "cutout-glow": {
+                  "o": 1
+                },
+                "job": {
+                  "s": 1.06
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 170,
+                  "dy": -51
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 240,
+                  "dy": -35
+                }
+              },
+              "duration": 300,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "cutout-glow": {
+                  "o": 0
+                },
+                "cutout-red": {
+                  "o": 1
+                },
+                "job": {
+                  "dx": 222,
+                  "s": 1
+                }
+              },
+              "duration": 150,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "job": {
+                  "r": -6
+                }
+              },
+              "duration": 100
+            },
+            {
+              "pose": {
+                "job": {
+                  "r": 6
+                }
+              },
+              "duration": 100
+            },
+            {
+              "pose": {
+                "job": {
+                  "r": -4
+                }
+              },
+              "duration": 100
+            },
+            {
+              "pose": {
+                "job": {
+                  "r": 0
+                }
+              },
+              "duration": 100
+            },
+            {
+              "pose": {
+                "barrier-arm": {
+                  "r": -6.4
+                }
+              },
+              "duration": 150,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "barrier-arm": {
+                  "r": 0
+                }
+              },
+              "duration": 150,
+              "ease": "in"
+            },
+            {
+              "pose": {},
+              "duration": 300
+            }
+          ],
+          "tape": ["Shape check failed."]
+        },
+        {
+          "caption": "A bad request is turned back at the door, with the reason.",
+          "station": "gate",
+          "also": ["store"],
+          "frames": [
+            {
+              "pose": {
+                "camera": {
+                  "dx": 335,
+                  "dy": 430,
+                  "s": 700,
+                  "sx": 480
+                },
+                "barrier-arm": {
+                  "r": -6.4
+                }
+              },
+              "duration": 600,
+              "ease": "inOut"
+            },
+            {
+              "pose": {
+                "barrier-arm": {
+                  "r": 0
+                },
+                "notched": {
+                  "o": 0
+                },
+                "card": {
+                  "o": 1
+                },
+                "job": {
+                  "s": 1.1
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "job": {
+                  "s": 1
+                }
+              },
+              "duration": 150
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 111,
+                  "dy": -155
+                }
+              },
+              "duration": 400,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 0,
+                  "dy": -75
+                }
+              },
+              "duration": 400,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "store-glow": {
+                  "o": 1
+                },
+                "job": {
+                  "s": 1.06
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "store-glow": {
+                  "o": 0
+                },
+                "job": {
+                  "s": 1
+                }
+              },
+              "duration": 200
+            }
+          ],
+          "tape": ["Turned back: missing address."]
+        }
+      ]
+    },
+    {
+      "id": "slow-erp",
+      "label": "The ERP is slow",
+      "from": "write",
+      "goOn": "word",
+      "beats": [
+        {
+          "caption": "The ERP is slow to answer.",
+          "station": "erp",
+          "frames": [
+            {
+              "pose": {
+                "job": {
+                  "dx": 507.5,
+                  "dy": -105
+                },
+                "camera": {
+                  "dx": 820,
+                  "dy": 412,
+                  "s": 664,
+                  "sx": 500
+                }
+              },
+              "duration": 450,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 590,
+                  "dy": 5
+                }
+              },
+              "duration": 450,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "job": {
+                  "dy": 11,
+                  "s": 0.97
+                }
+              },
+              "duration": 150,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "job": {
+                  "dy": 5,
+                  "s": 1
+                }
+              },
+              "duration": 150
+            },
+            {
+              "pose": {
+                "erp-red": {
+                  "o": 1
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "tray-clock": {
+                  "o": 1,
+                  "s": 1.1
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "tray-clock": {
+                  "s": 1
+                }
+              },
+              "duration": 150
+            },
+            {
+              "pose": {
+                "clock-fill": {
+                  "d": 1
+                },
+                "clock-hand": {
+                  "r": 360
+                }
+              },
+              "duration": 900,
+              "ease": "linear"
+            }
+          ],
+          "tape": ["ERP slow. Order waits in the tray."]
+        },
+        {
+          "caption": "The order waits its turn, then goes in.",
+          "station": "erp",
+          "frames": [
+            {
+              "pose": {
+                "camera": {
+                  "dx": 820,
+                  "dy": 412,
+                  "s": 664,
+                  "sx": 500
+                },
+                "tray-clock": {
+                  "o": 0,
+                  "s": 0.6
+                }
+              },
+              "duration": 600
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 605,
+                  "dy": -300
+                }
+              },
+              "duration": 450,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 620,
+                  "dy": -230
+                }
+              },
+              "duration": 450,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "slot-glow": {
+                  "o": 1
+                },
+                "erp-red": {
+                  "o": 0
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 620,
+                  "dy": -209,
+                  "o": 0
+                }
+              },
+              "duration": 300,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "slot-glow": {
+                  "o": 0
+                },
+                "erp-red": {
+                  "o": 0
+                }
+              },
+              "duration": 300
+            },
+            {
+              "pose": {
+                "erp-light1": {
+                  "o": 1
+                }
+              },
+              "duration": 150
+            },
+            {
+              "pose": {
+                "erp-light1": {
+                  "o": 0.3
+                },
+                "erp-light2": {
+                  "o": 1
+                }
+              },
+              "duration": 150
+            },
+            {
+              "pose": {
+                "erp-light2": {
+                  "o": 0.3
+                },
+                "erp-light3": {
+                  "o": 1
+                }
+              },
+              "duration": 150
+            },
+            {
+              "pose": {
+                "erp-light3": {
+                  "o": 0.3
+                },
+                "ledger-line": {
+                  "d": 1
+                }
+              },
+              "duration": 600,
+              "ease": "inOut"
+            }
+          ],
+          "tape": ["ERP back. Order written."]
+        }
+      ]
+    }
+  ],
+  "sends": {}
+}

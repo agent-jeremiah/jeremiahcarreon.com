@@ -1,0 +1,127 @@
+---
+// A small shop with an awning, and a cart in front of it. A kit object,
+// drawn about its anchor. Orders roll out of the cart, and receipts come
+// back to it. The cart's front is drawn over the job, so an order waits
+// inside it, out of sight. Both halves of the cart turn about its axle.
+import { FLOOR, n } from "../../kit/draw";
+import Plate from "../../kit/Plate.astro";
+
+interface Props {
+  /** The x of its station's middle. */
+  x: number;
+  /** Its station's id, and its name. */
+  station: string;
+  label: string;
+  slots?: Record<string, string>;
+  /** The drawing, or what it draws over the job: the cart's front. */
+  layer?: "base" | "over";
+}
+
+const { x, station, label, layer = "base" } = Astro.props;
+const stripes = Array.from({ length: 5 }, (_, at) => -125 + at * 34);
+// The cart turns about its axle.
+const axle = "translate(75 585)";
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="0" cy="340" rx="220" ry="250" />
+      <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="150" ry="12" />
+      <g class="lift" data-object="cart-store">
+        <rect class="blue" x="-115" y="300" width="150" height="300" />
+        <rect class="violet" x="-125" y="270" width="170" height="26" rx="8" />
+        {stripes.map((left, at) => (
+          <rect
+            class={at % 2 === 0 ? "coral" : "paper"}
+            x={left}
+            y="294"
+            width="34"
+            height="26"
+          />
+        ))}
+        {stripes.map((left, at) => (
+          <circle
+            class={at % 2 === 0 ? "coral" : "paper"}
+            cx={left + 17}
+            cy="320"
+            r="17"
+          />
+        ))}
+        <circle
+          class="yellow"
+          data-part="store-lamp"
+          cx="-104"
+          cy="283"
+          r="7"
+        />
+        <circle class="bad" data-part="store-red" cx="-104" cy="283" r="7" />
+        {/* The window, with a few goods on its sill. */}
+        <rect class="ground" x="-100" y="356" width="120" height="114" rx="8" />
+        <rect
+          class="window-glow"
+          data-part="store-glow"
+          x="-100"
+          y="356"
+          width="120"
+          height="114"
+          rx="8"
+        />
+        {[-80, -48, -16].map((left) => (
+          <rect class="coral" x={left} y="446" width="24" height="24" rx="3" />
+        ))}
+        <rect class="steel" x="-106" y="470" width="132" height="10" rx="3" />
+        {/* The cart: its back, its handle, and its wheels. */}
+        <g transform={axle}>
+          <g data-part="cart" class="at-pivot">
+            <rect class="steel" x="-56" y="-132" width="8" height="84" rx="3" />
+            <rect
+              class="coral"
+              x="-66"
+              y="-138"
+              width="24"
+              height="12"
+              rx="5"
+            />
+            <path class="steel dim" d="M-44 -100 H44 L36 -44 H-36 Z" />
+            <rect class="steel" x="-40" y="-46" width="80" height="8" rx="3" />
+            <circle class="ink" cx="-24" cy="-8" r="11" />
+            <circle class="ink" cx="24" cy="-8" r="11" />
+            <circle class="steel" cx="-24" cy="-8" r="4" />
+            <circle class="steel" cx="24" cy="-8" r="4" />
+          </g>
+        </g>
+      </g>
+      <Plate label={label} />
+    </g>
+  </g>
+)}
+{layer === "over" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g class="station" data-station={station} aria-hidden="true">
+      <g class="lift">
+        <g transform={axle}>
+          <g data-part="cart-front" class="at-pivot">
+            <path class="steel" d="M-46 -104 H46 L37 -42 H-37 Z" />
+            {[-90, -76, -62].map((top) => (
+              <rect
+                class="ground soft"
+                x="-36"
+                y={top}
+                width="72"
+                height="6"
+                rx="3"
+              />
+            ))}
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+)}
