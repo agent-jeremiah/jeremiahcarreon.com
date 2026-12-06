@@ -14,7 +14,7 @@
 // The drawings are the components in this folder, one per object. The
 // parts named here are the parts those drawings carry.
 
-import type { Change, Frame } from "../lib/stage";
+import type { Change, Frame } from "../lib/stage.ts";
 
 export const STATES = [
   "rest",

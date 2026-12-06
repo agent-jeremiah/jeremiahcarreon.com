@@ -14,7 +14,7 @@ import {
   type Frame,
   type Scene,
   type Trouble,
-} from "../lib/stage";
+} from "../lib/stage.ts";
 import {
   BOLTS,
   DEVICES,
@@ -27,7 +27,7 @@ import {
   WATCH_PARTS,
   WAYS,
   type KitId,
-} from "./kit";
+} from "./kit.ts";
 
 export const VERBS = [
   "press",
@@ -475,7 +475,8 @@ export function compile(
             300,
           ),
           ...BOLTS.flatMap((bolt, index) => {
-            const device = DEVICES[index];
+            const device = DEVICES.at(index);
+            if (device === undefined) throw new Error("A bolt with no device.");
             return [
               f(
                 { [bolt]: { d: 1, o: 1 }, [device]: { dx: 0, o: 1 } },

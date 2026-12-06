@@ -24,10 +24,12 @@ import {
 } from "./checklists.ts";
 import { checkAnswers, stepText } from "./flow.ts";
 import {
-  checkScene,
-  EXAMPLE_SCENE,
+  checkScript,
+  EXAMPLE_SCRIPT,
+  KIT_LINES,
   playerLink,
-  SCENE_SCHEMA,
+  SCRIPT_SCHEMA,
+  VERB_LINES,
 } from "../../site/src/lib/scene-schema.ts";
 import { handOut } from "./samples.ts";
 import { testPlan } from "./test-plan.ts";
@@ -190,7 +192,7 @@ const TOOLS = [
     name: "get_scene_format",
     title: "Get the scene format",
     description:
-      "The format the site's own jobs use for their animated scenes, as a JSON Schema, and one small worked example. Use it to animate a workflow of your own, then call check_scene.",
+      "The script format for an animated scene, as a JSON Schema, with the kit of drawn objects, the verbs, and one small worked example. A script says who is on stage and what happens, and the site's stage does the motion. Use it to animate a workflow of your own, then call check_scene.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -201,16 +203,16 @@ const TOOLS = [
     name: "check_scene",
     title: "Check a scene",
     description:
-      "Checks a scene against the format. Gives every problem by where it is, or a link to the site's player with the scene carried after the #. Sample data only: a scene that looks like it holds a key, a patient's details, or an address is refused.",
+      "Checks a scene's script against the format. Gives every problem by where it is, or a link to the site's player with the script carried after the #. Sample data only: a script that looks like it holds a key, a patient's details, or an address is refused.",
     inputSchema: {
       type: "object",
       properties: {
-        scene: {
+        script: {
           type: "object",
-          description: "A scene in the format get_scene_format gives.",
+          description: "A script in the format get_scene_format gives.",
         },
       },
-      required: ["scene"],
+      required: ["script"],
       additionalProperties: false,
     },
   },
@@ -317,7 +319,7 @@ const CHECKLIST_REFUSED =
   "This tool takes checklist, one of the ids it lists when called with nothing.";
 const NOTHING_REFUSED = "This tool takes no arguments.";
 const SCENE_REFUSED =
-  "This tool takes scene, one object in the format get_scene_format gives.";
+  "This tool takes script, one object in the format get_scene_format gives.";
 
 const onlyKeys = (args: Record<string, unknown>, keys: string[]) =>
   Object.keys(args).every((key) => keys.includes(key));
@@ -387,19 +389,21 @@ function callTool(
         return texts(id, [NOTHING_REFUSED], true);
       }
       return texts(id, [
-        "The scene format as a JSON Schema, then a worked example, each as JSON. A scene has stations, parts with where each starts, steps that change parts' poses, the ways out at the end, and an optional failing run with captions. The site's own jobs use this same format. Use sample data only, never a key or a patient's details. Then call check_scene with the scene.",
-        JSON.stringify(SCENE_SCHEMA, null, 2),
-        JSON.stringify(EXAMPLE_SCENE, null, 2),
+        "The script format for a scene as a JSON Schema, then the kit's objects, then the verbs, then a worked example, each as JSON. A script says who is on stage and what happens. The cast is a list of stations, left to right, each played by a kit object. Each beat has a caption, the station it happens at, and one verb. The stage turns each verb into motion. Troubles are runs where something goes wrong. A script has no poses and no pixels. The cast needs a front-desk, where the job starts. Use sample data only, never a key or a patient's details. Then call check_scene with the script.",
+        JSON.stringify(SCRIPT_SCHEMA, null, 2),
+        JSON.stringify(KIT_LINES, null, 2),
+        JSON.stringify(VERB_LINES, null, 2),
+        JSON.stringify(EXAMPLE_SCRIPT, null, 2),
       ]);
     case "check_scene": {
       if (
         !isRecord(args) ||
-        !onlyKeys(args, ["scene"]) ||
-        !isRecord(args.scene)
+        !onlyKeys(args, ["script"]) ||
+        !isRecord(args.script)
       ) {
         return texts(id, [SCENE_REFUSED], true);
       }
-      const checked = checkScene(args.scene, { forLink: true });
+      const checked = checkScript(args.script, { forLink: true });
       if (!checked.ok) {
         return texts(
           id,
@@ -407,7 +411,7 @@ function callTool(
             checked.refused === true
               ? checked.problems.join("\n")
               : [
-                  "The scene has these problems:",
+                  "The script has these problems:",
                   ...checked.problems.map((one) => `- ${one}`),
                 ].join("\n"),
           ],
@@ -415,7 +419,7 @@ function callTool(
         );
       }
       return texts(id, [
-        `The scene is good. Play it here: ${playerLink(args.scene)}`,
+        `The script is good. Play it here: ${playerLink(args.script)}`,
       ]);
     }
     case "about_this_server":

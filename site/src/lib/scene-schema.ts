@@ -1,206 +1,301 @@
-// One format for a scene, for the site's own jobs and for a visitor's.
-// It follows Scene in stage.ts: stations, parts with where each starts,
-// steps with poses and delays, an optional opening, the ways out, and an
-// optional failing run with its beats.
+// The format a visitor's agent writes a scene in. From direction/07: it is
+// the script's, not the engine's. A script says who is on stage and what
+// happens: a cast from the kit's objects, beats with the verbs, captions,
+// troubles, and the ways out. It says nothing about pixels. The engine in
+// src/kit/script.ts turns it into motion.
 //
-// SCENE_SCHEMA is a JSON Schema of the 2020-12 draft. checkScene reads it
+// SCRIPT_SCHEMA is a JSON Schema of the 2020-12 draft. checkScript reads it
 // with a small checker of its own, so no package is needed and the site
-// and the MCP server read the same rules. On top of the schema, it checks
-// that every name points at a real station, step, or part, and that no
-// word looks like a key, a patient's details, or an address. A scene that
-// does is refused, and nothing in it is said back.
+// and the MCP server read the same rules. The kit's objects and the verbs
+// come from kit.ts and script.ts, so there is one list of each.
 //
-// When the engine grows, this file grows with it, and the site's own
-// scenes must still pass.
+// On top of the schema, the checker makes sure every name points at a real
+// station or beat, and then compiles the script as a visitor's, so a
+// script that passes is one the stage can play. A visitor's script may not
+// carry poses, the escape hatch the site's own scripts may use. And no
+// word may look like a key, a patient's details, or an address. A script
+// that has one is refused, and nothing in it is said back.
 
-/** Where the site's player reads a scene, after the #. */
+import { KIT, WAYS } from "../kit/kit.ts";
+import { compile, VERBS, type Script, type Verb } from "../kit/script.ts";
+
+/** Where the site's player reads a script, after the #. */
 export const PLAYER_URL = "https://jeremiahcarreon.com/play";
-/** The largest scene a link may carry, in bytes of JSON. */
-export const MAX_SCENE_BYTES = 12 * 1024;
+/** The largest script a link may carry, in bytes of JSON. */
+export const MAX_SCRIPT_BYTES = 12 * 1024;
 
 const NAME = "^[a-z][a-z0-9-]{0,47}$";
-const WORDS = { type: "string", minLength: 1, maxLength: 60 } as const;
-const MS = { type: "number", minimum: 0, maximum: 10000 } as const;
-const MOVE = { type: "number", minimum: -10000, maximum: 10000 } as const;
-const SIZE = { type: "number", minimum: 0, maximum: 20 } as const;
-const SHARE = { type: "number", minimum: 0, maximum: 1 } as const;
+const id = (description: string) =>
+  ({ type: "string", pattern: NAME, maxLength: 48, description }) as const;
+const words = (max: number, description: string) =>
+  ({ type: "string", minLength: 1, maxLength: max, description }) as const;
 
-const change = {
+/** The forms the job can take when a station gives it back. */
+const FORMS = ["slip", "record", "letterform", "envelope"] as const;
+const WAY_NAMES = Object.keys(WAYS);
+const KIT_OBJECTS = Object.keys(KIT);
+
+const tape = {
+  type: "array",
+  description: "What the ledger tape prints at this beat.",
+  maxItems: 3,
+  items: words(60, "One line on the tape."),
+} as const;
+
+// What every beat may say, in a step or in a trouble.
+const beatProperties = {
+  caption: words(120, "One short sentence, in the present tense."),
+  verb: {
+    type: "string",
+    enum: [...VERBS],
+    description: "What happens. The stage turns it into motion.",
+  },
+  at: id("The station it happens at: an id from cast."),
+  from: id(
+    "For produce, fill, and look: the station the job comes from, or the one to look at. An id from cast.",
+  ),
+  form: {
+    type: "string",
+    enum: [...FORMS],
+    description:
+      "For produce: the form the job takes. slip is the request, record a record with lines, letterform a letter with blanks, and envelope a sealed letter.",
+  },
+  way: {
+    type: "string",
+    enum: WAY_NAMES,
+    description: "For send: the way out it takes.",
+  },
+  twice: {
+    type: "boolean",
+    description: "For press: the button is pressed twice.",
+  },
+  missing: {
+    type: "integer",
+    minimum: 0,
+    maximum: 5,
+    description:
+      "For pick: the value that is missing, counted from 0 in values.",
+  },
+  tape,
+} as const;
+
+const member = {
   type: "object",
-  description: "Where a part sits, as changes from where it is drawn.",
+  description: "A station on stage. The stage stands them left to right.",
+  required: ["id", "object", "label"],
   properties: {
-    dx: MOVE,
-    dy: MOVE,
-    s: SIZE,
-    sx: SIZE,
-    r: { type: "number", minimum: -720, maximum: 720 },
-    o: SHARE,
-    d: SHARE,
+    id: id("Its id, used by the beats."),
+    object: {
+      type: "string",
+      enum: KIT_OBJECTS,
+      description: "The kit object that plays it.",
+    },
+    label: words(60, "The words under it."),
   },
   additionalProperties: false,
 } as const;
 
-const poses = {
+const step = {
   type: "object",
-  description: "A change for each part named.",
-  propertyNames: { pattern: NAME },
-  maxProperties: 400,
-  additionalProperties: { $ref: "#/$defs/change" },
+  description: "A beat of the run, in order.",
+  required: ["id", "title", "caption", "verb", "at"],
+  properties: {
+    id: id("Its id, used by the troubles."),
+    title: words(60, "A short name for the step."),
+    ...beatProperties,
+  },
+  additionalProperties: false,
 } as const;
 
-const delays = {
+const beat = {
   type: "object",
-  description: "How long each part waits before it moves, in milliseconds.",
-  propertyNames: { pattern: NAME },
-  maxProperties: 400,
-  additionalProperties: MS,
+  description: "A beat of a trouble.",
+  required: ["caption", "verb", "at"],
+  properties: beatProperties,
+  additionalProperties: false,
 } as const;
 
-export const SCENE_SCHEMA = {
+const trouble = {
+  type: "object",
+  description:
+    "A run where something goes wrong, for the Break it tray. It starts at a beat, plays its own beats, and goes on or stops.",
+  required: ["id", "label", "from", "beats"],
+  properties: {
+    id: id("Its id."),
+    label: words(60, "Its name in the Break it tray."),
+    from: id("The beat it starts at: an id from beats."),
+    goOn: id(
+      "The beat the run goes on from after it. Leave it out, and the run stops.",
+    ),
+    beats: { type: "array", minItems: 1, maxItems: 6, items: beat },
+  },
+  additionalProperties: false,
+} as const;
+
+export const SCRIPT_SCHEMA = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
-  $id: "https://jeremiahcarreon.com/scene.schema.json",
-  title: "A scene on jeremiahcarreon.com",
+  $id: "https://jeremiahcarreon.com/script.schema.json",
+  title: "A scene's script on jeremiahcarreon.com",
+  description:
+    "Who is on stage, and what happens. Nothing about pixels. The stage does the motion.",
   type: "object",
-  required: ["stations", "parts", "steps", "sends"],
+  required: ["cast", "beats"],
   properties: {
-    stations: {
+    cast: { type: "array", minItems: 1, maxItems: 8, items: member },
+    values: {
       type: "array",
-      minItems: 1,
-      maxItems: 12,
-      items: {
-        type: "object",
-        required: ["id", "label"],
-        properties: { id: { type: "string", pattern: NAME }, label: WORDS },
-        additionalProperties: false,
-      },
+      description:
+        "The values the agent picks off the job, in order. Sample data only.",
+      maxItems: 6,
+      items: words(40, "One value."),
     },
-    parts: {
+    beats: { type: "array", minItems: 1, maxItems: 12, items: step },
+    troubles: { type: "array", maxItems: 6, items: trouble },
+    ways: {
       type: "object",
-      description: "Each part, and where it sits before the first step.",
-      propertyNames: { pattern: NAME },
-      minProperties: 1,
-      maxProperties: 400,
-      additionalProperties: { $ref: "#/$defs/change" },
-    },
-    steps: {
-      type: "array",
-      minItems: 1,
-      maxItems: 20,
-      items: {
-        type: "object",
-        required: ["id", "station", "pose"],
-        properties: {
-          id: { type: "string", pattern: NAME },
-          station: { type: "string", pattern: NAME },
-          pose: { $ref: "#/$defs/poses" },
-          delays: { $ref: "#/$defs/delays" },
-        },
-        additionalProperties: false,
-      },
-    },
-    sends: {
-      type: "object",
-      description: "The ways out at the end, such as mail, each as frames.",
-      propertyNames: { pattern: NAME },
-      maxProperties: 6,
-      additionalProperties: {
-        type: "array",
-        minItems: 1,
-        maxItems: 12,
-        items: {
-          type: "object",
-          required: ["pose"],
-          properties: { pose: { $ref: "#/$defs/poses" }, duration: MS },
-          additionalProperties: false,
-        },
-      },
-    },
-    opening: { $ref: "#/$defs/poses" },
-    failure: {
-      type: "object",
-      description: "A run where one step goes wrong, is caught, and recovers.",
-      required: ["at", "beats"],
-      properties: {
-        at: { type: "string", pattern: NAME },
-        beats: {
-          type: "array",
-          minItems: 1,
-          maxItems: 12,
-          items: {
-            type: "object",
-            required: ["caption", "pose"],
-            properties: {
-              caption: { type: "string", minLength: 1, maxLength: 120 },
-              pose: { $ref: "#/$defs/poses" },
-              delays: { $ref: "#/$defs/delays" },
-              code: {
-                type: "string",
-                description: "A mark in the code view to light at this beat.",
-                pattern: "^[a-z][a-z0-9 :-]{0,59}$",
-              },
-            },
-            additionalProperties: false,
-          },
-        },
-      },
-      additionalProperties: false,
+      description: "What the tape prints for each way out.",
+      propertyNames: { enum: WAY_NAMES },
+      maxProperties: WAY_NAMES.length,
+      additionalProperties: words(60, "One line on the tape."),
     },
   },
   additionalProperties: false,
-  $defs: { change, poses, delays },
+  $defs: { member, step, beat, trouble },
 } as const;
 
-/** A small scene that passes, to start from. Sample data only. */
-export const EXAMPLE_SCENE = {
-  stations: [
-    { id: "inbox", label: "The inbox" },
-    { id: "agent", label: "The agent" },
-    { id: "review", label: "A person checks" },
+/** Each kit object, with its one line, for a visitor's agent. */
+export const KIT_LINES = Object.entries(KIT).map(([object, one]) => ({
+  object,
+  line: one.line,
+}));
+
+// One line on what the stage does for each verb. The type makes sure
+// every verb in script.ts has one, and no other.
+const VERB_LINE = {
+  press: "A hand presses the station's button, and the job starts.",
+  deliver:
+    "The job travels on an arc to the station, and the station takes it in.",
+  work: "The station does its working animation.",
+  produce: "The station gives the job back in a new form.",
+  pick: "The agent picks the values off the job as chips.",
+  fill: "The chips fly into the blanks of the job.",
+  sign: "A person's hand signs.",
+  send: "The job leaves by one of the ways out.",
+  alert: "The beacon turns, and bolts fly to the alert devices.",
+  retry: "The round arrow turns, and the step is tried again.",
+  refuse: "The barrier stays down, and the lock shakes.",
+  stamp: "The stamp arm comes down on a job sent twice.",
+  wait: "The job waits, and a clock fills, then turns red.",
+  ask: "The agent stops, and the job goes to a person.",
+  look: "The camera holds two stations whole: the one it is at, and the one in from.",
+} as const satisfies Record<Verb, string>;
+
+/** Each verb, in order, with one line on what the stage does. */
+export const VERB_LINES = VERBS.map((verb) => ({
+  verb,
+  line: VERB_LINE[verb],
+}));
+
+/** A small script that passes, to start from. Sample data only. */
+export const EXAMPLE_SCRIPT = {
+  cast: [
+    { id: "desk", object: "front-desk", label: "Help desk" },
+    { id: "orders", object: "cabinet", label: "Order records" },
+    { id: "agent", object: "robot", label: "The agent" },
+    { id: "reply", object: "writing-desk", label: "The reply" },
+    { id: "out", object: "way-out", label: "Mail, fax, or email" },
   ],
-  parts: {
-    job: {},
-    robot: {},
-    draft: { o: 0 },
-    flag: { o: 0 },
-  },
-  steps: [
-    { id: "arrive", station: "inbox", pose: { job: { dx: 0 } } },
+  values: ["Sam Sample", "Order A", "Arrived broken"],
+  beats: [
+    {
+      id: "ask",
+      title: "A customer asks",
+      caption: "A customer asks for a refund.",
+      verb: "press",
+      at: "desk",
+    },
+    {
+      id: "find",
+      title: "Find the order",
+      caption: "The request goes to the order records.",
+      verb: "deliver",
+      at: "orders",
+    },
+    {
+      id: "order",
+      title: "The order comes back",
+      caption: "The order comes back.",
+      verb: "produce",
+      at: "agent",
+      from: "orders",
+      form: "record",
+    },
+    {
+      id: "pick",
+      title: "Pick the facts",
+      caption: "The agent picks what the reply needs.",
+      verb: "pick",
+      at: "agent",
+    },
     {
       id: "draft",
-      station: "agent",
-      pose: { job: { dx: 300 }, draft: { o: 1 } },
-      delays: { draft: 300 },
+      title: "Draft the reply",
+      caption: "It drafts the reply.",
+      verb: "fill",
+      at: "reply",
+      from: "agent",
     },
     {
-      id: "review",
-      station: "review",
-      pose: { job: { dx: 600 }, flag: { o: 1 } },
+      id: "approve",
+      title: "A person approves",
+      caption: "A person reads it and signs.",
+      verb: "sign",
+      at: "reply",
+    },
+    {
+      id: "send",
+      title: "Send it",
+      caption: "The reply goes out by mail.",
+      verb: "send",
+      at: "out",
+      way: "mail",
+      tape: ["Sent by mail."],
     },
   ],
-  sends: {},
-  failure: {
-    at: "draft",
-    beats: [
-      { caption: "The model gives no answer.", pose: { flag: { o: 1 } } },
-      {
-        caption: "It is tried again, and the draft comes back.",
-        pose: { flag: { o: 0 } },
-      },
-    ],
-  },
-};
+  troubles: [
+    {
+      id: "no-reason",
+      label: "No reason given",
+      from: "pick",
+      beats: [
+        {
+          caption: "The reason is missing.",
+          verb: "pick",
+          at: "agent",
+          missing: 2,
+        },
+        {
+          caption: "It asks a person. It does not guess.",
+          verb: "ask",
+          at: "agent",
+        },
+      ],
+    },
+  ],
+  ways: { mail: "Sent by mail." },
+} as const satisfies Script;
 
 export type Checked =
   { ok: true } | { ok: false; problems: string[]; refused?: boolean };
 
 // The schema's own shape, as the checker reads it.
 interface Rule {
-  $ref?: string;
   type?: string;
+  enum?: readonly string[];
   required?: readonly string[];
   properties?: Readonly<Record<string, Rule>>;
   additionalProperties?: Rule | false;
-  propertyNames?: { pattern: string };
+  propertyNames?: { pattern?: string; enum?: readonly string[] };
   minProperties?: number;
   maxProperties?: number;
   items?: Rule;
@@ -220,19 +315,8 @@ const where = (path: string) => (path === "" ? "(root)" : path);
 const plural = (n: number, one: string) =>
   `${String(n)} ${n === 1 ? one : one.endsWith("y") ? `${one.slice(0, -1)}ies` : `${one}s`}`;
 
-function resolve(rule: Rule): Rule {
-  if (rule.$ref === undefined) return rule;
-  const name = rule.$ref.replace(
-    "#/$defs/",
-    "",
-  ) as keyof typeof SCENE_SCHEMA.$defs;
-  const found: Rule = SCENE_SCHEMA.$defs[name];
-  return found;
-}
-
 /** Every way a value breaks a rule of the schema, by where it is. */
-function against(value: unknown, given: Rule, path: string, out: string[]) {
-  const rule = resolve(given);
+function against(value: unknown, rule: Rule, path: string, out: string[]) {
   const at = where(path);
   if (rule.type === "object") {
     if (!isRecord(value)) {
@@ -251,12 +335,19 @@ function against(value: unknown, given: Rule, path: string, out: string[]) {
         `${at}: may have at most ${plural(rule.maxProperties, "entry")}`,
       );
     }
-    if (rule.propertyNames !== undefined) {
-      const pattern = new RegExp(rule.propertyNames.pattern);
+    const { propertyNames } = rule;
+    if (propertyNames?.pattern !== undefined) {
+      const pattern = new RegExp(propertyNames.pattern);
       if (names.some((name) => !pattern.test(name))) {
         out.push(
           `${at}: has a name that is not lower case letters, digits, and dashes`,
         );
+      }
+    }
+    if (propertyNames?.enum !== undefined) {
+      const allowed = propertyNames.enum;
+      if (names.some((name) => !allowed.includes(name))) {
+        out.push(`${at}: may only name ${allowed.join(", ")}`);
       }
     }
     for (const [name, inner] of Object.entries(value)) {
@@ -289,9 +380,13 @@ function against(value: unknown, given: Rule, path: string, out: string[]) {
     }
     return;
   }
-  if (rule.type === "number") {
-    if (typeof value !== "number" || !Number.isFinite(value)) {
-      out.push(`${at}: must be a number`);
+  if (rule.type === "boolean") {
+    if (typeof value !== "boolean") out.push(`${at}: must be true or false`);
+    return;
+  }
+  if (rule.type === "integer") {
+    if (typeof value !== "number" || !Number.isInteger(value)) {
+      out.push(`${at}: must be a whole number`);
       return;
     }
     if (rule.minimum !== undefined && value < rule.minimum) {
@@ -305,6 +400,12 @@ function against(value: unknown, given: Rule, path: string, out: string[]) {
   if (rule.type === "string") {
     if (typeof value !== "string") {
       out.push(`${at}: must be text`);
+      return;
+    }
+    if (rule.enum !== undefined) {
+      if (!rule.enum.includes(value)) {
+        out.push(`${at}: must be one of ${rule.enum.join(", ")}`);
+      }
       return;
     }
     if (rule.minLength !== undefined && value.length < rule.minLength) {
@@ -338,105 +439,117 @@ const REFUSED_WORDS: RegExp[] = [
 ];
 
 /** Every name and every piece of text in a value. */
-function words(value: unknown, out: string[] = []): string[] {
+function wordsIn(value: unknown, out: string[] = []): string[] {
   if (typeof value === "string") out.push(value);
-  else if (Array.isArray(value)) for (const one of value) words(one, out);
+  else if (Array.isArray(value)) for (const one of value) wordsIn(one, out);
   else if (isRecord(value)) {
     for (const [name, inner] of Object.entries(value)) {
       out.push(name);
-      words(inner, out);
+      wordsIn(inner, out);
     }
   }
   return out;
 }
 
 const REFUSED =
-  "This scene holds words that look like a key, a patient's details, or an address. Nothing in it is said back. Use sample data only. Keys and patient details stay on your own machine, not into this chat.";
+  "This script holds words that look like a key, a patient's details, or an address. Nothing in it is said back. Use sample data only. Keys and patient details stay on your own machine, not into this chat.";
 
-/** Names that must point at a station, a step, or a part. */
-function crossCheck(scene: Record<string, unknown>, out: string[]) {
-  const list = (value: unknown): unknown[] =>
-    Array.isArray(value) ? (value as unknown[]) : [];
-  const ids = (value: unknown) =>
-    new Set(
-      list(value)
-        .map((one: unknown) => (isRecord(one) ? one.id : undefined))
-        .filter((one): one is string => typeof one === "string"),
-    );
-  const stations = ids(scene.stations);
-  const steps = ids(scene.steps);
-  const parts = new Set(isRecord(scene.parts) ? Object.keys(scene.parts) : []);
-  const named = (value: unknown, path: string) => {
-    if (!isRecord(value)) return;
-    for (const name of Object.keys(value)) {
-      if (!parts.has(name)) {
-        out.push(`${path}/${name}: names a part that is not in parts`);
-      }
+const list = (value: unknown): unknown[] =>
+  Array.isArray(value) ? (value as unknown[]) : [];
+const records = (value: unknown) =>
+  list(value).map((one) => (isRecord(one) ? one : {}));
+
+/** Names that must point at a station or a beat, and ids used once. */
+function crossCheck(script: Record<string, unknown>, out: string[]) {
+  const once = (items: Record<string, unknown>[], path: string) => {
+    const seen = new Set<unknown>();
+    for (const [index, one] of items.entries()) {
+      if (seen.has(one.id))
+        out.push(`${path}/${String(index)}/id: is used twice`);
+      seen.add(one.id);
     }
   };
-  for (const [index, step] of list(scene.steps).entries()) {
-    if (!isRecord(step)) continue;
-    const path = `/steps/${String(index)}`;
-    if (typeof step.station === "string" && !stations.has(step.station)) {
-      out.push(`${path}/station: names a station that is not in stations`);
-    }
-    named(step.pose, `${path}/pose`);
-    named(step.delays, `${path}/delays`);
-  }
-  named(scene.opening, "/opening");
-  if (isRecord(scene.sends)) {
-    for (const [way, frames] of Object.entries(scene.sends)) {
-      for (const [index, frame] of list(frames).entries()) {
-        if (isRecord(frame)) {
-          named(frame.pose, `/sends/${way}/${String(index)}/pose`);
-        }
+  const cast = records(script.cast);
+  const beats = records(script.beats);
+  const troubles = records(script.troubles);
+  once(cast, "/cast");
+  once(beats, "/beats");
+  once(troubles, "/troubles");
+  const stations = new Set(cast.map((one) => one.id));
+  const steps = new Set(beats.map((one) => one.id));
+  const values = list(script.values).length;
+
+  const checkBeat = (one: Record<string, unknown>, path: string) => {
+    for (const key of ["at", "from"] as const) {
+      if (typeof one[key] === "string" && !stations.has(one[key])) {
+        out.push(`${path}/${key}: names a station that is not in cast`);
       }
     }
-  }
-  if (isRecord(scene.failure)) {
-    const { at, beats } = scene.failure;
-    if (typeof at === "string" && !steps.has(at)) {
-      out.push("/failure/at: names a step that is not in steps");
+    if (one.verb === "look" && one.from === undefined) {
+      out.push(`${path}: needs from, for look`);
     }
-    for (const [index, beat] of list(beats).entries()) {
-      if (!isRecord(beat)) continue;
-      named(beat.pose, `/failure/beats/${String(index)}/pose`);
-      named(beat.delays, `/failure/beats/${String(index)}/delays`);
+    if (typeof one.missing === "number" && one.missing >= values) {
+      out.push(`${path}/missing: must be less than the number of values`);
+    }
+  };
+  for (const [index, one] of beats.entries()) {
+    checkBeat(one, `/beats/${String(index)}`);
+  }
+  for (const [index, one] of troubles.entries()) {
+    const path = `/troubles/${String(index)}`;
+    for (const key of ["from", "goOn"] as const) {
+      if (typeof one[key] === "string" && !steps.has(one[key])) {
+        out.push(`${path}/${key}: names a beat that is not in beats`);
+      }
+    }
+    for (const [at, inner] of records(one.beats).entries()) {
+      checkBeat(inner, `${path}/beats/${String(at)}`);
     }
   }
 }
 
-/** A scene checked: fine, or every problem with it, by where it is. */
-export function checkScene(
-  scene: unknown,
+/** A script checked: fine, or every problem with it, by where it is. */
+export function checkScript(
+  script: unknown,
   options: { forLink?: boolean } = {},
 ): Checked {
-  if (!isRecord(scene)) {
+  if (!isRecord(script)) {
     return { ok: false, problems: ["(root): must be an object"] };
   }
   if (
-    words(scene).some((one) => REFUSED_WORDS.some((rule) => rule.test(one)))
+    wordsIn(script).some((one) => REFUSED_WORDS.some((rule) => rule.test(one)))
   ) {
     return { ok: false, refused: true, problems: [REFUSED] };
   }
   const problems: string[] = [];
-  const root: Rule = SCENE_SCHEMA;
-  against(scene, root, "", problems);
-  crossCheck(scene, problems);
-  if (options.forLink === true) {
-    const bytes = new TextEncoder().encode(JSON.stringify(scene)).length;
-    if (bytes > MAX_SCENE_BYTES) {
+  const root: Rule = SCRIPT_SCHEMA;
+  against(script, root, "", problems);
+  crossCheck(script, problems);
+  if (problems.length === 0) {
+    // The stage itself, as it plays a visitor's script. Its words here
+    // are its own, or names that have passed the refusals above.
+    try {
+      compile(script as unknown as Script, { visitor: true });
+    } catch (error) {
       problems.push(
-        `(root): is larger than ${String(MAX_SCENE_BYTES)} bytes, too large for a link`,
+        `(root): the stage can't play it. ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+  if (options.forLink === true) {
+    const bytes = new TextEncoder().encode(JSON.stringify(script)).length;
+    if (bytes > MAX_SCRIPT_BYTES) {
+      problems.push(
+        `(root): is larger than ${String(MAX_SCRIPT_BYTES)} bytes, too large for a link`,
       );
     }
   }
   return problems.length === 0 ? { ok: true } : { ok: false, problems };
 }
 
-/** A scene as text that fits after the # of a link: base64url of its JSON. */
-export function encodeScene(scene: unknown): string {
-  const bytes = new TextEncoder().encode(JSON.stringify(scene));
+/** A script as text that fits after the # of a link: base64url of its JSON. */
+export function encodeScript(script: unknown): string {
+  const bytes = new TextEncoder().encode(JSON.stringify(script));
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
   return btoa(binary)
@@ -445,8 +558,8 @@ export function encodeScene(scene: unknown): string {
     .replace(/=+$/, "");
 }
 
-/** A scene read back from a link, or null if it is not one. */
-export function decodeScene(carried: string): Record<string, unknown> | null {
+/** A script read back from a link, or null if it is not one. */
+export function decodeScript(carried: string): Record<string, unknown> | null {
   if (!/^[A-Za-z0-9_-]+$/.test(carried)) return null;
   try {
     const binary = atob(carried.replace(/-/g, "+").replace(/_/g, "/"));
@@ -460,6 +573,6 @@ export function decodeScene(carried: string): Record<string, unknown> | null {
   }
 }
 
-/** The player's link for a scene. Check the scene first. */
-export const playerLink = (scene: unknown): string =>
-  `${PLAYER_URL}#scene=${encodeScene(scene)}`;
+/** The player's link for a script. Check the script first. */
+export const playerLink = (script: unknown): string =>
+  `${PLAYER_URL}#scene=${encodeScript(script)}`;
