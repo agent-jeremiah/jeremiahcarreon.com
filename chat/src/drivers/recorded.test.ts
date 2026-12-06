@@ -149,7 +149,7 @@ describe("the recorded driver", () => {
     expect(reply.stopReason).toBe("end_turn");
     expect(pieces).toEqual([NO_MATCH]);
     expect(NO_MATCH).toBe(
-      "This preview plays three recorded talks. Pick one of the examples under the box to see one.",
+      "This preview plays three recorded talks. Press Start over to pick another.",
     );
   });
 
