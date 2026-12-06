@@ -7,8 +7,9 @@ use Illuminate\Support\Collection;
 
 /**
  * What one run did, beat by beat, built from its ledger rows. The run
- * command prints one JSON line for each row, and the site's data panel
- * reads those lines. The row's message is for the logs, and is left out.
+ * command prints one JSON line for each row: its step, its short message,
+ * and its data. The site's data panel reads the data, and its Logs tab
+ * shows the step and the message.
  */
 final class Trace
 {
@@ -28,7 +29,7 @@ final class Trace
     {
         return $this->rows
             ->map(fn (LedgerEntry $row) => json_encode(
-                ['step' => $row->step, 'data' => $row->data],
+                ['step' => $row->step, 'message' => $row->message, 'data' => $row->data],
                 JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
             ))
             ->values()
