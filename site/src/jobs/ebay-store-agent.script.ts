@@ -79,9 +79,8 @@ export const script = {
     },
     {
       id: "refund",
-      title: "A refund waits",
-      caption:
-        "A refund waits for a person. Money decisions wait for a person.",
+      title: "A refund comes in",
+      caption: "A refund comes in. Money decisions wait for a person.",
       verb: "ask",
       at: "person",
       from: "store",
