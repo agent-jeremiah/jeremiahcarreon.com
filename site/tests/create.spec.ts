@@ -836,3 +836,373 @@ test.describe("the chat on a phone", () => {
     await expect(log(page)).toBeVisible();
   });
 });
+
+// Slice 1b: the failure plan, part two of the talk. The contract is
+// slice1b-contract.md, "The page". The fixtures plan-start, plan-tap, and
+// plan-rest follow the referral talk: the chat asks the first of three
+// questions, the visitor taps an answer, and then takes the recommended
+// answer for the rest.
+
+const PLAN_TOTAL = 3;
+const Q1 = eventsOf("plan-start").find((one) => one.type === "question")
+  ?.question as {
+  id: string;
+  answers: {
+    id: string;
+    label: string;
+    recommended?: boolean;
+    reason?: string;
+  }[];
+};
+const Q2 = eventsOf("plan-tap").find((one) => one.type === "question")
+  ?.question as typeof Q1;
+const RECOMMENDED = Q1.answers.find((one) => one.recommended === true);
+const OTHER = Q1.answers.find((one) => one.recommended !== true);
+const REST = "Use the recommended answer for the rest";
+const progress = (page: Page) => page.locator("[data-plan]");
+const taps = (page: Page) =>
+  page.getByRole("group", { name: "Answers to tap" });
+
+/** The referral talk, up to the failure plan's first question. */
+async function toFirstQuestion(page: Page, more: string[] = []) {
+  const chat = await answer(page, ["first", "plan-start", ...more]);
+  await page.goto("/create");
+  await page.getByRole("button", { name: CHIPS[0].text }).click();
+  await expect(stage(page).locator("[data-place]")).toHaveCount(4);
+  await say(page, "Yes, that is the picture.");
+  await expect(taps(page)).toBeVisible();
+  return chat;
+}
+
+test.describe("the failure plan", () => {
+  test("the progress line shows from the first plan line on, word for word, and updates, for a screen reader too", async ({
+    page,
+  }) => {
+    await answer(page, ["first", "plan-start", "plan-tap", "plan-rest"]);
+    await page.goto("/create");
+    await page.getByRole("button", { name: CHIPS[0].text }).click();
+    await expect(stage(page).locator("[data-place]")).toHaveCount(4);
+    // Before the plan starts there is no line.
+    await expect(progress(page)).toBeHidden();
+    await say(page, "Yes, that is the picture.");
+    await expect(progress(page)).toHaveText(
+      `Failure plan: 0 of ${String(PLAN_TOTAL)}`,
+    );
+    await expect(progress(page)).toBeVisible();
+    await expect(progress(page)).toHaveAttribute("aria-live", "polite");
+    // Near the box: it sits right over it.
+    const line = await boxOf(progress(page));
+    const form = await boxOf(page.locator("[data-box]"));
+    expect(form.y - (line.y + line.height)).toBeGreaterThanOrEqual(0);
+    expect(form.y - (line.y + line.height)).toBeLessThan(40);
+    await taps(page).getByRole("button", { name: OTHER?.label }).click();
+    await expect(progress(page)).toHaveText(
+      `Failure plan: 1 of ${String(PLAN_TOTAL)}`,
+    );
+    await taps(page).getByRole("button", { name: REST }).click();
+    await expect(progress(page)).toHaveText(
+      `Failure plan: 3 of ${String(PLAN_TOTAL)}`,
+    );
+    await expect(log(page)).toContainText(
+      "Your failure plan is complete. Every trouble is under Break it, and each one plays.",
+    );
+  });
+
+  test("a question's answers are taps under the reply: the recommended one marked, with its reason, then Something else, then the rest", async ({
+    page,
+  }) => {
+    await toFirstQuestion(page);
+    const buttons = taps(page).getByRole("button");
+    await expect(buttons).toHaveCount(Q1.answers.length + 2);
+    for (const [at, one] of Q1.answers.entries()) {
+      const tap = buttons.nth(at);
+      await expect(tap).toContainText(one.label);
+      if (one.recommended === true) {
+        await expect(tap.locator("[data-recommended]")).toHaveText(
+          "Recommended",
+        );
+        await expect(tap.locator("[data-reason]")).toHaveText(one.reason ?? "");
+        // The reason is in small words.
+        const sizes = await tap.evaluate((button) => {
+          const size = (selector: string) =>
+            parseFloat(
+              getComputedStyle(button.querySelector(selector) ?? button)
+                .fontSize,
+            );
+          return { label: size("[data-label]"), reason: size("[data-reason]") };
+        });
+        expect(sizes.reason).toBeLessThan(sizes.label);
+      } else {
+        await expect(tap).not.toContainText("Recommended");
+        await expect(tap.locator("[data-reason]")).toHaveCount(0);
+      }
+    }
+    await expect(buttons.nth(Q1.answers.length)).toHaveText("Something else");
+    const rest = buttons.nth(Q1.answers.length + 1);
+    await expect(rest).toHaveText(REST);
+    // The rest is quieter: no border of its own, unlike an answer.
+    const borders = await rest.evaluate(
+      (button) => getComputedStyle(button).borderTopStyle,
+    );
+    expect(borders).toBe("none");
+    // The taps sit under the chat's reply, and over the box.
+    const reply = await boxOf(log(page).locator(".msg.from-chat").last());
+    const group = await boxOf(taps(page));
+    const form = await boxOf(page.locator("[data-box]"));
+    expect(group.y).toBeGreaterThanOrEqual(reply.y + reply.height);
+    expect(group.y + group.height).toBeLessThanOrEqual(form.y);
+    // A recorded reply that a tap already holds is not offered twice.
+    await expect(page.locator("[data-suggest]")).toBeHidden();
+  });
+
+  test("a tap sends the talk with its label added, the script, the answers, and the tap", async ({
+    page,
+  }) => {
+    const chat = await toFirstQuestion(page, ["plan-tap", "plan-rest"]);
+    await taps(page).getByRole("button", { name: OTHER?.label }).click();
+    await expect(log(page).locator(".msg.from-visitor").last()).toHaveText(
+      OTHER?.label ?? "",
+    );
+    await expect(taps(page)).toContainText(Q2.answers[0].label);
+    const sent = chat.posts[2] as {
+      talk: { role: string; text: string }[];
+      script: unknown;
+    };
+    expect(sent.talk.at(-1)).toEqual({ role: "visitor", text: OTHER?.label });
+    expect(sent.talk.slice(0, -1)).toEqual([
+      { role: "visitor", text: CHIPS[0].text },
+      {
+        role: "chat",
+        text: "Here is a first sketch of your referral letters. Who signs the letter before it goes out?",
+      },
+      { role: "visitor", text: "Yes, that is the picture." },
+      {
+        role: "chat",
+        text: "Now let's plan for what can go wrong. There are 3 questions. Each takes a tap. Patient records doesn't answer at all. What should happen?",
+      },
+    ]);
+    // No answers yet, so none are sent.
+    expect(sent).toEqual({
+      talk: sent.talk,
+      script: scriptOf("first"),
+      tap: { question: Q1.id, choice: OTHER?.id },
+    });
+
+    // The next tap carries the answers from the last answers line, and
+    // the script the tap's turn drew.
+    await taps(page).getByRole("button", { name: REST }).click();
+    await expect(progress(page)).toHaveText("Failure plan: 3 of 3");
+    const answers = eventsOf("plan-tap").find(
+      (one) => one.type === "answers",
+    )?.answers;
+    const next = chat.posts[3] as { talk: { role: string; text: string }[] };
+    expect(next).toEqual({
+      talk: next.talk,
+      script: scriptOf("plan-tap"),
+      answers,
+      tap: { rest: true },
+    });
+    expect(next.talk.at(-1)).toEqual({
+      role: "visitor",
+      text: "Use the recommended answer for the rest.",
+    });
+  });
+
+  test("Something else puts the visitor in the box and sends nothing. Their words go with the answers, and no tap", async ({
+    page,
+  }) => {
+    const chat = await toFirstQuestion(page, ["plan-tap"]);
+    await taps(page).getByRole("button", { name: "Something else" }).click();
+    await expect(box(page)).toBeFocused();
+    await page.waitForTimeout(300);
+    expect(chat.posts).toHaveLength(2);
+    // The taps stay, in case the visitor changes their mind.
+    await expect(
+      taps(page).getByRole("button", { name: OTHER?.label }),
+    ).toBeVisible();
+    await page.keyboard.type("Call the clinic's office first.");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => chat.posts.length).toBe(3);
+    expect(chat.posts[2]).toEqual({
+      talk: expect.anything() as unknown,
+      script: scriptOf("first"),
+    });
+  });
+
+  test("Use the recommended answer for the rest sends { rest: true }", async ({
+    page,
+  }) => {
+    const chat = await toFirstQuestion(page, ["plan-rest"]);
+    await taps(page).getByRole("button", { name: REST }).click();
+    await expect.poll(() => chat.posts.length).toBe(3);
+    const sent = chat.posts[2] as {
+      talk: { role: string; text: string }[];
+      tap: unknown;
+    };
+    expect(sent.tap).toEqual({ rest: true });
+    expect(sent.talk.at(-1)).toEqual({
+      role: "visitor",
+      text: "Use the recommended answer for the rest.",
+    });
+    // The plan is complete, so no taps are left.
+    await expect(progress(page)).toHaveText("Failure plan: 3 of 3");
+    await expect(taps(page)).toBeHidden();
+  });
+
+  test("taps and the box wait while a turn streams, and the used taps are gone after", async ({
+    page,
+  }) => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const queue = ["first", "plan-start", "plan-tap"];
+    await page.route("**/api/chat", async (route) => {
+      if (route.request().method() === "GET") {
+        await route.fulfill({ json: { mode: "recorded" } });
+        return;
+      }
+      const next = queue.shift() ?? "error";
+      if (next === "plan-tap") await held;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/x-ndjson; charset=utf-8",
+        body: stream(next),
+      });
+    });
+    await page.goto("/create");
+    await page.getByRole("button", { name: CHIPS[0].text }).click();
+    await expect(stage(page).locator("[data-place]")).toHaveCount(4);
+    await say(page, "Yes, that is the picture.");
+    await expect(taps(page)).toBeVisible();
+    // Typed, not tapped: the taps stay while the turn streams, and wait.
+    await taps(page).getByRole("button", { name: "Something else" }).click();
+    await page.keyboard.type("Stop and call me.");
+    await page.keyboard.press("Enter");
+    const all = taps(page).getByRole("button");
+    await expect(all).toHaveCount(Q1.answers.length + 2);
+    for (let at = 0; at < Q1.answers.length + 2; at += 1) {
+      await expect(all.nth(at)).toBeDisabled();
+    }
+    await expect(box(page)).toBeDisabled();
+    release();
+    // A new question came: the old taps are gone, and the new ones work.
+    await expect(taps(page)).toContainText(Q2.answers[0].label);
+    await expect(taps(page)).not.toContainText(Q1.answers[0].label);
+    await expect(all.first()).toBeEnabled();
+    await expect(box(page)).toBeEnabled();
+  });
+
+  test("a tap's own taps wait while its turn streams, and are gone once it is used", async ({
+    page,
+  }) => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const queue = ["first", "plan-start", "plan-rest"];
+    await page.route("**/api/chat", async (route) => {
+      if (route.request().method() === "GET") {
+        await route.fulfill({ json: { mode: "recorded" } });
+        return;
+      }
+      const next = queue.shift() ?? "error";
+      if (next === "plan-rest") await held;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/x-ndjson; charset=utf-8",
+        body: stream(next),
+      });
+    });
+    await page.goto("/create");
+    await page.getByRole("button", { name: CHIPS[0].text }).click();
+    await expect(stage(page).locator("[data-place]")).toHaveCount(4);
+    await say(page, "Yes, that is the picture.");
+    await taps(page).getByRole("button", { name: REST }).click();
+    await expect(taps(page).getByRole("button", { name: REST })).toBeDisabled();
+    await expect(
+      taps(page).getByRole("button", { name: RECOMMENDED?.label }),
+    ).toBeDisabled();
+    await expect(box(page)).toBeDisabled();
+    release();
+    await expect(progress(page)).toHaveText("Failure plan: 3 of 3");
+    await expect(taps(page)).toBeHidden();
+    await expect(page.getByRole("button", { name: REST })).toHaveCount(0);
+  });
+
+  test("each new trouble shows under Break it, and plays", async ({ page }) => {
+    test.setTimeout(90_000);
+    await toFirstQuestion(page, ["plan-tap", "plan-rest"]);
+    const breakIt = stage(page).locator('.player-bar [data-action="break"]');
+    const tray = stage(page).locator("[data-tray] [data-trouble]");
+
+    await taps(page).getByRole("button", { name: OTHER?.label }).click();
+    await expect(progress(page)).toHaveText("Failure plan: 1 of 3");
+    await expect(tray).toHaveText(["Patient records doesn't answer"]);
+    await breakIt.click();
+    await tray.filter({ hasText: "Patient records doesn't answer" }).click();
+    await expect(stage(page)).toHaveAttribute(
+      "data-trouble",
+      "fp-read-down-2",
+      { timeout: 30_000 },
+    );
+    await expect(stage(page).locator("[data-caption]")).toHaveText(
+      "Patient records does not answer.",
+    );
+
+    // The rest: every trouble of the new script is listed, and the new
+    // ones play too.
+    await taps(page).getByRole("button", { name: REST }).click();
+    await expect(progress(page)).toHaveText("Failure plan: 3 of 3");
+    await expect(tray).toHaveText([
+      "Patient records doesn't answer",
+      "No reason for the referral",
+      "No one signs the letter",
+    ]);
+    await breakIt.click();
+    await tray.filter({ hasText: "No one signs the letter" }).click();
+    await expect(stage(page)).toHaveAttribute(
+      "data-trouble",
+      "fp-sign-slow-6",
+      { timeout: 60_000 },
+    );
+    await expect(stage(page).locator("[data-caption]")).toHaveText(
+      "No one signs by the end of the day.",
+    );
+  });
+
+  test("keeps the answers in memory only: nothing in the browser's storage", async ({
+    page,
+  }) => {
+    await toFirstQuestion(page, ["plan-tap", "plan-rest"]);
+    await taps(page).getByRole("button", { name: OTHER?.label }).click();
+    await expect(progress(page)).toHaveText("Failure plan: 1 of 3");
+    await taps(page).getByRole("button", { name: REST }).click();
+    await expect(progress(page)).toHaveText("Failure plan: 3 of 3");
+    const kept = await page.evaluate(async () => ({
+      local: localStorage.length,
+      session: sessionStorage.length,
+      cookie: document.cookie,
+      databases: (await indexedDB.databases()).length,
+    }));
+    expect(kept).toEqual({ local: 0, session: 0, cookie: "", databases: 0 });
+    await expect(page.locator("[style]")).toHaveCount(0);
+  });
+
+  test("phone: the taps sit between the chat's latest words and the box", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await toFirstQuestion(page);
+    const latest = await boxOf(page.locator("[data-latest]"));
+    const group = await boxOf(taps(page));
+    const form = await boxOf(page.locator("[data-box]"));
+    expect(group.y).toBeGreaterThanOrEqual(latest.y + latest.height);
+    expect(group.y + group.height).toBeLessThanOrEqual(form.y);
+    await expect(taps(page)).toBeInViewport();
+    await expect(progress(page)).toBeInViewport();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(390);
+  });
+});
