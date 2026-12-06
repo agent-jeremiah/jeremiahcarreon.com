@@ -105,6 +105,22 @@
   fill: none;
 }
 
+/* The robot's nod and brow wipe (scripts/robot-moves.ts). The head tips
+   from where it meets the neck. The free arm turns at the shoulder, the
+   top left of its own box. The drop of sweat is unseen until a wipe. */
+[data-shots] .robot-head {
+  transform-origin: 50% 100%;
+}
+
+[data-shots] .wipe-arm {
+  transform-origin: 0 0;
+}
+
+[data-shots] .drop {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* A way out's hit area: it takes a click anywhere over the object. */
 [data-shots] .hit {
   fill: transparent;

@@ -23,6 +23,7 @@
 // the player in scripts/stage-player.ts starts.
 import type { StageStep } from "../scripts/stage-player";
 import { isOn } from "../switches";
+import TitleRobot from "./TitleRobot.astro";
 
 /** Each view's tab name. */
 const TAB_NAMES: Record<string, string> = {
@@ -67,6 +68,8 @@ const {
   letterFrom,
   letterUntil,
 } = Astro.props;
+// The robot's head on the title card, behind its switch.
+const face = isOn("robotFace");
 ---
 
 <div class="monitor" data-monitor>
@@ -92,7 +95,8 @@ const {
   </div>
   <div class="screen" data-screen>
     <div class="picture">
-      <div class="title-card" data-title-card>
+      <div class:list={["title-card", { "with-robot": face }]} data-title-card>
+        {face && <TitleRobot />}
         <slot name="title" />
       </div>
       <div class="strip">
@@ -642,6 +646,38 @@ const {
 
   :global(.started) .title-card {
     opacity: 0;
+  }
+
+  /* On a phone, the robot's head sits beside my name, not over it, so
+     the card keeps no large space above the name. The card's own lines
+     join the title card's grid. The robot and the name share the middle
+     of the first row, and each other line takes a full row. */
+  @media (max-width: 600px) {
+    .title-card.with-robot {
+      display: grid;
+      grid-template-columns: 1fr auto auto 1fr;
+      align-items: center;
+      align-content: center;
+      gap: 12px 10px;
+    }
+
+    .title-card.with-robot > :global(.title-robot) {
+      grid-column: 2;
+    }
+
+    .title-card.with-robot > :global(.card > .who) {
+      grid-column: 3;
+      text-align: left;
+    }
+
+    .title-card.with-robot > :global(.card) {
+      display: contents;
+    }
+
+    .title-card.with-robot > :global(.card > :not(.who)) {
+      grid-column: 1 / -1;
+      justify-self: center;
+    }
   }
 
   :global(.started) .title-card :global(button) {

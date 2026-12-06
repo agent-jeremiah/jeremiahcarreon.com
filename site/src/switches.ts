@@ -39,6 +39,11 @@ export const SWITCHES: Record<string, boolean> = {
   // The blueprints page: each job, its five parts, and a mark where a
   // part is ready.
   blueprintsPage: true,
+  // The robot as the face of the site: its eyes follow the pointer on the
+  // title card and the badge, the 404 page shows it with an empty folder,
+  // the tab icon is its head, and it nods at the end of a run and wipes
+  // its brow after a trouble.
+  robotFace: true,
 };
 
 /** Whether a new thing is on. A switch that is not in the file is off. */

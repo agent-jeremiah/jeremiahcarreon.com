@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { isOn } from "../src/switches";
 
 const site = "https://jeremiahcarreon.com";
 
@@ -133,16 +134,21 @@ test.describe("an address that doesn't exist", () => {
     expect(response.status()).toBe(404);
   });
 
-  test("says so in plain words and links to the home page", async ({
+  // With the robot's face on, the page is the robot and its empty folder,
+  // and the way back goes to the drawer. robot-face.spec.ts holds the rest.
+  test("says so in plain words and links back into the site", async ({
     page,
   }) => {
     await page.goto("/no-such-page");
+    const face = isOn("robotFace");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "No such address",
+      face ? "Nothing is filed here." : "No such address",
     );
     await expect(
-      page.getByRole("link", { name: "Go to the home page" }),
-    ).toHaveAttribute("href", "/");
+      page.getByRole("link", {
+        name: face ? "Back to the drawer" : "Go to the home page",
+      }),
+    ).toHaveAttribute("href", face ? "/#drawer" : "/");
   });
 
   test("asks search engines not to list it", async ({ page }) => {

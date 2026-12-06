@@ -1,0 +1,95 @@
+---
+// The robot's head on the title card, over my name, or beside it on a
+// phone. The same head as the tab icon and the kit's robot. Its eyes
+// follow the pointer, or the last tap on a phone (scripts/robot-eyes.ts).
+// It blinks, and its antenna glows. With reduced motion it is still.
+// Behind the robotFace switch.
+---
+
+<svg
+  class="title-robot"
+  viewBox="0 0 120 92"
+  aria-hidden="true"
+  focusable="false"
+>
+  <rect class="steel" x="57.5" y="10" width="5" height="18"></rect>
+  <circle class="bulb" cx="60" cy="10" r="7"></circle>
+  <rect class="yellow" x="10" y="24" width="100" height="66" rx="22"></rect>
+  <rect class="ground" x="20" y="37" width="80" height="40" rx="18"></rect>
+  <g data-gaze="6">
+    <g class="blink">
+      <circle class="paper" cx="42" cy="57" r="9"></circle>
+      <circle class="paper" cx="78" cy="57" r="9"></circle>
+    </g>
+  </g>
+</svg>
+
+<style>
+  .title-robot {
+    display: block;
+    flex: none;
+    width: 68px;
+    height: 52px;
+    margin-bottom: -6px;
+  }
+
+  @media (max-width: 600px) {
+    .title-robot {
+      width: 42px;
+      height: 32px;
+      margin-bottom: 0;
+    }
+  }
+
+  .steel {
+    fill: #aeb6cc;
+  }
+
+  .bulb {
+    fill: #ff6b4a;
+  }
+
+  .yellow {
+    fill: #ffc83d;
+  }
+
+  .ground {
+    fill: #0b1020;
+  }
+
+  .paper {
+    fill: #ffffff;
+  }
+
+  .blink {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .blink {
+      animation: blink 4.2s infinite;
+    }
+
+    .bulb {
+      animation: glow 2.4s ease-in-out infinite;
+    }
+  }
+
+  @keyframes blink {
+    0%,
+    94%,
+    100% {
+      transform: scaleY(1);
+    }
+    97% {
+      transform: scaleY(0.1);
+    }
+  }
+
+  @keyframes glow {
+    50% {
+      opacity: 0.55;
+    }
+  }
+</style>
