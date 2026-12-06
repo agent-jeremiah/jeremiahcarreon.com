@@ -111,10 +111,12 @@ describe("the main run", () => {
     ]);
   });
 
-  test("the job is in sight at every step until it is sent", () => {
+  test("the job is in sight at every step until it is sent, but while the EHR has it in its drawer", () => {
     for (const step of demo.steps.slice(0, -1)) {
+      if (step.id === "request") continue;
       expect(part(pose(step.id), "job").o, step.id).toBe(1);
     }
+    expect(part(pose("request"), "drawer1").dx).toBe(0);
     expect(part(pose("send"), "job").o).toBe(0);
   });
 
@@ -285,9 +287,10 @@ describe("the four troubles", () => {
     const first = poseInTrouble(scene, "sent-twice", 0);
     expect(part(first, "job").o).toBe(1);
     expect(part(first, "slip2").o).toBe(1);
+    const stamped = troubleOf(scene, "sent-twice").beats[1]?.frames ?? [];
+    expect(stamped.some((one) => one.pose.seen?.o === 1)).toBe(true);
     const second = poseInTrouble(scene, "sent-twice", 1);
     expect(part(second, "slip2").o).toBe(0);
-    expect(part(second, "seen").o).toBe(1);
   });
 
   test("the wrong person: refused at the desk, and the robot never wakes", () => {
