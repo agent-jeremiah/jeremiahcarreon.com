@@ -36,6 +36,9 @@ export const SWITCHES: Record<string, boolean> = {
   // Lines in About: the work I want and where I work from, in the words
   // of the site's data. When I am free shows once data states it.
   aboutFacts: true,
+  // The blueprints page: each job, its five parts, and a mark where a
+  // part is ready.
+  blueprintsPage: true,
 };
 
 /** Whether a new thing is on. A switch that is not in the file is off. */

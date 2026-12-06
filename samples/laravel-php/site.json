@@ -1,8 +1,8 @@
 {
+  "job": "prior-authorization",
   "language": "PHP",
   "framework": "Laravel",
   "beta": false,
-  "job": "prior-authorization",
   "flow": "app/PriorAuth/PriorAuthRun.php",
   "files": [
     {
