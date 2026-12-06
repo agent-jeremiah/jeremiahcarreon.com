@@ -402,28 +402,25 @@ describe("the machine these tests run on", () => {
   });
 });
 
-// Each of these runs all six commands in a real shell, one after another.
-// That takes about a second on the agent's machine. On GitHub's runner it
-// took 3.0 seconds in sh on #109, and 5.8 on #110, where the server's
-// tests also build the scene format at the same time. The time is the
-// runner's, not the commands', so these three get 20 seconds.
+// The tests below run the page's commands in real shells. That takes about
+// a second here. On GitHub's runner the six commands in sh took 3.0 seconds
+// on #109 and 5.8 on #110, and the six-command checks 5.5 on #114, while
+// the server's tests built the scene format at the same time. The time is
+// the runner's, not the commands', so each group that starts shells gets
+// 20 seconds a test.
 const SHELL_TIME = 20_000;
 
-describe("when everything is as it should be", () => {
+describe("when everything is as it should be", { timeout: SHELL_TIME }, () => {
   for (const shell of shells) {
-    test(
-      `each command prints exactly the lines the page says to expect, and ends well, in ${shell}`,
-      { timeout: SHELL_TIME },
-      () => {
-        const at = scene();
-        for (const id of IDS) {
-          const ran = run(at, id, shell);
-          expect(ran.out, id).toEqual(checkOf(at, id).expect);
-          expect(ran.err, id).toBe("");
-          expect(ran.code, id).toBe(0);
-        }
-      },
-    );
+    test(`each command prints exactly the lines the page says to expect, and ends well, in ${shell}`, () => {
+      const at = scene();
+      for (const id of IDS) {
+        const ran = run(at, id, shell);
+        expect(ran.out, id).toEqual(checkOf(at, id).expect);
+        expect(ran.err, id).toBe("");
+        expect(ran.code, id).toBe(0);
+      }
+    });
   }
 
   test("the six commands ask only for what they need, and only from this site and GitHub", () => {
@@ -481,7 +478,7 @@ describe("when everything is as it should be", () => {
   });
 });
 
-describe("source, when something is wrong", () => {
+describe("source, when something is wrong", { timeout: SHELL_TIME }, () => {
   test("the live page names another commit: nothing is printed, and GitHub is not asked", () => {
     const at = scene();
     change(at, `${SITE}/verify`, {
@@ -532,7 +529,7 @@ describe("source, when something is wrong", () => {
   });
 });
 
-describe("build, when something is wrong", () => {
+describe("build, when something is wrong", { timeout: SHELL_TIME }, () => {
   const refused = (alter: (at: Scene) => void) => {
     const at = scene();
     alter(at);
@@ -613,7 +610,7 @@ describe("build, when something is wrong", () => {
   });
 });
 
-describe("live files, when something is wrong", () => {
+describe("live files, when something is wrong", { timeout: SHELL_TIME }, () => {
   const expected = "Every file in the package is what the site serves.";
 
   test("one page is not the one in the package", () => {
@@ -710,7 +707,7 @@ describe("live files, when something is wrong", () => {
   });
 });
 
-describe("identity, when something is wrong", () => {
+describe("identity, when something is wrong", { timeout: SHELL_TIME }, () => {
   const failed = (alter: (at: Scene) => void) => {
     const at = scene();
     alter(at);
