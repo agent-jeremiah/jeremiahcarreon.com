@@ -25,6 +25,15 @@ import {
 import { checkAnswers, stepText } from "./flow.ts";
 import * as scene from "./generated/scene.js";
 import { planAWorkflow, QUESTIONS } from "./plan-a-workflow.ts";
+import { applyChanges, MAX_CHANGES, OPS } from "./patch.ts";
+import {
+  CHAT_CLIENT,
+  cleanClientText,
+  recordNowhere,
+  safely,
+  type Recorder,
+  type UseEvent,
+} from "./record.ts";
 import { handOut } from "./samples.ts";
 import { testPlan } from "./test-plan.ts";
 
@@ -33,8 +42,11 @@ export const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const PATH = "/mcp";
 const REPO = "https://github.com/jeremiahcarreon/jeremiahcarreon.com";
 const SITE = "https://jeremiahcarreon.com";
-/** The largest body it reads, in bytes. A call to any of its tools is small. */
-const LIMIT = 16 * 1024;
+/**
+ * The largest body it reads, in bytes. The largest call is change_scene: a
+ * script as large as a link may hold, 12 KB, and up to 24 changes.
+ */
+const LIMIT = 32 * 1024;
 const TOOL = "build_prior_authorization";
 const PROMPT = "build-prior-authorization";
 const WALK = "walk-a-blueprint";
@@ -235,6 +247,50 @@ const TOOLS = [
     },
   },
   {
+    name: "change_scene",
+    title: "Change a scene",
+    description:
+      "Changes a scene's script by JSON Patch operations (add, remove, replace, or move), then checks it as check_scene does. Gives the changed script back with its link, or the problems and no script. Send only what changes. It keeps nothing: the script rides with each call.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        script: {
+          type: "object",
+          description:
+            "The script as it is now, in the format get_scene_format gives.",
+        },
+        changes: {
+          type: "array",
+          description: `JSON Patch operations, applied in order, all or none. At most ${String(MAX_CHANGES)}.`,
+          minItems: 1,
+          maxItems: MAX_CHANGES,
+          items: {
+            type: "object",
+            required: ["op", "path"],
+            properties: {
+              op: { type: "string", enum: [...OPS] },
+              path: {
+                type: "string",
+                maxLength: 200,
+                description:
+                  "A JSON Pointer into the script, such as /beats/2/caption. - is the end of a list.",
+              },
+              from: {
+                type: "string",
+                maxLength: 200,
+                description: "For move: where the value comes from.",
+              },
+              value: { description: "For add and replace: the new value." },
+            },
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["script", "changes"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "about_this_server",
     title: "About this server",
     description:
@@ -338,6 +394,7 @@ const CHECKLIST_REFUSED =
 const NOTHING_REFUSED = "This tool takes no arguments.";
 const SCENE_REFUSED =
   "This tool takes script, one object in the format get_scene_format gives.";
+const CHANGE_REFUSED = `This tool takes script and changes: the script, as get_scene_format gives it, and a list of 1 to ${String(MAX_CHANGES)} JSON Patch operations, each add, remove, replace, or move.`;
 const SCENE_FORMAT = [
   "The script format for a scene as a JSON Schema, then the kits, then a worked example, each as JSON.",
   "A script says who is on stage and what happens. The cast is a list of stations, left to right, each played by a kit object. Each beat has a caption, the station it happens at, and one verb. The stage turns each verb into motion. Troubles are runs where something goes wrong. A script has no poses and no pixels.",
@@ -451,6 +508,48 @@ function callTool(
         `The script is good. Play it here: ${scene.playerLink(args.script)}`,
       ]);
     }
+    case "change_scene": {
+      if (
+        !isRecord(args) ||
+        !onlyKeys(args, ["script", "changes"]) ||
+        !isRecord(args.script) ||
+        !Array.isArray(args.changes) ||
+        args.changes.length === 0 ||
+        args.changes.length > MAX_CHANGES
+      ) {
+        return texts(id, [CHANGE_REFUSED], true);
+      }
+      const applied = applyChanges(args.script, args.changes as unknown[]);
+      if (!applied.ok) {
+        return texts(
+          id,
+          [
+            `The script is unchanged. The changes have a problem:\n- ${applied.problem}`,
+          ],
+          true,
+        );
+      }
+      const checked = scene.checkScript(applied.script, { forLink: true });
+      if (!checked.ok) {
+        return texts(
+          id,
+          [
+            checked.refused === true
+              ? checked.problems.join("\n")
+              : [
+                  "The script is unchanged. With these changes it has these problems:",
+                  ...checked.problems.map((one) => `- ${one}`),
+                ].join("\n"),
+          ],
+          true,
+        );
+      }
+      const count = args.changes.length;
+      return texts(id, [
+        `The script is good, with ${String(count)} ${count === 1 ? "change" : "changes"}. Play it here: ${scene.playerLink(applied.script)}`,
+        JSON.stringify(applied.script),
+      ]);
+    }
     case "about_this_server":
       if (!isRecord(args) || !onlyKeys(args, [])) {
         return texts(id, [NOTHING_REFUSED], true);
@@ -558,9 +657,13 @@ function answer(
 }
 
 /** The Worker's whole handler. */
+/** The names of the server's own tools, the only ones an event may name. */
+const TOOL_NAMES = new Set(TOOLS.map((tool) => tool.name));
+
 export async function handle(
   request: Request,
   bundle: Bundle = EMPTY,
+  record: Recorder = recordNowhere,
 ): Promise<Response> {
   const url = new URL(request.url);
   if (url.pathname !== PATH) {
@@ -616,5 +719,52 @@ export async function handle(
   }
 
   const params = isRecord(message.params) ? message.params : {};
-  return answer(theId, method, params, bundle);
+  // Who called: the site's chat names itself in its user-agent, since the
+  // server keeps no session. Nothing else of the request is kept.
+  const source: UseEvent["source"] = (
+    request.headers.get("user-agent") ?? ""
+  ).startsWith(CHAT_CLIENT)
+    ? "chat"
+    : "agent";
+  if (method === "initialize") {
+    const client = isRecord(params.clientInfo) ? params.clientInfo : {};
+    safely(record, {
+      kind: "handshake",
+      source,
+      outcome: "fine",
+      client: {
+        name: cleanClientText(client.name),
+        version: cleanClientText(client.version),
+      },
+    });
+  }
+  if (method !== "tools/call") return answer(theId, method, params, bundle);
+
+  const tool =
+    typeof params.name === "string" && TOOL_NAMES.has(params.name)
+      ? params.name
+      : undefined;
+  const event = (outcome: UseEvent["outcome"]): UseEvent =>
+    tool === undefined
+      ? { kind: "tool-call", source, outcome }
+      : { kind: "tool-call", source, outcome, tool };
+  let response: Response;
+  try {
+    response = answer(theId, method, params, bundle);
+  } catch (error) {
+    safely(record, event("failed"));
+    throw error;
+  }
+  const body = (await response.clone().json()) as {
+    result?: { isError?: boolean };
+  };
+  safely(
+    record,
+    event(
+      body.result === undefined || body.result.isError === true
+        ? "refused"
+        : "fine",
+    ),
+  );
+  return response;
 }
