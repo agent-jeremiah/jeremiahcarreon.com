@@ -854,15 +854,19 @@ test.describe("a talk under way", () => {
       const dock = await boxOf(page.locator("[data-dock]"));
       return box.y - (dock.y + dock.height);
     };
+    // Measured once the page has settled: its fonts, and the line that
+    // says the replies are recorded.
+    await expect(page.getByText(RECORDED, { exact: true })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
     const before = await slot(chips);
     await page.getByRole("button", { name: CHIPS[0].text }).click();
     await expect(chips).toBeHidden();
     const over = page.getByRole("button", { name: "Start over" });
     await expect(over).toBeVisible();
+    await expect(stage(page).locator("[data-place]")).toHaveCount(4);
     // Where the chips were: right under the box. The talk grows to fill
     // the column once the chips go, so the box itself moves down.
     expect(Math.abs((await slot(over)) - before)).toBeLessThan(4);
-    await expect(stage(page).locator("[data-place]")).toHaveCount(4);
     await say(page, "A doctor signs each letter.");
     await expect(stage(page).locator('[data-place="out"]')).toHaveCount(1);
 
