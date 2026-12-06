@@ -60,11 +60,15 @@ for (const { name, width, height } of widths) {
       }
     });
 
-    test("does not talk about the agent that builds the site", async ({
+    test("does not talk about the AI agent that builds the site", async ({
       page,
     }) => {
       await page.goto("/");
-      await expect(page.getByRole("main")).not.toContainText(/\bagent/i);
+      // An item of mine may be an agent. The words here are about the
+      // agent that writes this site's code, and how it is reviewed.
+      await expect(page.getByRole("main")).not.toContainText(
+        /coding agent|AI session|agent-jeremiah|how this was built/i,
+      );
     });
 
     test("does not scroll sideways", async ({ page }) => {
