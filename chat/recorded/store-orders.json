@@ -222,7 +222,7 @@
           "content": [
             {
               "type": "text",
-              "text": "Now let's plan for what can go wrong. There are 17 questions. Each takes a tap.\n\nSay your web store sends the same order twice. What should happen?"
+              "text": "Now let's plan for what can go wrong. There are 25 questions. Each takes a tap.\n\nSay your web store sends the same order twice. What should happen?"
             }
           ],
           "stop_reason": "end_turn"
