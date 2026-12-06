@@ -1,0 +1,156 @@
+---
+// The agent at a desk, with a clipboard: the same robot as every job's.
+// A kit object, drawn about its anchor. A slot on the left of the desk
+// takes a recording in, and a transcript rolls up out of it. The robot
+// holds its checklist on a clipboard in front of it.
+//
+// The desk and the slot are drawn over the job, so a job that goes into
+// the slot goes out of sight, and one that rises out of it shows bit by
+// bit. A person's hand, drawn over the job too, comes down from above to
+// take the recording the slot keeps.
+import { KIT } from "./kit";
+import { A, FLOOR, n } from "./draw";
+import Plate from "./Plate.astro";
+import RobotBody from "./RobotBody.astro";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+  slots?: Record<string, string>;
+  layer?: "base" | "over";
+}
+
+const { x, station, label, layer = "base" } = Astro.props;
+// The robot's body is drawn where its middle is A + 40.
+const body = `translate(${n(-(A + 40))} 0)`;
+const items = KIT["robot-desk"].checklist.map((item, at) => ({
+  ...item,
+  y: 374 + at * 24,
+}));
+// The recording the slot keeps, where it shows once it pops up.
+const kept = { x: -190, y: 390 };
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="0" cy="330" rx="300" ry="260" />
+      <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="260" ry="12" />
+      <g class="lift" data-object="robot-desk">
+        <g transform={body}>
+          <RobotBody />
+        </g>
+
+        {/* The recording the slot keeps, down in it until it pops up. */}
+        <g data-part="kept">
+          <rect
+            class="yellow"
+            x={kept.x - 46}
+            y={kept.y - 29}
+            width="92"
+            height="58"
+            rx="8"
+          />
+          <rect
+            class="paper"
+            x={kept.x - 36}
+            y={kept.y - 22}
+            width="72"
+            height="14"
+            rx="3"
+          />
+          <rect
+            class="ground"
+            x={kept.x - 28}
+            y={kept.y - 2}
+            width="56"
+            height="20"
+            rx="8"
+          />
+          <circle class="paper" cx={kept.x - 14} cy={kept.y + 8} r="6" />
+          <circle class="paper" cx={kept.x + 14} cy={kept.y + 8} r="6" />
+        </g>
+
+        {/* The clipboard, with a box and a line for each item. */}
+        <rect class="steel" x="-62" y="350" width="124" height="112" rx="8" />
+        <rect class="paper" x="-52" y="360" width="104" height="98" rx="4" />
+        <rect class="ground" x="-20" y="342" width="40" height="16" rx="5" />
+        {items.map((item) => (
+          <>
+            <rect
+              class="ink"
+              x="-44"
+              y={item.y - 9}
+              width="18"
+              height="18"
+              rx="3"
+            />
+            <rect
+              class="ink soft"
+              x="-16"
+              y={item.y - 4}
+              width="60"
+              height="8"
+              rx="4"
+            />
+            <g data-part={item.mark}>
+              {item.ok ? (
+                <path class="check-tick" d={`M-42 ${n(item.y)} l6 7 l12 -14`} />
+              ) : (
+                <rect
+                  class="coral"
+                  x="-42"
+                  y={item.y - 3}
+                  width="14"
+                  height="6"
+                  rx="3"
+                />
+              )}
+            </g>
+          </>
+        ))}
+      </g>
+      <Plate label={label} />
+    </g>
+  </g>
+)}
+{layer === "over" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g class="station" data-station={station} aria-hidden="true">
+      <g class="lift">
+        {/* The desk, in front of the robot. */}
+        <rect class="blue" x="-290" y="462" width="580" height="18" rx="6" />
+        <rect class="violet" x="-280" y="480" width="560" height="120" />
+        <rect
+          class="ground soft"
+          x="-250"
+          y="500"
+          width="500"
+          height="80"
+          rx="8"
+        />
+        {/* The slot, on the desk's left. */}
+        <rect class="steel" x="-250" y="418" width="120" height="44" rx="8" />
+        <rect class="ground" x="-240" y="414" width="100" height="10" rx="4" />
+        <circle class="good" data-part="slot-light" cx="-146" cy="446" r="6" />
+        <circle class="bad" data-part="slot-red" cx="-146" cy="446" r="6" />
+      </g>
+      {/* A person's hand, reaching down from above. */}
+      <g class="hand" data-part="listen-hand">
+        <rect class="cuff" x="-204" y="60" width="28" height="244" rx="8" />
+        <rect class="cuff" x="-210" y="292" width="40" height="18" rx="6" />
+        <path
+          class="skin"
+          d="M-214 330 q0 32 24 32 q24 0 24 -32 v-6 q0 -12 -12 -12 h-24 q-12 0 -12 12 Z"
+        />
+      </g>
+    </g>
+  </g>
+)}

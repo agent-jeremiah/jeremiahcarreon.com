@@ -452,7 +452,7 @@ export const KIT = {
     line: "A desk phone with a sound wave over it while a call is on, and a recorder beside it. When the call ends, the wave goes flat and a cassette pops out.",
     width: 440,
     anchor: 220,
-    height: 350,
+    height: 370,
     // The recorder's slot, and just over it.
     points: { in: { x: 100, y: 385 }, out: { x: 100, y: 340 } },
     parts: {

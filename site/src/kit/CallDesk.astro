@@ -1,0 +1,130 @@
+---
+// A desk phone with a sound wave over it, and a recorder beside it, on one
+// small table. A kit object, drawn about its anchor. While the call is on,
+// the wave moves. When it ends, the wave falls flat, and a cassette pops
+// out of the slot in the recorder's top.
+//
+// The wave falls flat by its sx, which stretches a part sideways alone.
+// So the part sits inside a quarter turn, and its bars are drawn lying
+// down: sideways for the part is up and down on screen.
+import { FLOOR, n } from "./draw";
+import Plate from "./Plate.astro";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+  slots?: Record<string, string>;
+  layer?: "base" | "over";
+}
+
+const { x, station, label, layer = "base" } = Astro.props;
+// The wave's bars: how far each stands from the middle, and how tall it
+// is. Lying down, a bar that stands right of the middle lies above it.
+const WAVE = { x: -90, y: 300 };
+const bars = [34, 70, 108, 80, 128, 92, 60, 98, 42].map((height, at) => ({
+  from: -76 + at * 19,
+  height,
+}));
+const keys = [-110, -90, -70].flatMap((kx) => [
+  { x: kx, y: 436 },
+  { x: kx, y: 454 },
+]);
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="0" cy="360" rx="240" ry="230" />
+      <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="200" ry="12" />
+      <g class="lift" data-object="call-desk">
+        {/* The wave over the phone, and the line it falls to. */}
+        <rect
+          class="good"
+          data-part="wave-flat"
+          x={WAVE.x - 84}
+          y={WAVE.y - 3}
+          width="168"
+          height="6"
+          rx="3"
+        />
+        <g class="turn" transform={`rotate(90 ${n(WAVE.x)} ${n(WAVE.y)})`}>
+          <g data-part="wave">
+            {bars.map((bar, at) => (
+              <rect
+                class={`good talk d${String(at % 8)}`}
+                x={WAVE.x - bar.height / 2}
+                y={WAVE.y - bar.from - 6}
+                width={bar.height}
+                height="12"
+                rx="6"
+              />
+            ))}
+          </g>
+        </g>
+
+        {/* The table. */}
+        <rect class="steel" x="-200" y="470" width="400" height="12" rx="4" />
+        <rect class="steel dim" x="-186" y="482" width="10" height="118" />
+        <rect class="steel dim" x="176" y="482" width="10" height="118" />
+
+        {/* The phone. */}
+        <rect class="blue" x="-160" y="410" width="140" height="60" rx="14" />
+        <rect class="blue" x="-150" y="398" width="120" height="20" rx="8" />
+        <rect class="violet" x="-166" y="380" width="152" height="20" rx="10" />
+        <rect class="violet" x="-170" y="372" width="34" height="34" rx="12" />
+        <rect class="violet" x="-44" y="372" width="34" height="34" rx="12" />
+        <rect class="ground" x="-150" y="428" width="24" height="32" rx="4" />
+        <rect
+          class="good"
+          data-part="call-glow"
+          x="-150"
+          y="428"
+          width="24"
+          height="32"
+          rx="4"
+        />
+        <rect
+          class="bad"
+          data-part="call-red"
+          x="-150"
+          y="428"
+          width="24"
+          height="32"
+          rx="4"
+        />
+        {keys.map((key) => (
+          <circle class="ground soft" cx={key.x} cy={key.y} r="5" />
+        ))}
+
+        {/* The recorder, with its slot on top and its reels behind glass. */}
+        <rect
+          class="steel"
+          data-part="eject"
+          x="140"
+          y="370"
+          width="22"
+          height="12"
+          rx="3"
+        />
+        <rect class="violet" x="30" y="380" width="140" height="90" rx="12" />
+        <rect class="ground" x="52" y="380" width="96" height="9" rx="3" />
+        <rect class="ground" x="48" y="400" width="104" height="44" rx="8" />
+        <circle class="steel" cx="76" cy="422" r="13" />
+        <circle class="steel" cx="124" cy="422" r="13" />
+        <circle class="ground" cx="76" cy="422" r="4" />
+        <circle class="ground" cx="124" cy="422" r="4" />
+        <g data-part="rec-light">
+          <circle class="bad rec-blink" cx="58" cy="456" r="6" />
+        </g>
+      </g>
+      <Plate label={label} />
+    </g>
+  </g>
+)}
