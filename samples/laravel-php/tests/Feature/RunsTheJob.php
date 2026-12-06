@@ -73,6 +73,12 @@ trait RunsTheJob
         return User::create(['name' => 'Sample Prescriber', 'role' => 'prescriber']);
     }
 
+    /** Someone who holds the role in charge, the one config names. */
+    protected function inCharge(): User
+    {
+        return User::create(['name' => 'Sample Manager', 'role' => config('prior-auth.in_charge_role')]);
+    }
+
     /** Someone signed in who works the front desk. They may do neither. */
     protected function frontDesk(): User
     {

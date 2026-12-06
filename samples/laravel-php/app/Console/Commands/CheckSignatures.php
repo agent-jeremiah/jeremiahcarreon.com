@@ -4,13 +4,13 @@ namespace App\Console\Commands;
 
 use App\Models\Letter;
 use App\Notifications\SignatureOverdue;
+use App\PriorAuth\Alerts;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Notification;
 
 /**
  * Finds each drafted letter that nobody signed in time, marks it overdue,
- * and tells staff. The time is sign_within_hours in config/prior-auth.php,
- * counted from when the letter was last drafted.
+ * and tells the people alerts.to names. The time is sign_within_hours in
+ * config/prior-auth.php, counted from when the letter was last drafted.
  *
  * Laravel's scheduler runs this every hour. See bootstrap/app.php.
  */
@@ -18,7 +18,7 @@ class CheckSignatures extends Command
 {
     protected $signature = 'prior-auth:check-signatures';
 
-    protected $description = 'Mark each drafted letter that nobody signed in time overdue, and tell staff';
+    protected $description = 'Mark each drafted letter that nobody signed in time overdue, and tell a person';
 
     public function handle(): int
     {
@@ -36,12 +36,9 @@ class CheckSignatures extends Command
             $auth->update(['status' => 'overdue']);
             $auth->log('sign', ['state' => 'overdue', 'result' => 'nobody signed in time'], 'Nobody signed the letter in time.');
 
-            // One alert to staff on Slack, mail, and text, the same channels
-            // as the stuck alert.
-            $alert = new SignatureOverdue;
-            $staff = Notification::routes(config('prior-auth.alerts'));
-            $staff->notify($alert);
-            $auth->log('alert', ['channels' => implode(', ', $alert->via($staff)), 'message' => $alert->message()], 'Staff were told the letter waits for a signature.');
+            // One alert to the people alerts.to names, by the ways
+            // alerts.by names, the same as the stuck alert.
+            Alerts::send($auth, new SignatureOverdue, 'The letter waits for a signature.');
         }
 
         return self::SUCCESS;

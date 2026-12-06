@@ -1,7 +1,10 @@
 {"step":"press","message":"Staff started a prior authorization for one patient.","data":{"member":"SAMPLE-0001","by":"staff"}}
 {"step":"request","message":"The EHR gave no answer in time.","data":{"ehr":"Sample EHR","member":"SAMPLE-0001","result":"no answer"}}
 {"step":"watch","message":"The request step is stuck.","data":{"step":"request","state":"stuck","reason":"The EHR gave no answer."}}
-{"step":"alert","message":"Staff were alerted on Slack, mail, and text.","data":{"channels":"slack, mail, vonage","message":"Prior authorization is stuck at the request step. The EHR gave no answer. The job is trying the step again."}}
+{"step":"alert","message":"The manager was told by email and text. The job is trying again.","data":{"to":"manager","channels":"mail, vonage","message":"Prior authorization is stuck at the request step. The EHR gave no answer. The job is trying the step again."}}
+{"step":"retry","message":"The queue tried again, and the EHR gave no answer.","data":{"step":"request","result":"no answer"}}
+{"step":"watch","message":"The request step is stuck.","data":{"step":"request","state":"stuck","reason":"The EHR gave no answer."}}
+{"step":"alert","message":"The manager was told by email and text. The job is trying again.","data":{"to":"manager","channels":"mail, vonage","message":"Prior authorization is stuck at the request step. The EHR gave no answer. The job is trying the step again."}}
 {"step":"retry","message":"The queue tried again, and the EHR gave no answer.","data":{"step":"request","result":"no answer"}}
 {"step":"watch","message":"The request step failed on every try. The job stopped.","data":{"step":"request","state":"stopped","reason":"The EHR gave no answer on any try."}}
-{"step":"alert","message":"Staff were told a person needs to finish it.","data":{"channels":"slack, mail, vonage","message":"Prior authorization stopped at the request step. The EHR gave no answer on any try. A person needs to finish it."}}
+{"step":"alert","message":"The manager was told by email and text. A person needs to finish it.","data":{"to":"manager","channels":"mail, vonage","message":"Prior authorization stopped at the request step. The EHR gave no answer on any try. A person needs to finish it."}}

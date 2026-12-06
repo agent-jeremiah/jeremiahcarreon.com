@@ -16,22 +16,27 @@ use Throwable;
  * The rest of a send, tried again later on the queue. PriorAuthRun::send()
  * puts it here when the fax line is busy, or when the letter went to the
  * plan but the EHR gave no answer to the copy. Each try sends only the
- * parts that are not done yet. After the last try, a person is told.
+ * parts that are not done yet. After the last try, the people
+ * prior-auth.alerts.to names are told.
  */
 final class SendLetter implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    // The queue tries the rest of the send up to three times. It waits the
-    // backoff, in seconds, before the first try and after each failed one.
-    // The waits are short so the sample runs fast. A real system would
-    // wait longer.
-    public $tries = 3;
+    // How often the rest of the send is tried, and how long to wait between
+    // tries, come from prior-auth.retry.send in config. The first try is
+    // the send itself, in PriorAuthRun::send(). It puts this job on the
+    // queue after the first wait. So the queue has one try fewer than the
+    // plan sets, and waits the rest of the waits between them.
+    public $tries;
 
-    public $backoff = [1, 2];
+    public $backoff;
 
     public function __construct(public PriorAuthorization $priorAuthorization)
     {
+        $retry = config('prior-auth.retry.send');
+        $this->tries = $retry['tries'] - 1;
+        $this->backoff = array_slice($retry['wait_seconds'], 1);
     }
 
     public function handle(): void
@@ -47,7 +52,7 @@ final class SendLetter implements ShouldQueue
         }
 
         // A busy line or no answer again is thrown on to the queue, which
-        // waits the backoff and tries again.
+        // waits the next wait and tries again.
         PriorAuthRun::deliver($auth);
     }
 
@@ -62,6 +67,6 @@ final class SendLetter implements ShouldQueue
         $auth = $this->priorAuthorization;
         $auth->update(['status' => 'failed']);
         $auth->log('watch', ['step' => $stopped->step, 'state' => 'stopped', 'reason' => $stopped->reason], 'The send step failed on every try. The job stopped.');
-        PriorAuthRun::tellStaff($auth, $stopped, 'Staff were told a person needs to finish it.');
+        Alerts::send($auth, $stopped, 'A person needs to finish it.');
     }
 }
