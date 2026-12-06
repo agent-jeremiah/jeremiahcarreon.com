@@ -142,11 +142,75 @@ export function startStage(
     shown = { width: rect.width / k, height: rect.height / k };
   };
 
+  // Where each station's drawing stands, in the drawing's own units, read
+  // from the page. The camera group is left out, so a shot does not move it.
+  const where = new Map<string, { left: number; right: number }>();
+  const placeStations = () => {
+    const camera = parts.get(CAMERA);
+    if (!(camera instanceof SVGGraphicsElement)) return;
+    const back = camera.getCTM()?.inverse();
+    if (back === undefined) return;
+    for (const station of stations) {
+      const id = station.getAttribute("data-station") ?? "";
+      const drawing = station.querySelector("[data-object]") ?? station;
+      if (!(drawing instanceof SVGGraphicsElement)) continue;
+      const own = drawing.getCTM();
+      if (own === null) continue;
+      const m = back.multiply(own);
+      const b = drawing.getBBox();
+      const xs = [b.x, b.x + b.width].flatMap((x) =>
+        [b.y, b.y + b.height].map((y) => m.a * x + m.c * y + m.e),
+      );
+      where.set(id, { left: Math.min(...xs), right: Math.max(...xs) });
+    }
+  };
+
+  /**
+   * Beside an open panel the scene is narrower than it is tall, so a shot
+   * shows only its own width. A phone keeps its own framing, which keeps
+   * its words big enough to read. So the camera
+   * keeps the shot and widens it as far as it must to hold the stations at
+   * work whole.
+   */
+  const fitToWork = (pose: Pose): Pose => {
+    if (!root.classList.contains("paneled")) return pose;
+    if (shown.width / shown.height >= TALL) return pose;
+    let left = Infinity;
+    let right = -Infinity;
+    let count = 0;
+    for (const station of stations) {
+      if (!station.classList.contains("working")) continue;
+      const one = where.get(station.getAttribute("data-station") ?? "");
+      if (one === undefined) continue;
+      left = Math.min(left, one.left);
+      right = Math.max(right, one.right);
+      count += 1;
+    }
+    if (count === 0) return pose;
+    // The shot as it was meant, widened only as far as it must be to hold
+    // every working station whole, with a little room.
+    const margin = 40;
+    const from = Math.min(pose.dx - pose.s / 2, left - margin);
+    const to = Math.max(pose.dx + pose.s / 2, right + margin);
+    let dx = (from + to) / 2;
+    const s = to - from;
+    // A lone station at work sits well inside the middle half of the shot.
+    // If the shot leaves it outside, the camera moves only as far as it
+    // must to bring it within the middle two fifths.
+    if (count === 1) {
+      const middle = (left + right) / 2;
+      if (middle < dx - s / 5) dx = middle + s / 5;
+      if (middle > dx + s / 5) dx = middle - s / 5;
+    }
+    return { ...pose, dx, s };
+  };
+
   /** A pose as a keyframe. The camera's pose is a shot, fitted to the screen. */
   const frameOf = (name: string, pose: Pose): Keyframe => {
     if (name === CAMERA) {
+      const fitted = fitToWork(pose);
       const move = shot(
-        { x: pose.dx, y: pose.dy, width: pose.s, height: pose.sx },
+        { x: fitted.dx, y: fitted.dy, width: fitted.s, height: fitted.sx },
         shown,
         view,
       );
@@ -242,6 +306,7 @@ export function startStage(
   // between them. Their places change with the screen's shape.
   const layout = () => {
     measure();
+    if (where.size === 0) placeStations();
     const tall = shown.width / shown.height < TALL;
     const edge = {
       left: view.x - shown.width / 2,

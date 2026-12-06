@@ -721,6 +721,17 @@ const {
     :global(.taped) .end-card:not([hidden]) {
       margin-right: 240px;
     }
+
+    /* With a panel open the tape is hidden, so the scene and the end
+       card take the room up to the picture's right edge. The camera then
+       frames for that width. */
+    :global(.paneled.taped) .scene {
+      right: 0;
+    }
+
+    :global(.paneled.taped) .end-card:not([hidden]) {
+      margin-right: 0;
+    }
   }
 
   .tape ol {
