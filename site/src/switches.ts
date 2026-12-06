@@ -19,6 +19,9 @@ export const SWITCHES: Record<string, boolean> = {
   // A link to an exact moment: the address names a step, a trouble, and a
   // view, and Copy link in the bar copies it. Direction/10, item 2.
   momentLink: true,
+  // Build your own: the MCP server's address and a first prompt, under the
+  // jobs list on the stage page. Pull request #70.
+  buildYourOwn: true,
 };
 
 /** Whether a new thing is on. A switch that is not in the file is off. */
