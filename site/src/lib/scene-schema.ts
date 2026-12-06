@@ -36,7 +36,14 @@ import {
   type JobKindSpec,
   type KitObject,
 } from "../kit/kit";
-import { compile, type KitJob, type Script, type Verb } from "../kit/script";
+import {
+  compile,
+  layout,
+  type CastMember,
+  type KitJob,
+  type Script,
+  type Verb,
+} from "../kit/script";
 
 /** Where the site plays a visitor's script, carried after the #. */
 export const PLAYER_URL = "https://jeremiahcarreon.com/create";
@@ -810,6 +817,66 @@ function finite(value: unknown): boolean {
 export const holdsRefusedWords = (value: unknown): boolean =>
   wordsIn(value).some(refusedWord);
 
+/** A name plate's width, as the stage draws it: src/kit/Plate.astro. */
+const plateWidth = (words: string) => words.length * 19 + 36;
+/** The way out's own names, one for each way it sends by. */
+const WAY_WORDS: Record<keyof typeof WAYS, string> = {
+  mail: "Mail",
+  fax: "Fax",
+  email: "Email",
+};
+
+/**
+ * Names that run into each other on the stage (direction/20, fix H). Each
+ * station's plate sits under its middle. The way out's plates are its
+ * ways: the ones the script sends by, or all three.
+ */
+function nameCheck(
+  script: Record<string, unknown>,
+  job: KitJob | undefined,
+  problems: string[],
+): void {
+  const cast = records(script.cast) as unknown as CastMember[];
+  let places: ReturnType<typeof layout>;
+  try {
+    places = layout(cast, { ...KIT, ...(job?.objects ?? {}) });
+  } catch {
+    return;
+  }
+  const said = isRecord(script.ways)
+    ? Object.keys(script.ways).filter((one) => Object.hasOwn(WAYS, one))
+    : [];
+  const ways = (
+    said.length > 0 ? said : Object.keys(WAYS)
+  ) as (keyof typeof WAYS)[];
+  const plates = places.flatMap((place, index) => {
+    const named = (name: string, middle: number) => {
+      const width = plateWidth(name);
+      return {
+        index,
+        name,
+        left: middle - width / 2,
+        right: middle + width / 2,
+      };
+    };
+    return place.object === "way-out"
+      ? ways.map((way) => named(WAY_WORDS[way], place.x + WAYS[way].x))
+      : [named(cast.at(index)?.label ?? "", place.x)];
+  });
+  plates.sort((a, b) => a.left - b.left);
+  for (const [at, one] of plates.entries()) {
+    const next = plates.at(at + 1);
+    if (next === undefined || next.index === one.index) continue;
+    if (one.right <= next.left) continue;
+    // The longer name gives way.
+    const [long, other] =
+      one.name.length >= next.name.length ? [one, next] : [next, one];
+    problems.push(
+      `/cast/${String(long.index)}/label: its name runs into ${other.name} on the stage. Use fewer words.`,
+    );
+  }
+}
+
 /** A script checked: fine, or every problem with it, by where it is. */
 export function checkScript(
   script: unknown,
@@ -849,6 +916,7 @@ export function checkScript(
           "(root): the stage can't play it. A move came out as a number that is not finite.",
         );
       }
+      nameCheck(script, job, problems);
     } catch (error) {
       problems.push(
         `(root): the stage can't play it. ${error instanceof Error ? error.message : String(error)}`,
