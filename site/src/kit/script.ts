@@ -26,9 +26,11 @@ import {
   JOB_PARTS,
   JOBS,
   KIT,
+  PULSE_PARTS,
   TICKET_PARTS,
   WATCH_PARTS,
   WAYS,
+  WIRE,
   type JobKind,
   type KitId,
   type KitObject,
@@ -52,6 +54,11 @@ export const VERBS = [
   "ask",
   "look",
   "reply",
+  "report",
+  "exceed",
+  "take",
+  "find",
+  "clear",
 ] as const;
 export type Verb = (typeof VERBS)[number];
 
@@ -86,6 +93,8 @@ export interface ScriptBeat {
   /** For press and produce: twice. For pick: a value missing. */
   twice?: boolean;
   missing?: number;
+  /** For report, exceed, and clear: the wire the job runs, from 1. */
+  wire?: number;
   /** The marked part of the sample's code this beat runs. */
   code?: string;
   /** What the ledger tape prints. */
@@ -131,6 +140,8 @@ export interface Script {
   troubles?: ScriptTrouble[];
   /** What the tape prints for each way out. */
   ways?: Record<string, string>;
+  /** The big beacon, with an amber light for when someone takes the alert. */
+  beacon?: "big";
 }
 
 /** Where each of the cast stands: its left edge, and its middle. */
@@ -885,6 +896,401 @@ export function compile(
     ];
   };
 
+  // Monitoring's verbs: a heartbeat runs a wire from a service to its dial.
+  /** A wire's points along the floor: light, port, up, across, down, dial. */
+  const wireOf = (from: Place, at: Place, line: number) => {
+    const wires = kitOf(from).wires;
+    const gauges = kitOf(at).gauges;
+    const wire = wires?.lines[line];
+    const gauge = gauges?.lines[line];
+    if (
+      wires === undefined ||
+      gauges === undefined ||
+      wire === undefined ||
+      gauge === undefined
+    ) {
+      throw new Error(
+        `${from.id} has no wire ${String(line + 1)} to ${at.id}.`,
+      );
+    }
+    const edge = at.x + gauge.x - gauges.r;
+    return {
+      wire,
+      gauge,
+      gauges,
+      points: [
+        { x: from.x + wire.x, y: wire.y },
+        { x: from.x + wires.port, y: wire.y },
+        { x: from.x + wires.port + WIRE.rise, y: wire.y - WIRE.lift },
+        { x: edge - WIRE.drop, y: gauge.y - WIRE.lift },
+        { x: edge, y: gauge.y },
+        { x: at.x + gauge.x, y: gauge.y },
+      ],
+    };
+  };
+  /**
+   * Pulses run their wires, all together: up, across, and down, at an even
+   * speed on the wire, slowing as they reach the end. Each is a part, and
+   * the offset from where it is drawn.
+   */
+  const runWires = (
+    runs: { part: string; points: { x: number; y: number }[]; from: Offset }[],
+    total: number,
+  ): Frame[] => {
+    const lead = runs[0]?.points ?? [];
+    const lengths = lead
+      .slice(1)
+      .map((one, at) =>
+        Math.hypot(one.x - (lead[at]?.x ?? 0), one.y - (lead[at]?.y ?? 0)),
+      );
+    const all = lengths.reduce((sum, one) => sum + one, 0);
+    return lengths.map((length, at) =>
+      f(
+        Object.fromEntries(
+          runs.map((run) => {
+            const p = run.points[at + 1] ?? { x: 0, y: 0 };
+            return [run.part, { dx: p.x - run.from.dx, dy: p.y - run.from.dy }];
+          }),
+        ),
+        Math.round((total * length) / all / 10) * 10,
+        at === lengths.length - 1 ? "out" : "linear",
+      ),
+    );
+  };
+  /** The job's offset from where it is drawn, for a run of its wire. */
+  const jobFrom = { dx: born.x, dy: born.y };
+  const lineOf = (beat: ScriptBeat) => (beat.wire ?? 1) - 1;
+
+  /**
+   * report: every service sends a pulse along its wire to its dial. The
+   * job runs the beat's wire. The dials sit steady, and the graph draws.
+   */
+  const report = (beat: ScriptBeat, now: Now): Frame[] => {
+    const at = placeOf(beat.at);
+    const from = placeOf(beat.from);
+    const rack = kitOf(from);
+    const wall = kitOf(at);
+    const chosen = lineOf(beat);
+    const lines = (rack.wires?.lines ?? []).map((_, line) =>
+      wireOf(from, at, line),
+    );
+    const mine = lines[chosen] ?? wireOf(from, at, chosen);
+    const gauges = mine.gauges;
+    const others = lines.filter((_, line) => line !== chosen);
+    const home = (one: (typeof lines)[number]) => ({
+      dx: from.x + one.wire.x,
+      dy: one.wire.y,
+    });
+    const start = mine.points[0] ?? { x: 0, y: 0 };
+    const form = beat.form ?? forms.at(0) ?? "";
+    return [
+      f({ [gauges.graph]: { d: 0 } }, 0),
+      // The camera takes in both stations, and the lights swell.
+      f(
+        {
+          camera: pairShot(from, at),
+          ...rack.states.sending,
+          job: { o: 0, s: 0.5 },
+        },
+        600,
+        "inOut",
+      ),
+      f(
+        {
+          job: { ...to(start.x, start.y), o: 0 },
+          ...each(
+            others.map((one) => one.wire.pulse),
+            () => ({ dx: 0, dy: 0, o: 0, s: 0.5 }),
+          ),
+        },
+        0,
+      ),
+      // A pulse pops out of each light.
+      f(
+        {
+          ...restFrom(from, "sending"),
+          job: { o: 1, s: 1 },
+          [formOf(now)]: { o: 0 },
+          [form]: { o: 1 },
+          ...each(
+            others.map((one) => one.wire.pulse),
+            () => ({ o: 1, s: 1 }),
+          ),
+        },
+        200,
+        "out",
+      ),
+      ...runWires(
+        [
+          { part: "job", points: mine.points, from: jobFrom },
+          ...others.map((one) => ({
+            part: one.wire.pulse,
+            points: one.points,
+            from: home(one),
+          })),
+        ],
+        900,
+      ),
+      // The dials take them in, twitch, and sit steady. The graph draws.
+      f(
+        {
+          ...wall.states.receiving,
+          job: { s: 0.7 },
+          ...each(
+            others.map((one) => one.wire.pulse),
+            () => ({ o: 0, s: 0.4 }),
+          ),
+          ...each(
+            lines.map((one) => one.gauge.needle),
+            () => ({ r: gauges.rest + 10 }),
+          ),
+        },
+        250,
+        "out",
+      ),
+      f(
+        {
+          [gauges.graph]: { d: 1 },
+          ...each(
+            lines.map((one) => one.gauge.needle),
+            () => ({ r: gauges.rest }),
+          ),
+        },
+        600,
+        "inOut",
+      ),
+      f(
+        {
+          ...restFrom(at, "receiving"),
+          ...each(
+            others.map((one) => one.wire.pulse),
+            () => ({ dx: 0, dy: 0, s: 0.5 }),
+          ),
+        },
+        300,
+      ),
+    ];
+  };
+
+  /**
+   * exceed: the service's light flickers, and its pulse runs to its dial.
+   * The dial swings into its red part, the pulse turns to the alarm, and
+   * then the service's light goes red.
+   */
+  const exceed = (beat: ScriptBeat, now: Now): Frame[] => {
+    const at = placeOf(beat.at);
+    const from = placeOf(beat.from);
+    const { wire, gauge, gauges, points } = wireOf(from, at, lineOf(beat));
+    const start = points[0] ?? { x: 0, y: 0 };
+    const pulse = forms.at(0) ?? "";
+    return [
+      f(
+        {
+          camera: pairShot(from, at),
+          job: { o: 0, s: 0.5 },
+          [wire.light]: { s: 1.3 },
+        },
+        300,
+        "in",
+      ),
+      f({ job: { ...to(start.x, start.y), o: 0 } }, 0),
+      f(
+        {
+          job: { o: 1, s: 1 },
+          [formOf(now)]: { o: 0 },
+          [pulse]: { o: 1 },
+          [wire.light]: { s: 1 },
+        },
+        200,
+        "out",
+      ),
+      ...runWires([{ part: "job", points, from: jobFrom }], 900),
+      // The dial swings past into its red part.
+      f(
+        {
+          [gauge.needle]: { r: gauges.red + 35 },
+          [gauge.red]: { o: 1 },
+          [gauges.spike]: { d: 1 },
+          [pulse]: { o: 0 },
+          [beat.form ?? forms.at(1) ?? ""]: { o: 1 },
+          job: { s: 1.2 },
+        },
+        400,
+        "out",
+      ),
+      f({ [gauge.needle]: { r: gauges.red + 25 }, job: { s: 0.9 } }, 200),
+      // Then the service's light goes red.
+      f({ [wire.red]: { o: 1 }, [wire.light]: { s: 1.25 } }, 300, "out"),
+      f({ [wire.light]: { s: 1 } }, 250),
+    ];
+  };
+
+  /**
+   * take: the alert's devices leave, and the job crosses to a station a
+   * person's hand taps. It buzzes and shows the alarm. The hand taps it,
+   * it shows that someone has it, and the beacon goes from red to amber.
+   */
+  const take = (beat: ScriptBeat, now: Now): Frame[] => {
+    const at = placeOf(beat.at);
+    const kit = kitOf(at);
+    const taps = kit.taps;
+    if (taps === undefined) throw new Error(`No hand taps ${at.id}.`);
+    const start = jobOf(now);
+    const dest = point(at, "in");
+    const away = Object.hasOwn(kit.parts, taps.hand)
+      ? kit.parts[taps.hand]
+      : {};
+    return [
+      f(
+        {
+          camera: shotAt(at),
+          ...each(DEVICES, () => ({ dx: 520, o: 0 })),
+          ...each(BOLTS, () => ({ d: 0, o: 0 })),
+        },
+        500,
+        "inOut",
+      ),
+      ...travel(now, "job", start, dest, 100, span(start, dest)),
+      f(
+        {
+          ...kit.states.receiving,
+          ...kit.states.failed,
+          job: { o: 0, s: 0.5 },
+        },
+        250,
+        "out",
+      ),
+      f({ [taps.body]: { r: 5 } }, 70),
+      f({ [taps.body]: { r: -5 } }, 70),
+      f({ [taps.body]: { r: 4 } }, 70),
+      f({ [taps.body]: { r: 0 } }, 70),
+      f({ [taps.hand]: { dx: 0, dy: 0, o: 1 } }, 400, "out"),
+      f({ [taps.hand]: { dy: 10 }, [taps.ring]: { o: 1, s: 1 } }, 120, "in"),
+      f(
+        {
+          [taps.hand]: { dy: 0 },
+          ...restFrom(at, "failed"),
+          ...kit.states.sending,
+          [taps.ring]: { o: 0, s: 1.6 },
+          "beacon-red": { o: 0 },
+          "beacon-amber": { o: 1 },
+          [formOf(now)]: { o: 0 },
+          [beat.form ?? forms.at(0) ?? ""]: { o: 1 },
+        },
+        300,
+        "out",
+      ),
+      f({ [taps.hand]: away, [taps.ring]: { s: 0.4 } }, 350, "inOut"),
+    ];
+  };
+
+  /**
+   * find: the job leaves the station it is at, and crosses to one with a
+   * log. Its face gives way to the log strip, and one line lights.
+   */
+  const find = (beat: ScriptBeat, now: Now): Frame[] => {
+    const at = placeOf(beat.at);
+    const from = placeOf(beat.from ?? now.station);
+    const kit = kitOf(at);
+    const log = kit.log;
+    if (log === undefined) throw new Error(`${at.id} has no log.`);
+    const start = point(from, "in");
+    const dest = to(at.x + log.line.x, log.line.y);
+    return [
+      f({ ...kitOf(from).states.working, job: { ...start, s: 0.5 } }, 300),
+      f({ ...restFrom(from, "working"), job: { o: 1, s: 1 } }, 300, "out"),
+      ...travel(now, "job", start, dest, 100, span(start, dest), {
+        camera: shotAt(at),
+      }),
+      // The face gives way, and the log rolls down in its place.
+      f({ [log.face]: { o: 0, dy: 30 }, ...kit.states.receiving }, 300, "in"),
+      f({ [log.strip]: { o: 1, dy: 0 } }, 600, "out"),
+      // The line with the cause lights.
+      f({ [log.hit]: { o: 1 }, job: { s: 1.25 } }, 300, "out"),
+      f({ ...restFrom(at, "receiving"), job: { s: 1 } }, 300),
+    ];
+  };
+
+  /**
+   * clear: the log rolls away and the face comes back. The dial swings
+   * back, the job runs its wire home to the service, whose light goes
+   * green, and then the beacon goes green.
+   */
+  const clear = (beat: ScriptBeat): Frame[] => {
+    const at = placeOf(beat.at);
+    const from = placeOf(beat.from);
+    const kit = kitOf(at);
+    const log = kit.log;
+    const { wire, gauge, gauges, points } = wireOf(from, at, lineOf(beat));
+    const hub = points.at(-1) ?? { x: 0, y: 0 };
+    return [
+      f(
+        {
+          camera: pairShot(from, at),
+          ...(log === undefined
+            ? {}
+            : { [log.hit]: { o: 0 }, [log.strip]: { o: 0, dy: -30 } }),
+          job: { ...to(hub.x, hub.y), s: 0.8 },
+        },
+        600,
+        "inOut",
+      ),
+      f(log === undefined ? {} : { [log.face]: { o: 1, dy: 0 } }, 300, "out"),
+      // The dial swings back, a little past, and settles.
+      f(
+        {
+          [gauge.needle]: { r: gauges.rest - 10 },
+          [gauge.red]: { o: 0 },
+          [gauges.spike]: { o: 0 },
+          job: { s: 1 },
+        },
+        400,
+        "out",
+      ),
+      f({ [gauge.needle]: { r: gauges.rest } }, 200, "inOut"),
+      ...runWires(
+        [{ part: "job", points: [...points].reverse(), from: jobFrom }],
+        900,
+      ),
+      // Home: the light goes green.
+      f(
+        {
+          [wire.red]: { o: 0 },
+          [wire.light]: { s: 1.35 },
+          job: { o: 0, s: 0.5 },
+        },
+        250,
+        "out",
+      ),
+      // And then the beacon.
+      f({ "beacon-amber": { o: 0 }, [wire.light]: { s: 1 } }, 300),
+    ];
+  };
+
+  /**
+   * alert, over a station: the camera pulls back and down, so the top of
+   * the picture is clear. The beacon turns, a bolt flies to each device,
+   * and each shakes as it lands. The job swells with the beacon.
+   */
+  const alertOver = (beat: ScriptBeat): Frame[] => {
+    const at = placeOf(beat.at);
+    return [
+      f({ camera: { dx: at.x + 40, dy: 330, s: 760, sx: 660 } }, 600, "inOut"),
+      f({ "beacon-red": { o: 1 }, job: { s: 1.3 } }, 300, "out"),
+      ...BOLTS.flatMap((bolt, index) => {
+        const device = DEVICES[index];
+        return [
+          f({ [bolt]: { d: 1, o: 1 }, [device]: { dx: 0, o: 1 } }, 300, "out"),
+          f({ [device]: { r: 6 } }, 70),
+          f({ [device]: { r: -5 } }, 70),
+          f({ [device]: { r: 0 } }, 70),
+        ];
+      }),
+      f({ ...each(BOLTS, () => ({ o: 0 })), job: { s: 0.9 } }, 300),
+      hold(200),
+    ];
+  };
+
   /** The frames a beat plays, from its verb. */
   const framesOf = (beat: ScriptBeat, now: Now): Frame[] => {
     if (beat.poses !== undefined) {
@@ -903,6 +1309,16 @@ export function compile(
         return produce(beat, now);
       case "reply":
         return reply(beat, now);
+      case "report":
+        return report(beat, now);
+      case "exceed":
+        return exceed(beat, now);
+      case "take":
+        return take(beat, now);
+      case "find":
+        return find(beat, now);
+      case "clear":
+        return clear(beat);
       case "pick":
         if (beat.from !== undefined) return pickFrom(beat, now);
         return pick(
@@ -1012,6 +1428,9 @@ export function compile(
           f({ job: { dy: -126 } }, 200),
         ];
       case "alert":
+        // For a job that is not a sheet, nothing is stuck: the camera
+        // pulls back from the station, so the devices land over it.
+        if (kind !== "sheet") return alertOver(beat);
         // The beacon turns, and a bolt flies to each device, which shakes.
         // The camera pulls back a little, and aims right of the station, so
         // the stuck job sits below the devices on a wide screen, and to the
@@ -1197,17 +1616,19 @@ export function compile(
   const jobParts: Record<string, Change> =
     kind === "ticket"
       ? TICKET_PARTS
-      : {
-          ...JOB_PARTS,
-          plane: { o: 0 },
-          ...each(chipNames, (at) => ({ ...onRecord(at), o: 0 })),
-          ...each(markNames, () => ({ o: 0 })),
-          ...each(blankNames, () => ({ o: 1 })),
-          ...each(LINES, () => ({ d: 0 })),
-          "tag-waiting": { o: 0 },
-          "tag-signed": { o: 0 },
-          signature: { d: 0 },
-        };
+      : kind === "pulse"
+        ? PULSE_PARTS
+        : {
+            ...JOB_PARTS,
+            plane: { o: 0 },
+            ...each(chipNames, (at) => ({ ...onRecord(at), o: 0 })),
+            ...each(markNames, () => ({ o: 0 })),
+            ...each(blankNames, () => ({ o: 1 })),
+            ...each(LINES, () => ({ d: 0 })),
+            "tag-waiting": { o: 0 },
+            "tag-signed": { o: 0 },
+            signature: { d: 0 },
+          };
   const parts: Record<string, Change> = {
     camera: WIDE,
     ...places.reduce<Record<string, Change>>(
@@ -1216,6 +1637,7 @@ export function compile(
     ),
     ...jobParts,
     ...WATCH_PARTS,
+    ...(script.beacon === "big" ? { "beacon-amber": { o: 0 } } : {}),
   };
 
   // The beats are compiled in turn, each from where the ones before left
@@ -1228,6 +1650,14 @@ export function compile(
     }
     if (beat.verb === "ask" && beat.via !== undefined) return [beat.via];
     if (beat.verb === "reply" && beat.from !== undefined) return [beat.from];
+    if (
+      (beat.verb === "report" ||
+        beat.verb === "exceed" ||
+        beat.verb === "clear") &&
+      beat.from !== undefined
+    ) {
+      return [beat.from];
+    }
     if (beat.verb === "deliver" && beat.form !== undefined) {
       return beat.from === undefined ? [] : [beat.from];
     }
