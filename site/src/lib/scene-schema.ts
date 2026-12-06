@@ -1,39 +1,152 @@
 // The format a visitor's agent writes a scene in. From direction/07: it is
 // the script's, not the engine's. A script says who is on stage and what
-// happens: a cast from the kit's objects, beats with the verbs, captions,
-// troubles, and the ways out. It says nothing about pixels. The engine in
-// src/kit/script.ts turns it into motion.
+// happens: a cast from the kit's objects, beats with the kit's verbs,
+// captions, troubles, and the ways out. It says nothing about pixels. The
+// engine in src/kit/script.ts turns it into motion.
+//
+// Redone for the job folders in direction/14, slice 0. A script draws from
+// the shared kit, and from at most one job's folder, which it names as its
+// kit. That folder's objects, kinds of job, and verbs join the shared
+// ones. A folder's verbs are made for its own objects and its own kind of
+// job, so a script can't mix two folders and still play. Decision record
+// 50 says why.
 //
 // SCRIPT_SCHEMA is a JSON Schema of the 2020-12 draft. checkScript reads it
 // with a small checker of its own, so no package is needed and the site
-// and the MCP server read the same rules. The kit's objects and the verbs
-// come from kit.ts and script.ts, so there is one list of each.
+// and the MCP server read the same rules. The MCP server's build bundles
+// this file, the engine, and the job folders into one file it imports.
 //
 // On top of the schema, the checker makes sure every name points at a real
-// station or beat, and then compiles the script as a visitor's, so a
-// script that passes is one the stage can play. A visitor's script may not
-// carry poses, the escape hatch the site's own scripts may use. And no
-// word may look like a key, a patient's details, or an address. A script
-// that has one is refused, and nothing in it is said back.
+// station or beat, and that each object, verb, and kind of job comes from
+// the script's own kit. Then it compiles the script as a visitor's, with
+// the stage's own engine, so a script that passes is one the stage can
+// play. A visitor's script may not carry poses, the escape hatch the
+// site's own scripts may use. And no word may look like a key, a
+// patient's details, or an address. A script that has one is refused, and
+// nothing in it is said back.
 
-import { KIT, WAYS } from "../kit/kit.ts";
-import { compile, VERBS, type Script, type Verb } from "../kit/script.ts";
+import { buildItems } from "../data/build-items";
+import { script as priorAuthorization } from "../jobs/prior-authorization.script";
+import { FOLDERS } from "../kit/job-folders";
+import {
+  JOB_PARTS,
+  JOBS,
+  KIT,
+  WAYS,
+  type JobKindSpec,
+  type KitObject,
+} from "../kit/kit";
+import { compile, type KitJob, type Script, type Verb } from "../kit/script";
 
-/** Where the site's player reads a script, after the #. */
-export const PLAYER_URL = "https://jeremiahcarreon.com/play";
+/** Where the site plays a visitor's script, carried after the #. */
+export const PLAYER_URL = "https://jeremiahcarreon.com/create";
 /** The largest script a link may carry, in bytes of JSON. */
 export const MAX_SCRIPT_BYTES = 12 * 1024;
+/** The name of the kit every script may draw from. */
+export const SHARED = "shared";
 
 const NAME = "^[a-z][a-z0-9-]{0,47}$";
 const id = (description: string) =>
   ({ type: "string", pattern: NAME, maxLength: 48, description }) as const;
 const words = (max: number, description: string) =>
   ({ type: "string", minLength: 1, maxLength: max, description }) as const;
+const count = (minimum: number, maximum: number, description: string) =>
+  ({ type: "integer", minimum, maximum, description }) as const;
 
-/** The forms the job can take when a station gives it back. */
-const FORMS = ["slip", "record", "letterform", "envelope"] as const;
+/** A record's entry, if it has one by that name. */
+const entry = <T>(
+  record: Readonly<Record<string, T>> | undefined,
+  name: string,
+): T | undefined =>
+  record !== undefined && Object.hasOwn(record, name)
+    ? record[name]
+    : undefined;
+
+/** Each item once, in the order first seen. */
+const unique = <T>(items: readonly T[]) => [...new Set(items)];
+
+// One line on what the stage does for each shared verb. The type makes
+// sure every verb in script.ts has one, and no other.
+const VERB_LINE = {
+  press: "A hand presses the station's button, and the job starts.",
+  deliver:
+    "The job travels on an arc to the station, and the station takes it in.",
+  work: "The station does its working animation.",
+  produce:
+    "The station gives the job back in a new form. With from: the station it comes from. With form: the new form.",
+  pick: "The agent picks the values off the job as chips. With missing: that value, counted from 0, is missing.",
+  fill: "The chips fly into the blanks of the job. With from: the station the chips come from.",
+  sign: "A person's hand signs.",
+  send: "The job leaves by one of the ways out. With way: mail, fax, or email.",
+  alert:
+    "The beacon turns, and bolts fly to the alert devices. With again: the second alert, when a person must finish it.",
+  retry:
+    "The round arrow turns, and the step is tried again. With again: the second try fails too.",
+  refuse: "The barrier stays down, and the lock shakes.",
+  stamp: "The stamp arm comes down on a job sent twice.",
+  wait: "The job waits, and a clock fills, then turns red.",
+  ask: "The agent stops, and the job goes to a person.",
+  look: "The camera holds two stations whole: the one it is at, and the one in from.",
+} as const satisfies Record<Verb, string>;
+
+/** A kit a script may draw from: the shared one, or a job folder's. */
+interface Kit {
+  kit: string;
+  title: string;
+  objects: Readonly<Record<string, KitObject>>;
+  kinds: Readonly<Record<string, JobKindSpec>>;
+  verbs: Readonly<Record<string, string>>;
+  /** The folder's job, whose verbs, objects, and kinds compile it. */
+  job?: KitJob;
+}
+
+const titleOf = (job: string) =>
+  buildItems.find((item) => item.id === job)?.title ?? job;
+
+const SHARED_KIT: Kit = {
+  kit: SHARED,
+  title: "The shared kit",
+  objects: KIT,
+  kinds: JOBS,
+  verbs: VERB_LINE,
+};
+
+/** Each job folder that is on, as a kit. */
+const FOLDER_KITS: Kit[] = FOLDERS.filter((job) => job.on).map((job) => ({
+  kit: job.id,
+  title: titleOf(job.id),
+  objects: job.objects ?? {},
+  kinds: job.kinds ?? {},
+  verbs: Object.fromEntries(
+    Object.keys(job.verbs ?? {}).map((verb) => [verb, job.lines?.[verb] ?? ""]),
+  ),
+  job,
+}));
+
+const ALL_KITS = [SHARED_KIT, ...FOLDER_KITS];
+const kitNamed = (name: unknown) => FOLDER_KITS.find((one) => one.kit === name);
+
+/** The kits, as a visitor's agent reads them: plain JSON. */
+export const KITS = ALL_KITS.map((kit) => ({
+  kit: kit.kit,
+  title: kit.title,
+  objects: Object.entries(kit.objects).map(([object, one]) =>
+    one.once === true
+      ? { object, line: one.line, once: true }
+      : { object, line: one.line },
+  ),
+  kinds: Object.entries(kit.kinds).map(([kind, one]) => ({
+    kind,
+    line: one.line,
+    forms: [...one.forms],
+  })),
+  verbs: Object.entries(kit.verbs).map(([verb, line]) => ({ verb, line })),
+}));
+
+const ALL_OBJECTS = unique(ALL_KITS.flatMap((kit) => Object.keys(kit.objects)));
+const ALL_VERBS = unique(ALL_KITS.flatMap((kit) => Object.keys(kit.verbs)));
+const ALL_KINDS = unique(ALL_KITS.flatMap((kit) => Object.keys(kit.kinds)));
 const WAY_NAMES = Object.keys(WAYS);
-const KIT_OBJECTS = Object.keys(KIT);
 
 const tape = {
   type: "array",
@@ -42,40 +155,56 @@ const tape = {
   items: words(60, "One line on the tape."),
 } as const;
 
-// What every beat may say, in a step or in a trouble.
+// What every beat may say, in a step or in a trouble. Each verb's line in
+// the kits says which of these it reads.
 const beatProperties = {
   caption: words(120, "One short sentence, in the present tense."),
   verb: {
     type: "string",
-    enum: [...VERBS],
-    description: "What happens. The stage turns it into motion.",
+    enum: ALL_VERBS,
+    description:
+      "What happens: a shared verb, or one of the script's kit. The stage turns it into motion.",
   },
   at: id("The station it happens at: an id from cast."),
   from: id(
-    "For produce, fill, and look: the station the job comes from, or the one to look at. An id from cast.",
+    "The station the job comes from, or the one to look at. An id from cast.",
   ),
-  form: {
-    type: "string",
-    enum: [...FORMS],
-    description:
-      "For produce: the form the job takes. slip is the request, record a record with lines, letterform a letter with blanks, and envelope a sealed letter.",
-  },
-  way: {
-    type: "string",
-    enum: WAY_NAMES,
-    description: "For send: the way out it takes.",
-  },
+  form: id("The form the job takes: one of the forms of the job's kind."),
+  way: id(
+    "For send: a way out (mail, fax, or email), or a station the job rides out on.",
+  ),
+  via: id("A station the job passes on its way. An id from cast."),
+  take: count(0, 6, "How many of the station's stock items go."),
+  left: count(0, 6, "How many of each stock are left at the start."),
   twice: {
     type: "boolean",
-    description: "For press: the button is pressed twice.",
+    description: "For press and produce: it happens twice.",
   },
-  missing: {
-    type: "integer",
-    minimum: 0,
-    maximum: 5,
+  again: {
+    type: "boolean",
     description:
-      "For pick: the value that is missing, counted from 0 in values.",
+      "For retry: the second try fails too. For alert: the second alert.",
   },
+  missing: count(
+    0,
+    9,
+    "An item that is missing or no good. For the shared pick, counted from 0 in values. A kit's own verb says how it counts.",
+  ),
+  find: count(1, 9, "For a kit's own verb: the item, from 1, with a mark."),
+  wire: count(1, 6, "For a kit's own verb: the wire the job runs, from 1."),
+  says: id("For a kit's own verb: the words to show, a name from words."),
+  back: id("For a kit's own verb: what goes back."),
+  to: {
+    type: "array",
+    description: "For a kit's own verb: the stations word goes to.",
+    minItems: 1,
+    maxItems: 4,
+    items: id("An id from cast."),
+  },
+  rival: id("For a kit's own verb: the other station that reaches too."),
+  starts: id(
+    "For a trouble's first beat: the step whose start it picks up from. An id from beats.",
+  ),
   tape,
 } as const;
 
@@ -87,8 +216,9 @@ const member = {
     id: id("Its id, used by the beats."),
     object: {
       type: "string",
-      enum: KIT_OBJECTS,
-      description: "The kit object that plays it.",
+      enum: ALL_OBJECTS,
+      description:
+        "The kit object that plays it: from the shared kit, or from the script's kit.",
     },
     label: words(60, "The words under it."),
   },
@@ -137,10 +267,22 @@ export const SCRIPT_SCHEMA = {
   $id: "https://jeremiahcarreon.com/script.schema.json",
   title: "A scene's script on jeremiahcarreon.com",
   description:
-    "Who is on stage, and what happens. Nothing about pixels. The stage does the motion.",
+    "Who is on stage, and what happens. Nothing about pixels. The stage does the motion. A script draws from the shared kit, and from at most one job's kit, which it names.",
   type: "object",
   required: ["cast", "beats"],
   properties: {
+    kit: {
+      type: "string",
+      enum: FOLDER_KITS.map((kit) => kit.kit),
+      description:
+        "A job's kit whose objects, kinds of job, and verbs the script may also use. Leave it out to use the shared kit only.",
+    },
+    job: {
+      type: "string",
+      enum: ALL_KINDS,
+      description:
+        "The kind of job, and so its forms. A shared kind, or one of the script's kit. A sheet if it says nothing.",
+    },
     cast: { type: "array", minItems: 1, maxItems: 8, items: member },
     values: {
       type: "array",
@@ -149,8 +291,29 @@ export const SCRIPT_SCHEMA = {
       maxItems: 6,
       items: words(40, "One value."),
     },
+    words: {
+      type: "object",
+      description:
+        "The words the job and the stations show, by name. A kit object's drawing reads the names it knows.",
+      propertyNames: { pattern: NAME },
+      maxProperties: 16,
+      additionalProperties: words(60, "The words for one name."),
+    },
+    alert: {
+      type: "array",
+      description: "The alert's two lines, if a trouble sends one.",
+      minItems: 1,
+      maxItems: 2,
+      items: words(60, "One line of the alert."),
+    },
+    end: words(120, "What the caption says once the run is done."),
+    lightEachBeat: {
+      type: "boolean",
+      description:
+        "In a trouble, each beat lights its own station. If not, the light stays on the step the trouble started from.",
+    },
     beats: { type: "array", minItems: 1, maxItems: 12, items: step },
-    troubles: { type: "array", maxItems: 6, items: trouble },
+    troubles: { type: "array", maxItems: 24, items: trouble },
     ways: {
       type: "object",
       description: "What the tape prints for each way out.",
@@ -162,39 +325,6 @@ export const SCRIPT_SCHEMA = {
   additionalProperties: false,
   $defs: { member, step, beat, trouble },
 } as const;
-
-/** Each kit object, with its one line, for a visitor's agent. */
-export const KIT_LINES = Object.entries(KIT).map(([object, one]) => ({
-  object,
-  line: one.line,
-}));
-
-// One line on what the stage does for each verb. The type makes sure
-// every verb in script.ts has one, and no other.
-const VERB_LINE = {
-  press: "A hand presses the station's button, and the job starts.",
-  deliver:
-    "The job travels on an arc to the station, and the station takes it in.",
-  work: "The station does its working animation.",
-  produce: "The station gives the job back in a new form.",
-  pick: "The agent picks the values off the job as chips.",
-  fill: "The chips fly into the blanks of the job.",
-  sign: "A person's hand signs.",
-  send: "The job leaves by one of the ways out.",
-  alert: "The beacon turns, and bolts fly to the alert devices.",
-  retry: "The round arrow turns, and the step is tried again.",
-  refuse: "The barrier stays down, and the lock shakes.",
-  stamp: "The stamp arm comes down on a job sent twice.",
-  wait: "The job waits, and a clock fills, then turns red.",
-  ask: "The agent stops, and the job goes to a person.",
-  look: "The camera holds two stations whole: the one it is at, and the one in from.",
-} as const satisfies Record<Verb, string>;
-
-/** Each verb, in order, with one line on what the stage does. */
-export const VERB_LINES = VERBS.map((verb) => ({
-  verb,
-  line: VERB_LINE[verb],
-}));
 
 /** A small script that passes, to start from. Sample data only. */
 export const EXAMPLE_SCRIPT = {
@@ -452,14 +582,84 @@ function wordsIn(value: unknown, out: string[] = []): string[] {
 }
 
 const REFUSED =
-  "This script holds words that look like a key, a patient's details, or an address. Nothing in it is said back. Use sample data only. Keys and patient details stay on your own machine, not into this chat.";
+  "This script holds words that look like a key, a patient's details, or an address. Nothing in it is said back. Use sample data only. Keys and patient details stay on your own machine, not in this chat.";
 
 const list = (value: unknown): unknown[] =>
   Array.isArray(value) ? (value as unknown[]) : [];
 const records = (value: unknown) =>
   list(value).map((one) => (isRecord(one) ? one : {}));
 
-/** Names that must point at a station or a beat, and ids used once. */
+/** The kit, other than the shared one, that has a name of a given sort. */
+const ownerOf = (name: string, sort: "objects" | "verbs" | "kinds") =>
+  FOLDER_KITS.find((kit) => Object.hasOwn(kit[sort], name));
+
+/**
+ * Each object, verb, and kind of job must come from the shared kit or from
+ * the script's own kit. Names no kit has are the schema's to report.
+ */
+function kitCheck(script: Record<string, unknown>, out: string[]) {
+  const own = kitNamed(script.kit);
+  const fits = (
+    name: unknown,
+    sort: "objects" | "verbs" | "kinds",
+    path: string,
+  ) => {
+    if (typeof name !== "string") return;
+    if (Object.hasOwn(SHARED_KIT[sort], name)) return;
+    if (own !== undefined && Object.hasOwn(own[sort], name)) return;
+    const owner = ownerOf(name, sort);
+    if (owner === undefined) return;
+    out.push(
+      own === undefined
+        ? `${path}: comes from the kit ${owner.kit}, and the script names no kit`
+        : `${path}: comes from the kit ${owner.kit}, and the script's kit is ${own.kit}`,
+    );
+  };
+  fits(script.job, "kinds", "/job");
+  const seen = new Set<string>();
+  for (const [index, one] of records(script.cast).entries()) {
+    const path = `/cast/${String(index)}/object`;
+    fits(one.object, "objects", path);
+    if (typeof one.object !== "string") continue;
+    if (entry(SHARED_KIT.objects, one.object)?.once === true) {
+      if (seen.has(one.object)) {
+        out.push(`${path}: ${one.object} may stand once in a scene`);
+      }
+      seen.add(one.object);
+    }
+  }
+  const verbs = [
+    ...records(script.beats).map(
+      (one, index) => [one, `/beats/${String(index)}`] as const,
+    ),
+    ...records(script.troubles).flatMap((trouble, at) =>
+      records(trouble.beats).map(
+        (one, index) =>
+          [one, `/troubles/${String(at)}/beats/${String(index)}`] as const,
+      ),
+    ),
+  ];
+  for (const [one, path] of verbs) fits(one.verb, "verbs", `${path}/verb`);
+}
+
+/** Every part an object's drawing has, by the names its contract uses. */
+function partsOf(object: KitObject | undefined): string[] {
+  if (object === undefined) return [];
+  return [
+    ...Object.keys(object.parts),
+    ...Object.values(object.states).flatMap((changes) => Object.keys(changes)),
+    ...(object.stock ?? []).map((item) => item.part),
+    ...(object.marks ?? []),
+  ];
+}
+
+/** The parts a kind of job names, when it names them as a list. */
+const partsOfKind = (kind: JobKindSpec | undefined): string[] =>
+  kind?.parts === undefined || typeof kind.parts === "function"
+    ? []
+    : Object.keys(kind.parts);
+
+/** Names that must point at a station, a beat, or a part, and ids used once. */
 function crossCheck(script: Record<string, unknown>, out: string[]) {
   const once = (items: Record<string, unknown>[], path: string) => {
     const seen = new Set<unknown>();
@@ -478,17 +678,87 @@ function crossCheck(script: Record<string, unknown>, out: string[]) {
   const stations = new Set(cast.map((one) => one.id));
   const steps = new Set(beats.map((one) => one.id));
   const values = list(script.values).length;
+  const own = kitNamed(script.kit);
+  const kind =
+    typeof script.job === "string" ? script.job : (Object.keys(JOBS)[0] ?? "");
+  const kindSpec = entry(own?.kinds, kind) ?? entry(SHARED_KIT.kinds, kind);
+  const forms = kindSpec?.forms;
+  // Every name the stage can draw for this script: the ways out, the
+  // stations, the kind's forms, the named words, and each part of the
+  // cast's drawings and of the job.
+  const known = new Set<unknown>([
+    ...WAY_NAMES,
+    ...stations,
+    ...(forms ?? []),
+    ...(isRecord(script.words) ? Object.keys(script.words) : []),
+    ...Object.keys(JOB_PARTS),
+    ...partsOfKind(kindSpec),
+    ...cast.flatMap((one) =>
+      typeof one.object === "string"
+        ? partsOf(
+            entry(own?.objects, one.object) ??
+              entry(SHARED_KIT.objects, one.object),
+          )
+        : [],
+    ),
+  ]);
+  // The shared pick counts missing from 0 in values. A kit's own pick
+  // counts its own way.
+  const sharedPick = own === undefined || !Object.hasOwn(own.verbs, "pick");
 
   const checkBeat = (one: Record<string, unknown>, path: string) => {
-    for (const key of ["at", "from"] as const) {
+    for (const key of ["at", "from", "via", "rival"] as const) {
       if (typeof one[key] === "string" && !stations.has(one[key])) {
         out.push(`${path}/${key}: names a station that is not in cast`);
       }
     }
+    for (const [index, name] of list(one.to).entries()) {
+      if (typeof name === "string" && !stations.has(name)) {
+        out.push(
+          `${path}/to/${String(index)}: names a station that is not in cast`,
+        );
+      }
+    }
+    if (typeof one.starts === "string" && !steps.has(one.starts)) {
+      out.push(`${path}/starts: names a beat that is not in beats`);
+    }
+    // The shared send goes by a way out, or rides out on a station. A
+    // kit's own verbs may name more: a chute, a message, a reply.
+    if (
+      own === undefined &&
+      typeof one.way === "string" &&
+      !WAY_NAMES.includes(one.way) &&
+      !stations.has(one.way)
+    ) {
+      out.push(
+        `${path}/way: names neither a way out (${WAY_NAMES.join(", ")}) nor a station in cast`,
+      );
+    }
+    for (const key of ["way", "says", "back"] as const) {
+      if (
+        own !== undefined &&
+        typeof one[key] === "string" &&
+        !known.has(one[key])
+      ) {
+        out.push(`${path}/${key}: names nothing the kit ${own.kit} draws`);
+      }
+    }
+    if (
+      typeof one.form === "string" &&
+      forms !== undefined &&
+      !forms.includes(one.form)
+    ) {
+      out.push(`${path}/form: is not a form of the job's kind, ${kind}`);
+    }
     if (one.verb === "look" && one.from === undefined) {
       out.push(`${path}: needs from, for look`);
     }
-    if (typeof one.missing === "number" && one.missing >= values) {
+    if (
+      sharedPick &&
+      one.verb === "pick" &&
+      typeof one.missing === "number" &&
+      one.missing >= values
+    ) {
       out.push(`${path}/missing: must be less than the number of values`);
     }
   };
@@ -508,6 +778,14 @@ function crossCheck(script: Record<string, unknown>, out: string[]) {
   }
 }
 
+/** True if every number anywhere in a value is a finite one. */
+function finite(value: unknown): boolean {
+  if (typeof value === "number") return Number.isFinite(value);
+  if (Array.isArray(value)) return value.every(finite);
+  if (isRecord(value)) return Object.values(value).every(finite);
+  return true;
+}
+
 /** A script checked: fine, or every problem with it, by where it is. */
 export function checkScript(
   script: unknown,
@@ -524,12 +802,31 @@ export function checkScript(
   const problems: string[] = [];
   const root: Rule = SCRIPT_SCHEMA;
   against(script, root, "", problems);
+  kitCheck(script, problems);
   crossCheck(script, problems);
   if (problems.length === 0) {
-    // The stage itself, as it plays a visitor's script. Its words here
-    // are its own, or names that have passed the refusals above.
+    // The stage itself, as it plays a visitor's script, with the script's
+    // kit. Its words here are its own, or names that have passed the
+    // refusals above.
+    const job = kitNamed(script.kit)?.job;
     try {
-      compile(script as unknown as Script, { visitor: true });
+      const played: Record<string, unknown> = { ...script };
+      delete played.kit;
+      const scene = compile(played as unknown as Script, {
+        visitor: true,
+        ...(job === undefined
+          ? {}
+          : {
+              ...(job.verbs === undefined ? {} : { verbs: job.verbs }),
+              ...(job.objects === undefined ? {} : { objects: job.objects }),
+              ...(job.kinds === undefined ? {} : { kinds: job.kinds }),
+            }),
+      });
+      if (!finite(scene)) {
+        problems.push(
+          "(root): the stage can't play it. A move came out as a number that is not finite.",
+        );
+      }
     } catch (error) {
       problems.push(
         `(root): the stage can't play it. ${error instanceof Error ? error.message : String(error)}`,
@@ -545,6 +842,38 @@ export function checkScript(
     }
   }
   return problems.length === 0 ? { ok: true } : { ok: false, problems };
+}
+
+/** A value, less every mark for the code view, at any depth. */
+function withoutCodeMarks(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutCodeMarks);
+  if (!isRecord(value)) return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => key !== "code")
+      .map(([key, inner]) => [key, withoutCodeMarks(inner)]),
+  );
+}
+
+/**
+ * A job's own script, as a visitor's: its marks for the code view out, its
+ * notice out (the site says that), and its folder named as its kit. For
+ * starting points, which load a job's script into the chat.
+ */
+export function visitorScript(job: string): Record<string, unknown> {
+  if (job === "prior-authorization") {
+    return withoutCodeMarks(priorAuthorization) as Record<string, unknown>;
+  }
+  const kit = kitNamed(job);
+  if (kit?.job === undefined) {
+    throw new Error(`No job ${job} with a scene that is on.`);
+  }
+  const script: Script = { ...kit.job.script };
+  delete script.notice;
+  return {
+    kit: kit.kit,
+    ...(withoutCodeMarks(script) as Record<string, unknown>),
+  };
 }
 
 /** A script as text that fits after the # of a link: base64url of its JSON. */
@@ -573,6 +902,6 @@ export function decodeScript(carried: string): Record<string, unknown> | null {
   }
 }
 
-/** The player's link for a script. Check the script first. */
+/** The link that plays a script on the site. Check the script first. */
 export const playerLink = (script: unknown): string =>
   `${PLAYER_URL}#scene=${encodeScript(script)}`;
