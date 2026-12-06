@@ -22,6 +22,37 @@ return [
         'max_wait_seconds' => 60,
     ],
 
+    // The timed run starts the job for each member due, on this cron
+    // schedule: every Monday at nine in the morning. A check every minute
+    // catches up a run missed while the machine was off, once.
+    'schedule' => '0 9 * * 1',
+
+    // The members the timed run starts the job for. Here it is the one
+    // sample member. A clinic would read this from its own list of renewals.
+    'due' => ['SAMPLE-0001'],
+
+    // The model that picks the fields.
+    'model' => [
+        // The record fields the pick step may hand the model. No other
+        // field reaches it. Here these are the fields the letter needs.
+        'may_read' => ['patient', 'member', 'plan', 'condition', 'requested', 'tried'],
+        // The most one pick may cost, in US dollars. If asking would cost
+        // more, the model is not asked, and a person is told. The recorded
+        // reply calls no model and costs nothing.
+        'max_cost' => 1.00,
+    ],
+
+    // Where a letter may go. Each plan on the list, and the ways it takes
+    // letters. A letter for anywhere else is refused before it is sent.
+    'send' => [
+        'allowed' => [
+            'Sample Health Plan' => ['fax'],
+        ],
+        // Also file a copy of the sent letter in the patient's record in
+        // the EHR. Off here, so the sample's traces show the letter only.
+        'copy_to_record' => false,
+    ],
+
     // A drafted letter should be signed or declined within this time. The
     // signature check marks a letter overdue after it and tells a person.
     'sign_within_hours' => 24,

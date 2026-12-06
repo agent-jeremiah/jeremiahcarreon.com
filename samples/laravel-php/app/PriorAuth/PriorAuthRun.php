@@ -7,7 +7,11 @@ use App\Models\Letter;
 use App\Models\PriorAuthorization;
 use App\Models\User;
 use App\Notifications\StepStuck;
+use App\PriorAuth\Send\LetterBounced;
+use App\PriorAuth\Send\LetterSender;
 use App\PriorAuth\Send\LetterSenders;
+use App\PriorAuth\Send\LineBusy;
+use App\PriorAuth\Send\PlaceNotAllowed;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -27,6 +31,7 @@ use Throwable;
  * fields, draft the letter. A prescriber signs it with sign(), and send()
  * sends it. A prescriber may instead say no with decline(), or ask for a
  * change with redoFrom(), so the work goes again from the pick or the draft.
+ * What send() can't finish now, SendLetter tries again later on the queue.
  *
  * The site's code view shows this file. The "step:" comments mark the
  * lines of each step, so the view can light them as the job moves. Every
@@ -84,14 +89,15 @@ final class PriorAuthRun implements ShouldQueue
         // end step
     }
 
-    public function handle(Ehr $ehr, RecordedModelReply $modelReply, LetterTemplate $template): void
+    public function handle(Ehr $ehr, ModelReply $model, LetterTemplate $template): void
     {
         $auth = $this->priorAuthorization;
 
         // step: request
         // Ask the EHR for the patient's record, through Laravel's HTTP
         // client. A timeout is what "no answer" means here. A pass turned
-        // away, a request to wait, and no record or two each end this try.
+        // away, a request to wait, no record or two, and an answer in the
+        // wrong shape each end this try.
         try {
             $record = $ehr->patient($auth->member);
         } catch (EhrTimedOut $noAnswer) {
@@ -106,6 +112,10 @@ final class PriorAuthRun implements ShouldQueue
             return;
         } catch (NoSuchRecord|MoreThanOneRecord $notOne) {
             $this->notOneRecord($ehr, $notOne);
+
+            return;
+        } catch (EhrAnswerMalformed) {
+            $this->answerMalformed($ehr);
 
             return;
         }
@@ -128,9 +138,23 @@ final class PriorAuthRun implements ShouldQueue
         // end step
 
         // step: pick
-        // The agent picks the fields the letter needs. The pick is a
-        // recorded model reply. No model is called.
-        $fields = $modelReply->fields();
+        // The agent picks the fields the letter needs. The model is handed
+        // only the fields it may read. Here the model is a recorded reply,
+        // and no model is called. A model that is down is tried again by
+        // the queue. One that refuses, or would cost too much, stops.
+        try {
+            $fields = static::askModel($model, $record);
+        } catch (ModelDown $down) {
+            $this->modelDown($model, $down);
+        } catch (ModelRefused) {
+            $this->modelRefused($model);
+
+            return;
+        } catch (ModelCostOverLimit) {
+            $this->modelOverCost($model);
+
+            return;
+        }
         $missing = array_values(array_diff($fields, array_keys($record)));
         if ($missing !== []) {
             static::needsReview($auth, $fields, $missing);
@@ -138,7 +162,7 @@ final class PriorAuthRun implements ShouldQueue
             return;
         }
         $picked = array_combine($fields, array_map(fn (string $field) => $record[$field], $fields));
-        $auth->log('pick', ['source' => 'recorded model reply', 'fields' => implode(', ', $fields), ...$picked], 'The recorded model reply picked the fields for the letter.');
+        $auth->log('pick', ['source' => $model->name(), 'fields' => implode(', ', $fields), ...$picked], "The {$model->name()} picked the fields for the letter.");
         // end step
 
         // step: letter
@@ -173,8 +197,10 @@ final class PriorAuthRun implements ShouldQueue
     {
         // step: send
         // Send the letter the way the plan takes it. A declined letter or
-        // an unsigned one is never sent. Each way is a fake that records the
-        // letter. Nothing leaves the machine.
+        // an unsigned one is never sent, and neither is one for a place not
+        // on the list. Each way is a fake that records the letter. Nothing
+        // leaves the machine. A busy line, or an EHR with no answer for the
+        // copy, goes on the queue to be tried again later.
         $letter = $auth->letter;
         if ($auth->status === 'declined' || $letter?->state === 'declined') {
             throw new LetterDeclined('A declined letter is never sent.');
@@ -182,11 +208,90 @@ final class PriorAuthRun implements ShouldQueue
         if ($letter === null || ! $letter->isSigned()) {
             throw new LetterNotSigned('Only a signed letter can be sent.');
         }
-        $sender = app(LetterSenders::class)->for($letter->send_by);
-        $sender->send($letter);
-        $auth->update(['status' => 'sent']);
-        $auth->log('send', ['by' => $sender->name(), 'to' => $letter->to, 'result' => 'recorded by the fake, nothing sent'], "The letter was sent by {$sender->name()} to a fake. Nothing left the machine.");
+        static::refuseUnlistedPlace($auth, $letter);
+        try {
+            static::deliver($auth);
+        } catch (LineBusy|EhrTimedOut) {
+            $auth->update(['status' => 'waiting_to_send']);
+            $later = new SendLetter($auth);
+            dispatch($later->delay($later->backoff[0]));
+        }
         // end step
+    }
+
+    /**
+     * Sends each part that is not done yet: the letter to the plan, and,
+     * when copy_to_record is on, a copy filed in the patient's record. A
+     * part is marked done as soon as it is done, and a part that is done
+     * is never sent again. So a later try sends only what failed.
+     *
+     * @throws LineBusy when the fax line is busy
+     * @throws EhrTimedOut when the EHR gives no answer to the copy
+     */
+    public static function deliver(PriorAuthorization $auth): void
+    {
+        $letter = $auth->letter;
+
+        if ($letter->sent_at === null) {
+            $sender = app(LetterSenders::class)->for($letter->send_by);
+            try {
+                $sender->send($letter);
+            } catch (LineBusy $busy) {
+                $auth->log('send', ['by' => $sender->name(), 'to' => $letter->to, 'result' => 'line busy'], 'The fax line was busy. The letter was not sent.');
+
+                throw $busy;
+            } catch (LetterBounced) {
+                static::bounced($auth, $sender, $letter);
+
+                return;
+            }
+            $letter->update(['sent_at' => now()]);
+            $auth->log('send', ['by' => $sender->name(), 'to' => $letter->to, 'result' => 'recorded by the fake, nothing sent'], "The letter was sent by {$sender->name()} to a fake. Nothing left the machine.");
+        }
+
+        if (config('prior-auth.send.copy_to_record') && $letter->filed_at === null) {
+            $ehr = app(Ehr::class);
+            $where = ['by' => $ehr->name(), 'to' => "the patient's record"];
+            try {
+                $ehr->fileLetter($auth->member, $letter->text);
+            } catch (EhrTimedOut $noAnswer) {
+                $auth->log('send', [...$where, 'result' => 'no answer'], 'The EHR gave no answer. The copy was not filed.');
+
+                throw $noAnswer;
+            }
+            $letter->update(['filed_at' => now()]);
+            $auth->log('send', [...$where, 'result' => 'filed'], "A copy of the letter was filed in the patient's record.");
+        }
+
+        $auth->update(['status' => 'sent']);
+    }
+
+    /**
+     * A letter goes only to a plan on the list in config, and only a way
+     * that plan is listed for. Anything else is refused before it is sent.
+     */
+    private static function refuseUnlistedPlace(PriorAuthorization $auth, Letter $letter): void
+    {
+        $ways = config('prior-auth.send.allowed')[$letter->to] ?? [];
+        if (in_array($letter->send_by, $ways, true)) {
+            return;
+        }
+
+        $auth->update(['status' => 'needs_review']);
+        $auth->log('send', ['by' => $letter->send_by, 'to' => $letter->to, 'result' => 'not on the list', 'state' => 'needs review'], 'The letter is for a place not on the list. It was not sent.');
+
+        throw new PlaceNotAllowed('The letter is for a place not on the list.');
+    }
+
+    /** The email came back. Waiting won't fix an address, so a person must look. */
+    private static function bounced(PriorAuthorization $auth, LetterSender $sender, Letter $letter): void
+    {
+        $auth->log('send', ['by' => $sender->name(), 'to' => $letter->to, 'result' => 'bounced'], 'The email bounced. The letter did not arrive.');
+
+        $stopped = new StepStuck('send', 'The email bounced.', willRetry: false);
+        $auth->update(['status' => 'failed']);
+        $auth->log('watch', ['step' => $stopped->step, 'state' => 'stopped', 'reason' => $stopped->reason], 'The send step stopped. The email bounced.');
+        static::tellStaff($auth, $stopped, 'Staff were told a person needs to finish it.');
     }
 
     /** A prescriber says no. The letter stops here and is never sent. */
@@ -237,7 +342,8 @@ final class PriorAuthRun implements ShouldQueue
         if ($step === 'pick') {
             // The record is the one that came back, as the ledger holds it.
             $record = $auth->ledger()->where('step', 'answer')->orderByDesc('id')->firstOrFail()->data;
-            $fields = app(RecordedModelReply::class)->fields();
+            $model = app(ModelReply::class);
+            $fields = static::askModel($model, $record);
             $missing = array_values(array_diff($fields, array_keys($record)));
             if ($missing !== []) {
                 static::needsReview($auth, $fields, $missing);
@@ -245,7 +351,7 @@ final class PriorAuthRun implements ShouldQueue
                 return;
             }
             $picked = array_combine($fields, array_map(fn (string $field) => $record[$field], $fields));
-            $auth->log('pick', ['source' => 'recorded model reply', 'fields' => implode(', ', $fields), ...$picked], 'The recorded model reply picked the fields again.');
+            $auth->log('pick', ['source' => $model->name(), 'fields' => implode(', ', $fields), ...$picked], "The {$model->name()} picked the fields again.");
         } else {
             // The values are the last full pick, as the ledger holds it.
             $pick = $auth->ledger()->where('step', 'pick')->orderByDesc('id')->get()
@@ -262,7 +368,7 @@ final class PriorAuthRun implements ShouldQueue
         $auth->log('letter', ['to' => $letter->to, 'subject' => $letter->subject, 'text' => $letter->text], 'The letter was drafted again. It waits for a signature.');
     }
 
-    /** The letter a prescriber may still say no to or change: drafted, signed, or overdue, and not sent. */
+    /** The letter a prescriber may still say no to or change: drafted, signed, or overdue, and no part sent. */
     private static function openLetter(PriorAuthorization $auth): Letter
     {
         $letter = $auth->letter;
@@ -272,7 +378,7 @@ final class PriorAuthRun implements ShouldQueue
         if ($letter->state === 'declined') {
             throw new LetterDeclined('A declined letter stays declined.');
         }
-        if ($auth->status === 'sent') {
+        if ($auth->status === 'sent' || $letter->sent_at !== null) {
             throw new LogicException('A sent letter can not be changed.');
         }
 
@@ -289,11 +395,78 @@ final class PriorAuthRun implements ShouldQueue
     }
 
     /** Send one alert to staff on Slack, mail, and text, and add its row. */
-    private function tellStaff(StepStuck $alert, string $message): void
+    public static function tellStaff(PriorAuthorization $auth, StepStuck $alert, string $message): void
     {
         $staff = Notification::routes(config('prior-auth.alerts'));
         $staff->notify($alert);
-        $this->priorAuthorization->log('alert', ['channels' => implode(', ', $alert->via($staff)), 'message' => $alert->message()], $message);
+        $auth->log('alert', ['channels' => implode(', ', $alert->via($staff)), 'message' => $alert->message()], $message);
+    }
+
+    /**
+     * Ask the model which fields the letter needs. It is handed only the
+     * fields in may_read, never the whole record. If asking would cost more
+     * than max_cost, it is not asked.
+     *
+     * @param  array<string, string>  $record
+     * @return list<string>
+     */
+    private static function askModel(ModelReply $model, array $record): array
+    {
+        $seen = array_intersect_key($record, array_flip(config('prior-auth.model.may_read')));
+        if ($model->cost($seen) > config('prior-auth.model.max_cost')) {
+            throw new ModelCostOverLimit('Asking the model would cost more than the limit.');
+        }
+
+        return $model->pick($seen);
+    }
+
+    /** The EHR answered in a shape the job does not read. A person must look, and nothing is picked from it. */
+    private function answerMalformed(Ehr $ehr): void
+    {
+        $this->priorAuthorization->update(['status' => 'needs_review']);
+        $this->logAsk($ehr, ['result' => 'answer in the wrong shape', 'state' => 'needs review'], 'The EHR answered in a shape the job does not read. A person needs to review it.');
+    }
+
+    /** The model gave no answer. Mark the step stuck, tell staff, and let the queue try again. */
+    private function modelDown(ModelReply $model, ModelDown $down): never
+    {
+        $auth = $this->priorAuthorization;
+        $auth->log('pick', ['source' => $model->name(), 'result' => 'no answer'], 'The model gave no answer.');
+
+        if ($this->attempts() < $this->tries) {
+            $stuck = new StepStuck('pick', 'The model gave no answer.');
+            $auth->update(['status' => 'stuck']);
+            $auth->log('watch', ['step' => $stuck->step, 'state' => 'stuck', 'reason' => $stuck->reason], 'The pick step is stuck.');
+            static::tellStaff($auth, $stuck, 'Staff were alerted on Slack, mail, and text.');
+        }
+
+        // The queue catches this, waits the backoff, and runs the job again.
+        // After the last try it calls failed() below.
+        throw $down;
+    }
+
+    /** The model would not answer. Asking again won't change that, so a person must look. */
+    private function modelRefused(ModelReply $model): void
+    {
+        $auth = $this->priorAuthorization;
+        $auth->update(['status' => 'needs_review']);
+        $auth->log('pick', ['source' => $model->name(), 'result' => 'would not answer', 'state' => 'needs review'], 'The model would not answer. A person needs to review it.');
+
+        $stopped = new StepStuck('pick', 'The model would not answer.', willRetry: false);
+        $auth->log('watch', ['step' => $stopped->step, 'state' => 'needs review', 'reason' => $stopped->reason], 'The pick step stopped. The model would not answer.');
+        static::tellStaff($auth, $stopped, 'Staff were told a person needs to finish it.');
+    }
+
+    /** Asking the model would cost more than the limit. It was not asked, and a person must decide. */
+    private function modelOverCost(ModelReply $model): void
+    {
+        $auth = $this->priorAuthorization;
+        $auth->update(['status' => 'failed']);
+        $auth->log('pick', ['source' => $model->name(), 'result' => 'over the cost limit', 'state' => 'stopped'], 'Asking the model would cost more than the limit. It was not asked.');
+
+        $stopped = new StepStuck('pick', 'Asking the model would cost more than the limit.', willRetry: false);
+        $auth->log('watch', ['step' => $stopped->step, 'state' => 'stopped', 'reason' => $stopped->reason], 'The pick step stopped. The cost was over the limit.');
+        static::tellStaff($auth, $stopped, 'Staff were told a person needs to finish it.');
     }
 
     /** The EHR turned the job's pass away. Trying again won't fix a pass, so a person must renew it. */
@@ -305,7 +478,7 @@ final class PriorAuthRun implements ShouldQueue
         $stopped = new StepStuck('request', 'The EHR turned the pass away.', willRetry: false, ask: 'A person must renew the pass.');
         $auth->update(['status' => 'needs_access']);
         $auth->log('watch', ['step' => $stopped->step, 'state' => 'needs access', 'reason' => $stopped->reason], 'The request step stopped. The pass must be renewed.');
-        $this->tellStaff($stopped, 'Staff were told a person must renew the pass.');
+        static::tellStaff($auth, $stopped, 'Staff were told a person must renew the pass.');
     }
 
     /**
@@ -323,7 +496,7 @@ final class PriorAuthRun implements ShouldQueue
             $stopped = new StepStuck('request', 'The EHR asked the job to wait longer than the limit.', willRetry: false);
             $auth->update(['status' => 'failed']);
             $auth->log('watch', ['step' => $stopped->step, 'state' => 'stopped', 'reason' => $stopped->reason], 'The request step stopped. The wait was too long.');
-            $this->tellStaff($stopped, 'Staff were told a person needs to finish it.');
+            static::tellStaff($auth, $stopped, 'Staff were told a person needs to finish it.');
 
             return;
         }
@@ -392,6 +565,17 @@ final class PriorAuthRun implements ShouldQueue
     /** The queue calls this when the job has failed on its last try. */
     public function failed(Throwable $exception): void
     {
+        // The model stayed down on every try. It is told apart from the
+        // EHR, so staff hear which step stopped.
+        if ($exception instanceof ModelDown) {
+            $stopped = new StepStuck('pick', 'The model gave no answer on any try.', willRetry: false);
+            $this->priorAuthorization->update(['status' => 'failed']);
+            $this->priorAuthorization->log('watch', ['step' => $stopped->step, 'state' => 'stopped', 'reason' => $stopped->reason], 'The pick step failed on every try. The job stopped.');
+            static::tellStaff($this->priorAuthorization, $stopped, 'Staff were told a person needs to finish it.');
+
+            return;
+        }
+
         // trouble: ehr-down
         // Every try timed out. The job stops, says so in the ledger, and
         // tells staff that a person needs to finish it.

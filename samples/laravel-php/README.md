@@ -19,8 +19,14 @@ Everything here is invented sample data. The EHR, the fax, the mail, and the ema
 - **Nobody signs in time.** `php artisan prior-auth:check-signatures` runs every hour on Laravel's scheduler. It marks each drafted letter older than `sign_within_hours` overdue and tells staff.
 - **The signer says no.** A prescriber can decline the letter, with one reason from a short fixed list. A declined letter is never sent.
 - **A change is asked for.** A prescriber can send the work back to the pick or the draft. The letter is drafted again, the signature is cleared, and nothing is sent until it is signed again.
+- **Timed runs.** `php artisan prior-auth:run-due` starts the job for each member due. The scheduler runs it at the time in `prior-auth.schedule`, every Monday at nine here. It takes a lock in the database first, so a run never starts while the last is still going. It records each time it ran. A check every minute runs it once to catch up when a time was missed while the machine was off, and the ledger says it caught up.
+- **The answer has the wrong shape.** The EHR call checks that the record is a record and every field is a plain string. If not, the run stops in "needs review" and nothing is picked from it. A field left out is still the missing field trouble.
+- **The model is down, won't answer, or costs too much.** The model sits behind `ModelReply`. When it gives no answer, the queue tries the job again with its own tries, then stops and tells a person. When it refuses, the job stops for a person with no retry. When asking would cost more than `prior-auth.model.max_cost`, the model is not asked, and a person is told.
+- **What the model may see.** The pick hands the model only the fields in `prior-auth.model.may_read`. The rest of the record never reaches it.
+- **It bounces, the line is busy, or the place is wrong.** A busy fax line goes on the queue as `SendLetter` and is tried again after the job's backoff. A bounced email stops and tells a person. A letter for a plan, or a way, not on `prior-auth.send.allowed` is refused before it is sent.
+- **Half done.** With `prior-auth.send.copy_to_record` on, a send has two parts: the letter to the plan and a copy filed in the patient's record. Each part is marked done when it is done. If the copy fails, a later try files only the copy, and the plan never gets the letter twice. It is off by default, so the traces show the letter only.
 
-In this sample the three alert channels write to a local outbox, and nothing is sent. The database is SQLite in memory, so each run starts empty.
+In this sample the three alert channels write to a local outbox, and nothing is sent. The model is a recorded reply, and the tests use a fake model that can be down, refuse, or report a cost. The database is SQLite in memory, so each run starts empty.
 
 ## Run it
 
@@ -64,6 +70,9 @@ This starts Laravel's queue worker as a service of its own, with the fakes in pl
 - `app/Notifications/SignatureOverdue.php`: the alert when nobody signs in time.
 - `app/Console/Commands/RunPriorAuth.php`: the command that plays the people and prints the trace.
 - `app/Console/Commands/CheckSignatures.php`: the hourly check for letters nobody signed in time. `bootstrap/app.php` schedules it.
+- `app/Console/Commands/RunDue.php`: the timed run and its catch up. `bootstrap/app.php` schedules both.
+- `app/PriorAuth/ModelReply.php`: the model the pick asks. `RecordedModelReply.php` is the recorded reply behind it.
+- `app/PriorAuth/SendLetter.php`: the rest of a send, tried again later on the queue.
 - `data/`: the sample patient record, the recorded model reply, and the letter template.
 - `trace.json`, `trace-fail.json`, and one `trace-<trouble>.json` for each trouble. A test checks that a fresh run prints each exactly.
 - `site.json`: what the site's code view shows, and the job the sample does.

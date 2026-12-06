@@ -42,8 +42,16 @@
       "title": "The fake EHR"
     },
     {
+      "path": "app/PriorAuth/ModelReply.php",
+      "title": "The model"
+    },
+    {
       "path": "app/PriorAuth/RecordedModelReply.php",
       "title": "The recorded model reply"
+    },
+    {
+      "path": "app/PriorAuth/SendLetter.php",
+      "title": "Sending again later"
     },
     {
       "path": "app/PriorAuth/LetterTemplate.php",
@@ -56,6 +64,10 @@
     {
       "path": "app/Console/Commands/CheckSignatures.php",
       "title": "The signature check"
+    },
+    {
+      "path": "app/Console/Commands/RunDue.php",
+      "title": "The timed run"
     }
   ],
   "runs": {

@@ -6,6 +6,7 @@ use App\PriorAuth\Ehr;
 use App\PriorAuth\FakeEhrServer;
 use App\PriorAuth\HttpEhr;
 use App\PriorAuth\LetterTemplate;
+use App\PriorAuth\ModelReply;
 use App\PriorAuth\Outbox;
 use App\PriorAuth\OutboxChannel;
 use App\PriorAuth\RecordedModelReply;
@@ -34,6 +35,8 @@ class AppServiceProvider extends ServiceProvider
             config('prior-auth.ehr.timeout_seconds'),
         ));
         $this->app->singleton(RecordedModelReply::class, fn () => new RecordedModelReply(config('prior-auth.data.recorded_model_reply')));
+        // The model the job asks is the recorded reply. No model is called.
+        $this->app->singleton(ModelReply::class, fn ($app) => $app->make(RecordedModelReply::class));
         $this->app->singleton(LetterTemplate::class, fn () => new LetterTemplate(config('prior-auth.data.letter')));
         $this->app->singleton(FakeMail::class);
         $this->app->singleton(FakeFax::class);

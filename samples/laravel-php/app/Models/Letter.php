@@ -9,15 +9,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * The letter to the plan. It is drafted by the job and stays a draft
  * until a prescriber signs it. Only a signed letter can be sent. Its state
  * can also be overdue, when nobody signed in time, or declined, when a
- * prescriber said no.
+ * prescriber said no. sent_at and filed_at say which parts of the send are
+ * done, so a later try sends only what is left.
  */
 class Letter extends Model
 {
-    protected $fillable = ['prior_authorization_id', 'to', 'subject', 'text', 'send_by', 'state', 'signed_by', 'drafted_at'];
+    protected $fillable = ['prior_authorization_id', 'to', 'subject', 'text', 'send_by', 'state', 'signed_by', 'drafted_at', 'sent_at', 'filed_at'];
 
     protected function casts(): array
     {
-        return ['drafted_at' => 'datetime'];
+        return ['drafted_at' => 'datetime', 'sent_at' => 'datetime', 'filed_at' => 'datetime'];
     }
 
     public function isSigned(): bool
