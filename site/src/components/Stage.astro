@@ -505,10 +505,12 @@ const {
 
   /* "Read the letter", over the top right of the scene, from the letter
      step on. */
+  /* "Read the letter", at the scene's bottom left, on the floor and
+     clear of the letter and its tag. */
   .read {
     position: absolute;
-    top: 10px;
-    right: 10px;
+    bottom: 10px;
+    left: 10px;
     z-index: 4;
     min-height: 36px;
     padding: 0 14px;
@@ -526,8 +528,13 @@ const {
      under the picture. */
   .tape {
     overflow: hidden;
-    background: #ffffff;
-    color: var(--ground);
+    background: #0b1020;
+  }
+
+  /* The paper itself: only as long as its lines, so it grows downward as
+     each line prints, with a torn edge at its foot. */
+  .tape ol:empty {
+    display: none;
   }
 
   @media (min-width: 861px) {
@@ -547,18 +554,16 @@ const {
     :global(.taped) .end-card:not([hidden]) {
       margin-right: 240px;
     }
-
-    :global(.taped) .read {
-      right: 250px;
-    }
   }
 
   .tape ol {
+    position: relative;
     display: flex;
     flex-direction: column;
-    justify-content: flex-end;
-    margin: 0;
-    padding: 6px 10px;
+    margin: 12px 12px 20px;
+    padding: 8px 10px 10px;
+    background: #ffffff;
+    color: var(--ground);
     list-style: none;
     font:
       12px / 1.5 ui-monospace,
@@ -568,8 +573,34 @@ const {
       monospace;
   }
 
+  .tape ol::after {
+    position: absolute;
+    right: 0;
+    bottom: -8px;
+    left: 0;
+    height: 8px;
+    background:
+      linear-gradient(-45deg, transparent 6px, #ffffff 0) 0 0 / 12px 8px
+        repeat-x,
+      linear-gradient(45deg, transparent 6px, #ffffff 0) 0 0 / 12px 8px repeat-x;
+    content: "";
+  }
+
   .tape :global(li) {
     border-bottom: 1px dashed #aeb6cc;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .tape :global(li.fresh) {
+      animation: print 0.4s ease-out;
+    }
+  }
+
+  @keyframes print {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
   }
 
   .tape :global(li.fresh) {

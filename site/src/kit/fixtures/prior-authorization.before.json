@@ -48,6 +48,78 @@
       "o": 0
     },
     "lock": {},
+    "drawer1": {},
+    "drawer2": {},
+    "drawer3": {},
+    "light1": {
+      "o": 0.3
+    },
+    "light2": {
+      "o": 0.3
+    },
+    "light3": {
+      "o": 0.3
+    },
+    "ring-track": {
+      "o": 0
+    },
+    "ring-fill": {
+      "d": 0,
+      "o": 0
+    },
+    "ring-red": {
+      "o": 0
+    },
+    "stamp": {
+      "r": -50,
+      "o": 0
+    },
+    "pupils": {},
+    "eyes-shut": {
+      "o": 0
+    },
+    "arm": {},
+    "record-rest": {
+      "o": 0
+    },
+    "needs-person": {
+      "o": 0,
+      "dy": 30
+    },
+    "tray": {
+      "o": 0
+    },
+    "lamp-light": {
+      "o": 0
+    },
+    "hand2": {
+      "dx": 420,
+      "o": 0
+    },
+    "flag": {
+      "r": 0
+    },
+    "tick": {
+      "o": 0
+    },
+    "wave": {
+      "o": 0
+    },
+    "inbox-line": {
+      "o": 0
+    },
+    "inbox-dot": {
+      "o": 0
+    },
+    "note-mail": {
+      "o": 0
+    },
+    "note-fax": {
+      "o": 0
+    },
+    "note-email": {
+      "o": 0
+    },
     "job": {
       "o": 0,
       "s": 0.6
@@ -83,38 +155,7 @@
     "seen": {
       "o": 0
     },
-    "stamp": {
-      "r": -50,
-      "o": 0
-    },
-    "drawer1": {},
-    "drawer2": {},
-    "drawer3": {},
-    "light1": {
-      "o": 0.3
-    },
-    "light2": {
-      "o": 0.3
-    },
-    "light3": {
-      "o": 0.3
-    },
-    "ring-track": {
-      "o": 0
-    },
-    "ring-fill": {
-      "d": 0,
-      "o": 0
-    },
-    "ring-red": {
-      "o": 0
-    },
-    "pupils": {},
-    "eyes-shut": {
-      "o": 0
-    },
-    "arm": {},
-    "record-rest": {
+    "plane": {
       "o": 0
     },
     "chip1": {
@@ -149,16 +190,6 @@
     "mark4": {
       "o": 0
     },
-    "needs-person": {
-      "o": 0,
-      "dy": 30
-    },
-    "tray": {
-      "o": 0
-    },
-    "lamp-light": {
-      "o": 0
-    },
     "blank1": {
       "o": 1
     },
@@ -186,42 +217,8 @@
     "tag-signed": {
       "o": 0
     },
-    "hand2": {
-      "dx": 420,
-      "o": 0
-    },
     "signature": {
       "d": 0
-    },
-    "flag": {
-      "r": 0
-    },
-    "tick": {
-      "o": 0
-    },
-    "wave": {
-      "o": 0
-    },
-    "plane": {
-      "o": 0
-    },
-    "inbox-line": {
-      "o": 0
-    },
-    "inbox-dot": {
-      "o": 0
-    },
-    "note-mail": {
-      "o": 0
-    },
-    "note-fax": {
-      "o": 0
-    },
-    "note-email": {
-      "o": 0
-    },
-    "cable-lit": {
-      "o": 0
     },
     "beacon-red": {
       "o": 0
@@ -248,6 +245,9 @@
     },
     "dev-text": {
       "dx": 520,
+      "o": 0
+    },
+    "cable-lit": {
       "o": 0
     }
   },
@@ -1103,6 +1103,12 @@
           "frames": [
             {
               "pose": {
+                "camera": {
+                  "dx": 810,
+                  "dy": 350,
+                  "s": 900,
+                  "sx": 700
+                },
                 "beacon-red": {
                   "o": 1
                 },
@@ -1256,6 +1262,12 @@
           "frames": [
             {
               "pose": {
+                "camera": {
+                  "dx": 560,
+                  "dy": 405,
+                  "s": 640,
+                  "sx": 460
+                },
                 "retry-arrow": {
                   "o": 1
                 },
@@ -1932,13 +1944,6 @@
             "o": 1,
             "s": 1
           },
-          "letterform": {
-            "o": 0,
-            "s": 0.4
-          },
-          "envelope": {
-            "o": 1
-          },
           "flag": {
             "r": 0
           },
@@ -1971,6 +1976,13 @@
           },
           "chip4": {
             "o": 0
+          },
+          "letterform": {
+            "o": 0,
+            "s": 0.4
+          },
+          "envelope": {
+            "o": 1
           }
         },
         "duration": 400
@@ -2035,13 +2047,6 @@
             "o": 1,
             "s": 1
           },
-          "letterform": {
-            "o": 1,
-            "s": 1
-          },
-          "envelope": {
-            "o": 0
-          },
           "flag": {
             "r": 0
           },
@@ -2073,6 +2078,13 @@
             "o": 0
           },
           "chip4": {
+            "o": 0
+          },
+          "letterform": {
+            "o": 1,
+            "s": 1
+          },
+          "envelope": {
             "o": 0
           }
         },
@@ -2158,16 +2170,6 @@
             "o": 1,
             "s": 1
           },
-          "letterform": {
-            "o": 0,
-            "s": 0.4
-          },
-          "envelope": {
-            "o": 0
-          },
-          "plane": {
-            "o": 1
-          },
           "flag": {
             "r": 0
           },
@@ -2200,6 +2202,16 @@
           },
           "chip4": {
             "o": 0
+          },
+          "letterform": {
+            "o": 0,
+            "s": 0.4
+          },
+          "envelope": {
+            "o": 0
+          },
+          "plane": {
+            "o": 1
           }
         },
         "duration": 400

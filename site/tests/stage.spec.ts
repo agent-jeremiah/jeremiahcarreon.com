@@ -1329,18 +1329,27 @@ test.describe("the second pass, fixed", () => {
     await context.close();
   });
 
-  test("8. on a wide screen, the alert devices are big, and down in the scene", async ({
+  test("8. on a wide screen, the alert devices sit in the top third, readable, and clear of the stuck slip", async ({
     browser,
   }) => {
     const { context, page } = await still(browser);
     await breakIt(page, "ehr-down");
     await page.clock.runFor(stepTime(0) + beatTime("ehr-down", 0));
     const picture = await scenePicture(page);
+    const slip = await boxOf(page, '[data-part="slip"]');
     for (const way of ["slack", "email", "text"]) {
       const box = await boxOf(page, `[data-alert="${way}"]`);
-      expect(box.width, way).toBeGreaterThan(picture.width * 0.2);
-      expect(box.y - picture.y, way).toBeGreaterThan(picture.height * 0.08);
+      expect(box.width, way).toBeGreaterThan(picture.width * 0.14);
+      expect(box.y + box.height, way).toBeLessThanOrEqual(
+        picture.y + picture.height / 3 + 2,
+      );
       expect(inside(box, picture), way).toBe(true);
+      const clear =
+        box.x + box.width <= slip.x ||
+        slip.x + slip.width <= box.x ||
+        box.y + box.height <= slip.y ||
+        slip.y + slip.height <= box.y;
+      expect(clear, way).toBe(true);
     }
     await context.close();
   });
@@ -1410,6 +1419,50 @@ test.describe("the second pass, fixed", () => {
         .map((one) => one.textContent.trim().slice(0, 40)),
     );
     expect(small).toEqual([]);
+    await context.close();
+  });
+
+  test("12. the tape is a strip of paper in a dark column, only as long as its lines, with a torn foot", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    const column = stage(page).locator("[data-tape]");
+    const paper = column.locator("ol");
+    expect(
+      await column.evaluate((one) => getComputedStyle(one).backgroundColor),
+    ).not.toBe("rgb(255, 255, 255)");
+    await dots(page).nth(0).click();
+    const one = await paper.boundingBox();
+    await dots(page).nth(3).click();
+    const four = await paper.boundingBox();
+    const tall = await column.boundingBox();
+    expect(four?.height ?? 0).toBeGreaterThan((one?.height ?? 0) + 30);
+    expect(four?.height ?? 0).toBeLessThan((tall?.height ?? 0) * 0.6);
+    expect(four?.y).toBeCloseTo(one?.y ?? 0, 0);
+    const foot = await paper.evaluate(
+      (one) => getComputedStyle(one, "::after").content,
+    );
+    expect(foot).not.toBe("none");
+    await context.close();
+  });
+
+  test("13. the letter's tag sits centred over the letter, clear of Read the letter", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await dots(page).nth(4).click();
+    const tag = await boxOf(page, '[data-part="tag-waiting"]');
+    const sheet = await boxOf(page, '[data-part="letterform"] rect');
+    const read = await boxOf(page, '[data-action="read"]');
+    expect(
+      Math.abs(tag.x + tag.width / 2 - (sheet.x + sheet.width / 2)),
+    ).toBeLessThan(3);
+    const clear =
+      tag.x + tag.width <= read.x ||
+      read.x + read.width <= tag.x ||
+      tag.y + tag.height <= read.y ||
+      read.y + read.height <= tag.y;
+    expect(clear).toBe(true);
     await context.close();
   });
 });

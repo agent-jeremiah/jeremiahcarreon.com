@@ -987,8 +987,18 @@ export function compile(
         ];
       case "alert":
         // The beacon turns, and a bolt flies to each device, which shakes.
+        // The camera pulls back a little, and aims right of the station, so
+        // the stuck job sits below the devices on a wide screen, and to the
+        // left of them on a phone.
         return [
-          f({ "beacon-red": { o: 1 }, job: { dy: -112 } }, 300),
+          f(
+            {
+              camera: { dx: (at?.x ?? 0) + 250, dy: 350, s: 900, sx: 700 },
+              "beacon-red": { o: 1 },
+              job: { dy: -112 },
+            },
+            300,
+          ),
           ...BOLTS.flatMap((bolt, index) => {
             const device = DEVICES[index];
             return [
@@ -1008,7 +1018,14 @@ export function compile(
       case "retry":
         // The round arrow turns once, and the step is tried again.
         return [
-          f({ "retry-arrow": { o: 1 }, job: { dy: -120 } }, 200),
+          f(
+            {
+              camera: close(at?.x ?? 0),
+              "retry-arrow": { o: 1 },
+              job: { dy: -120 },
+            },
+            200,
+          ),
           f({ "retry-arrow": { r: 360 } }, 500, "inOut"),
           f(
             {
