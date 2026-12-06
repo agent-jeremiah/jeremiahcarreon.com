@@ -45,7 +45,7 @@ export const CONFIG: ChatConfig = {
   requestsPerHour: 60,
   dayDollars: 2,
   bodyBytes: 64 * 1024,
-  planAnswers: 40,
+  planAnswers: 64,
   noteChars: 200,
   tools: [
     "check_scene",

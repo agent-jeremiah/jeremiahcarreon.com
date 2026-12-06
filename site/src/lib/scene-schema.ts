@@ -41,7 +41,7 @@ import { compile, type KitJob, type Script, type Verb } from "../kit/script";
 /** Where the site plays a visitor's script, carried after the #. */
 export const PLAYER_URL = "https://jeremiahcarreon.com/create";
 /** The largest script a link may carry, in bytes of JSON. */
-export const MAX_SCRIPT_BYTES = 12 * 1024;
+export const MAX_SCRIPT_BYTES = 32 * 1024;
 /** The name of the kit every script may draw from. */
 export const SHARED = "shared";
 
@@ -316,7 +316,7 @@ export const SCRIPT_SCHEMA = {
         "In a trouble, each beat lights its own station. If not, the light stays on the step the trouble started from.",
     },
     beats: { type: "array", minItems: 1, maxItems: 12, items: step },
-    troubles: { type: "array", maxItems: 24, items: trouble },
+    troubles: { type: "array", maxItems: 64, items: trouble },
     ways: {
       type: "object",
       description: "What the tape prints for each way out.",

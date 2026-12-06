@@ -53,9 +53,9 @@ const REPO = "https://github.com/jeremiahcarreon/jeremiahcarreon.com";
 const SITE = "https://jeremiahcarreon.com";
 /**
  * The largest body it reads, in bytes. The largest call is change_scene: a
- * script as large as a link may hold, 12 KB, and up to 24 changes.
+ * script as large as a link may hold, 32 KB, and up to 24 changes.
  */
-const LIMIT = 32 * 1024;
+const LIMIT = 64 * 1024;
 const TOOL = "build_prior_authorization";
 const PROMPT = "build-prior-authorization";
 const WALK = "walk-a-blueprint";
@@ -316,7 +316,7 @@ const TOOLS = [
           type: "object",
           description:
             "The plan's answers so far, by question id: each with choice, by (visitor or recommended), and the visitor's own words in note, if they typed them.",
-          maxProperties: 40,
+          maxProperties: 64,
           additionalProperties: {
             type: "object",
             required: ["choice", "by"],
@@ -350,7 +350,7 @@ const TOOLS = [
           type: "object",
           description:
             "The plan's answers so far, by question id: each with choice, by (visitor or recommended), and the visitor's own words in note, if they typed them.",
-          maxProperties: 40,
+          maxProperties: 64,
           additionalProperties: {
             type: "object",
             required: ["choice", "by"],
@@ -399,7 +399,7 @@ const TOOLS = [
           type: "object",
           description:
             "The plan's answers so far, by question id: each with choice, by (visitor or recommended), and the visitor's own words in note, if they typed them.",
-          maxProperties: 40,
+          maxProperties: 64,
           additionalProperties: {
             type: "object",
             required: ["choice", "by"],
@@ -530,7 +530,7 @@ const NOTE_REFUSED =
 
 /** The plan's answers, if they have the right shape. */
 function answersOf(value: unknown): Answers | null {
-  if (!isRecord(value) || Object.keys(value).length > 40) return null;
+  if (!isRecord(value) || Object.keys(value).length > 64) return null;
   const out: Answers = {};
   for (const [key, given] of Object.entries(value)) {
     if (!isRecord(given) || !onlyKeys(given, ["choice", "by", "note"]))
