@@ -32,8 +32,8 @@ class PartsTest extends TestCase
 
         $this->assertSame(
             [
-                '{"step":"press","data":{"member":"SAMPLE-0001"}}',
-                '{"step":"request","data":{"result":"answered"}}',
+                '{"step":"press","message":"Pressed.","data":{"member":"SAMPLE-0001"}}',
+                '{"step":"request","message":"Answered.","data":{"result":"answered"}}',
             ],
             Trace::fromLedger(LedgerEntry::query()->orderBy('id')->get())->lines(),
         );

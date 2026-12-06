@@ -27,7 +27,9 @@ class NormalRunTest extends TestCase
     public function test_every_beat_holds_plain_strings_only(): void
     {
         foreach ($this->beats() as $beat) {
-            $this->assertSame(['step', 'data'], array_keys($beat));
+            $this->assertSame(['step', 'message', 'data'], array_keys($beat));
+            $this->assertIsString($beat['message']);
+            $this->assertNotSame('', $beat['message'], "The {$beat['step']} beat has no message.");
             $this->assertNotEmpty($beat['data'], "The {$beat['step']} beat holds no data.");
             foreach ($beat['data'] as $key => $value) {
                 $this->assertIsString($key);
@@ -43,7 +45,7 @@ class NormalRunTest extends TestCase
 
         $this->assertSame(
             $beats,
-            $rows->map(fn (LedgerEntry $row) => ['step' => $row->step, 'data' => $row->data])->all(),
+            $rows->map(fn (LedgerEntry $row) => ['step' => $row->step, 'message' => $row->message, 'data' => $row->data])->all(),
         );
     }
 

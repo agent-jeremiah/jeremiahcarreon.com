@@ -48,6 +48,18 @@ class RecordedTracesTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/\d/', $text);
     }
 
+    #[DataProvider('traces')]
+    public function test_each_line_carries_its_ledger_rows_short_message(string $file, array $options): void
+    {
+        // The site's Logs tab shows the step and this message, line by line.
+        foreach (explode("\n", trim(file_get_contents(base_path($file)))) as $line) {
+            $beat = json_decode($line, true, flags: JSON_THROW_ON_ERROR);
+
+            $this->assertIsString($beat['message'] ?? null, $line);
+            $this->assertNotSame('', trim($beat['message']), $line);
+        }
+    }
+
     public function test_the_six_runs_print_six_different_traces(): void
     {
         Notification::fake();
