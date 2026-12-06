@@ -1,0 +1,38 @@
+{
+  "language": "Go",
+  "framework": "Laravel Go",
+  "beta": true,
+  "job": "prior-authorization",
+  "flow": "priorauth/run.go",
+  "files": [
+    { "path": "priorauth/run.go", "title": "The run" },
+    { "path": "notifications/step_stuck.go", "title": "The alert" },
+    {
+      "path": "notifications/outbox_channels.go",
+      "title": "The alert's three channels"
+    },
+    { "path": "policies/prior_authorization.go", "title": "Who may do it" },
+    {
+      "path": "models/prior_authorization.go",
+      "title": "One request for each key"
+    },
+    { "path": "models/ledger_entry.go", "title": "The ledger" },
+    {
+      "path": "database/migrations/0001_01_01_000003_create_ledger_entries_table.go",
+      "title": "The ledger table"
+    },
+    { "path": "priorauth/ehr.go", "title": "The EHR call" },
+    { "path": "fakes/ehr.go", "title": "The fake EHR" },
+    {
+      "path": "priorauth/recorded_model_reply.go",
+      "title": "The recorded model reply"
+    },
+    { "path": "priorauth/worker.go", "title": "The queue worker" },
+    { "path": "commands/prior_auth_run.go", "title": "The command" }
+  ],
+  "runs": {
+    "ehr-slow": "fail"
+  },
+  "run": "docker compose run --rm sample ./app prior-auth:run",
+  "test": "docker compose run --rm sample go test ./..."
+}
