@@ -44,6 +44,7 @@ function startChat(page: HTMLElement): void {
   const send = find("[data-send]", HTMLButtonElement);
   const closed = find("[data-closed]", HTMLElement);
   const recorded = find("[data-recorded]", HTMLElement);
+  const live = find("[data-live]", HTMLElement);
   const suggest = find("[data-suggest]", HTMLElement);
   const mine = find("[data-mine]", HTMLDetailsElement);
   const tape = find("[data-tool-lines]", HTMLElement);
@@ -74,8 +75,10 @@ function startChat(page: HTMLElement): void {
     over.hidden = !started;
   };
 
+  // One line under the box for each mode: the two can't both be true.
   const showMode = (mode: string) => {
     recorded.hidden = mode !== "recorded";
+    live.hidden = mode === "recorded";
   };
   void fetch(ENDPOINT, { headers: { accept: "application/json" } })
     .then(async (response) =>
