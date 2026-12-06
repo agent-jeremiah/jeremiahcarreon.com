@@ -91,3 +91,61 @@
 [data-kit-scene].stopped [data-shots] .name {
   opacity: 0;
 }
+
+/* The data warehouse job's drawings. */
+[data-shots] .pipe {
+  fill: none;
+  stroke: #aeb6cc;
+  stroke-width: 22;
+  stroke-linecap: round;
+}
+
+/* A screen that lights up: a faint white, so the words on it stay clear. */
+[data-shots] .screen-glow {
+  fill: #ffffff;
+  fill-opacity: 0.08;
+}
+
+[data-shots] .spray-drop {
+  fill: #ffffff;
+  opacity: 0.6;
+}
+
+/* A thread from a card's drawer to its item's shelf, drawn in like a pen
+   stroke. Its lit copy is yellow, and a little thicker. */
+[data-shots] .thread,
+[data-shots] .thread-lit {
+  fill: none;
+  stroke-linecap: round;
+}
+
+[data-shots] .thread {
+  stroke: #ffffff;
+  stroke-width: 3;
+  stroke-dasharray: 1;
+  stroke-opacity: 0.75;
+}
+
+[data-shots] .thread-lit {
+  stroke: #ffc83d;
+  stroke-width: 6;
+}
+
+/* The source signs and the chat window's words, at least 14 pixels tall
+   on a phone. */
+[data-shots] .source-sign,
+[data-shots] .chat-text,
+[data-shots] .chat-reply,
+[data-shots] .tag-word {
+  font: 700 28px var(--sans);
+}
+
+[data-shots] .source-sign,
+[data-shots] .chat-text,
+[data-shots] .tag-word {
+  fill: #0b1020;
+}
+
+[data-shots] .chat-reply {
+  fill: #ffffff;
+}

@@ -1,0 +1,109 @@
+---
+// A wash arch over a short belt. Things ride through it under a spray,
+// and come out cleaned. A kit object, drawn about its anchor. The spray is
+// drawn over the job, so it falls on what passes.
+import { FLOOR, n } from "./draw";
+import Plate from "./Plate.astro";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+  slots?: Record<string, string>;
+  layer?: "base" | "over";
+}
+
+const { x, station, label, layer = "base" } = Astro.props;
+const marks = Array.from({ length: 16 }, (_, at) => -190 + at * 28);
+const nozzles = [-60, 0, 60];
+const drops = nozzles.flatMap((middle) =>
+  [0, 1, 2, 3].map((row) => ({
+    x: middle + (row % 2 === 0 ? -10 : 10),
+    y: 352 + row * 46,
+  })),
+);
+const clip = `wash-belt-${station}`;
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="0" cy="380" rx="260" ry="220" />
+      <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="220" ry="12" />
+      <g class="lift" data-object="wash-arch">
+        {/* The arch: two posts and a beam, with three nozzles. */}
+        <rect class="blue" x="-150" y="316" width="28" height="256" rx="6" />
+        <rect class="blue" x="122" y="316" width="28" height="256" rx="6" />
+        <rect
+          class="window-glow"
+          data-part="wash-glow"
+          x="-122"
+          y="326"
+          width="244"
+          height="246"
+        />
+        <rect class="violet" x="-170" y="290" width="340" height="36" rx="10" />
+        {nozzles.map((middle) => (
+          <rect
+            class="steel"
+            x={middle - 8}
+            y="326"
+            width="16"
+            height="14"
+            rx="3"
+          />
+        ))}
+        <circle class="good" data-part="wash-light" cx="0" cy="272" r="10" />
+        <circle class="bad" data-part="wash-red" cx="0" cy="272" r="10" />
+        {/* The belt, with its marks that run as things ride it. */}
+        {[-180, -20, 160].map((left) => (
+          <rect class="steel dim" x={left} y="590" width="10" height="10" />
+        ))}
+        <rect class="steel" x="-196" y="570" width="392" height="22" rx="11" />
+        <rect class="ground" x="-188" y="574" width="376" height="10" rx="5" />
+        <clipPath id={clip}>
+          <rect x="-188" y="574" width="376" height="10" />
+        </clipPath>
+        <g clip-path={`url(#${clip})`}>
+          <g data-part="wash-belt">
+            {marks.map((left) => (
+              <rect
+                class="belt-mark"
+                x={left}
+                y="576"
+                width="12"
+                height="6"
+                rx="2"
+              />
+            ))}
+          </g>
+        </g>
+      </g>
+      <Plate label={label} />
+    </g>
+  </g>
+)}
+{layer === "over" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g class="station" data-station={station} aria-hidden="true">
+      <g data-part="spray">
+        {drops.map((one) => (
+          <rect
+            class="spray-drop"
+            x={one.x - 3}
+            y={one.y}
+            width="6"
+            height="24"
+            rx="3"
+          />
+        ))}
+      </g>
+    </g>
+  </g>
+)}

@@ -1,0 +1,202 @@
+---
+// A chat window on a stand. A kit object, drawn about its anchor. A
+// person's question shows in a white bubble at the top right, with the
+// person beside it. The answer shows in a blue bubble under it, from the
+// robot, with a small tag for each source. Or a short reply that says it
+// has nothing. All the words are the script's.
+//
+// The messages are drawn over the job, apart from the button, so the
+// button's name stays its own. They lift and dim with the station.
+import { FLOOR, n } from "./draw";
+import Plate from "./Plate.astro";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+  /** Its words: two questions, the reply with nothing, and two tags. */
+  slots?: Record<string, string>;
+  layer?: "base" | "over";
+}
+
+const { x, station, label, slots = {}, layer = "base" } = Astro.props;
+
+/** Words in lines of at most so many letters, broken between words. */
+const lines = (text: string, most: number): string[] =>
+  text.split(" ").reduce<string[]>((all, word) => {
+    const last = all.at(-1);
+    if (last !== undefined && last.length + 1 + word.length <= most) {
+      return [...all.slice(0, -1), `${last} ${word}`];
+    }
+    return [...all, word];
+  }, []);
+
+// The question's bubble grows with its lines.
+const TOP = 220;
+const LINE = 32;
+const questions = [
+  { part: "chat-ask", lines: lines(slots.ask ?? "", 13) },
+  { part: "chat-ask2", lines: lines(slots.ask2 ?? "", 13) },
+].map((one) => ({ ...one, bottom: TOP + 20 + one.lines.length * LINE }));
+// The answer sits under the longest question.
+const ANSWER = Math.max(...questions.map((one) => one.bottom)) + 12;
+// Each tag is about as wide as its word.
+const tags = [
+  { part: "chat-tag1", word: slots.tag1 ?? "" },
+  { part: "chat-tag2", word: slots.tag2 ?? "" },
+].reduce<{ part: string; word: string; left: number; width: number }[]>(
+  (all, one) => {
+    const last = all.at(-1);
+    const left = last === undefined ? -192 : last.left + last.width + 10;
+    return [...all, { ...one, left, width: one.word.length * 16 + 24 }];
+  },
+  [],
+);
+/** A blue bubble from the robot, from its top, so tall. */
+const reply = (top: number, tall: number) =>
+  `M-206 ${n(top + 10)} a10 10 0 0 1 10 -10 H96 a10 10 0 0 1 10 10 V${n(top + tall - 10)} a10 10 0 0 1 -10 10 H-196 a10 10 0 0 1 -10 -10 Z`;
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="0" cy="350" rx="290" ry="260" />
+      <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="170" ry="12" />
+      <g class="lift" data-object="chat-window">
+        <rect class="steel dim" x="-16" y="540" width="32" height="46" />
+        <rect class="steel" x="-90" y="584" width="180" height="16" rx="6" />
+        <rect
+          class="violet"
+          x="-230"
+          y="176"
+          width="460"
+          height="364"
+          rx="18"
+        />
+        <rect
+          class="ground"
+          x="-216"
+          y="190"
+          width="432"
+          height="336"
+          rx="10"
+        />
+        <rect
+          class="screen-glow"
+          data-part="chat-glow"
+          x="-216"
+          y="190"
+          width="432"
+          height="336"
+          rx="10"
+        />
+        {[-196, -178, -160].map((left) => (
+          <circle class="steel dim" cx={left} cy="206" r="5" />
+        ))}
+        <circle class="good" data-part="chat-lamp" cx="196" cy="206" r="6" />
+        <circle class="bad" data-part="chat-red" cx="196" cy="206" r="6" />
+      </g>
+      <Plate label={label} />
+    </g>
+  </g>
+)}
+{layer === "over" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g class="station" data-station={station} aria-hidden="true">
+      <g class="lift">
+        {/* A question, with the person who asks it. */}
+        {questions.map((one) => (
+          <g data-part={one.part}>
+            <circle class="steel" cx="-46" cy={TOP + 20} r="18" />
+            <path
+              class="steel"
+              d={`M-70 ${n(TOP + 66)} q0 -24 24 -24 q24 0 24 24 Z`}
+            />
+            <path
+              class="paper"
+              d={`M-4 ${n(TOP)} H198 a10 10 0 0 1 10 10 V${n(one.bottom - 10)} a10 10 0 0 1 -10 10 H6 a10 10 0 0 1 -10 -10 V${n(TOP + 32)} L-18 ${n(TOP + 20)} L-4 ${n(TOP + 14)} Z`}
+            />
+            {one.lines.map((line, at) => (
+              <text class="chat-text" x="8" y={TOP + 32 + at * LINE}>
+                {line}
+              </text>
+            ))}
+          </g>
+        ))}
+
+        {/* The answer, from the robot, with a tag for each source. */}
+        <g data-part="chat-answer">
+          <path class="blue" d={reply(ANSWER, 128)} />
+          <rect
+            class="paper"
+            x="-190"
+            y={ANSWER + 16}
+            width="230"
+            height="10"
+            rx="5"
+          />
+          <rect
+            class="paper"
+            x="-190"
+            y={ANSWER + 36}
+            width="170"
+            height="10"
+            rx="5"
+          />
+          {tags.map((one) => (
+            <g data-part={one.part}>
+              <rect
+                class="yellow"
+                x={one.left}
+                y={ANSWER + 60}
+                width={one.width}
+                height="48"
+                rx="10"
+              />
+              <text
+                class="tag-word"
+                x={one.left + one.width / 2}
+                y={ANSWER + 94}
+                text-anchor="middle"
+              >
+                {one.word}
+              </text>
+            </g>
+          ))}
+          <rect
+            class="yellow"
+            x="124"
+            y={ANSWER + 84}
+            width="52"
+            height="40"
+            rx="12"
+          />
+          <circle class="ground" cx="140" cy={ANSWER + 104} r="5" />
+          <circle class="ground" cx="160" cy={ANSWER + 104} r="5" />
+        </g>
+        <g data-part="chat-none">
+          <path class="blue" d={reply(ANSWER, 60)} />
+          <text class="chat-reply" x="-192" y={ANSWER + 40}>
+            {slots.none ?? ""}
+          </text>
+          <rect
+            class="yellow"
+            x="124"
+            y={ANSWER + 10}
+            width="52"
+            height="40"
+            rx="12"
+          />
+          <circle class="ground" cx="140" cy={ANSWER + 30} r="5" />
+          <circle class="ground" cx="160" cy={ANSWER + 30} r="5" />
+        </g>
+      </g>
+    </g>
+  </g>
+)}

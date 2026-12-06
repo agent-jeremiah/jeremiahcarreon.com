@@ -1,0 +1,112 @@
+---
+// The job as crates of data, and then a question. A kit drawing, like the
+// order ticket. Each crate is drawn about its middle, in its raw shape,
+// its own, and its clean shape, the same for all three. Each has a card
+// that indexes it, and a thread from its shelf to its card's drawer, with
+// a lit copy over it. The question and its answer are the job's two
+// forms. Everything is drawn at the first station's way in. The verbs
+// move each part to where it goes.
+import { n } from "./draw";
+import { linksOf, type Place } from "./script";
+
+interface Props {
+  /** Where it is born: the first station's way in. */
+  x: number;
+  y: number;
+  /** Its words, by slot. It shows none. */
+  words?: Record<string, string>;
+  /** Where the cast stands, for the threads between shelf and drawer. */
+  places: Place[];
+}
+
+const { x, y, places } = Astro.props;
+const at = `translate(${n(x)} ${n(y)})`;
+// Each thread sags a little between its two ends.
+const threads = linksOf(places).map((link, index) => {
+  const a = { x: link.shelf.x - x, y: link.shelf.y - y };
+  const b = { x: link.drawer.x - x, y: link.drawer.y - y };
+  const middle = { x: (a.x + b.x) / 2, y: Math.max(a.y, b.y) + 16 };
+  return {
+    name: `thread${String(index + 1)}`,
+    d: `M${n(a.x)} ${n(a.y)} Q${n(middle.x)} ${n(middle.y)} ${n(b.x)} ${n(b.y)}`,
+  };
+});
+// The three raw shapes are a barrel, a tall box, and a wedge.
+const question =
+  "M-34 -30 H34 a14 14 0 0 1 14 14 V12 a14 14 0 0 1 -14 14 H-10 L-28 40 L-24 26 H-34 a14 14 0 0 1 -14 -14 V-16 a14 14 0 0 1 14 -14 Z";
+const reply =
+  "M34 -30 H-34 a14 14 0 0 0 -14 14 V12 a14 14 0 0 0 14 14 H10 L28 40 L24 26 H34 a14 14 0 0 0 14 -14 V-16 a14 14 0 0 0 -14 -14 Z";
+---
+
+<g transform={at} aria-hidden="true">
+  {/* The threads, each drawn in as its card is filed, and lit on use. */}
+  {threads.map((one) => (
+    <g>
+      <path class="thread" data-part={one.name} pathLength="1" d={one.d} />
+      <path class="thread-lit" data-part={`${one.name}-lit`} d={one.d} />
+    </g>
+  ))}
+
+  {/* The crates. */}
+  <g class="job" data-part="crate1">
+    <g data-part="crate1-raw">
+      <rect class="coral" x="-26" y="-30" width="52" height="60" rx="22" />
+      <rect class="steel" x="-26" y="-14" width="52" height="7" />
+      <rect class="steel" x="-26" y="8" width="52" height="7" />
+    </g>
+    <g data-part="crate1-clean">
+      <rect class="paper" x="-28" y="-28" width="56" height="56" rx="6" />
+      <rect class="ink soft" x="-20" y="-12" width="40" height="7" rx="3" />
+      <rect class="ink soft" x="-20" y="6" width="40" height="7" rx="3" />
+    </g>
+  </g>
+  <g class="job" data-part="crate2">
+    <g data-part="crate2-raw">
+      <rect class="coral" x="-19" y="-34" width="38" height="68" rx="5" />
+      <rect class="paper faint" x="-4" y="-34" width="8" height="68" />
+    </g>
+    <g data-part="crate2-clean">
+      <rect class="paper" x="-28" y="-28" width="56" height="56" rx="6" />
+      <rect class="ink soft" x="-20" y="-12" width="40" height="7" rx="3" />
+      <rect class="ink soft" x="-20" y="6" width="40" height="7" rx="3" />
+    </g>
+  </g>
+  <g class="job" data-part="crate3">
+    <g data-part="crate3-raw">
+      <path class="coral" d="M-38 22 L0 -28 L38 22 Z" />
+      <rect class="paper faint" x="-24" y="10" width="48" height="6" rx="3" />
+    </g>
+    <g data-part="crate3-clean">
+      <rect class="paper" x="-28" y="-28" width="56" height="56" rx="6" />
+      <rect class="ink soft" x="-20" y="-12" width="40" height="7" rx="3" />
+      <rect class="ink soft" x="-20" y="6" width="40" height="7" rx="3" />
+    </g>
+  </g>
+
+  {/* The index cards. */}
+  {["card1", "card2", "card3"].map((name) => (
+    <g class="job" data-part={name}>
+      <rect class="paper" x="-27" y="-18" width="54" height="36" rx="4" />
+      <rect class="yellow" x="-27" y="-18" width="54" height="9" rx="4" />
+      <rect class="ink" x="-18" y="-2" width="36" height="5" rx="2" />
+      <rect class="ink soft" x="-18" y="8" width="24" height="5" rx="2" />
+    </g>
+  ))}
+
+  {/* The question, and the answer it becomes. */}
+  <g class="job" data-part="job">
+    <g data-part="question">
+      <path class="paper" d={question} />
+      <text class="bubble-mark" x="0" y="12" text-anchor="middle">
+        ?
+      </text>
+    </g>
+    <g data-part="answer">
+      <path class="blue" d={reply} />
+      <rect class="paper" x="-30" y="-16" width="60" height="7" rx="3" />
+      <rect class="paper" x="-30" y="-2" width="44" height="7" rx="3" />
+      <rect class="yellow" x="-30" y="12" width="26" height="9" rx="3" />
+      <rect class="yellow" x="0" y="12" width="26" height="9" rx="3" />
+    </g>
+  </g>
+</g>
