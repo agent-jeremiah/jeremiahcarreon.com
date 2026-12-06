@@ -51,18 +51,18 @@ describe("a sample, read at build time", () => {
       request: { file: "app/Run.php", start: 12, end: 14 },
       watch: { file: "app/Run.php", start: 16, end: 22 },
       alert: { file: "app/Run.php", start: 18, end: 20 },
-      "wrong-person": { file: "app/Alert.php", start: 5, end: 7 },
+      "wrong-person": { file: "app/Alert.php", start: 6, end: 8 },
     });
   });
 
   test("carries every recorded run, by name", async () => {
     const sample = await loadSample(FIXTURE, "demo");
     expect(Object.keys(sample.traces).sort()).toEqual(["fail", "main"]);
-    expect(sample.traces.main?.[0]).toEqual({
+    expect(sample.traces.main[0]).toEqual({
       step: "press",
       data: { patient: "Pat Example" },
     });
-    expect(sample.traces.fail?.map((beat) => beat.step)).toEqual([
+    expect(sample.traces.fail.map((beat) => beat.step)).toEqual([
       "press",
       "watch",
       "alert",
@@ -114,7 +114,7 @@ describe("the samples in the repo", () => {
         "missing-field",
       ]) {
         expect(
-          sample.traces[run]?.length,
+          sample.traces[run].length,
           `${folder.name}: ${run}`,
         ).toBeGreaterThan(0);
       }
