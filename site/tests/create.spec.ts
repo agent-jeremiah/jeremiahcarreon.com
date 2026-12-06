@@ -1422,6 +1422,15 @@ test.describe("the failure plan", () => {
     await expect(progress(page)).toHaveText("Failure plan: 3 of 3");
     await expect(stage(page).locator("[data-trouble]")).toHaveCount(3);
     await expect(sheet(page)).toBeVisible();
+    // The tallest name plate on the wide shot, before the trouble plays.
+    const wideTallest = Math.max(
+      ...(await stage(page)
+        .locator("[data-shots] .nameplate rect.plate")
+        .evaluateAll((all) =>
+          all.map((one) => one.getBoundingClientRect().height),
+        )),
+    );
+    expect(wideTallest).toBeGreaterThan(0);
     await rowOf(page, "No one signs the letter")
       .getByRole("button", { name: "Play" })
       .click();
@@ -1448,6 +1457,17 @@ test.describe("the failure plan", () => {
         Math.min(bar.y, picture.y + picture.height) + 1,
       );
     }
+    // The names are drawn at the size of this shot, not grown for the
+    // end's wide shot: no plate is taller than on the wide shot before.
+    const tallest = async () =>
+      Math.max(
+        ...(await stage(page)
+          .locator("[data-shots] .nameplate rect.plate")
+          .evaluateAll((all) =>
+            all.map((one) => one.getBoundingClientRect().height),
+          )),
+      );
+    expect(await tallest()).toBeLessThanOrEqual(wideTallest + 1);
     const again = stage(page).getByRole("button", { name: "Play again" });
     await expect(again).toHaveCount(1);
     await expect(
