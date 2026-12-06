@@ -1,0 +1,367 @@
+import { describe, expect, test } from "vitest";
+import {
+  fakeDriver,
+  makeDeps,
+  planCall,
+  runChat,
+  type PlanPart,
+} from "../test-fixtures/helpers.ts";
+import type { ModelReply } from "./drivers/driver.ts";
+import { recordedDriver } from "./drivers/recorded.ts";
+import {
+  GOT_IT,
+  PLAN_COMPLETE,
+  planOpening,
+  TAP_NOT_TAKEN,
+  TYPED_IN_RECORDED,
+} from "./part-two.ts";
+import { RECORDINGS } from "./recordings.ts";
+
+// Part two of the talk, the failure plan, is written by code, not by the
+// model (direction/20, fix A). The question comes from the server's
+// catalog, filled with the visitor's own nouns, and the count is the
+// server's. A tap, and "Use the recommended answer for the rest", never
+// call the model. The model is called in part two only when the visitor
+// types, and its one job then is to match their words to an answer.
+//
+// The PM's run found the old way's fault: the recorded words played by
+// turn number, and the tool calls followed the visitor's taps, so after
+// two taps the chat said "complete" at 2 of 17.
+
+type Script = Record<string, unknown>;
+type Answers = NonNullable<PlanPart["answers"]>;
+type Question = NonNullable<PlanPart["question"]>;
+
+/** Each recording's first sketch: where its part two starts from. */
+function sketchOf(id: string): Script {
+  const recording = RECORDINGS.find((one) => one.id === id);
+  for (const turn of recording?.turns ?? []) {
+    for (const reply of turn.replies) {
+      for (const block of reply.content) {
+        if (block.type === "tool_use" && block.name === "check_scene") {
+          return (block.input as { script: Script }).script;
+        }
+      }
+    }
+  }
+  throw new Error(`No sketch in ${id}.`);
+}
+
+const FIRST = "We answer refund requests by hand.";
+const lineOf = (lines: Record<string, unknown>[], type: string) =>
+  lines.filter((line) => line.type === type).at(-1);
+const words = (lines: Record<string, unknown>[]) =>
+  lines
+    .filter((line) => line.type === "text")
+    .map((line) => line.text as string)
+    .join("");
+
+/** A part-two turn, as the page sends it: the talk so far ends with the visitor's line. */
+function partTwo(
+  said: string,
+  script: Script,
+  answers: Answers,
+  more: Record<string, unknown>,
+) {
+  return {
+    talk: [
+      { role: "visitor", text: FIRST },
+      { role: "chat", text: "Here is a first sketch." },
+      { role: "visitor", text: said },
+    ],
+    script,
+    answers,
+    ...more,
+  };
+}
+
+/** A small, fixed-seed random number source, so every run picks the same paths. */
+function seeded(seed: number) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** A driver that fails the test if it is ever called. */
+const neverCalled = () =>
+  fakeDriver(() => {
+    throw new Error("The model was called.");
+  });
+
+describe("a tap never calls the model", () => {
+  test("an answer tapped: the Worker records it, asks the server, and says the next question itself", async () => {
+    const script = sketchOf("clinic-referrals");
+    const first = (await planCall("next_question", { script, answers: {} }))
+      .plan;
+    const question = first.question as Question;
+    const choice = question.answers[0];
+    if (choice === undefined) throw new Error("No answer.");
+    const driver = neverCalled();
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat(
+      partTwo(
+        choice.label,
+        script,
+        {},
+        {
+          tap: { question: question.id, choice: choice.id },
+        },
+      ),
+      deps,
+    );
+    expect(driver.sent).toHaveLength(0);
+    const answers = lineOf(lines, "answers")?.answers as Answers;
+    const changed = lineOf(lines, "script")?.script as Script;
+    const next = (await planCall("next_question", { script: changed, answers }))
+      .plan;
+    expect(words(lines)).toBe(`${GOT_IT} ${(next.question as Question).text}`);
+    expect(lineOf(lines, "question")?.question).toEqual(next.question);
+    expect(lineOf(lines, "plan")).toMatchObject({
+      answered: 1,
+      total: first.total,
+      complete: false,
+    });
+    expect(lines.at(-1)).toEqual({ type: "done" });
+  });
+
+  test("the recommended answer for the rest: the plan is complete, at N of N, and the model is never called", async () => {
+    const script = sketchOf("clinic-referrals");
+    const driver = neverCalled();
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat(
+      partTwo(
+        "Use the recommended answer for the rest.",
+        script,
+        {},
+        {
+          tap: { rest: true },
+        },
+      ),
+      deps,
+    );
+    expect(driver.sent).toHaveLength(0);
+    expect(words(lines)).toBe(PLAN_COMPLETE);
+    const plan = lineOf(lines, "plan") as {
+      answered: number;
+      total: number;
+      complete: boolean;
+    };
+    expect(plan.complete).toBe(true);
+    expect(plan.answered).toBe(plan.total);
+    expect(lineOf(lines, "question")).toBeUndefined();
+  });
+
+  test("a tap the server won't take says so, and shows the open question again", async () => {
+    const script = sketchOf("clinic-referrals");
+    const first = (await planCall("next_question", { script, answers: {} }))
+      .plan;
+    const question = first.question as Question;
+    const driver = neverCalled();
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat(
+      partTwo(
+        "Something odd.",
+        script,
+        {},
+        {
+          tap: { question: question.id, choice: "no-such-answer" },
+        },
+      ),
+      deps,
+    );
+    expect(driver.sent).toHaveLength(0);
+    expect(words(lines)).toBe(TAP_NOT_TAKEN);
+    expect(lineOf(lines, "question")?.question).toEqual(question);
+  });
+});
+
+// Direction/20: "Two hundred tap paths through each plan, picked with a
+// fixed seed. On every step the words, the answers on show, and the count
+// agree." And "complete" only at N of N.
+describe("two hundred tap paths through each plan", () => {
+  test.each(["clinic-referrals", "store-orders", "office-invoices"])(
+    "%s: on every step the words, the answers on show, and the count agree",
+    { timeout: 180_000 },
+    async (id) => {
+      const start = sketchOf(id);
+      const random = seeded(20_261_206);
+      const opening = (
+        await planCall("next_question", { script: start, answers: {} })
+      ).plan;
+      const { deps } = makeDeps({ driver: neverCalled() });
+      for (let path = 0; path < 200; path += 1) {
+        let script = start;
+        let answers: Answers = {};
+        let shown = opening.question as Question;
+        let given = 0;
+        for (;;) {
+          const rest = random() < 0.1;
+          const pick =
+            shown.answers[Math.floor(random() * shown.answers.length)];
+          if (pick === undefined) throw new Error("No answer to pick.");
+          const { lines } = await runChat(
+            partTwo(
+              rest ? "Use the recommended answer for the rest." : pick.label,
+              script,
+              answers,
+              {
+                tap: rest
+                  ? { rest: true }
+                  : { question: shown.id, choice: pick.id },
+              },
+            ),
+            deps,
+          );
+          const where = `${id}, path ${String(path)}, step ${String(given)}`;
+          script = lineOf(lines, "script")?.script as Script;
+          answers = lineOf(lines, "answers")?.answers as Answers;
+          const plan = lineOf(lines, "plan") as {
+            answered: number;
+            total: number;
+            complete: boolean;
+          };
+          const said = words(lines);
+          given = Object.keys(answers).length;
+          // The count is the answers given, and the server's own total.
+          expect(plan.answered, where).toBe(given);
+          expect(plan.total, where).toBe(opening.total);
+          // "Complete" only at N of N.
+          expect(/complete/i.test(said), where).toBe(
+            plan.answered === plan.total,
+          );
+          if (plan.complete) {
+            expect(said, where).toBe(PLAN_COMPLETE);
+            expect(lineOf(lines, "question"), where).toBeUndefined();
+            break;
+          }
+          // The words are the server's next question, and so are the answers on show.
+          const next = (await planCall("next_question", { script, answers }))
+            .plan;
+          const question = next.question as Question;
+          expect(said, where).toBe(`${GOT_IT} ${question.text}`);
+          expect(lineOf(lines, "question")?.question, where).toEqual(question);
+          shown = question;
+        }
+      }
+    },
+  );
+});
+
+describe("a typed answer", () => {
+  test("in recorded mode, says the preview can't read it, and keeps the question up", async () => {
+    const script = sketchOf("clinic-referrals");
+    const first = (await planCall("next_question", { script, answers: {} }))
+      .plan;
+    const question = first.question as Question;
+    const { deps } = makeDeps({ driver: recordedDriver(RECORDINGS) });
+    const { lines } = await runChat(
+      partTwo(
+        "Only the office manager may start one.",
+        script,
+        {},
+        {
+          question: question.id,
+        },
+      ),
+      deps,
+    );
+    expect(words(lines)).toBe(TYPED_IN_RECORDED);
+    expect(lineOf(lines, "question")?.question).toEqual(question);
+    expect(lineOf(lines, "answers")).toBeUndefined();
+    expect(lines.at(-1)).toEqual({ type: "done" });
+  });
+
+  test("in live mode, the model is called once, to match the words to an answer, and code carries on", async () => {
+    const script = sketchOf("clinic-referrals");
+    const first = (await planCall("next_question", { script, answers: {} }))
+      .plan;
+    const question = first.question as Question;
+    const choice = question.answers[0];
+    if (choice === undefined) throw new Error("No answer.");
+    const matched: ModelReply = {
+      content: [
+        {
+          type: "tool_use",
+          id: "toolu_1",
+          name: "answer_question",
+          input: {
+            question: question.id,
+            choice: choice.id,
+            note: "Only once, please.",
+          },
+        },
+      ],
+      stopReason: "tool_use",
+      usage: {
+        input_tokens: 0,
+        output_tokens: 0,
+        cache_read_input_tokens: 0,
+        cache_creation_input_tokens: 0,
+      },
+    };
+    const driver = fakeDriver([matched]);
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat(
+      partTwo("Only once, please.", script, {}, { question: question.id }),
+      deps,
+    );
+    expect(driver.sent).toHaveLength(1);
+    const answers = lineOf(lines, "answers")?.answers as Answers;
+    expect(answers[question.id]).toEqual({
+      choice: choice.id,
+      by: "visitor",
+      note: "Only once, please.",
+    });
+    const next = (
+      await planCall("next_question", {
+        script: lineOf(lines, "script")?.script,
+        answers,
+      })
+    ).plan;
+    expect(words(lines)).toBe(`${GOT_IT} ${(next.question as Question).text}`);
+  });
+});
+
+describe("entering part two", () => {
+  test("when the model calls next_question, code says the count and the first question, and the model isn't called again", async () => {
+    const script = sketchOf("clinic-referrals");
+    const asks: ModelReply = {
+      content: [
+        { type: "tool_use", id: "toolu_1", name: "next_question", input: {} },
+      ],
+      stopReason: "tool_use",
+      usage: {
+        input_tokens: 0,
+        output_tokens: 0,
+        cache_read_input_tokens: 0,
+        cache_creation_input_tokens: 0,
+      },
+    };
+    const driver = fakeDriver([asks]);
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat(
+      {
+        talk: [
+          { role: "visitor", text: FIRST },
+          { role: "chat", text: "Does it look right?" },
+          { role: "visitor", text: "Yes, that's right." },
+        ],
+        script,
+        answers: null,
+      },
+      deps,
+    );
+    expect(driver.sent).toHaveLength(1);
+    const first = (await planCall("next_question", { script, answers: {} }))
+      .plan;
+    expect(words(lines)).toBe(
+      `${planOpening(first.total)}\n\n${(first.question as Question).text}`,
+    );
+    expect(lineOf(lines, "question")?.question).toEqual(first.question);
+  });
+});
