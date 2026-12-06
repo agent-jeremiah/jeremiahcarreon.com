@@ -29,7 +29,7 @@ export const buildGroups: BuildGroup[] = [
       {
         title: "Prior authorization letters",
         // From his description of the flow on 5 December 2026.
-        text: "One button pulls a patient's details from the EHR and ends with a new prior authorization draft, ready to print, fax, or run again.",
+        text: "One button pulls a patient's details from the EHR and drafts a letter to the health plan, ready to mail, fax, or email.",
         demo: "/demo/prior-authorization",
         production: true,
       },

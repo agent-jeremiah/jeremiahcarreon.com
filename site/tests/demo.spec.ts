@@ -1,9 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-// The prior authorization demo: a scripted animation, drawn with SVG and
-// moved with CSS alone. One step shows at a time. With reduced motion,
-// the steps show as a plain list.
+// The prior authorization demo, drawn with SVG. Without its script, it
+// is a plain list of the seven steps, top to bottom. demo-player.spec.ts
+// holds what the script adds.
 
 const PATH = "/demo/prior-authorization";
 const STEPS = [
@@ -13,11 +13,13 @@ const STEPS = [
   "The answer comes back",
   "Pick the fields",
   "Pass them on",
-  "A new draft",
+  "A new letter",
 ];
 
 const steps = (page: Page) =>
-  page.getByRole("list", { name: "The steps" }).getByRole("listitem");
+  page
+    .getByRole("list", { name: "The steps" })
+    .getByRole("listitem", { includeHidden: true });
 
 test("names the flow, and says it is scripted, with sample data", async ({
   page,
@@ -36,76 +38,59 @@ test("names the flow, and says it is scripted, with sample data", async ({
 test("holds the seven steps in order, each with its name", async ({ page }) => {
   await page.goto(PATH);
   await expect(steps(page)).toHaveCount(7);
-  await expect(steps(page).getByRole("heading")).toHaveText(
-    STEPS.map((name, at) => `${String(at + 1)}. ${name}`),
-  );
+  await expect(
+    steps(page).getByRole("heading", { includeHidden: true }),
+  ).toHaveText(STEPS.map((name, at) => `${String(at + 1)}. ${name}`));
 });
 
-test("shows one step at a time, in one place, and moves on by itself", async ({
-  page,
-}) => {
-  await page.goto(PATH);
-  const boxes = await steps(page).evaluateAll((items) =>
-    items.map((item) => {
-      const box = item.getBoundingClientRect();
-      return {
-        top: Math.round(box.top),
-        animation: getComputedStyle(item).animationName,
-      };
-    }),
-  );
-  expect(new Set(boxes.map((box) => box.top)).size).toBe(1);
-  for (const box of boxes) expect(box.animation).not.toBe("none");
-  // At the start, the first step shows and the last does not.
-  await expect(steps(page).first()).toBeVisible();
-  const last = await steps(page)
-    .last()
-    .evaluate((item) => getComputedStyle(item).opacity);
-  expect(Number(last)).toBeLessThan(0.5);
-});
-
-test("with reduced motion, shows every step as a plain list, top to bottom", async ({
+test("without the script, shows every step as a plain list, top to bottom, with no controls", async ({
   browser,
 }) => {
-  const context = await browser.newContext({ reducedMotion: "reduce" });
+  const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto(PATH);
   const boxes = await steps(page).evaluateAll((items) =>
     items.map((item) => ({
       top: item.getBoundingClientRect().top,
-      animation: getComputedStyle(item).animationName,
-      opacity: getComputedStyle(item).opacity,
+      hidden: getComputedStyle(item).visibility === "hidden",
     })),
   );
   for (let at = 1; at < boxes.length; at += 1) {
     expect(boxes[at]?.top).toBeGreaterThan(boxes[at - 1]?.top ?? Infinity);
   }
-  for (const box of boxes) {
-    expect(box.animation).toBe("none");
-    expect(box.opacity).toBe("1");
-  }
+  expect(boxes.some((box) => box.hidden)).toBe(false);
+  await expect(page.getByRole("button")).toHaveCount(0);
   await context.close();
 });
 
-test("asks the EHR for the sample patient, and ends with a draft and print, fax, and retry", async ({
+test("asks the EHR for the sample patient, and ends with a letter to the health plan", async ({
   page,
 }) => {
   await page.goto(PATH);
   const all = steps(page);
   await expect(all.nth(1)).toContainText("GET /Patient/1001");
   await expect(all.nth(3)).toContainText("200 OK");
-  await expect(all.nth(6)).toContainText("Prior authorization request");
-  await expect(all.nth(6)).toContainText("Pat Example");
-  for (const action of ["Print", "Fax", "Retry"]) {
-    await expect(all.nth(6)).toContainText(action);
-  }
+  const letter = all.nth(6);
+  await expect(letter).toContainText("To: Sample Health Plan");
+  await expect(letter).toContainText("Re: Pat Example");
+  await expect(letter).toContainText(
+    "We ask you to cover Medication A for Pat Example, for an off-label use.",
+  );
+  await expect(letter).toContainText(
+    "Medication B and Medication C were tried first. Neither worked.",
+  );
+  await expect(letter).toContainText(
+    "Medication A is the next step in the care of Condition X.",
+  );
 });
 
-test("runs no script", async ({ page }) => {
+test("runs one script, a file of this site's, and nothing written into the page", async ({
+  page,
+}) => {
   await page.goto(PATH);
-  await expect(
-    page.locator('script:not([type="application/ld+json"])'),
-  ).toHaveCount(0);
+  const scripts = page.locator('script:not([type="application/ld+json"])');
+  await expect(scripts).toHaveCount(1);
+  expect(await scripts.getAttribute("src")).toMatch(/^\/_astro\/[^/]+\.js$/);
 });
 
 test("links back to the home page", async ({ page }) => {
@@ -115,28 +100,23 @@ test("links back to the home page", async ({ page }) => {
   ).toHaveAttribute("href", "/");
 });
 
-for (const motion of ["no-preference", "reduce"] as const) {
-  test(`passes the accessibility rules for WCAG 2.2 AA, with motion ${motion}`, async ({
-    browser,
-  }) => {
-    const context = await browser.newContext({ reducedMotion: motion });
-    const page = await context.newPage();
-    await page.goto(PATH);
-    const results = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-      .analyze();
-    expect(results.violations).toEqual([]);
-    await context.close();
-  });
-}
+// The checker runs as a script in the page, so it can't check the page
+// with scripts off.
+test("passes the accessibility rules for WCAG 2.2 AA", async ({ page }) => {
+  await page.goto(PATH);
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(results.violations).toEqual([]);
+});
 
 test("does not scroll sideways on the narrowest phones, 320 pixels wide", async ({
   browser,
 }) => {
-  for (const motion of ["no-preference", "reduce"] as const) {
+  for (const javaScriptEnabled of [true, false]) {
     const context = await browser.newContext({
       viewport: { width: 320, height: 640 },
-      reducedMotion: motion,
+      javaScriptEnabled,
     });
     const page = await context.newPage();
     await page.goto(PATH);
@@ -145,7 +125,7 @@ test("does not scroll sideways on the narrowest phones, 320 pixels wide", async 
         document.documentElement.scrollWidth -
         document.documentElement.clientWidth,
     );
-    expect(overflow, motion).toBe(0);
+    expect(overflow, String(javaScriptEnabled)).toBe(0);
     await context.close();
   }
 });
