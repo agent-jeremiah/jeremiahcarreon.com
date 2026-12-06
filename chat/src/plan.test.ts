@@ -108,10 +108,10 @@ describe("the request's answers and tap", () => {
       { answers: { ["q".repeat(65)]: answer } },
     ],
     [
-      "more answers than a plan can hold",
+      "41 answers, more than the server's plan can hold",
       {
         answers: Object.fromEntries(
-          Array.from({ length: 201 }, (_, index) => [
+          Array.from({ length: 41 }, (_, index) => [
             `q-${String(index)}`,
             answer,
           ]),
@@ -154,6 +154,19 @@ describe("the request's answers and tap", () => {
     }
     expect(driver.sent).toHaveLength(0);
     expect(server.sent).toHaveLength(0);
+  });
+
+  test("40 answers go through, as many as the server's plan can hold", async () => {
+    const forty = Object.fromEntries(
+      Array.from({ length: 40 }, (_, index) => [`q-${String(index)}`, answer]),
+    );
+    const { deps } = makeDeps({ driver: fakeDriver([says("Hello.")]) });
+    const { response, lines } = await runChat(
+      { ...good(), answers: forty },
+      deps,
+    );
+    expect(response.status).toBe(200);
+    expect(lines.at(-1)).toEqual({ type: "done" });
   });
 
   test("answers that are null, or left out, go through", async () => {
