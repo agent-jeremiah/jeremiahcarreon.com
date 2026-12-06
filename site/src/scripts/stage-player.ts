@@ -91,6 +91,8 @@ export function startStage(
   const label = find(root, "[data-step-label]", HTMLElement);
   const status = find(root, "[data-status]", HTMLElement);
   const play = find(root, '[data-action="play"]', HTMLButtonElement);
+  // The title card's own Play, before the job starts.
+  const opener = find(root, '[data-action="start"]', HTMLButtonElement);
   const back = find(root, '[data-action="back"]', HTMLButtonElement);
   const next = find(root, '[data-action="next"]', HTMLButtonElement);
   const retry = find(root, '[data-action="retry"]', HTMLButtonElement);
@@ -150,6 +152,8 @@ export function startStage(
     play.textContent = playing ? "Pause" : at === last ? "Play again" : "Play";
     root.classList.toggle("playing", playing);
     root.classList.toggle("at-start", !started && !playing);
+    // Once the job has started, the title card gives way to the scene.
+    root.classList.toggle("started", started);
   };
 
   /** Holds every move under way, and lets them go on. */
@@ -288,7 +292,7 @@ export function startStage(
     go();
   };
 
-  play?.addEventListener("click", () => {
+  const toggle = () => {
     if (playing) {
       halt();
       hold();
@@ -300,6 +304,11 @@ export function startStage(
     else if (at === last) show(0, false);
     else release();
     go();
+  };
+  play?.addEventListener("click", toggle);
+  opener?.addEventListener("click", () => {
+    toggle();
+    play?.focus();
   });
   back?.addEventListener("click", () => {
     jump(at - 1);

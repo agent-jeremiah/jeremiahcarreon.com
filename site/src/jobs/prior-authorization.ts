@@ -3,8 +3,8 @@
 // to bigger changes: one job the eye can follow, a camera, real values
 // that move, and a machine that is the control.
 //
-// The stations sit on one line, left to right, in a drawing 1,000 units
-// wide. One sheet of paper, the job, starts at the desk and travels the
+// The stations sit on one line, left to right, on a screen 1,600 units
+// wide and 900 tall, 16 by 9. One sheet of paper, the job, starts at the desk and travels the
 // whole line. It changes form as it goes: a request slip, the patient
 // record, the record with its fields marked, the letter, and an
 // envelope. Its offset at a station is that station's x less the desk's.
@@ -12,11 +12,21 @@
 import type { Change, Frame, Scene } from "../lib/stage";
 
 export const STATIONS = {
-  desk: 90,
-  ehr: 310,
-  agent: 530,
-  letter: 750,
-  out: 940,
+  desk: 190,
+  ehr: 500,
+  agent: 810,
+  letter: 1100,
+  out: 1300,
+} as const;
+
+/**
+ * The way out is three machines side by side. The mailbox is the station
+ * itself: a job that plays through ends there.
+ */
+export const OUTS = {
+  mailbox: STATIONS.out,
+  fax: 1420,
+  inbox: 1535,
 } as const;
 
 /**
@@ -25,7 +35,7 @@ export const STATIONS = {
  * drawing's viewBox and the camera's aim both come from it, so a wider
  * screen, such as 16 by 9, is one change.
  */
-export const SCREEN = { x: 0, y: -24, width: 1000, height: 324 } as const;
+export const SCREEN = { x: 0, y: 110, width: 1600, height: 900 } as const;
 
 /** The middle of the screen, in the drawing's units. */
 export const VIEW = {
@@ -48,9 +58,9 @@ export const FORMS = [
  * middle and the blank's middle.
  */
 export const VALUES = [
-  { part: "value1", text: "Pat Example", row: -19, blank: -20 },
-  { part: "value2", text: "SAMPLE-0001", row: -7, blank: -10 },
-  { part: "value3", text: "Medication A", row: 5, blank: 0 },
+  { part: "value1", text: "Pat Example", row: 468, blank: 436 },
+  { part: "value2", text: "SAMPLE-0001", row: 500, blank: 464 },
+  { part: "value3", text: "Medication A", row: 532, blank: 492 },
 ] as const;
 
 const LINES = [
@@ -68,7 +78,7 @@ const LINES = [
  * the tiles, so the job riding over them stays in the frame, and so do
  * the stations' names under them.
  */
-const focus = (x: number, s = 1.35, y = 64): Change => ({
+const focus = (x: number, s = 1.6, y = 520): Change => ({
   dx: VIEW.x - s * x,
   dy: VIEW.y - s * y,
   s,
@@ -76,6 +86,20 @@ const focus = (x: number, s = 1.35, y = 64): Change => ({
 const WIDE: Change = { dx: 0, dy: 0, s: 1 };
 const from = (station: keyof typeof STATIONS) =>
   STATIONS[station] - STATIONS.desk;
+
+/**
+ * How high the job rides at each station, from where it is drawn. It
+ * lies on the desk, pops out of the top of the records cabinet, lands on
+ * the agent's table, stands on the writing desk, and drops to the
+ * mailbox's slot. So its path arcs as it moves.
+ */
+const RIDE = {
+  desk: 50,
+  ehr: -190,
+  agent: 30,
+  letter: 0,
+  out: 85,
+} as const;
 
 const each = <T>(names: readonly string[], change: (at: number) => T) =>
   Object.fromEntries(names.map((name, at) => [name, change(at)]));
@@ -129,18 +153,25 @@ export const scene: Scene & {
     {
       id: "press",
       station: "desk",
-      pose: { slip: { o: 1 }, camera: focus(STATIONS.desk) },
+      pose: {
+        job: { dy: RIDE.desk },
+        slip: { o: 1 },
+        camera: focus(STATIONS.desk),
+      },
     },
     {
       id: "request",
       station: "ehr",
-      pose: { job: { dx: from("ehr") }, camera: focus(STATIONS.ehr) },
+      pose: {
+        job: { dx: from("ehr"), dy: RIDE.ehr },
+        camera: focus(STATIONS.ehr, 1.6, 420),
+      },
     },
     {
       id: "answer",
       station: "agent",
       pose: {
-        job: { dx: from("agent") },
+        job: { dx: from("agent"), dy: RIDE.agent },
         slip: { o: 0 },
         record: { o: 1 },
         camera: focus(STATIONS.agent),
@@ -153,8 +184,8 @@ export const scene: Scene & {
       station: "agent",
       pose: {
         marks: { o: 1 },
-        ...values(() => ({ o: 1, dx: 72, dy: -4 })),
-        camera: focus(STATIONS.agent, 1.6, 52),
+        ...values(() => ({ o: 1, dx: 175, dy: -12 })),
+        camera: focus(STATIONS.agent, 1.85, 480),
       },
       delays: values((at) => 300 + at * 160),
     },
@@ -164,7 +195,7 @@ export const scene: Scene & {
       id: "letter",
       station: "letter",
       pose: {
-        job: { dx: from("letter") },
+        job: { dx: from("letter"), dy: RIDE.letter },
         record: { o: 0 },
         marks: { o: 0 },
         letterform: { o: 1 },
@@ -175,7 +206,7 @@ export const scene: Scene & {
             {
               dx: STATIONS.letter - STATIONS.agent,
               dy: value.blank - value.row,
-              s: 0.62,
+              s: 0.78,
             },
           ]),
         ),
@@ -192,7 +223,7 @@ export const scene: Scene & {
       id: "send",
       station: "out",
       pose: {
-        job: { dx: from("out") },
+        job: { dx: from("out"), dy: RIDE.out },
         letterform: { o: 0, s: 0.4 },
         envelope: { o: 1 },
         ...values(() => ({ o: 0 })),
@@ -204,32 +235,35 @@ export const scene: Scene & {
   ],
   sends: {
     // The letter folds into an envelope, the envelope rides to the
-    // mailbox and goes in, and the flag goes up.
+    // mailbox and drops in, and the flag goes up.
     mail: [
       reset,
       {
         pose: {
           letterform: { o: 0, s: 0.4 },
           envelope: { o: 1 },
-          camera: focus(845, 1.5),
+          camera: focus(1200),
         },
         duration: 600,
       },
       {
-        pose: { job: { dx: from("out") }, camera: focus(STATIONS.out) },
+        pose: {
+          job: { dx: from("out"), dy: RIDE.out },
+          camera: focus(STATIONS.out),
+        },
         duration: 900,
       },
       {
         pose: {
-          job: { dx: from("out") },
-          envelope: { o: 0, s: 0.5, dy: 14 },
+          job: { dx: OUTS.mailbox - STATIONS.desk, dy: RIDE.out },
+          envelope: { o: 0, s: 0.5, dy: 30 },
           flag: { r: 60 },
         },
-        duration: 600,
+        duration: 700,
       },
     ],
-    // The page feeds into the line, runs down it, and prints out of the
-    // machine at the far end.
+    // The page runs down the line into the fax machine, and prints out
+    // of its top.
     fax: [
       reset,
       {
@@ -239,28 +273,23 @@ export const scene: Scene & {
       {
         pose: {
           wire: { o: 1 },
-          page: { dx: 90, s: 0.8 },
-          camera: focus(845, 1.5),
+          page: { dx: OUTS.fax - STATIONS.letter, s: 0.7 },
+          camera: focus(1260),
         },
-        duration: 700,
+        duration: 1000,
       },
       {
         pose: {
-          page: { dx: from("out") - from("letter") - 20, s: 0.6, o: 0 },
-          camera: focus(STATIONS.out),
-        },
-        duration: 600,
-      },
-      {
-        pose: {
-          page: { o: 0 },
-          printout: { o: 1, dy: -46 },
+          page: { dx: OUTS.fax - STATIONS.letter, s: 0.7, o: 0 },
+          printout: { o: 1, dy: -96 },
           wire: { o: 0 },
+          camera: focus(STATIONS.out),
         },
         duration: 900,
       },
     ],
-    // The letter folds into an envelope with an @, and it flies off.
+    // The letter folds into an envelope with an @, and it flies off to
+    // the inbox.
     email: [
       reset,
       {
@@ -268,13 +297,13 @@ export const scene: Scene & {
           letterform: { o: 0, s: 0.4 },
           envelope: { o: 1 },
           atsign: { o: 1 },
-          camera: focus(845, 1.5),
+          camera: focus(1200),
         },
         duration: 600,
       },
       {
         pose: {
-          job: { dx: from("out") + 60, dy: -90, s: 0.6, o: 0 },
+          job: { dx: OUTS.inbox - STATIONS.desk, dy: -70, s: 0.6, o: 0 },
           camera: focus(STATIONS.out),
         },
         duration: 1100,
