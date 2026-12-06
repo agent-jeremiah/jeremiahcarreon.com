@@ -75,7 +75,10 @@ class SiteFilesTest extends TestCase
     {
         $site = $this->site();
 
-        $this->assertSame(['language', 'framework', 'beta', 'flow', 'files', 'run', 'test'], array_keys($site));
+        $this->assertSame(['job', 'language', 'framework', 'beta', 'flow', 'files', 'run', 'test'], array_keys($site));
+        // The job on the site this sample is for, as the blueprints page
+        // and the MCP server read it.
+        $this->assertSame('prior-authorization', $site['job']);
         $this->assertSame('PHP', $site['language']);
         $this->assertSame('Laravel', $site['framework']);
         $this->assertFalse($site['beta']);
