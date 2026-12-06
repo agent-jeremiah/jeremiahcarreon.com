@@ -1,0 +1,7 @@
+{"step":"press","data":{"member":"SAMPLE-0001","by":"staff"}}
+{"step":"request","data":{"ehr":"Sample EHR","member":"SAMPLE-0001","result":"no answer"}}
+{"step":"watch","data":{"step":"request","state":"stuck","reason":"The EHR gave no answer."}}
+{"step":"alert","data":{"channels":"slack, mail, sms","message":"Prior authorization is stuck at the request step. The EHR gave no answer. The job is trying the step again."}}
+{"step":"retry","data":{"step":"request","result":"no answer"}}
+{"step":"watch","data":{"step":"request","state":"stopped","reason":"The EHR gave no answer on any try."}}
+{"step":"alert","data":{"channels":"slack, mail, sms","message":"Prior authorization stopped at the request step. The EHR gave no answer on any try. A person needs to finish it."}}

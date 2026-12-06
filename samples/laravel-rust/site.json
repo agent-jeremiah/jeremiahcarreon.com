@@ -1,0 +1,27 @@
+{
+  "language": "Rust",
+  "framework": "Laravel Rust",
+  "beta": true,
+  "job": "prior-authorization",
+  "flow": "src/priorauth/run.rs",
+  "files": [
+    { "path": "src/priorauth/run.rs", "title": "The run" },
+    { "path": "src/notifications.rs", "title": "The alert" },
+    { "path": "src/policies.rs", "title": "Who may do it" },
+    { "path": "src/models.rs", "title": "The models and the ledger" },
+    { "path": "src/schema.rs", "title": "The tables" },
+    { "path": "src/priorauth/ehr.rs", "title": "The EHR call" },
+    { "path": "src/fakes.rs", "title": "The fake EHR" },
+    {
+      "path": "src/priorauth/reply.rs",
+      "title": "The recorded model reply"
+    },
+    { "path": "src/priorauth/worker.rs", "title": "The queue worker" },
+    { "path": "src/console/prior_auth_run.rs", "title": "The command" }
+  ],
+  "runs": {
+    "ehr-slow": "fail"
+  },
+  "run": "docker compose run --rm sample ./app prior-auth:run",
+  "test": "docker compose run --rm sample cargo test --offline"
+}
