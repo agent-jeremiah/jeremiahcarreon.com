@@ -18,6 +18,16 @@ const job: KitJob<SalesBeat> = {
   objects: OBJECTS,
   kinds: KINDS,
   verbs: VERBS,
+  // One line on what each of its own verbs shows, for a visitor's agent.
+  lines: {
+    convert:
+      "The recording drops into the agent's slot, and the job rises out in a new form. With from: lit too. With form: the new form. With missing: it has gaps.",
+    check:
+      "The agent reads the transcript against its clipboard. Each line lights in turn, and its item gets a check mark.",
+    write:
+      "The job folds onto the desk and opens in a new form, its parts building in turn. With form: that form. If the transcript had gaps, it is tagged low confidence.",
+    ask: "Unlike the shared ask, at the agent's desk it stops and looks up, the kept recording pops up from the slot, and a person's hand lifts it away.",
+  },
   // Its link preview picture: the robot ticks its clipboard as each line
   // lights.
   preview: "checklist",

@@ -18,6 +18,16 @@ const job: KitJob<EbayBeat> = {
   objects: OBJECTS,
   kinds: KINDS,
   verbs: VERBS,
+  // One line on what each of its own verbs shows, for a visitor's agent.
+  lines: {
+    reply:
+      "The agent reads a message from a station, turns it into a reply, and sends it back. With from: the station. With form: the message. With back: the reply.",
+    pick: "Unlike the shared pick, a box on the shelf lights and crosses to the agent, and the job becomes that box. With from: the shelf. With form: its new form.",
+    send: "Unlike the shared send, the job stops at the printer, gets its label, and rides out on a belt. With way: the station it rides out on.",
+    ask: "Unlike the shared ask, the job goes to the person's desk to be stamped. With via: it stops at the agent first. With from and form: it leaves there in that form.",
+    refuse:
+      "Unlike the shared refuse, at the store with no lock, the second order shakes and goes back with Sold out, and the window's last boxes go.",
+  },
   // Its link preview picture: the robot takes a box off the shelf.
   preview: "shelf",
 };

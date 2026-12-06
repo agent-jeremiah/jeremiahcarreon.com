@@ -362,6 +362,11 @@ export interface KitJob<
   script: Script<Beat>;
   /** The id of the step its link preview picture stops at. */
   preview: string;
+  /**
+   * One line on what each of its own verbs shows, for a visitor's agent.
+   * The scene format hands them out with the folder's kit. Record 50.
+   */
+  lines?: Record<string, string>;
 }
 
 /** A job's full kit: the shared kit, and its own objects. */

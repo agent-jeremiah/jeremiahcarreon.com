@@ -20,6 +20,17 @@ const job: KitJob<InventoryBeat> = {
   objects: OBJECTS,
   kinds: KINDS,
   verbs: VERBS,
+  // One line on what each of its own verbs shows, for a visitor's agent.
+  lines: {
+    sell: "A marketplace's bell rings, and a ticket pops out of its door and arcs into the hub's slot. With from: the marketplace. With form: the ticket's form.",
+    count:
+      "The hub's gears turn a notch, and one box on the shelf lights, lifts, and leaves. With from: the shelf.",
+    sync: "Pulses carry the new count out, each window loses a box, and the job waits at this door. With from: the hub. With to: other channels. With form: its form.",
+    race: "Two hands reach for the last box, here and at the rival. This one wins, every count drops, and the rival shows Sold out. With rival: the other one.",
+    wait: "Unlike the shared wait, the job bounces off a marketplace that is down and waits in the tray. With from: the one down. With starts: jump to that step.",
+    retry:
+      "Unlike the shared retry, the tray's arrow turns, the marketplace comes back up, and the job lands in it as it loses a box. With from: the tray.",
+  },
   // Its link preview picture: three pulses leave the hub for the three
   // marketplaces.
   preview: "sync",

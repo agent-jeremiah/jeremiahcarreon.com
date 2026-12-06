@@ -58,6 +58,11 @@ export interface KitObject {
   states: Record<State, Record<string, Change>>;
   /** The words it can show, which the script gives it. */
   slots: string[];
+  /**
+   * One per scene. Its drawing takes no station, so its parts have fixed
+   * names, and a second one would move the first one's parts.
+   */
+  once?: boolean;
   // What follows is optional. The verbs in script.ts read it, so they
   // need not name the object.
   /** Its close shot, from its anchor: a box of the drawing to keep whole. */
@@ -100,6 +105,7 @@ export const HAND_AWAY: Change = { dx: -260, dy: 170, o: 0 };
 export const KIT = {
   "front-desk": {
     line: "A desk with a monitor and one big yellow button. A person presses it to start the job.",
+    once: true,
     width: 460,
     height: 316,
     anchor: 220,
@@ -124,6 +130,7 @@ export const KIT = {
   },
   cabinet: {
     line: "A records cabinet with three drawers and three lights: a system that holds records, such as an EHR.",
+    once: true,
     width: 200,
     height: 398,
     anchor: 100,
@@ -161,6 +168,7 @@ export const KIT = {
   },
   robot: {
     line: "The agent: the site's robot at its table. It reads, picks values, and asks a person when it must.",
+    once: true,
     width: 640,
     height: 395,
     anchor: 240,
@@ -189,6 +197,7 @@ export const KIT = {
   },
   "writing-desk": {
     line: "A coral writing desk with a lamp, where a letter or form is filled in and signed.",
+    once: true,
     width: 340,
     height: 288,
     anchor: 140,
@@ -207,6 +216,7 @@ export const KIT = {
   },
   "way-out": {
     line: "The way out: a mailbox, a fax machine, and an inbox, side by side. Each is a button.",
+    once: true,
     width: 400,
     height: 205,
     anchor: 190,
