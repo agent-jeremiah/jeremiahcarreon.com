@@ -64,7 +64,11 @@ test.describe("/create with the real chat Worker", () => {
       const lines = page.locator("[data-tool-lines] li");
       // The first reply draws: the server checked it, and the stage stands
       // its cast.
-      await expect(lines.first()).toContainText("check_scene");
+      // The first turn starts the chat and the server cold, in this
+      // process, while the whole suite runs. Give it room.
+      await expect(lines.first()).toContainText("check_scene", {
+        timeout: 15_000,
+      });
       await expect(lines.first()).toContainText("The script is good.");
       await expect(stage.locator("[data-place]").first()).toBeVisible();
 
