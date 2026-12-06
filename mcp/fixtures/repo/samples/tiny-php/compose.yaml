@@ -1,0 +1,5 @@
+# A stand-in for a real sample's local run.
+services:
+  app:
+    image: php:8.4-cli
+    command: ["php", "-r", "echo 'ok';"]

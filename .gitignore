@@ -16,6 +16,9 @@ Thumbs.db
 .env.*
 !.env.example
 
+# What the MCP server's build reads from the samples. Made fresh each time.
+mcp/src/generated/
+
 # Installed packages and build output
 node_modules/
 dist/

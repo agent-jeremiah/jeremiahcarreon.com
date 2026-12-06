@@ -2,11 +2,14 @@
 // Build your own: the MCP server on this domain, and a first prompt to
 // hand to Claude or any agent that can use one. No command is printed:
 // every command the site prints has to run in CI. The stage page shows
-// it under the jobs list when the switch buildYourOwn is on.
+// it under the jobs list when the switch buildYourOwn is on. The second
+// prompt, to start from a blueprint, has its own switch, blueprintPrompt.
 import { ASKS, KEEPS, PROMPT, SERVER } from "../lib/build-your-own";
+import { isOn } from "../switches";
 
 const server = SERVER;
 const prompt = PROMPT;
+const blueprintPrompt = `Use the MCP server at ${server}. Call list_blueprints, help me pick the one closest to my project, then walk me through it part by part: Watch, Read, Build, Deploy, and Operate.`;
 ---
 
 <section class="own" aria-labelledby="own-title">
@@ -26,6 +29,18 @@ const prompt = PROMPT;
     <p class="box">
       <code data-prompt>{prompt}</code>
     </p>
+    {isOn("blueprintPrompt") && (
+      <>
+        <p class="fl">Or start from any job on this page</p>
+        <p class="box">
+          <code data-prompt-blueprint>{blueprintPrompt}</code>
+        </p>
+        <p class="quiet">
+          Each job is a blueprint in five parts: watch, read, build, deploy, and
+          operate. The parts fill in as each job's scene and tested code land.
+        </p>
+      </>
+    )}
   </div>
 </section>
 

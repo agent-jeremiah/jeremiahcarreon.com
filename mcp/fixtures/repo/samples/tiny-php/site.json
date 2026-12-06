@@ -1,0 +1,6 @@
+{
+  "title": "A tiny sample, for tests",
+  "job": "prior-authorization",
+  "stack": "PHP",
+  "files": ["app/Letter.php", "compose.yaml", "infra/aws/main.tf"]
+}
