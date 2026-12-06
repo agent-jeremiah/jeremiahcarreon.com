@@ -176,7 +176,7 @@ describe("a visitor's script", () => {
   const bare: Script = {
     ...script,
     beats: script.beats.map((one) => ({ ...one, tape: undefined })),
-    troubles: (script.troubles ?? []).map((trouble) => ({
+    troubles: script.troubles.map((trouble) => ({
       ...trouble,
       beats: trouble.beats.map((one) => ({ ...one, tape: undefined })),
     })),
@@ -185,7 +185,7 @@ describe("a visitor's script", () => {
   test("prints a line on the tape for every beat, step and trouble alike", () => {
     const scene = compile(bare, { visitor: true });
     for (const step of scene.steps) {
-      expect(step.tape.length, step.id).toBe(1);
+      expect(step.tape?.length, step.id).toBe(1);
     }
     for (const trouble of scene.troubles ?? []) {
       for (const [at, beat] of trouble.beats.entries()) {
@@ -204,20 +204,19 @@ describe("a visitor's script", () => {
       ),
     };
     const scene = compile(one, { visitor: true });
-    const line = scene.steps[0]?.tape[0] ?? "";
+    const line = scene.steps[0]?.tape?.[0] ?? "";
     expect(line.length).toBeLessThanOrEqual(60);
     expect(line).toMatch(/^The agent reads every line of the record/);
     expect(line).toMatch(/\.\.\.$/);
     expect(long.startsWith(line.slice(0, -3))).toBe(true);
     const short = compile(bare, { visitor: true }).steps[1];
-    expect(short?.tape).toEqual([script.beats[1]?.caption]);
+    expect(short.tape).toEqual([script.beats[1].caption]);
   });
 
   test("a beat that names its own line keeps it", () => {
     const scene = compile(script, { visitor: true });
-    const named = script.beats.findIndex((one) => one.tape !== undefined);
-    expect(named).toBeGreaterThanOrEqual(0);
-    expect(scene.steps[named]?.tape).toEqual(script.beats[named]?.tape);
+    // Every step of prior authorization names its own line.
+    expect(scene.steps[0]?.tape).toEqual(script.beats[0].tape);
   });
 
   test("the site's own jobs print only the lines they name", () => {
