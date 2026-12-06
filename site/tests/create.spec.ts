@@ -1700,7 +1700,9 @@ test.describe("the failure plan", () => {
       `${String(PLAN_TOTAL)} need your call.`,
     );
     await taps(page).getByRole("button", { name: OTHER?.label }).click();
-    await expect(bubble).toHaveText(Q2.text);
+    // The answer plays first, with its caption in the bubble (direction/23,
+    // fix 1). Then the bubble holds the next question and nothing else.
+    await expect(bubble).toHaveText(Q2.text, { timeout: 20_000 });
     await expect(log(page)).toContainText(`Got it. ${Q2.text}`);
   });
 
