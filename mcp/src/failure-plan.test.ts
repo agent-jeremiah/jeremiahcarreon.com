@@ -429,6 +429,58 @@ describe("answer_rest", () => {
   );
 });
 
+// Direction/16: "The count is the real count for their workflow." The
+// recorded talks say a count, so each must be the server's own, for the
+// script as the talk has drawn it by then.
+describe("the recorded talks", () => {
+  test.each(["clinic-referrals", "store-orders", "office-invoices"])(
+    "%s says the real count of questions",
+    async (talk) => {
+      const recording = JSON.parse(
+        readFileSync(new URL(`${talk}.json`, RECORDED), "utf8"),
+      ) as {
+        turns: {
+          replies: {
+            content: {
+              type: string;
+              name?: string;
+              text?: string;
+              input?: { script?: unknown; changes?: unknown };
+            }[];
+          }[];
+        }[];
+      };
+      let script: unknown = null;
+      let said: number | undefined;
+      let real: number | undefined;
+      for (const turn of recording.turns) {
+        for (const reply of turn.replies) {
+          for (const block of reply.content) {
+            if (block.type === "tool_use" && block.name === "check_scene") {
+              script = block.input?.script;
+            }
+            if (block.type === "tool_use" && block.name === "change_scene") {
+              const got = await call("change_scene", {
+                script,
+                changes: block.input?.changes,
+              });
+              expect(got.isError, got.text).toBe(false);
+              script = JSON.parse(got.parts[1] ?? "") as unknown;
+            }
+            const count = /There are (\d+) questions/.exec(block.text ?? "");
+            if (count !== null && said === undefined) {
+              said = Number(count[1]);
+              real = (await next(script)).total;
+            }
+          }
+        }
+      }
+      expect(said).toBeDefined();
+      expect(said).toBe(real);
+    },
+  );
+});
+
 describe("a plan that follows the script", () => {
   test("drops an answer whose step is gone, with its trouble, and keeps the visitor's own troubles", async () => {
     const done = await rest(clinic());
