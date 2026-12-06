@@ -1,0 +1,78 @@
+---
+// A person who asks a question: a round-headed figure in steel, standing.
+// A kit object, drawn about its anchor. It raises a hand to ask, and the
+// question comes out of its mouth as a speech bubble, which the job
+// draws. Its eyes blink at rest.
+import { FLOOR, n } from "./draw";
+import Plate from "./Plate.astro";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+  slots?: Record<string, string>;
+  layer?: "base" | "over";
+}
+
+const { x, station, label, layer = "base" } = Astro.props;
+// The shoulder the raised arm turns about.
+const shoulder = { x: 50, y: 432 };
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="20" cy="330" rx="230" ry="250" />
+      <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="110" ry="12" />
+      <g class="lift" data-object="asker">
+        {/* Legs, then the body, the arm at rest, and the head. */}
+        <rect
+          class="steel dim"
+          x="-40"
+          y="520"
+          width="28"
+          height="80"
+          rx="10"
+        />
+        <rect class="steel dim" x="12" y="520" width="28" height="80" rx="10" />
+        <rect class="steel" x="-56" y="410" width="112" height="132" rx="46" />
+        <rect class="steel" x="-66" y="430" width="24" height="96" rx="12" />
+        <circle class="steel" cx="-54" cy="528" r="14" />
+        <circle class="steel" cx="0" cy="365" r="40" />
+        <g data-part="asker-eyes">
+          <g class="blink">
+            <circle class="ground" cx="-13" cy="360" r="5" />
+            <circle class="ground" cx="13" cy="360" r="5" />
+          </g>
+        </g>
+        <ellipse
+          class="ground"
+          data-part="asker-mouth"
+          cx="0"
+          cy="384"
+          rx="9"
+          ry="6"
+        />
+        {/* The arm that asks. Its pivot box puts its middle at the shoulder. */}
+        <g data-part="asker-arm">
+          <rect
+            class="pivot"
+            x={shoulder.x - 112}
+            y={shoulder.y - 112}
+            width="224"
+            height="224"
+          />
+          <rect class="steel" x="38" y="426" width="24" height="96" rx="12" />
+          <circle class="steel" cx="50" cy="528" r="14" />
+        </g>
+      </g>
+      <Plate label={label} />
+    </g>
+  </g>
+)}

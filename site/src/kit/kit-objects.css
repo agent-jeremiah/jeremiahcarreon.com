@@ -91,3 +91,61 @@
 [data-kit-scene].stopped [data-shots] .name {
   opacity: 0;
 }
+
+/* SQL reporting's objects. Words are at least 14 pixels tall on a
+   phone, in the widest shot they are seen in. */
+[data-shots] .drawer-glow {
+  fill: #ffc83d;
+  fill-opacity: 0.4;
+}
+
+[data-shots] .drawer-text,
+[data-shots] .tab-text {
+  fill: #ffffff;
+  font: 700 30px var(--sans);
+}
+
+[data-shots] .ask-text {
+  fill: #0b1020;
+  font: 700 30px var(--sans);
+}
+
+[data-shots] .sql-text {
+  fill: #0b1020;
+  font: 600 28px var(--mono);
+}
+
+[data-shots] .sql-key {
+  fill: #2f5bff;
+}
+
+[data-shots] .row-text,
+[data-shots] .chart-text {
+  fill: #0b1020;
+  font: 800 32px var(--head);
+}
+
+/* The drawers' labels show while the database works, and at the end,
+   as the names on the plates do. A neighbour at the edge of a close shot
+   would show half a word. */
+[data-shots] .drawer-text {
+  transition: opacity 0.5s ease;
+}
+
+[data-stage]:not(.ended) [data-shots] .station:not(.working) .drawer-text {
+  opacity: 0;
+}
+
+@media (max-width: 860px) {
+  [data-stage].ended [data-shots] .station:not(.working) .drawer-text {
+    opacity: 0;
+  }
+}
+
+/* At rest, the database's light, the easel's lamp, and the calendar's
+   pin glow. With reduced motion, they are still. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-shots] .glows {
+    animation: glow 2.4s ease-in-out infinite;
+  }
+}
