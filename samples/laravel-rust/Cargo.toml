@@ -1,0 +1,22 @@
+[package]
+name = "prior-authorization-sample"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+license = "MIT"
+
+[lib]
+name = "app"
+
+[dependencies]
+laravel-rust = { version = "=0.2.0", default-features = false, features = ["database-sqlite"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["io-util", "macros", "net", "time"] }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

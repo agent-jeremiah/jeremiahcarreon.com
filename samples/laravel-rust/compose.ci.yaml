@@ -1,0 +1,11 @@
+# Used only in CI, where the workflow sets COMPOSE_FILE to
+# "compose.yaml:compose.ci.yaml". It keeps the image's build cache in a
+# folder that the workflow saves between runs, so a small change doesn't
+# build every crate again. It changes nothing else.
+services:
+  sample:
+    build:
+      cache_from:
+        - type=local,src=.build-cache
+      cache_to:
+        - type=local,dest=.build-cache,mode=max

@@ -1,0 +1,9 @@
+To {plan}, prior authorization desk:
+
+I am asking for prior authorization of {requested} for my patient,
+{patient}, member {member}.
+
+The diagnosis is {condition}.
+The patient has already tried {tried}.
+
+Sample Clinic
