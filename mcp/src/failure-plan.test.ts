@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { CATALOG, ROLES, TRADE_WORDS } from "./catalog.ts";
+import { CATALOG, kindOf, ROLES, TRADE_WORDS } from "./catalog.ts";
 import * as scene from "./generated/scene.js";
+import { questionsFor } from "./failure-plan.ts";
 import { handle } from "./server.ts";
 
 // The failure plan, from direction/16. The questions come from the server,
@@ -25,6 +26,7 @@ interface Question {
   id: string;
   step: string;
   text: string;
+  kind: "call" | "safeguard";
   answers: { id: string; label: string; recommended?: true; reason?: string }[];
 }
 interface Row {
@@ -35,11 +37,22 @@ interface Row {
 }
 interface Next {
   complete: boolean;
+  /** The calls answered, and how many calls there are. */
   answered: number;
   total: number;
+  /** Everything that can go wrong, and how many of those are built in. */
+  found: number;
+  builtIn: number;
   question?: Question;
-  groups: { heading: string; rows: Row[] }[];
+  sheet: { calls: Row[]; builtIn: { heading: string; rows: Row[] }[] };
+  script: Record<string, unknown> & { troubles?: { id: string }[] };
+  link: string;
 }
+/** Every row of the sheet: the calls, then the built-in ones. */
+const rowsOf = (got: Next): Row[] => [
+  ...got.sheet.calls,
+  ...got.sheet.builtIn.flatMap((group) => group.rows),
+];
 interface Applied {
   script: Record<string, unknown> & {
     troubles?: { id: string; label: string; from: string; goOn?: string }[];
@@ -133,22 +146,9 @@ function sketchOf(talk: string): Record<string, unknown> {
 }
 const clinic = () => clone(sketchOf("clinic-referrals"));
 
-/** Every question's id, in order, answering each with its first answer. */
-const ids = async (script: unknown) => {
-  const found: string[] = [];
-  let answers: Answers = {};
-  for (;;) {
-    const got = await next(script, answers);
-    if (got.question === undefined) return found;
-    found.push(got.question.id);
-    const pick = got.question.answers[0];
-    if (pick === undefined) throw new Error("No answer.");
-    answers = {
-      ...answers,
-      [got.question.id]: { choice: pick.id, by: "visitor" },
-    };
-  }
-};
+/** Every question's id, in the plan's order: calls and built-in ones. */
+const ids = (script: unknown) =>
+  questionsFor(script as Record<string, unknown>).map((one) => one.id);
 
 // The clinic's first sketch: its start, its patient records, its agent,
 // its signature, and its way out, each with the entries that apply, and
@@ -156,6 +156,9 @@ const ids = async (script: unknown) => {
 // system it reads, and three where someone signs. Slice 1d added eight
 // here: one at the system, four at the agent, and three at the way out.
 const CLINIC = 25;
+// Direction/21: of those, the ones with a real choice are the visitor's
+// calls. The rest have one safe answer, and are built in.
+const CLINIC_CALLS = 3;
 
 /** The clinic's sketch with a trouble the visitor told the chat about. */
 const clinicWithOwn = () => ({
@@ -263,25 +266,34 @@ describe("the catalog", () => {
 });
 
 describe("next_question", () => {
-  test("gives the clinic's first sketch twenty-five questions, the first about its first step", async () => {
+  // Direction/21: every entry is a safeguard or a call. A safeguard has
+  // one safe answer, and is built in from the start. Nobody is asked.
+  test("finds twenty-five things in the clinic's first sketch, builds in the safe ones, and asks only the calls", async () => {
     const got = await next(clinic());
-    expect(got.total).toBe(CLINIC);
+    expect(got.found).toBe(CLINIC);
+    expect(got.total).toBe(CLINIC_CALLS);
+    expect(got.builtIn).toBe(CLINIC - CLINIC_CALLS);
     expect(got.answered).toBe(0);
     expect(got.complete).toBe(false);
-    expect(got.question?.step).toBe("start");
+    expect(got.question?.kind).toBe("call");
     expect(got.question?.answers.filter((one) => one.recommended)).toHaveLength(
       1,
     );
   });
 
-  test("names the visitor's own systems in the question", async () => {
+  test("every entry is a safeguard or a call, and an entry with one answer is never asked", async () => {
+    for (const entry of CATALOG) {
+      expect(kindOf(entry), entry.id).toBe(
+        entry.answers.length >= 2 ? "call" : "safeguard",
+      );
+    }
     let answers: Answers = {};
     const script = clinic();
-    const texts: string[] = [];
+    const asked: Question[] = [];
     for (;;) {
       const got = await next(script, answers);
       if (got.question === undefined) break;
-      texts.push(got.question.text);
+      asked.push(got.question);
       const pick = got.question.answers[0];
       if (pick === undefined) throw new Error("No answer.");
       answers = {
@@ -289,6 +301,33 @@ describe("next_question", () => {
         [got.question.id]: { choice: pick.id, by: "visitor" },
       };
     }
+    expect(asked).toHaveLength(CLINIC_CALLS);
+    for (const one of asked) {
+      expect(one.kind, one.id).toBe("call");
+      expect(one.answers.length, one.id).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  test("the safe ones are in the script from the start, and no call is until it is answered", async () => {
+    const got = await next(clinic());
+    const troubles = (got.script.troubles ?? []).map((one) => one.id);
+    for (const group of got.sheet.builtIn) {
+      for (const row of group.rows) expect(troubles).toContain(`fp-${row.id}`);
+    }
+    for (const row of got.sheet.calls) {
+      expect(troubles).not.toContain(`fp-${row.id}`);
+    }
+    expect(scene.checkScript(got.script, { forLink: true })).toEqual({
+      ok: true,
+    });
+    expect(scene.decodeScript(got.link.split("#scene=")[1] ?? "")).toEqual(
+      got.script,
+    );
+  });
+
+  test("names the visitor's own systems in the questions", async () => {
+    const got = await next(clinic());
+    const texts = rowsOf(got).map((one) => one.question.text);
     expect(texts).toHaveLength(CLINIC);
     expect(texts.some((one) => one.includes("Patient records"))).toBe(true);
     expect(texts.some((one) => one.includes("Referral letter"))).toBe(true);
@@ -296,14 +335,18 @@ describe("next_question", () => {
   });
 
   test("asks the start's questions about where the work comes from, when the first step names it", async () => {
-    const store = clone(sketchOf("store-orders"));
-    const got = await next(store);
-    expect(got.question?.text).toContain("Your web store");
+    const store = await next(clone(sketchOf("store-orders")));
+    const start = store.sheet.builtIn.find(
+      (group) => group.heading === "At the start",
+    );
+    expect(start?.rows.map((one) => one.question.text).join(" ")).toContain(
+      "Your web store",
+    );
   });
 
   // Direction/19: "The question is asked only where it applies."
-  test("asks slice 1c's questions only where they apply: at a system read, or where someone signs", async () => {
-    const all = await ids(clinic());
+  test("asks slice 1c's questions only where they apply: at a system read, or where someone signs", () => {
+    const all = ids(clinic());
     for (const entry of [
       "read-pass",
       "read-wait",
@@ -320,32 +363,28 @@ describe("next_question", () => {
     // With no signature, no question about signing.
     const unsigned = clinic() as { beats: { verb: string }[] };
     unsigned.beats = unsigned.beats.filter((one) => one.verb !== "sign");
-    expect((await ids(unsigned)).some((one) => one.startsWith("sign-"))).toBe(
-      false,
-    );
+    expect(ids(unsigned).some((one) => one.startsWith("sign-"))).toBe(false);
     // The invoices read no system, so no question about a system's pass.
     expect(
-      (await ids(sketchOf("office-invoices"))).some((one) =>
-        one.startsWith("read-"),
-      ),
+      ids(sketchOf("office-invoices")).some((one) => one.startsWith("read-")),
     ).toBe(false);
   });
 
   // Direction/19: slice 1d's questions, each only where it applies.
-  test("asks about timed runs only when the work starts on a timer", async () => {
-    const plain = await ids(clinic());
+  test("asks about timed runs only when the work starts on a timer", () => {
+    const plain = ids(clinic());
     expect(plain.some((one) => one.startsWith("timer-"))).toBe(false);
-    const timed = await ids({ ...clinic(), timer: "Every Monday at 9" });
+    const timed = ids({ ...clinic(), timer: "Every Monday at 9" });
     expect(timed.filter((one) => one.startsWith("timer-"))).toEqual([
       "timer-overlap-0",
       "timer-missed-0",
     ]);
   });
 
-  test("asks about half done only where the work goes out to a second place", async () => {
-    expect(
-      (await ids(clinic())).some((one) => one.startsWith("send-half-")),
-    ).toBe(false);
+  test("asks about half done only where the work goes out to a second place", () => {
+    expect(ids(clinic()).some((one) => one.startsWith("send-half-"))).toBe(
+      false,
+    );
     const twice = clinic() as { beats: Record<string, unknown>[] };
     twice.beats.push({
       id: "file",
@@ -354,14 +393,14 @@ describe("next_question", () => {
       verb: "deliver",
       at: "records",
     });
-    const found = await ids(twice);
+    const found = ids(twice);
     expect(found.filter((one) => one.startsWith("send-half-"))).toEqual([
       `send-half-${String(twice.beats.length - 1)}`,
     ]);
   });
 
-  test("asks the model's questions once at each agent", async () => {
-    const found = await ids(clinic());
+  test("asks the model's questions once at each agent", () => {
+    const found = ids(clinic());
     for (const entry of [
       "agent-down",
       "agent-refuses",
@@ -384,8 +423,9 @@ describe("next_question", () => {
     const parsed = JSON.parse(got.parts[1] ?? "") as Next;
     expect(parsed).toMatchObject({
       complete: true,
-      answered: CLINIC,
-      total: CLINIC,
+      answered: CLINIC_CALLS,
+      total: CLINIC_CALLS,
+      found: CLINIC,
     });
     expect(parsed.question).toBeUndefined();
     expect(got.parts[0]).toMatch(/complete/i);
@@ -394,7 +434,7 @@ describe("next_question", () => {
   test("tells the model the question's number and the real count", async () => {
     const got = await call("next_question", { script: clinic(), answers: {} });
     expect(got.parts[0]).toMatch(
-      new RegExp(`^Question 1 of ${String(CLINIC)}:`),
+      new RegExp(`^Question 1 of ${String(CLINIC_CALLS)}:`),
     );
     expect(got.parts[0]).toMatch(/Recommended/);
   });
@@ -404,9 +444,11 @@ describe("next_question", () => {
 // the whole plan back, for the page to read, in its second part. The model
 // never reads that part.
 describe("the whole plan, for the sheet", () => {
-  test("is grouped by where it happens: the start, each system read, the agent, signing, sending, the whole run", async () => {
+  // Direction/21: two parts. "Your calls", in the plan's order, and
+  // "Built in", grouped by where it happens.
+  test("built in is grouped by where it happens: the start, each system read, the agent, signing, sending, the whole run", async () => {
     const got = await next(clinic());
-    expect(got.groups.map((one) => one.heading)).toEqual([
+    expect(got.sheet.builtIn.map((one) => one.heading)).toEqual([
       "At the start",
       "At Patient records",
       "The agent",
@@ -415,7 +457,7 @@ describe("the whole plan, for the sheet", () => {
       "The whole run",
     ]);
     const store = await next(clone(sketchOf("store-orders")));
-    expect(store.groups.map((one) => one.heading)).toEqual([
+    expect(store.sheet.builtIn.map((one) => one.heading)).toEqual([
       "At the start",
       "The agent",
       "At Warehouse",
@@ -427,7 +469,7 @@ describe("the whole plan, for the sheet", () => {
   test("puts 1d's timed runs at the start, and the second part of a send with sending", async () => {
     const got = await next({ ...clinic(), timer: "Every Monday at 9" });
     const where = (id: string) =>
-      got.groups.find((group) =>
+      got.sheet.builtIn.find((group) =>
         group.rows.some((row) => row.id.startsWith(id)),
       )?.heading;
     expect(where("timer-")).toBe("At the start");
@@ -441,18 +483,18 @@ describe("the whole plan, for the sheet", () => {
       at: "records",
     });
     const sent = await next(twice);
-    const half = sent.groups.find((group) =>
+    const half = sent.sheet.builtIn.find((group) =>
       group.rows.some((row) => row.id.startsWith("send-half-")),
     );
     expect(half?.heading).toBe("Sending");
     // Each heading shows once, in the plan's own order.
-    const headings = got.groups.map((group) => group.heading);
+    const headings = got.sheet.builtIn.map((group) => group.heading);
     expect(new Set(headings).size).toBe(headings.length);
     expect(headings[0]).toBe("At the start");
     expect(headings.at(-1)).toBe("The whole run");
   });
 
-  test("holds every question once, in the plan's own order, each with its trouble's name in the visitor's words", async () => {
+  test("holds every question once: the calls in the order they are asked, the safe ones with what happens", async () => {
     let answers: Answers = {};
     const script = clinic();
     const order: string[] = [];
@@ -468,26 +510,34 @@ describe("the whole plan, for the sheet", () => {
       };
     }
     const got = await next(script);
-    const rows = got.groups.flatMap((one) => one.rows);
-    expect(rows.map((one) => one.id)).toEqual(order);
-    expect(rows).toHaveLength(got.total);
-    for (const row of rows) {
+    expect(got.sheet.calls.map((one) => one.id)).toEqual(order);
+    expect(new Set(rowsOf(got).map((one) => one.id))).toEqual(
+      new Set(ids(script)),
+    );
+    for (const row of got.sheet.calls) expect(row.chosen).toBeUndefined();
+    for (const row of got.sheet.builtIn.flatMap((group) => group.rows)) {
+      const safe = row.question.answers.find((one) => one.recommended);
+      expect(row.question.kind).toBe("safeguard");
+      expect(row.chosen).toEqual({
+        choice: safe?.id,
+        label: safe?.label,
+        by: "built-in",
+      });
+    }
+    for (const row of rowsOf(got)) {
       expect(row.trouble).not.toMatch(/\{|\}/);
       expect(row.trouble.length).toBeGreaterThan(0);
-      expect(row.chosen).toBeUndefined();
     }
-    expect(rows.map((one) => one.trouble)).toContain(
+    expect(rowsOf(got).map((one) => one.trouble)).toContain(
       "Missing from Patient records",
     );
-    // The row's question is the one next_question asks.
-    expect(rows[0]?.question).toEqual(got.question);
+    // The first call's row holds the question next_question asks.
+    expect(got.sheet.calls[0]?.question).toEqual(got.question);
   });
 
-  test("a row with an answer says which, in the answer's words, and who chose it", async () => {
+  test("a call's row says the answer chosen, in the answer's words, and who chose it", async () => {
     const script = clinic();
-    // The plan's first question with an answer that is not the recommended one.
-    const first = (await next(script)).groups
-      .flatMap((one) => one.rows)
+    const first = (await next(script)).sheet.calls
       .map((one) => one.question)
       .find((one) => one.answers.some((pick) => pick.recommended !== true));
     const other = first?.answers.find((one) => one.recommended !== true);
@@ -498,15 +548,13 @@ describe("the whole plan, for the sheet", () => {
     const done = await rest(applied.script, applied.answers);
     const got = await next(done.script, done.answers);
     expect(got.complete).toBe(true);
-    const rows = got.groups.flatMap((one) => one.rows);
-    expect(rows).toHaveLength(CLINIC);
-    const mine = rows.find((one) => one.id === first.id);
-    expect(mine?.chosen).toEqual({
+    expect(rowsOf(got)).toHaveLength(CLINIC);
+    expect(got.sheet.calls.find((one) => one.id === first.id)?.chosen).toEqual({
       choice: other.id,
       label: other.label,
       by: "visitor",
     });
-    for (const row of rows.filter((one) => one.id !== first.id)) {
+    for (const row of got.sheet.calls.filter((one) => one.id !== first.id)) {
       const recommended = row.question.answers.find((one) => one.recommended);
       expect(row.chosen).toEqual({
         choice: recommended?.id,
@@ -516,7 +564,9 @@ describe("the whole plan, for the sheet", () => {
     }
   });
 
-  test("a typed answer's row keeps the visitor's own words", async () => {
+  // Direction/22: a typed answer that matches a catalog answer shows the
+  // catalog answer in the sheet. The visitor's words stay in the talk.
+  test("a typed answer's row shows the catalog answer, and not the visitor's words", async () => {
     const script = clinic();
     const first = (await next(script)).question;
     const pick = first?.answers[0];
@@ -530,11 +580,15 @@ describe("the whole plan, for the sheet", () => {
       "Only once, please.",
     );
     const applied = JSON.parse(given.parts[1] ?? "") as Applied;
+    expect(applied.answers[first.id]?.note).toBe("Only once, please.");
     const got = await next(applied.script, applied.answers);
-    const mine = got.groups
-      .flatMap((one) => one.rows)
-      .find((one) => one.id === first.id);
-    expect(mine?.chosen?.note).toBe("Only once, please.");
+    const mine = got.sheet.calls.find((one) => one.id === first.id);
+    expect(mine?.chosen).toEqual({
+      choice: pick.id,
+      label: pick.label,
+      by: "visitor",
+    });
+    expect(JSON.stringify(got.sheet)).not.toContain("Only once, please.");
   });
 
   test("the model's part of next_question holds none of it", async () => {
@@ -553,7 +607,7 @@ describe("answer_question", () => {
     expect(got.isError, got.text).toBe(false);
     expect(got.parts[0]).toMatch(
       new RegExp(
-        `^Recorded: .+\\. The failure plan is 1 of ${String(CLINIC)}\\.$`,
+        `^Recorded: .+\\. The failure plan is 1 of ${String(CLINIC_CALLS)}\\.$`,
       ),
     );
     const applied = JSON.parse(got.parts[1] ?? "") as Applied;
@@ -665,7 +719,7 @@ describe("answer_rest", () => {
         : { [question.id]: { choice: other.id, by: "visitor" } };
     const done = await rest(script, given);
     expect(done.complete).toBe(true);
-    expect(done.answered).toBe(CLINIC);
+    expect(done.answered).toBe(CLINIC_CALLS);
     for (const [key, value] of Object.entries(done.answers)) {
       if (key in given) expect(value).toEqual(given[key]);
       else expect(value.by).toBe("recommended");
@@ -694,7 +748,7 @@ describe("answer_rest", () => {
           : sketchOf(name);
       const done = await rest(script);
       expect(done.complete).toBe(true);
-      expect(done.total).toBeGreaterThan(3);
+      expect(ids(script).length).toBeGreaterThan(3);
       expect(scene.checkScript(done.script, { forLink: true })).toEqual({
         ok: true,
       });
@@ -774,7 +828,7 @@ describe("a plan that follows the script", () => {
     // The person who signs is gone from the sketch.
     changed.beats = changed.beats.filter((beat) => beat.verb !== "sign");
     const got = await next(changed, done.answers);
-    expect(got.total).toBeLessThan(CLINIC);
+    expect(got.found).toBeLessThan(CLINIC);
     const after = await rest(changed, done.answers);
     const ids = (after.script.troubles ?? []).map((one) => one.id);
     expect(ids.filter((one) => one.startsWith("fp-sign-"))).toEqual([]);
