@@ -43,6 +43,61 @@ describe("the chat's rules", () => {
     expect(CHAT_RULES).toMatch(rule);
   });
 
+  test.each([
+    [
+      "part two starts when the picture is right, with next_question",
+      /visitor says the picture is right, call next_question/,
+    ],
+    [
+      "the opening sentence, word for word",
+      /Now let's plan for what can go wrong\. There are N questions\. Each takes a tap\./,
+    ],
+    [
+      "N is the server's total, never a guess",
+      /N is the total that next_question gives\. Never guess it\./,
+    ],
+    [
+      "one question per reply, in the visitor's words, naming their systems",
+      /one per reply\. Put it in the visitor's own words, and name their own systems\./,
+    ],
+    [
+      "the tap answers are on the page, so not listed",
+      /answers to tap are on the page[^\n]*don't list them unless the visitor asks/,
+    ],
+    [
+      "never skip a question",
+      /Never skip a question\. The server decides what must be asked\./,
+    ],
+    [
+      "a tap is already recorded, so ask the next one",
+      /taps an answer, it is already recorded[^\n]*Call next_question and ask the next one/,
+    ],
+    [
+      "a typed answer goes to answer_question, closest choice, their words in note",
+      /types an answer[^\n]*Call answer_question[^\n]*the choice closest to their answer, and their own words in note/,
+    ],
+    [
+      "if no choice fits, ask once more",
+      /If no choice fits, ask the question once more/,
+    ],
+    [
+      "the recommended answers for the rest go to answer_rest",
+      /recommended answers for the rest, call answer_rest/,
+    ],
+    [
+      "the closing words, word for word",
+      /says the plan is complete, say: Your failure plan is complete\. Every trouble is under Break it, and each one plays\./,
+    ],
+  ])("in part two, say %s", (_, rule) => {
+    expect(CHAT_RULES).toMatch(rule);
+  });
+
+  test("put part two after part one", () => {
+    expect(CHAT_RULES.indexOf("Part two, the failure plan:")).toBeGreaterThan(
+      CHAT_RULES.indexOf("How a talk goes:"),
+    );
+  });
+
   test("are written in the repo's words: no em dashes, no semicolons", () => {
     expect(CHAT_RULES).not.toMatch(/[—;]/);
   });
