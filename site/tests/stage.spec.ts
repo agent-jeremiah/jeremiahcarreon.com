@@ -243,21 +243,28 @@ test.describe("the drawer", () => {
     );
   });
 
-  test("a job with no scene yet has a pale folder that says Coming soon, and can still be picked", async ({
+  test("a job with no scene yet has a pale folder that says Scene coming soon, apart from its In production mark", async ({
     page,
   }) => {
     await page.goto("/");
     const sql = folders(page).nth(7);
-    await expect(sql).toContainText("Coming soon");
     await expect(sql).toHaveAttribute("data-state", "coming");
+    // Two marks, each its own: one about the scene, one about the job.
+    await expect(
+      sql.getByText("Scene coming soon", { exact: true }),
+    ).toHaveCount(1);
+    await expect(sql.getByText("In production", { exact: true })).toHaveCount(
+      1,
+    );
+    await expect(sql).not.toContainText("Coming soon");
     const first = folders(page).first();
-    await expect(first).not.toContainText("Coming soon");
+    await expect(first).not.toContainText(/coming soon/i);
   });
 
   test("nothing is picked on the home page, and the title card offers the first one", async ({
     browser,
   }) => {
-    const { context, page } = await still(browser);
+    const { context, page } = await still(browser, undefined, "/");
     await expect(page.locator('[data-jobs] [aria-current="page"]')).toHaveCount(
       0,
     );
@@ -308,18 +315,216 @@ test.describe("the drawer", () => {
     ).toHaveAttribute("data-state", "on-screen");
   });
 
-  test("on a phone, the drawer is a row of tabs that scrolls sideways and snaps, with the middle one lifted", async ({
+  test("on a phone, each drawer is a row of tabs that scrolls sideways and snaps, with its middle one lifted", async ({
     browser,
   }) => {
-    const { context, page } = await still(browser, PHONE);
-    const row = drawer(page).locator("[data-row]");
-    expect(
-      await row.evaluate((one) => getComputedStyle(one).scrollSnapType),
-    ).toContain("x");
-    expect(await row.evaluate((one) => one.scrollWidth > one.clientWidth)).toBe(
-      true,
+    const { context, page } = await still(browser, PHONE, "/");
+    const rows = drawer(page).locator("[data-row]");
+    await expect(rows).toHaveCount(2);
+    for (const at of [0, 1]) {
+      const row = rows.nth(at);
+      expect(
+        await row.evaluate((one) => getComputedStyle(one).scrollSnapType),
+      ).toContain("x");
+      expect(
+        await row.evaluate((one) => one.scrollWidth > one.clientWidth),
+      ).toBe(true);
+      await expect(row.locator("[data-folder].centred")).toHaveCount(1);
+    }
+    await context.close();
+  });
+
+  // Fix 1 of 6 December: a visitor sees the folders without scrolling.
+  for (const size of [
+    { width: 1440, height: 800 },
+    { width: 390, height: 800 },
+  ]) {
+    test(`at rest on the home page at ${String(size.width)} by ${String(size.height)}, the monitor is only its title card, and the folder tabs are in view`, async ({
+      browser,
+    }) => {
+      const { context, page } = await still(browser, size, "/");
+      await expect(stage(page).locator("[data-player-bar]")).toBeHidden();
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      const tab = await boxOf(page, "[data-jobs] [data-folder] .tab");
+      expect(tab.y + tab.height).toBeLessThanOrEqual(size.height);
+      // A pick gives the monitor its full size, and its bar.
+      await stage(page)
+        .getByRole("button", { name: "Play the first one" })
+        .click();
+      await expect(stage(page).locator("[data-player-bar]")).toBeVisible();
+      const picture = await boxOf(page, "[data-screen] .picture");
+      expect(picture.width / picture.height).toBeCloseTo(
+        size.width > 860 ? 16 / 9 : 4 / 5,
+        1,
+      );
+      await context.close();
+    });
+  }
+
+  // Fix 2: a cabinet with two drawers, one above the other, both open.
+  test("on a wide screen, two drawers hold all ten folders in view at once, with no scrolling", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(
+      browser,
+      { width: 1440, height: 800 },
+      "/",
     );
-    await expect(drawer(page).locator("[data-folder].centred")).toHaveCount(1);
+    const drawers = drawer(page).locator("[data-drawer]");
+    await expect(drawers).toHaveCount(2);
+    await expect(drawers.nth(0).locator("[data-divider]")).toHaveText(
+      "AI agents",
+    );
+    await expect(drawers.nth(0).locator("[data-folder]")).toHaveCount(4);
+    await expect(drawers.nth(1).locator("[data-divider]")).toHaveText(
+      "Systems and data",
+    );
+    await expect(drawers.nth(1).locator("[data-folder]")).toHaveCount(6);
+    await expect(drawers.nth(1).locator("[data-folder]").last()).toContainText(
+      "Your workflow here",
+    );
+    const top = await boxOf(page, "[data-drawer]");
+    const under = await drawers.nth(1).boundingBox();
+    expect(under?.y ?? 0).toBeGreaterThan(top.y + top.height - 1);
+    for (const at of [0, 1]) {
+      const row = drawers.nth(at).locator("[data-row]");
+      expect(
+        await row.evaluate((one) => one.scrollWidth <= one.clientWidth),
+      ).toBe(true);
+    }
+    await drawer(page).scrollIntoViewIfNeeded();
+    const nav = await boxOf(page, "[data-jobs]");
+    expect(nav.height).toBeLessThanOrEqual(800);
+    await drawer(page).evaluate((one) => {
+      one.scrollIntoView({ block: "start" });
+    });
+    for (const at of Array.from({ length: 10 }, (_, k) => k)) {
+      const box = await folders(page).nth(at).boundingBox();
+      if (box === null) throw new Error(`Folder ${String(at)} has no box.`);
+      expect(box.x, String(at)).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, String(at)).toBeLessThanOrEqual(1440);
+      expect(box.y, String(at)).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height, String(at)).toBeLessThanOrEqual(800);
+    }
+    await context.close();
+  });
+
+  // Fix 3: folders drawn as folders.
+  test("each folder is a tab on a manila body, the tabs step left to right, and a job with a scene shows a still of it", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser, undefined, "/");
+    const manila = await folders(page)
+      .nth(0)
+      .locator(".face")
+      .evaluate((one) => getComputedStyle(one).backgroundColor);
+    expect(manila).toBe("rgb(233, 211, 162)");
+    // Within a drawer, the first three tabs sit further and further right.
+    const offset = async (at: number) => {
+      const folder = await folders(page).nth(at).boundingBox();
+      const tab = await folders(page).nth(at).locator(".tab").boundingBox();
+      return (tab?.x ?? 0) - (folder?.x ?? 0);
+    };
+    for (const start of [0, 4]) {
+      const steps = [
+        await offset(start),
+        await offset(start + 1),
+        await offset(start + 2),
+      ];
+      expect(steps[1] ?? 0, String(start)).toBeGreaterThan((steps[0] ?? 0) + 4);
+      expect(steps[2] ?? 0, String(start)).toBeGreaterThan((steps[1] ?? 0) + 4);
+    }
+    // The job with a scene shows a still of it. The others show none.
+    const shown = folders(page).first().locator("img[data-still]");
+    await expect(shown).toHaveAttribute("alt", "");
+    expect(
+      await shown.evaluate(
+        (one) => one instanceof HTMLImageElement && one.naturalWidth > 0,
+      ),
+    ).toBe(true);
+    await expect(folders(page).nth(7).locator("img")).toHaveCount(0);
+    await context.close();
+  });
+
+  // Fix 5: a pick lifts the folder toward the monitor for about a quarter
+  // of a second, then its page opens. With reduced motion it opens at once.
+  for (const reduce of [false, true]) {
+    test(`a pick ${reduce ? "with reduced motion opens the page at once" : "lifts the folder toward the monitor first"}`, async ({
+      browser,
+    }) => {
+      const context = await browser.newContext({
+        viewport: { width: 1440, height: 800 },
+        reducedMotion: reduce ? "reduce" : "no-preference",
+      });
+      const page = await context.newPage();
+      await page.goto("/");
+      const folder = folders(page).nth(4);
+      await folder.scrollIntoViewIfNeeded();
+      // The page leaves, so what happened is kept in the tab's session.
+      await page.evaluate(() => {
+        const keep = (key: string, value: number) => {
+          sessionStorage.setItem(key, String(value));
+        };
+        document.addEventListener(
+          "click",
+          () => {
+            keep("clicked", performance.now());
+          },
+          { capture: true },
+        );
+        window.addEventListener("pagehide", () => {
+          keep("left", performance.now());
+        });
+        const start = document
+          .querySelectorAll("[data-folder]")
+          .item(4)
+          .getBoundingClientRect().top;
+        new MutationObserver(() => {
+          for (const flight of document.querySelectorAll("[data-flight]")) {
+            keep("flew", 1);
+            for (const one of flight.getAnimations()) one.currentTime = 200;
+            keep("rose", start - flight.getBoundingClientRect().top);
+            for (const one of flight.getAnimations()) one.currentTime = 0;
+          }
+        }).observe(document.body, { childList: true });
+      });
+      await folder.click();
+      await expect(page).toHaveURL(/\/job\/rest-apis$/);
+      const kept = await page.evaluate(() => ({
+        flew: sessionStorage.getItem("flew"),
+        rose: Number(sessionStorage.getItem("rose")),
+        took:
+          Number(sessionStorage.getItem("left")) -
+          Number(sessionStorage.getItem("clicked")),
+      }));
+      if (reduce) {
+        expect(kept.flew).toBeNull();
+        expect(kept.took).toBeLessThan(150);
+      } else {
+        expect(kept.flew).toBe("1");
+        expect(kept.rose).toBeGreaterThan(40);
+        expect(kept.took).toBeGreaterThanOrEqual(200);
+        expect(kept.took).toBeLessThan(700);
+      }
+      await context.close();
+    });
+  }
+
+  // Fix 6: no large empty space above his name on a phone.
+  test("on a phone, the title card has no large empty space above my name", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(
+      browser,
+      { width: 390, height: 800 },
+      "/",
+    );
+    const monitor = await boxOf(page, "[data-monitor]");
+    const name = await stage(page)
+      .locator("[data-title-card]")
+      .getByText("Jeremiah Carreon", { exact: true })
+      .boundingBox();
+    expect((name?.y ?? Infinity) - monitor.y).toBeLessThanOrEqual(56);
     await context.close();
   });
 });
@@ -329,7 +534,7 @@ test.describe("the badge", () => {
   test("hangs beside the drawer on a wide screen, and under it on a phone", async ({
     browser,
   }) => {
-    const { context, page } = await still(browser);
+    const { context, page } = await still(browser, undefined, "/");
     const badge = await page
       .getByRole("region", { name: "About" })
       .boundingBox();
@@ -340,7 +545,7 @@ test.describe("the badge", () => {
       (drawer?.x ?? 0) + (drawer?.width ?? 0) - 1,
     );
     await context.close();
-    const phone = await still(browser, PHONE);
+    const phone = await still(browser, PHONE, "/");
     const small = await phone.page
       .getByRole("region", { name: "About" })
       .boundingBox();
@@ -391,9 +596,15 @@ test.describe("the badge", () => {
 // the page's clock stands in for time, so a test can step through the
 // run beat by beat and read where everything lands.
 
+/**
+ * A page with reduced motion and a stopped clock. It opens the prior
+ * authorization job's own page unless told otherwise, because on the home
+ * page at rest the monitor is only a title card, with no player bar.
+ */
 async function still(
   browser: Browser,
   size = { width: 1280, height: 900 },
+  path = "/job/prior-authorization",
 ): Promise<{ context: import("@playwright/test").BrowserContext; page: Page }> {
   const context = await browser.newContext({
     viewport: size,
@@ -401,7 +612,7 @@ async function still(
   });
   const page = await context.newPage();
   await page.clock.install();
-  await page.goto("/");
+  await page.goto(path);
   return { context, page };
 }
 const PHONE = { width: 390, height: 844 };
@@ -460,7 +671,7 @@ test.describe("the stage's controls", () => {
   test("Play runs the seven beats in turn, then the end card says nothing was sent", async ({
     browser,
   }) => {
-    const { context, page } = await still(browser);
+    const { context, page } = await still(browser, undefined, "/");
     await stage(page)
       .getByRole("button", { name: "Play the first one" })
       .click();
@@ -987,7 +1198,7 @@ test.describe("the screen", () => {
   test("shows a title card before Play: my name, the page's one heading, and one big Play", async ({
     browser,
   }) => {
-    const { context, page } = await still(browser);
+    const { context, page } = await still(browser, undefined, "/");
     const card = stage(page).locator("[data-title-card]");
     await expect(card).toBeVisible();
     await expect(card.getByRole("heading", { level: 1 })).toHaveText(
@@ -1005,7 +1216,11 @@ test.describe("the screen", () => {
     test(`on a phone ${String(width)} wide, the title card fits with room to spare`, async ({
       browser,
     }) => {
-      const { context, page } = await still(browser, { width, height: 800 });
+      const { context, page } = await still(
+        browser,
+        { width, height: 800 },
+        "/",
+      );
       const card = stage(page).locator("[data-title-card]");
       const parts = [
         card.getByText("Jeremiah Carreon", { exact: true }),
@@ -1039,7 +1254,8 @@ test.describe("the screen", () => {
       "rgba(0, 0, 0, 0)",
     );
     await stage(page)
-      .getByRole("button", { name: "Play the first one" })
+      .locator("[data-title-card]")
+      .getByRole("button", { name: "Play" })
       .click();
     await expect(caption(page)).toBeVisible();
     await expect(barButton(page, "Pause")).not.toHaveCSS(
@@ -1176,7 +1392,7 @@ test.describe("for every visitor", () => {
     const page = await context.newPage();
     await page.goto("/");
     // The drawer's row of folders is what scrolls.
-    const row = page.locator("[data-jobs] [data-row]");
+    const row = page.locator("[data-jobs] [data-row]").first();
     const fits = await row.evaluate((one) => one.scrollWidth > one.clientWidth);
     expect(fits).toBe(true);
     const rowBox = await row.boundingBox();

@@ -28,7 +28,8 @@ test("runs one script, a file of this site's, and nothing written into the page"
 test("has no inline styles, even after the stage has played, so a strict policy can allow styles by file", async ({
   page,
 }) => {
-  await page.goto("/");
+  // The player bar shows on a job's own page, or once a run starts.
+  await page.goto("/job/prior-authorization");
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByRole("button", { name: "Next", exact: true }).click();
   expect(await page.locator("style").count()).toBe(0);
