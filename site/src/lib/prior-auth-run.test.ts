@@ -16,7 +16,7 @@ describe("running the flow again", () => {
   });
 
   test("from a named step runs that step and the ones after it", () => {
-    expect(ids("pick")).toEqual(["pick", "letter", "send"]);
+    expect(ids("pick")).toEqual(["pick", "letter", "sign", "send"]);
     expect(ids("send")).toEqual(["send"]);
   });
 
