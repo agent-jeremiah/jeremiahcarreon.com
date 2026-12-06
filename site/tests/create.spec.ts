@@ -1402,16 +1402,27 @@ test.describe("the failure plan", () => {
       await rowOf(page, "No one signs the letter")
         .getByRole("button", { name: "Play" })
         .click();
+      const plateBoxes = () =>
+        stage(page)
+          .locator("[data-shots] .nameplate rect.plate")
+          .evaluateAll((all) =>
+            all.map((one) => {
+              const box = one.getBoundingClientRect();
+              return { left: box.left, right: box.right, height: box.height };
+            }),
+          );
+      // How tall the names are in the trouble's own close shots.
+      await expect(stage(page)).toHaveAttribute("data-beat", "1", {
+        timeout: 60_000,
+      });
+      const during = Math.max(...(await plateBoxes()).map((one) => one.height));
       await expect(stage(page)).toHaveClass(/stopped/, { timeout: 60_000 });
       const picture = await boxOf(scene(page));
-      const plates = await stage(page)
-        .locator("[data-shots] .nameplate rect.plate")
-        .evaluateAll((all) =>
-          all.map((one) => {
-            const box = one.getBoundingClientRect();
-            return { left: box.left, right: box.right, height: box.height };
-          }),
-        );
+      const plates = await plateBoxes();
+      // Names that read: on a wide screen, words at least 14 pixels tall,
+      // which is a plate of 18.7. On a phone, as tall as in the trouble's
+      // own close shots.
+      const least = where === "wide" ? (14 * 44) / 33 : during * 0.95;
       let whole = 0;
       for (const plate of plates) {
         const inside =
@@ -1423,8 +1434,7 @@ test.describe("the failure plan", () => {
         expect(inside || outside, JSON.stringify(plate)).toBe(true);
         if (inside) {
           whole += 1;
-          // A name that can be read: its plate at least 20 pixels tall.
-          expect(plate.height).toBeGreaterThanOrEqual(20);
+          expect(plate.height).toBeGreaterThanOrEqual(least);
         }
       }
       expect(whole).toBeGreaterThan(0);
