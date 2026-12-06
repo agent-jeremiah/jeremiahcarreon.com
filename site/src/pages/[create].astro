@@ -1,0 +1,626 @@
+---
+// /create: a visitor tells a chat about one chore, and the chat draws it
+// as a workflow on the stage and plays it. From direction/14 and 16, slice
+// 1. Behind the "createPage" switch. With the switch off, the page is not
+// built, and the sitemap leaves it out.
+//
+// Wide, the chat takes the left third and the monitor the right. On a
+// phone, the monitor is on top, the chat under it, and the box is pinned
+// to the bottom of the screen.
+//
+// The chat is scripts/create.ts, loaded by scripts/page.ts, the one
+// script the stage pages share. It talks to the chat Worker at
+// /api/chat, and keeps the talk and the last script in memory only. The
+// stage draws only a script the server has checked: scripts/create-stage.ts
+// loads the engine and the player once the first one comes. The kit's
+// drawings wait here in templates, in components/CreateKit.astro, and a
+// job folder's come from its own small page when a script names its kit.
+import Base from "../layouts/Base.astro";
+import CreateKit from "../components/CreateKit.astro";
+import PageScript from "../components/PageScript.astro";
+import Stage from "../components/Stage.astro";
+import Floor from "../kit/Floor.astro";
+import { SCREEN } from "../kit/kit";
+import { buildItems } from "../data/build-items";
+import { CHIPS } from "../data/create-chips";
+import { profile } from "../data/profile";
+import { SERVER } from "../lib/build-your-own";
+import { LABEL as COPY_LABEL } from "../lib/copy-address";
+import { MESSAGE_LIMIT } from "../lib/create-chat";
+import { isOn } from "../switches";
+import "../kit/kit.css";
+import "../kit/kit-objects.css";
+
+export function getStaticPaths() {
+  return isOn("createPage") ? [{ params: { create: "create" } }] : [];
+}
+
+const name = `${profile.firstName} ${profile.lastName}`;
+const TITLE = "Create your own time saving workflow";
+const OPENING = "What eats your team's time? Tell me about one chore.";
+const n = (value: number) => String(value);
+---
+
+<Base
+  title={`${TITLE}, ${name}`}
+  description="Tell a chat about one chore your team does by hand. It draws the chore as a workflow on the stage and plays it. A preview with made-up data."
+  copy
+>
+  <main class="wrap create" data-create>
+    <h1 class="title">{TITLE}</h1>
+
+    <section class="chat" aria-label="Chat" data-chat>
+      <div
+        class="log"
+        role="log"
+        aria-live="polite"
+        aria-label="The talk"
+        data-log
+      >
+        <p class="msg from-chat">{OPENING}</p>
+      </div>
+      <div
+        class="suggest"
+        role="group"
+        aria-label="Suggested replies"
+        data-suggest
+        hidden
+      ></div>
+    </section>
+
+    <div class="dock" data-dock>
+      <form class="box" data-box>
+        <label class="hide" for="create-message">
+          Your message
+        </label>
+        <textarea
+          id="create-message"
+          name="message"
+          rows="2"
+          maxlength={MESSAGE_LIMIT}
+          autocomplete="off"
+          placeholder="Tell me about one chore."
+          data-message
+        ></textarea>
+        <button type="submit" class="send" data-send>
+          Send
+        </button>
+      </form>
+      <div class="closed" data-closed hidden>
+        <p>
+          You can still start from one of mine, or point your own agent at the
+          server:
+        </p>
+        <p>
+          <code>{SERVER}</code>
+        </p>
+      </div>
+      <p class="under">
+        You are talking to an AI model. This site does not store what you type.
+      </p>
+      <p class="under" data-recorded hidden>
+        These replies are recorded. No model is answering in this preview.
+      </p>
+    </div>
+
+    <div class="extra">
+      <div class="chips" role="group" aria-label="Example chores" data-chips>
+        {CHIPS.map((chip) => (
+          <button type="button" class="chip" data-chip={chip.id}>
+            {chip.text}
+          </button>
+        ))}
+      </div>
+      <details class="mine" data-mine>
+        <summary>Or start from one of mine</summary>
+        <ul>
+          {buildItems.map((item) => (
+            <li>
+              <a href={`/job/${item.id}`}>{item.title}</a>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </div>
+
+    <section class="side" aria-labelledby="stage-title" data-screen-side>
+      <div class="create-stage" data-create-stage>
+        <Stage
+          steps={[
+            { id: "start", title: "Tell me about one chore", caption: "" },
+          ]}
+          notice="A preview with made-up data. Nothing here touches your systems."
+          end="This page needs JavaScript to draw your workflow."
+          troubles={[{ id: "model", label: "A trouble" }]}
+        >
+          <div slot="head" class="now">
+            <h2 id="stage-title">Your workflow</h2>
+          </div>
+
+          <div slot="title" class="card">
+            <div class="rest" data-rest>
+              <div class="rest-folder" data-rest-folder>
+                <span class="tab">Your workflow here</span>
+                <span class="face"></span>
+              </div>
+              <div class="rest-desk" aria-hidden="true"></div>
+            </div>
+            <p class="go">
+              <button
+                type="button"
+                class="big-play"
+                data-action="start"
+                aria-label="Play your workflow"
+                data-live-only
+                hidden
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M8 5v14l11-7z"></path>
+                </svg>
+                <span>Play</span>
+              </button>
+            </p>
+          </div>
+
+          <svg
+            slot="scene"
+            viewBox={`${n(SCREEN.x)} ${n(SCREEN.y)} ${n(SCREEN.width)} ${n(SCREEN.height)}`}
+            role="group"
+            aria-label="Your workflow"
+            preserveAspectRatio="xMidYMid slice"
+            data-shots
+          >
+            <defs>
+              <radialGradient id="spot" cx="0.5" cy="0.5" r="0.5">
+                <stop
+                  offset="0"
+                  stop-color="#FFC83D"
+                  stop-opacity="0.32"
+                ></stop>
+                <stop offset="1" stop-color="#FFC83D" stop-opacity="0"></stop>
+              </radialGradient>
+              <radialGradient id="shade" cx="0.5" cy="0.5" r="0.5">
+                <stop
+                  offset="0"
+                  stop-color="#000000"
+                  stop-opacity="0.45"
+                ></stop>
+                <stop offset="1" stop-color="#000000" stop-opacity="0"></stop>
+              </radialGradient>
+            </defs>
+            <g class="camera" data-part="camera">
+              <Floor />
+              <g data-cable></g>
+              <g data-cast="base"></g>
+              <g data-job></g>
+              <g data-cast="over"></g>
+            </g>
+            <g data-beacon></g>
+            <g data-alert></g>
+          </svg>
+        </Stage>
+      </div>
+
+      <aside class="server" aria-label="The server's tape">
+        <ol class="calls" aria-label="Calls to the server" data-tool-lines></ol>
+        <div class="server-line" data-server>
+          <p>This chat uses the same server your own agent can.</p>
+          <p class="address">
+            <code>{SERVER}</code>
+            <button type="button" class="copy" data-copy-address={SERVER}>
+              {COPY_LABEL}
+            </button>
+            <span class="hide" aria-live="polite" data-copy-said></span>
+          </p>
+        </div>
+      </aside>
+    </section>
+  </main>
+  <CreateKit />
+  <PageScript />
+</Base>
+
+<style>
+  /* Wide: the chat down the left third, the monitor on the right. */
+  .create {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    grid-template-areas:
+      "title title"
+      "chat side"
+      "dock side"
+      "extra side"
+      ". side";
+    grid-template-rows: auto auto auto auto 1fr;
+    gap: 14px 28px;
+    max-width: 1440px;
+    padding-top: 12px;
+    padding-bottom: 32px;
+  }
+
+  .title {
+    grid-area: title;
+    margin: 0;
+    font-size: clamp(22px, 2.6vw, 32px);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .chat {
+    grid-area: chat;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .dock {
+    grid-area: dock;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .extra {
+    grid-area: extra;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .side {
+    grid-area: side;
+    min-width: 0;
+  }
+
+  /* The talk: the chat's lines on the left, the visitor's on the right. */
+  .log {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 120px;
+    max-height: 52vh;
+    overflow-y: auto;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+  }
+
+  .log :global(.msg) {
+    max-width: 92%;
+    margin: 0;
+    padding: 10px 14px;
+    border-radius: 14px;
+    font-size: 16px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .log :global(.from-chat) {
+    align-self: flex-start;
+    background: var(--raised);
+  }
+
+  .log :global(.from-visitor) {
+    align-self: flex-end;
+    background: var(--blue);
+    color: #ffffff;
+  }
+
+  .log :global(.note) {
+    align-self: stretch;
+    max-width: none;
+    border: 1px solid var(--accent);
+    color: var(--text);
+  }
+
+  /* The box, and the lines under it. */
+  .box {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+  }
+
+  .box textarea {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+    min-height: 52px;
+    padding: 10px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 12px;
+    background: var(--ground);
+    color: var(--ink);
+    font: 400 16px/1.35 var(--sans);
+    resize: vertical;
+  }
+
+  .box textarea:disabled {
+    color: var(--dim);
+  }
+
+  .send {
+    min-width: 76px;
+    min-height: 52px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--accent);
+    color: var(--ground);
+    font: 700 16px var(--sans);
+    cursor: pointer;
+  }
+
+  .send:disabled {
+    background: var(--line-strong);
+    color: var(--dim);
+    cursor: wait;
+  }
+
+  .send[hidden] {
+    display: none;
+  }
+
+  .under {
+    margin: 0;
+    color: var(--quiet);
+    font-size: 13px;
+  }
+
+  .closed p {
+    margin: 0 0 4px;
+    font-size: 15px;
+  }
+
+  .closed code,
+  .address code {
+    overflow-wrap: anywhere;
+  }
+
+  /* The example chores, and the suggested replies. */
+  .chips,
+  .suggest {
+    display: grid;
+    gap: 8px;
+  }
+
+  .suggest[hidden] {
+    display: none;
+  }
+
+  .chips :global(button),
+  .suggest :global(button) {
+    min-height: 44px;
+    padding: 10px 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 14px;
+    background: transparent;
+    color: var(--ink);
+    font: 500 15px/1.35 var(--sans);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .chips :global(button):hover:not(:disabled),
+  .suggest :global(button):hover:not(:disabled) {
+    border-color: var(--accent);
+  }
+
+  .chips :global(button):disabled,
+  .suggest :global(button):disabled {
+    color: var(--dim);
+    cursor: wait;
+  }
+
+  .suggest :global(button) {
+    justify-self: end;
+    border-color: var(--accent);
+  }
+
+  .mine summary {
+    min-height: 44px;
+    padding: 10px 0;
+    color: var(--accent);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .mine ul {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0 0 0 4px;
+    list-style: none;
+  }
+
+  .mine a {
+    display: inline-block;
+    padding: 8px 0;
+    color: var(--ink);
+  }
+
+  /* At rest: the dashed "Your workflow here" folder on an empty desk. */
+  .rest {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .rest-folder {
+    display: flex;
+    flex-direction: column;
+    width: 180px;
+  }
+
+  .rest-folder .tab {
+    width: 70%;
+    padding: 6px 10px;
+    border: 2px dashed #aeb6cc;
+    border-bottom: 0;
+    border-radius: 8px 8px 0 0;
+    color: var(--ink);
+    font: 700 14px / 1.2 var(--sans);
+    text-align: left;
+  }
+
+  .rest-folder .face {
+    height: 110px;
+    border: 2px dashed #aeb6cc;
+    border-radius: 0 6px 6px;
+  }
+
+  .rest-desk {
+    width: min(420px, 90%);
+    height: 14px;
+    border-radius: 8px;
+    background: #2f5bff;
+    box-shadow: 0 14px 0 -4px #1a2238;
+  }
+
+  .card .go {
+    min-height: 0;
+    margin: 0;
+  }
+
+  .now h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 800;
+  }
+
+  /* The title card leaves the strip clear, so the line over the stage
+     reads at rest. */
+  .create-stage :global(.picture > .title-card) {
+    top: 36px;
+  }
+
+  @media (max-width: 860px) {
+    .create-stage :global(.picture > .title-card) {
+      top: 32px;
+    }
+  }
+
+  /* A script after the first one shows its change in the wide shot, with
+     no title card over it. Play runs it. */
+  :global(.create-stage.redrawn) :global(.title-card) {
+    display: none;
+  }
+
+  :global(.create-stage.redrawn.at-start) :global(.scene) {
+    opacity: 1;
+  }
+
+  /* The server's tape: a strip of paper under the monitor that prints a
+     line for each call the chat makes to the MCP server. */
+  .server {
+    display: grid;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .calls {
+    max-height: 168px;
+    margin: 0;
+    padding: 8px 12px;
+    overflow-y: auto;
+    background: #ffffff;
+    color: var(--ground);
+    list-style: none;
+    font:
+      13px / 1.5 ui-monospace,
+      SFMono-Regular,
+      Menlo,
+      Consolas,
+      monospace;
+  }
+
+  .calls:empty {
+    display: none;
+  }
+
+  .calls :global(li) {
+    border-bottom: 1px dashed #aeb6cc;
+  }
+
+  .calls :global(.tool) {
+    font-weight: 700;
+  }
+
+  .calls :global(.failed .note) {
+    color: #a3200b;
+  }
+
+  .server-line p {
+    margin: 0;
+    color: var(--quiet);
+    font-size: 14px;
+  }
+
+  .address {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+  }
+
+  .address code {
+    color: var(--ink);
+  }
+
+  .copy {
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    font: 600 14px var(--sans);
+    cursor: pointer;
+  }
+
+  .copy:not(.ready) {
+    visibility: hidden;
+  }
+
+  .hide {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* A phone: the monitor on top, the chat under it, and the box pinned
+     to the bottom of the screen. */
+  @media (max-width: 860px) {
+    .create {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        "title"
+        "side"
+        "chat"
+        "extra"
+        "dock";
+      grid-template-rows: none;
+    }
+
+    .log {
+      max-height: none;
+    }
+
+    .dock {
+      position: sticky;
+      bottom: 0;
+      z-index: 20;
+      margin: 0 -16px;
+      padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+      border-top: 1px solid var(--line-strong);
+      background: var(--ground);
+    }
+  }
+</style>

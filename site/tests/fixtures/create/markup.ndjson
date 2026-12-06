@@ -1,0 +1,4 @@
+{"type":"start","mode":"recorded"}
+{"type":"text","text":"<b>Bold</b> stays plain. "}
+{"type":"text","text":"<img src=x alt=gone> stays plain too."}
+{"type":"done"}

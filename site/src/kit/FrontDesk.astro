@@ -9,9 +9,11 @@ interface Props {
   x: number;
   /** Its name, on a plate on the floor under it, from the script. */
   label?: string;
+  /** The two lines on the request's card on its monitor. */
+  card?: readonly [string, string];
 }
 
-const { x, label } = Astro.props;
+const { x, label, card = ["Prior authorization", "Pat Example"] } = Astro.props;
 ---
 
 <g transform={shift(x, D)}>
@@ -94,7 +96,7 @@ const { x, label } = Astro.props;
         y="344"
         text-anchor="middle"
       >
-        Prior authorization
+        {card[0]}
       </text>
       <text
         aria-hidden="true"
@@ -103,7 +105,7 @@ const { x, label } = Astro.props;
         y="384"
         text-anchor="middle"
       >
-        Pat Example
+        {card[1]}
       </text>
     </g>
   </g>

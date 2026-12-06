@@ -1,0 +1,150 @@
+---
+// The shared kit's drawings, for /create, each drawn once into a
+// <template> with marks where its station's label and its words go. The
+// page clones one for each station of a script the chat draws, and puts
+// it where layout() stands it. A job folder's own drawings come from that
+// folder's own small page, /create/kit/<id>, fetched only when a script
+// names its kit.
+//
+// Each drawing is made about x 0. The page moves it to its station's x.
+// Prior authorization's objects draw their companions with them: the hand
+// that presses with the front desk, the chips over the job with the
+// robot, and the pen hand with the writing desk. The front desk's card
+// shows the script's words for "card", in place of prior authorization's. The job, as a sheet, is
+// drawn where prior authorization's is born. The page moves it to where
+// a script's job is born.
+import Alert from "../kit/Alert.astro";
+import Beacon from "../kit/Beacon.astro";
+import Cabinet from "../kit/Cabinet.astro";
+import Chips from "../kit/Chips.astro";
+import FrontDesk from "../kit/FrontDesk.astro";
+import Hand from "../kit/Hand.astro";
+import Job from "../kit/Job.astro";
+import LabelPrinter from "../kit/LabelPrinter.astro";
+import PenHand from "../kit/PenHand.astro";
+import Robot from "../kit/Robot.astro";
+import RobotCounter from "../kit/RobotCounter.astro";
+import WayOut from "../kit/WayOut.astro";
+import WritingDesk from "../kit/WritingDesk.astro";
+import { D, J } from "../kit/draw";
+import { JOBS, KIT } from "../kit/kit";
+import {
+  ALERT,
+  LABEL,
+  STATION,
+  VALUES,
+  WORDS,
+  wordMark,
+} from "../lib/create-tokens";
+
+// Every object in the shared kit has a drawing here. A new one fails the
+// build until it has.
+const DRAWN = [
+  "front-desk",
+  "cabinet",
+  "robot",
+  "writing-desk",
+  "way-out",
+  "robot-counter",
+  "label-printer",
+];
+for (const object of Object.keys(KIT)) {
+  if (!DRAWN.includes(object)) {
+    throw new Error(`/create has no drawing of the shared ${object}.`);
+  }
+}
+// The job, as a sheet, is drawn where it is born at the front desk.
+const sheetAt = { x: J.x, y: J.y };
+const kinds = Object.keys(JOBS).join(" ");
+---
+
+<div hidden data-create-kit>
+  <template data-object="front-desk" data-layer="base">
+    <svg>
+      <FrontDesk x={0} label={LABEL} card={[wordMark("card"), ""]} />
+      <Hand x={0} />
+    </svg>
+  </template>
+  <template data-object="cabinet" data-layer="base">
+    <svg>
+      <Cabinet x={0} label={LABEL} />
+    </svg>
+  </template>
+  <template data-object="robot" data-layer="base">
+    <svg>
+      <Robot x={0} label={LABEL} />
+    </svg>
+  </template>
+  <template data-object="robot" data-layer="over">
+    <svg>
+      <Chips x={0} values={VALUES} />
+    </svg>
+  </template>
+  <template data-object="writing-desk" data-layer="base">
+    <svg>
+      <WritingDesk x={0} label={LABEL} />
+    </svg>
+  </template>
+  <template data-object="writing-desk" data-layer="over">
+    <svg>
+      <PenHand x={0} />
+    </svg>
+  </template>
+  <template data-object="way-out" data-layer="base">
+    <svg>
+      <WayOut x={0} />
+    </svg>
+  </template>
+  <template data-object="robot-counter" data-layer="base">
+    <svg>
+      <RobotCounter x={0} station={STATION} label={LABEL} slots={WORDS} />
+    </svg>
+  </template>
+  <template data-object="robot-counter" data-layer="over">
+    <svg>
+      <RobotCounter
+        x={0}
+        station={STATION}
+        label={LABEL}
+        slots={WORDS}
+        layer="over"
+      />
+    </svg>
+  </template>
+  <template data-object="label-printer" data-layer="base">
+    <svg>
+      <LabelPrinter x={0} station={STATION} label={LABEL} slots={WORDS} />
+    </svg>
+  </template>
+  <template data-object="label-printer" data-layer="over">
+    <svg>
+      <LabelPrinter
+        x={0}
+        station={STATION}
+        label={LABEL}
+        slots={WORDS}
+        layer="over"
+      />
+    </svg>
+  </template>
+  <template
+    data-job="shared"
+    data-kinds={kinds}
+    data-born-x={String(sheetAt.x)}
+    data-born-y={String(sheetAt.y)}
+  >
+    <svg>
+      <Job x={D} values={VALUES} />
+    </svg>
+  </template>
+  <template data-beacon="shared">
+    <svg>
+      <Beacon />
+    </svg>
+  </template>
+  <template data-alert="shared">
+    <svg>
+      <Alert message={ALERT} />
+    </svg>
+  </template>
+</div>

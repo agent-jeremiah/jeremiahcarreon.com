@@ -16,6 +16,7 @@ import { FOLDERS } from "../kit/folders";
 import Badge from "./Badge.astro";
 import BuildYourOwn from "./BuildYourOwn.astro";
 import Drawer from "./Drawer.astro";
+import PageScript from "./PageScript.astro";
 import PriorAuthScene from "./PriorAuthScene.astro";
 import { isOn } from "../switches";
 
@@ -72,6 +73,14 @@ const priorAuth = home || picked.id === "prior-authorization";
     )}
   </section>
 
+  {isOn("createPage") && (
+    <p class="create-link">
+      <a class="pill" href="/create">
+        Create your own time saving workflow
+      </a>
+    </p>
+  )}
+
   <div class="below">
     <Drawer picked={picked} drawn={drawn} />
     <Badge />
@@ -80,11 +89,22 @@ const priorAuth = home || picked.id === "prior-authorization";
   {isOn("buildYourOwn") && !isOn("buildTab") && <BuildYourOwn />}
 </main>
 
-<script>
-  import "../scripts/page";
-</script>
+<PageScript />
 
 <style>
+  /* The way to /create, small, between the monitor and the cabinet. */
+  .create-link {
+    display: flex;
+    justify-content: center;
+    margin: 4px 0 0;
+  }
+
+  .create-link .pill {
+    border-color: var(--accent);
+    color: var(--accent);
+    font-size: 14px;
+  }
+
   /* Under the monitor: the drawer, and the badge beside it. On a phone,
      one above the other. */
   .below {
