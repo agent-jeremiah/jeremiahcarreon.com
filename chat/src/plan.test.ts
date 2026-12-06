@@ -286,7 +286,9 @@ describe("a tap", () => {
         answered: next.answered,
         total: next.total,
         complete: false,
-        groups: next.groups,
+        found: next.found,
+        builtIn: next.builtIn,
+        sheet: next.sheet,
       },
       { type: "text", text: `${GOT_IT} ${asked.text}` },
       {
@@ -481,7 +483,10 @@ describe("the model's tools", () => {
     const asked = plan.question;
     if (asked === undefined) throw new Error("The plan has no question.");
     expect(ofType(lines, "text")).toEqual([
-      { type: "text", text: `${planOpening(plan.total)}\n\n${asked.text}` },
+      {
+        type: "text",
+        text: `${planOpening(plan.found ?? -1, plan.builtIn ?? -1, plan.total)}\n\n${asked.text}`,
+      },
     ]);
     expect(ofType(lines, "question")).toEqual([
       {
@@ -497,7 +502,9 @@ describe("the model's tools", () => {
         answered: plan.answered,
         total: plan.total,
         complete: false,
-        groups: plan.groups,
+        found: plan.found,
+        builtIn: plan.builtIn,
+        sheet: plan.sheet,
       },
     ]);
     expect(lines.at(-1)).toEqual({ type: "done" });
@@ -803,13 +810,15 @@ describe("the recorded talks, against the real server", () => {
       const counted = ofType(right, "plan")[0] as {
         total: number;
         answered: number;
+        found: number;
+        builtIn: number;
       };
       expect(counted.answered).toBe(0);
       expect(
         ofType(right, "text")
           .map((line) => String(line.text))
           .join(""),
-      ).toContain(planOpening(counted.total));
+      ).toContain(planOpening(counted.found, counted.builtIn, counted.total));
       expect(page.question).not.toBeNull();
 
       // A tap on the recommended answer, then the rest, as a visitor might.

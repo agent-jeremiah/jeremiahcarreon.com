@@ -189,17 +189,23 @@ interface Row {
   question: Question;
   chosen?: { choice: string; label: string; by: string };
 }
-const rowsOf = (lines: Record<string, unknown>[]) =>
-  (
-    (lineOf(lines, "plan")?.groups ?? []) as { heading: string; rows: Row[] }[]
-  ).flatMap((one) => one.rows);
+interface Sheet {
+  calls: Row[];
+  builtIn: { heading: string; rows: Row[] }[];
+}
+/** The sheet's rows from a turn's last plan line: the calls, then the built-in ones. */
+const rowsOf = (lines: Record<string, unknown>[]) => {
+  const sheet = lineOf(lines, "plan")?.sheet as Sheet | undefined;
+  return [
+    ...(sheet?.calls ?? []),
+    ...(sheet?.builtIn.flatMap((one) => one.rows) ?? []),
+  ];
+};
 
 /** The whole plan's rows, as next_question gives them. */
 async function planRows(script: Script, answers: Answers = {}) {
   const { plan } = await planCall("next_question", { script, answers });
-  return rowsOf([
-    { type: "plan", groups: (plan as { groups?: unknown }).groups },
-  ]);
+  return rowsOf([{ type: "plan", sheet: plan.sheet }]);
 }
 
 /** The plan's first question with two answers to choose from. */
@@ -232,13 +238,18 @@ describe("the sheet's rows", () => {
       deps,
     );
     const rows = rowsOf(lines);
-    expect(rows).toHaveLength(first.total);
+    // Every row: the calls, and the safe ones built in (direction/21).
+    expect(rows).toHaveLength(first.found ?? -1);
     expect(rows.find((one) => one.id === question.id)?.chosen).toEqual({
       choice: choice.id,
       label: choice.label,
       by: "visitor",
     });
-    expect(rows.filter((one) => one.chosen !== undefined)).toHaveLength(1);
+    expect(
+      rows.filter(
+        (one) => one.chosen !== undefined && one.chosen.by !== "built-in",
+      ),
+    ).toHaveLength(1);
   });
 
   test("a tap on a later question is taken, and the chat asks the open one", async () => {
@@ -315,6 +326,13 @@ describe("two hundred tap paths through each plan", () => {
       const opening = (
         await planCall("next_question", { script: start, answers: {} })
       ).plan;
+      // A plan with no calls is complete from the start: everything in it
+      // is built in (direction/21), so there is nothing to tap.
+      if (opening.question === undefined) {
+        expect(opening.complete).toBe(true);
+        expect(opening.total).toBe(0);
+        return;
+      }
       // Thousands of turns from one caller: the hourly cap is not what
       // this test is about, so it is set out of the way. caps.test.ts holds it.
       const { deps } = makeDeps({
@@ -486,9 +504,32 @@ describe("entering part two", () => {
     expect(driver.sent).toHaveLength(1);
     const first = (await planCall("next_question", { script, answers: {} }))
       .plan;
+    // Direction/21: the server's three counts, in code's words.
     expect(words(lines)).toBe(
-      `${planOpening(first.total)}\n\n${(first.question as Question).text}`,
+      `${planOpening(first.found ?? -1, first.builtIn ?? -1, first.total)}\n\n${(first.question as Question).text}`,
     );
     expect(lineOf(lines, "question")?.question).toEqual(first.question);
+    // The safe ones are drawn from the start: the script now holds each one.
+    const drawn = lineOf(lines, "script")?.script as {
+      troubles?: { id: string }[];
+    };
+    expect(drawn.troubles?.map((one) => one.id)).toEqual(
+      (first.script as { troubles?: { id: string }[] }).troubles?.map(
+        (one) => one.id,
+      ),
+    );
+    expect(drawn.troubles?.length).toBe(first.builtIn);
+  });
+
+  test("the opening says the server's counts in plain words", () => {
+    expect(planOpening(25, 16, 9)).toBe(
+      "I found 25 things that can go wrong with this. 16 have one safe answer, so I built those in. You can watch each one. 9 need your call.",
+    );
+    expect(planOpening(3, 1, 2)).toBe(
+      "I found 3 things that can go wrong with this. 1 has one safe answer, so I built it in. You can watch it. 2 need your call.",
+    );
+    expect(planOpening(2, 0, 1)).toBe(
+      "I found 2 things that can go wrong with this. 1 needs your call.",
+    );
   });
 });
