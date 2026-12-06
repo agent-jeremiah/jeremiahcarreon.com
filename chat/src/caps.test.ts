@@ -64,7 +64,7 @@ describe("the config", () => {
         answer_question: ["script", "answers"],
         answer_rest: ["script", "answers"],
       },
-      planAnswers: 40,
+      planAnswers: 64,
       noteChars: 200,
     });
   });

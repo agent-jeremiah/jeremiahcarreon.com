@@ -109,10 +109,10 @@ describe("the request's answers and tap", () => {
       { answers: { ["q".repeat(65)]: answer } },
     ],
     [
-      "41 answers, more than the server's plan can hold",
+      "65 answers, more than the server's plan can hold",
       {
         answers: Object.fromEntries(
-          Array.from({ length: 41 }, (_, index) => [
+          Array.from({ length: 65 }, (_, index) => [
             `q-${String(index)}`,
             answer,
           ]),
@@ -159,7 +159,7 @@ describe("the request's answers and tap", () => {
 
   test("40 answers go through, as many as the server's plan can hold", async () => {
     const forty = Object.fromEntries(
-      Array.from({ length: 40 }, (_, index) => [`q-${String(index)}`, answer]),
+      Array.from({ length: 64 }, (_, index) => [`q-${String(index)}`, answer]),
     );
     const { deps } = makeDeps({ driver: fakeDriver([says("Hello.")]) });
     const { response, lines } = await runChat(
