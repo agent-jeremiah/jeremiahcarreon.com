@@ -27,6 +27,8 @@ export interface Range {
 /** One beat of a recorded run: its step, and the values at that beat. */
 export interface TraceBeat {
   step: string;
+  /** The row's short message, as the sample's ledger wrote it. */
+  message?: string;
   data: Record<string, string>;
 }
 
@@ -124,8 +126,15 @@ export function parseTrace(text: string): TraceBeat[] {
     .split("\n")
     .filter((line) => line.trim() !== "")
     .map((line) => {
-      const beat = JSON.parse(line) as { step?: unknown; data?: unknown };
+      const beat = JSON.parse(line) as {
+        step?: unknown;
+        message?: unknown;
+        data?: unknown;
+      };
       if (!isText(beat.step)) throw new Error("A beat has no step.");
+      if (beat.message !== undefined && typeof beat.message !== "string") {
+        throw new Error(`The message at ${beat.step} is not plain words.`);
+      }
       const data = beat.data;
       if (typeof data !== "object" || data === null || Array.isArray(data)) {
         throw new Error(`The beat at ${beat.step} has no data.`);
@@ -137,7 +146,9 @@ export function parseTrace(text: string): TraceBeat[] {
         }
         values[key] = value;
       }
-      return { step: beat.step, data: values };
+      return beat.message === undefined
+        ? { step: beat.step, data: values }
+        : { step: beat.step, message: beat.message, data: values };
     });
 }
 

@@ -77,7 +77,7 @@ const priorAuth = home || picked.id === "prior-authorization";
     <Badge />
   </div>
 
-  {isOn("buildYourOwn") && <BuildYourOwn />}
+  {isOn("buildYourOwn") && !isOn("buildTab") && <BuildYourOwn />}
 </main>
 
 <script>

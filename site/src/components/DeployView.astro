@@ -1,0 +1,178 @@
+---
+// The Deploy tab, from direction/10: what the sample's Terraform makes,
+// drawn. It reads resources.json from the sample's deploy/aws folder at
+// build time, and draws each kind of thing once, with the lines the
+// Terraform sets up. The part the beat on screen uses lights. Under it,
+// the one command a developer runs on a laptop, which CI runs exactly as
+// printed. Nothing here was applied to a real account.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { loadSample, SAMPLES } from "../lib/code-build";
+import { deployPlan, type Resources } from "../lib/deploy-plan";
+
+const folder = join(SAMPLES, "laravel-php");
+const list = JSON.parse(
+  readFileSync(join(folder, "deploy", "aws", "resources.json"), "utf8"),
+) as Resources;
+const plan = deployPlan(list);
+const sample = await loadSample(folder, "laravel-php");
+
+// Where each part sits in the drawing: x, y, width, height.
+const AT: Record<string, [number, number, number, number]> = {
+  web: [16, 56, 176, 64],
+  worker: [16, 252, 176, 64],
+  secrets: [272, 8, 176, 56],
+  database: [272, 120, 176, 128],
+  queue: [288, 172, 144, 56],
+  logs: [272, 296, 176, 56],
+  topic: [520, 120, 176, 64],
+  alarm: [520, 296, 176, 56],
+};
+const middle = (id: string) => {
+  const [x, y, w, h] = AT[id] ?? [0, 0, 0, 0];
+  return { x: x + w / 2, y: y + h / 2 };
+};
+const n = (value: number) => String(value);
+---
+
+<section class="deploy" aria-label="The deploy" data-panel="deploy" hidden>
+  <svg
+    class="drawing"
+    viewBox="0 0 712 360"
+    role="img"
+    aria-label={`What the Terraform makes: ${plan.parts.map((part) => part.name.toLowerCase()).join(", ")}.`}
+  >
+    {plan.lines.map(([a, b]) => (
+      <line
+        class="wire"
+        data-deploy-line
+        x1={n(middle(a).x)}
+        y1={n(middle(a).y)}
+        x2={n(middle(b).x)}
+        y2={n(middle(b).y)}
+      />
+    ))}
+    {plan.parts.map((part) => {
+      const [x, y, w, h] = AT[part.id] ?? [0, 0, 0, 0];
+      return (
+        <g
+          class={part.inside === undefined ? "part" : "part inner"}
+          data-deploy-part={part.id}
+        >
+          <rect x={n(x)} y={n(y)} width={n(w)} height={n(h)} rx="12" />
+          <text
+            x={n(x + w / 2)}
+            y={n(part.id === "database" ? y + 30 : y + h / 2 + 7)}
+            text-anchor="middle"
+          >
+            {part.name}
+          </text>
+        </g>
+      );
+    })}
+  </svg>
+  <div class="under">
+    <p class="fl">On a laptop</p>
+    <p class="box">
+      <code>{sample.run}</code>
+    </p>
+    <p class="note">
+      Nothing here has been applied to a real account by this site.
+    </p>
+  </div>
+</section>
+
+<style>
+  .deploy {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: auto;
+    background: #0d1117;
+    color: #e1e4e8;
+  }
+
+  .deploy[hidden] {
+    display: none;
+  }
+
+  @media (min-width: 861px) {
+    .deploy {
+      contain: size;
+      border-right: 1px solid var(--line-strong);
+    }
+  }
+
+  .drawing {
+    display: block;
+    width: 100%;
+    height: auto;
+    padding: 12px 12px 0;
+  }
+
+  .wire {
+    stroke: #3a466e;
+    stroke-width: 3;
+  }
+
+  .part rect {
+    fill: #1a2238;
+    stroke: #3a466e;
+    stroke-width: 2;
+  }
+
+  .part.inner rect {
+    fill: #253052;
+  }
+
+  .part text {
+    fill: #e1e4e8;
+    font: 700 19px var(--sans);
+  }
+
+  .part:global(.lit) rect {
+    fill: #ffc83d;
+    stroke: #ffc83d;
+  }
+
+  .part:global(.lit) text {
+    fill: #0b1020;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .part rect,
+    .part text {
+      transition:
+        fill 0.3s ease,
+        stroke 0.3s ease;
+    }
+  }
+
+  .under {
+    padding: 4px 16px 14px;
+  }
+
+  .fl {
+    margin: 8px 0 6px;
+    color: var(--quiet);
+    font-size: 13px;
+  }
+
+  .box {
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+  }
+
+  .box code {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+
+  .note {
+    margin: 10px 0 0;
+    color: var(--quiet);
+    font-size: 13px;
+  }
+</style>

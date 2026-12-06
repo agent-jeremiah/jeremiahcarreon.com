@@ -3,8 +3,10 @@
 // hand to Claude or any agent that can use one. No command is printed:
 // every command the site prints has to run in CI. The stage page shows
 // it under the jobs list when the switch buildYourOwn is on.
-const server = "https://mcp.jeremiahcarreon.com/mcp";
-const prompt = `Use the MCP server at ${server}. Call its build_prior_authorization tool with step 1, then walk me through building my own prior authorization flow, one step at a time.`;
+import { ASKS, KEEPS, PROMPT, SERVER } from "../lib/build-your-own";
+
+const server = SERVER;
+const prompt = PROMPT;
 ---
 
 <section class="own" aria-labelledby="own-title">
@@ -13,14 +15,9 @@ const prompt = `Use the MCP server at ${server}. Call its build_prior_authorizat
   </h2>
   <div class="own-main">
     <p>
-      Hand this to Claude, or to any agent that can use an MCP server. The
-      server walks you through it one step at a time: your EHR, its API, a key
-      you save on your own machine, one test patient, your earlier letters, and
-      the size of the job. Then it gives a plan with my defaults.
+      Hand this to Claude, or to any agent that can use an MCP server. {ASKS}
     </p>
-    <p class="quiet">
-      It has no login, keeps nothing, and never asks for a key or patient data.
-    </p>
+    <p class="quiet">{KEEPS}</p>
     <p class="fl">The server</p>
     <p class="box">
       <code>{server}</code>

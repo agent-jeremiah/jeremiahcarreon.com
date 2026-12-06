@@ -24,6 +24,15 @@
 import type { StageStep } from "../scripts/stage-player";
 import { isOn } from "../switches";
 
+/** Each view's tab name. */
+const TAB_NAMES: Record<string, string> = {
+  watch: "Watch",
+  code: "Code",
+  logs: "Logs",
+  deploy: "Deploy",
+  build: "Build",
+};
+
 interface Props {
   steps: StageStep[];
   notice: string;
@@ -35,8 +44,12 @@ interface Props {
   rerun?: { limit: number; rule: string };
   /** The troubles "Break it" offers. */
   troubles?: { id: string; label: string }[];
-  /** Offer the Code tab, for a job with a code view in its "code" slot. */
-  views?: boolean;
+  /**
+   * The tabs on the monitor, in order, for a job with the parts behind
+   * them: "watch", then any of "code", "logs", "deploy", and "build". Each
+   * other than Watch has its panel in the slot of its name.
+   */
+  views?: readonly string[];
   /** The step from which "Read the letter" shows. */
   letterFrom?: string;
   /** The last step it shows at, before the way out. It shows again at the end. */
@@ -61,26 +74,19 @@ const {
     <div class="head">
       <slot name="head" />
     </div>
-    {views && (
+    {views !== undefined && views.length > 1 && (
       <div class="tabs" role="tablist" aria-label="View">
-        <button
-          type="button"
-          role="tab"
-          aria-selected="true"
-          tabindex="0"
-          data-view="watch"
-        >
-          Watch
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected="false"
-          tabindex="-1"
-          data-view="code"
-        >
-          Code
-        </button>
+        {views.map((view, at) => (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={at === 0 ? "true" : "false"}
+            tabindex={at === 0 ? "0" : "-1"}
+            data-view={view}
+          >
+            {TAB_NAMES[view] ?? view}
+          </button>
+        ))}
       </div>
     )}
   </div>
@@ -154,7 +160,7 @@ const {
           Break it
         </button>
       )}
-      {views && (
+      {views?.includes("code") && (
         <button
           type="button"
           class="ghost"
@@ -325,6 +331,9 @@ const {
   </div>
 
   <slot name="code" />
+  <slot name="logs" />
+  <slot name="deploy" />
+  <slot name="build" />
 </div>
 <div class="stand" aria-hidden="true">
   <span class="neck"></span>
@@ -543,6 +552,19 @@ const {
 
   :global(.live) .tabs {
     visibility: visible;
+  }
+
+  /* On a phone the tabs sit in one row that scrolls sideways. */
+  @media (max-width: 860px) {
+    .tabs {
+      max-width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .tabs button {
+      flex: none;
+    }
   }
 
   .tabs button {
@@ -1005,13 +1027,13 @@ const {
 
   /* The code view. On a wide screen it takes a little more than half the
      picture, under the strip, and the scene moves over to the rest. */
-  .monitor > :global([data-code-view]) {
+  .monitor > :global([data-panel]) {
     grid-row: 4;
     grid-column: 1;
   }
 
   @media (min-width: 861px) {
-    .monitor > :global([data-code-view]) {
+    .monitor > :global([data-panel]) {
       z-index: 2;
       grid-row: 2;
       justify-self: start;
@@ -1020,19 +1042,19 @@ const {
       border-bottom-left-radius: 14px;
     }
 
-    :global(.coding) .scene,
-    :global(.coding) .end-card,
-    :global(.coding) .caption {
+    :global(.paneled) .scene,
+    :global(.paneled) .end-card,
+    :global(.paneled) .caption {
       margin-left: 56%;
     }
 
-    :global(.coding) .scene {
+    :global(.paneled) .scene {
       left: 56%;
       margin-left: 0;
     }
 
-    :global(.coding) .tape,
-    :global(.coding) .read {
+    :global(.paneled) .tape,
+    :global(.paneled) .read {
       display: none;
     }
   }

@@ -190,10 +190,14 @@ function start(root: HTMLElement, panel: HTMLElement): void {
     showSample(loaded.default);
   };
 
+  const panels = [...root.querySelectorAll<HTMLElement>("[data-panel]")];
   const open = (view: string) => {
     const coding = view === "code";
     root.classList.toggle("coding", coding);
-    panel.hidden = !coding;
+    // Any tab but Watch shows its panel beside the scene.
+    root.classList.toggle("paneled", view !== "watch");
+    root.dataset.view = view;
+    for (const one of panels) one.hidden = one.dataset.panel !== view;
     for (const tab of tabs) {
       const chosen = tab.dataset.view === view;
       tab.setAttribute("aria-selected", String(chosen));

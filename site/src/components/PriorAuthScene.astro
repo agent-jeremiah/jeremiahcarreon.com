@@ -41,7 +41,10 @@ import { sampleIds } from "../lib/code-build";
 import { demo } from "../lib/prior-auth-demo";
 import { NOTE_LIMIT } from "../lib/prior-auth-run";
 import { isOn } from "../switches";
+import BuildView from "./BuildView.astro";
 import CodeView from "./CodeView.astro";
+import DeployView from "./DeployView.astro";
+import LogsView from "./LogsView.astro";
 import Stage from "./Stage.astro";
 
 interface Props {
@@ -61,6 +64,15 @@ const job = buildItems.find((item) => item.id === "prior-authorization");
 const breaking = isOn("failingRun");
 // The code view, behind its switch, once there is a sample to show.
 const coding = isOn("codeView") && sampleIds().length > 0;
+// The monitor's tabs: the five parts of a blueprint, each behind its
+// switch. Logs and Deploy read the same sample as Code.
+const views = [
+  "watch",
+  ...(coding ? ["code"] : []),
+  ...(coding && isOn("logsTab") ? ["logs"] : []),
+  ...(coding && isOn("deployTab") ? ["deploy"] : []),
+  ...(isOn("buildTab") ? ["build"] : []),
+];
 const n = (value: number) => String(value);
 /** A station's name, from the script's cast, for its plate. */
 const labelOf = (id: string) => script.cast.find((one) => one.id === id)?.label;
@@ -84,7 +96,7 @@ const labelOf = (id: string) => script.cast.find((one) => one.id === id)?.label;
       ? (scene.troubles ?? []).map((one) => ({ id: one.id, label: one.label }))
       : undefined
   }
-  views={coding}
+  views={views}
   letterFrom="letter"
   letterUntil="sign"
 >
@@ -153,6 +165,9 @@ const labelOf = (id: string) => script.cast.find((one) => one.id === id)?.label;
   </svg>
 
   {coding && <CodeView slot="code" />}
+  {views.includes("logs") && <LogsView slot="logs" />}
+  {views.includes("deploy") && <DeployView slot="deploy" />}
+  {views.includes("build") && <BuildView slot="build" />}
 
   <section slot="panel" class="letter">
     <p class="head">To: {demo.letter.to}</p>

@@ -691,7 +691,8 @@ export function startStage(
       } else {
         params.set("step", String(at + 1));
       }
-      if (root.classList.contains("coding")) params.set("view", "code");
+      const view = root.dataset.view;
+      if (view !== undefined && view !== "watch") params.set("view", view);
       const job = root.dataset.stageJob ?? "";
       const link = `${window.location.origin}/job/${job}?${params.toString()}`;
       const say = (words: string) => {
@@ -883,7 +884,12 @@ export function startStage(
       openBeat(chosen, Math.min(number, chosen.beats.length) - 1);
     }
   }
-  if (moment.get("view") === "code") {
-    root.querySelector<HTMLElement>('[data-view="code"]')?.click();
+  const askedView = moment.get("view");
+  if (
+    askedView !== null &&
+    askedView !== "watch" &&
+    /^[a-z]+$/.test(askedView)
+  ) {
+    root.querySelector<HTMLElement>(`[data-view="${askedView}"]`)?.click();
   }
 }

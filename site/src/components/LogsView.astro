@@ -1,0 +1,105 @@
+---
+// The Logs tab, from direction/10: what the sample wrote on its recorded
+// run. One line per ledger row, the step and its short message, from the
+// committed traces of the Laravel on PHP sample, which CI checks byte for
+// byte against a fresh run. The run on screen shows: the main run, or a
+// trouble's own run. The beat's row is lit. No timestamps or durations,
+// since those would be numbers nobody measured for a visitor.
+import { join } from "node:path";
+import { loadSample, SAMPLES } from "../lib/code-build";
+
+const sample = await loadSample(join(SAMPLES, "laravel-php"), "laravel-php");
+const runs = Object.entries(sample.traces);
+---
+
+<section class="logs" aria-label="The logs" data-panel="logs" hidden>
+  <div class="log-body" data-log-body>
+    {runs.map(([run, beats]) => (
+      <ol class="run" data-log-run={run} hidden={run !== "main"}>
+        {beats.map((beat) => (
+          <li class="line" data-log-line data-step={beat.step}>
+            <span class="step">{beat.step}</span>{" "}
+            <span class="message">{beat.message ?? ""}</span>
+          </li>
+        ))}
+      </ol>
+    ))}
+  </div>
+  <p class="note">
+    These lines are what the Laravel on PHP sample wrote to its ledger on a
+    recorded run in CI: each row's step and its message.
+  </p>
+</section>
+
+<style>
+  .logs {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    background: #0d1117;
+    color: #e1e4e8;
+  }
+
+  .logs[hidden] {
+    display: none;
+  }
+
+  @media (min-width: 861px) {
+    .logs {
+      contain: size;
+      border-right: 1px solid var(--line-strong);
+    }
+  }
+
+  .log-body {
+    flex: 1;
+    min-height: 0;
+    padding: 12px 0;
+    overflow-y: auto;
+  }
+
+  .run {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .run[hidden] {
+    display: none;
+  }
+
+  .line {
+    padding: 6px 16px;
+    border-left: 4px solid transparent;
+    font:
+      15px / 1.5 ui-monospace,
+      "SFMono-Regular",
+      Menlo,
+      Consolas,
+      monospace;
+  }
+
+  .step {
+    color: #7f9cff;
+  }
+
+  .line:global(.lit) {
+    border-left-color: var(--accent);
+    background: rgb(255 200 61 / 14%);
+  }
+
+  .note {
+    margin: 0;
+    padding: 10px 16px 12px;
+    border-top: 1px solid #1b2440;
+    color: var(--quiet);
+    font-size: 13px;
+  }
+
+  @media (max-width: 860px) {
+    .log-body {
+      max-height: 340px;
+    }
+  }
+</style>

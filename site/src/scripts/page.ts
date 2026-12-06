@@ -4,3 +4,4 @@
 import "./drawer";
 import "./stages";
 import "./present";
+import "./panels";

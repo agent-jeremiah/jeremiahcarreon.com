@@ -1,0 +1,75 @@
+---
+// The Build tab, from direction/10: how to build this job with an agent.
+// The MCP server's address, the first prompt for this job, and one line
+// on what the server will ask. It is the "Build your own" block, moved
+// onto the screen. No command is printed until it has a CI run.
+import { ASKS, KEEPS, PROMPT, SERVER } from "../lib/build-your-own";
+---
+
+<section class="build" aria-label="Build it" data-panel="build" hidden>
+  <p>Hand this to Claude, or to any agent that can use an MCP server.</p>
+  <p class="fl">The server</p>
+  <p class="box">
+    <code>{SERVER}</code>
+  </p>
+  <p class="fl">A first prompt</p>
+  <p class="box">
+    <code data-prompt>{PROMPT}</code>
+  </p>
+  <p class="asks">{ASKS}</p>
+  <p class="quiet">{KEEPS}</p>
+</section>
+
+<style>
+  .build {
+    min-height: 0;
+    padding: 16px;
+    overflow-y: auto;
+    background: #0d1117;
+    color: #dce2f0;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  .build[hidden] {
+    display: none;
+  }
+
+  @media (min-width: 861px) {
+    .build {
+      contain: size;
+      border-right: 1px solid var(--line-strong);
+    }
+  }
+
+  p {
+    margin: 0 0 10px;
+  }
+
+  .fl {
+    margin: 14px 0 6px;
+    color: var(--quiet);
+    font-size: 13px;
+  }
+
+  .box {
+    padding: 10px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+  }
+
+  .box code {
+    color: var(--ink);
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+
+  .asks {
+    margin-top: 14px;
+  }
+
+  .quiet {
+    color: var(--quiet);
+    font-size: 14px;
+  }
+</style>

@@ -19,6 +19,13 @@ export const SWITCHES: Record<string, boolean> = {
   // A link to an exact moment: the address names a step, a trouble, and a
   // view, and Copy link in the bar copies it. Direction/10, item 2.
   momentLink: true,
+  // Logs, Deploy, and Build: three more tabs on the monitor, so the
+  // screen shows all five parts of a blueprint. Direction/10, item 3.
+  logsTab: true,
+  deployTab: true,
+  // Build moves "Build your own" onto the screen, so the block under the
+  // page goes while it is on.
+  buildTab: true,
   // Build your own: the MCP server's address and a first prompt, under the
   // jobs list on the stage page. Pull request #70.
   buildYourOwn: true,
