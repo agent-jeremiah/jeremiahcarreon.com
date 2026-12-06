@@ -1,9 +1,15 @@
 ---
-// Each job's own address, so a link can open the stage on that job.
+// Each job's own address, so a link can open the stage on that job. A job
+// with a script in jobs/kit-scenes.ts plays its scene from the kit, when
+// its switch is on. The kit's drawings load here, and not on the home page.
 import StagePage from "../../components/StagePage.astro";
 import { buildItems, type BuildItem } from "../../data/build-items";
+import { HEADLINE } from "../../data/headline";
 import { profile } from "../../data/profile";
+import { KIT_SCENES, KIT_SWITCHES } from "../../jobs/kit-scenes";
+import KitScene from "../../kit/KitScene.astro";
 import Base from "../../layouts/Base.astro";
+import { isOn } from "../../switches";
 
 export function getStaticPaths() {
   return buildItems.map((item) => ({
@@ -14,11 +20,15 @@ export function getStaticPaths() {
 
 const { item } = Astro.props as { item: BuildItem };
 const name = `${profile.firstName} ${profile.lastName}`;
+const fromKit =
+  Object.hasOwn(KIT_SCENES, item.id) && isOn(KIT_SWITCHES[item.id] ?? "");
 ---
 
 <Base
   title={`${item.title}, ${name}`}
   description={item.text ?? `${item.title}, one of the jobs ${name} builds.`}
 >
-  <StagePage picked={item} />
+  <StagePage picked={item}>
+    {fromKit && <KitScene slot="scene" job={item} headline={HEADLINE} />}
+  </StagePage>
 </Base>

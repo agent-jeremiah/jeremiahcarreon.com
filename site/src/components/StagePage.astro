@@ -4,10 +4,13 @@
 // owner picked on 5 December 2026.
 //
 // The channels are links, so each job has its own address and the page
-// works with no script. The prior authorization job is drawn. A job with
-// no scene yet says so, and never shows an empty stage.
+// works with no script. The prior authorization job is drawn. A job drawn
+// from the kit comes in the "scene" slot, from its own page, so the home
+// page does not load the kit's drawings. A job with no scene yet says so,
+// and never shows an empty stage.
 import { buildGroups, type BuildItem } from "../data/build-items";
 import { profile } from "../data/profile";
+import { HEADLINE, LEAD } from "../data/headline";
 import PriorAuthScene from "./PriorAuthScene.astro";
 
 interface Props {
@@ -16,13 +19,10 @@ interface Props {
 
 const { picked } = Astro.props;
 const drawn = new Set(["prior-authorization"]);
+const fromKit = Astro.slots.has("scene");
 const hrefOf = (item: BuildItem) =>
   item.id === "prior-authorization" ? "/" : `/job/${item.id}`;
 let number = 0;
-
-// The headline is the session's placeholder. He has not confirmed it.
-const HEADLINE = "I build software that takes the busywork off your team.";
-const LEAD = "Pick a job. Press play. Watch it run.";
 ---
 
 <main class="wrap stage-page">
@@ -30,10 +30,13 @@ const LEAD = "Pick a job. Press play. Watch it run.";
     class="stage"
     aria-labelledby="stage-title"
     data-stage
-    data-stage-job={drawn.has(picked.id) ? picked.id : undefined}
+    data-stage-job={drawn.has(picked.id) || fromKit ? picked.id : undefined}
+    data-kit-scene={fromKit ? "" : undefined}
   >
     {drawn.has(picked.id) ? (
       <PriorAuthScene headline={HEADLINE} lead={LEAD} />
+    ) : fromKit ? (
+      <slot name="scene" />
     ) : (
       <div class="monitor">
         <div class="now">
