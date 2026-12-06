@@ -5,7 +5,19 @@
 // summary, the resume buttons, and his links. Every word comes from his
 // resume data. It swings a little as the page loads and when the pointer
 // crosses it. With reduced motion it hangs still.
+//
+// Under the summary, two facts printed like a badge's fields: the work I
+// want and where I work from, in the words of the site's data. A fact no
+// data states is left out.
 import { profile } from "../data/profile";
+import { resume } from "../data/resume";
+import { aboutFacts, factLines } from "../lib/about-facts";
+import { isOn } from "../switches";
+
+const facts = factLines(
+  aboutFacts({ terms: profile.terms, availability: resume.availability }),
+  isOn("aboutFacts"),
+);
 ---
 
 <section class="about" id="about" aria-labelledby="about-title">
@@ -61,6 +73,16 @@ import { profile } from "../data/profile";
       ))}
     </ul>
     <p class="summary">{profile.summary}</p>
+    {facts.length > 0 && (
+      <dl class="facts">
+        {facts.map((fact) => (
+          <div class="fact">
+            <dt>{fact.label}</dt>
+            <dd>{fact.text}</dd>
+          </div>
+        ))}
+      </dl>
+    )}
     <p class="buttons">
       <a class="pill light" href="/resume">
         See the resume
@@ -197,6 +219,40 @@ import { profile } from "../data/profile";
     font-size: 15px;
     line-height: 1.45;
     text-align: left;
+  }
+
+  /* The facts: fields on the card, a small label over its words, with a
+     thin rule between them. */
+  .facts {
+    display: grid;
+    width: 100%;
+    margin: 0;
+    border-radius: 12px;
+    background: #eef0f6;
+    text-align: left;
+  }
+
+  .fact {
+    display: grid;
+    gap: 2px;
+    padding: 8px 14px;
+  }
+
+  .fact + .fact {
+    border-top: 1px solid #d6dbe8;
+  }
+
+  .fact dt {
+    color: #3a466e;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .fact dd {
+    margin: 0;
+    color: var(--ground);
+    font-size: 15px;
+    font-weight: 700;
   }
 
   .buttons,
