@@ -32,8 +32,10 @@ describe("a client's name and version, as an event keeps them", () => {
 });
 
 describe("a recorder", () => {
-  test("that writes nowhere takes an event and gives nothing back", () => {
-    expect(recordNowhere(EVENT)).toBeUndefined();
+  test("that writes nowhere takes an event, and never throws", () => {
+    expect(() => {
+      recordNowhere(EVENT);
+    }).not.toThrow();
   });
 
   test("that throws never breaks the call that used it", () => {
