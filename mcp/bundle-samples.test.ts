@@ -106,11 +106,22 @@ describe("reading the samples", () => {
     expect(sample?.stack).toBeNull();
   });
 
-  test("the bundle the Worker ships is what the repo holds now", () => {
-    const shipped = JSON.parse(
+  test("the bundle the Worker ships is what the repo holds now, plus when and from what it was built", () => {
+    const { build, ...shipped } = JSON.parse(
       readFileSync(join(HERE, "src", "generated", "bundle.json"), "utf8"),
-    ) as unknown;
+    ) as Record<string, unknown>;
     expect(shipped).toEqual(readBundle(REPO));
+    expect(build).toMatchObject({
+      builtAt: expect.stringMatching(
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/,
+      ) as unknown,
+    });
+    const { commit } = build as { commit: unknown };
+    expect(
+      commit === null ||
+        (typeof commit === "string" &&
+          /^[0-9a-f]{40}( with local changes)?$/.test(commit)),
+    ).toBe(true);
   });
 });
 
