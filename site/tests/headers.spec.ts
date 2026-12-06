@@ -218,5 +218,7 @@ test.describe("the Content Security Policy", () => {
     await page.goto("/");
     await expect(page).toHaveTitle("Jeremiah Carreon");
     expect(blocked.length).toBeGreaterThan(0);
+    // A picture or a font may still be on its way when the test ends.
+    await page.unrouteAll({ behavior: "wait" });
   });
 });
