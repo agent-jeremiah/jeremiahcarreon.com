@@ -39,7 +39,7 @@ describe("prior authorization, as a script", () => {
     for (const beat of script.beats) {
       expect(Object.hasOwn(beat, "poses"), beat.id).toBe(false);
     }
-    for (const trouble of script.troubles ?? []) {
+    for (const trouble of script.troubles) {
       for (const beat of trouble.beats) {
         expect(Object.hasOwn(beat, "poses"), trouble.id).toBe(false);
       }
@@ -97,7 +97,7 @@ describe("the verbs", () => {
   test("every beat of prior authorization uses one of them", () => {
     const used = [
       ...script.beats.map((beat) => beat.verb),
-      ...(script.troubles ?? []).flatMap((trouble) =>
+      ...script.troubles.flatMap((trouble) =>
         trouble.beats.map((beat) => beat.verb),
       ),
     ];
