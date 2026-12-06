@@ -809,9 +809,7 @@ test.describe("the screen", () => {
       const words = await boxOf(page, "[data-caption]");
       expect(strip.y + strip.height).toBeLessThanOrEqual(scene.y + 1);
       expect(words.y).toBeGreaterThanOrEqual(scene.y + scene.height - 1);
-      await expect(
-        stage(page).locator(".strip").getByRole("tab", { name: "Watch" }),
-      ).toBeVisible();
+      await expect(stage(page).locator(".strip .notice")).toBeVisible();
       await context.close();
     });
   }
@@ -1064,6 +1062,344 @@ test.describe("for every visitor", () => {
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
       .analyze();
     expect(results.violations).toEqual([]);
+    await context.close();
+  });
+});
+
+// The fixes from the workstation's read of #85, direction/08, in its
+// numbers.
+test.describe("the second pass, fixed", () => {
+  const scenePicture = (page: Page) => boxOf(page, "[data-scene]");
+  const objects = (page: Page) =>
+    stage(page)
+      .locator("[data-object]")
+      .evaluateAll((all) =>
+        all
+          .map((one) => {
+            const box = one.getBoundingClientRect();
+            let seen = 1;
+            for (
+              let at: Element | null = one;
+              at !== null;
+              at = at.parentElement
+            ) {
+              seen *= Number(getComputedStyle(at).opacity);
+            }
+            return { name: one.getAttribute("data-object"), box, seen };
+          })
+          .filter((one) => one.seen > 0.05),
+      );
+  const overlaps = (
+    a: { x: number; y: number; width: number; height: number },
+    b: { left: number; top: number; right: number; bottom: number },
+  ) =>
+    a.x < b.right - 1 &&
+    b.left < a.x + a.width - 1 &&
+    a.y < b.bottom - 1 &&
+    b.top < a.y + a.height - 1;
+  const playToEnd = async (page: Page) => {
+    await barButton(page, "Play").click();
+    for (let index = 0; index < CAPTIONS.length; index += 1) {
+      await page.clock.runFor(stepTime(index));
+    }
+    await expect(caption(page)).toHaveText(END);
+  };
+
+  for (const size of [{ width: 1280, height: 900 }, PHONE]) {
+    test(`1. at ${String(size.width)} wide, no end button sits on a drawn object`, async ({
+      browser,
+    }) => {
+      const { context, page } = await still(browser, size);
+      await playToEnd(page);
+      const card = stage(page).locator("[data-end-card]");
+      const buttons = await card.getByRole("button").all();
+      expect(buttons.length).toBeGreaterThan(0);
+      const drawn = await objects(page);
+      const picture = await scenePicture(page);
+      for (const button of buttons) {
+        if (!(await button.isVisible())) continue;
+        const box = await button.boundingBox();
+        if (box === null) continue;
+        for (const one of drawn) {
+          const cut = {
+            left: Math.max(one.box.left, picture.x),
+            right: Math.min(one.box.right, picture.x + picture.width),
+            top: Math.max(one.box.top, picture.y),
+            bottom: Math.min(one.box.bottom, picture.y + picture.height),
+          };
+          if (cut.right <= cut.left || cut.bottom <= cut.top) continue;
+          expect(overlaps(box, cut), String(one.name)).toBe(false);
+        }
+      }
+      await context.close();
+    });
+  }
+
+  test("1. in the wrong person, Play again sits on nothing drawn", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await breakIt(page, "wrong-person");
+    await page.clock.runFor(
+      beatTime("wrong-person", 0) + beatTime("wrong-person", 1),
+    );
+    const again = await stage(page)
+      .locator("[data-end-card]")
+      .getByRole("button", { name: "Play again" })
+      .boundingBox();
+    if (again === null) throw new Error("No Play again.");
+    for (const one of await objects(page)) {
+      expect(overlaps(again, one.box), String(one.name)).toBe(false);
+    }
+    await context.close();
+  });
+
+  test("2. on a wide screen, the end card's wide shot fills the width", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await playToEnd(page);
+    const picture = await scenePicture(page);
+    const desk = await boxOf(page, '[data-object="desk"]');
+    const inbox = await boxOf(page, '[data-object="inbox"]');
+    expect(desk.x - picture.x).toBeLessThan(picture.width * 0.12);
+    expect(picture.x + picture.width - (inbox.x + inbox.width)).toBeLessThan(
+      picture.width * 0.12,
+    );
+    expect(desk.x).toBeGreaterThanOrEqual(picture.x - 1);
+    expect(inbox.x + inbox.width).toBeLessThanOrEqual(
+      picture.x + picture.width + 1,
+    );
+    // The row sits in the middle of the height left above the buttons.
+    const card = await boxOf(page, '[data-end-card] [data-action="replay"]');
+    const top = Math.min(desk.y, inbox.y);
+    const bottom = Math.max(desk.y + desk.height, inbox.y + inbox.height);
+    const above = top - picture.y;
+    const below = card.y - bottom;
+    expect(below).toBeGreaterThan(0);
+    expect(Math.abs(above - below)).toBeLessThan(picture.height * 0.2);
+    await context.close();
+  });
+
+  test("2. on a phone, the end card keeps the last close shot, dimmed, with the buttons under it", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser, PHONE);
+    await dots(page).last().click();
+    const close = await zoom(page);
+    await page.clock.runFor(100);
+    await barButton(page, "Play again").isVisible();
+    await dots(page).nth(5).click();
+    await barButton(page, "Play").click();
+    await page.clock.runFor(stepTime(5) + stepTime(6));
+    await expect(caption(page)).toHaveText(END);
+    expect(await zoom(page)).toBeCloseTo(close, 2);
+    const dim = await stage(page)
+      .locator("[data-scene]")
+      .evaluate((one) => Number(getComputedStyle(one).opacity));
+    expect(dim).toBeLessThan(0.8);
+    const picture = await boxOf(page, "[data-screen] .picture");
+    const again = await stage(page)
+      .locator("[data-end-card]")
+      .getByRole("button", { name: "Play again" })
+      .boundingBox();
+    expect(again?.y ?? 0).toBeGreaterThanOrEqual(
+      picture.y + picture.height - 1,
+    );
+    await context.close();
+  });
+
+  test("3. the tape has its own column, and never sits over the scene", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await dots(page).nth(3).click();
+    const tapeBox = await boxOf(page, "[data-tape]");
+    const scene = await scenePicture(page);
+    expect(tapeBox.x).toBeGreaterThanOrEqual(scene.x + scene.width - 1);
+    await barButton(page, "Hide the tape").click();
+    const wider = await scenePicture(page);
+    expect(wider.width).toBeGreaterThan(scene.width);
+    await context.close();
+  });
+
+  test("4. the names of the ways out sit on plates, clear of the cable", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await dots(page).last().click();
+    const cable = await boxOf(page, ".cable");
+    for (const name of await stage(page).locator(".name").all()) {
+      const box = await name.boundingBox();
+      if (box === null) continue;
+      const clear =
+        box.y + box.height <= cable.y + 1 ||
+        box.y >= cable.y + cable.height - 1;
+      expect(clear, (await name.textContent()) ?? "").toBe(true);
+    }
+    await context.close();
+  });
+
+  test("4. the camera comes in on the way out: the three objects fill the middle", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await dots(page).last().click();
+    const picture = await scenePicture(page);
+    const mailbox = await boxOf(page, '[data-object="mailbox"]');
+    const inbox = await boxOf(page, '[data-object="inbox"]');
+    expect(inbox.x + inbox.width - mailbox.x).toBeGreaterThan(
+      picture.width * 0.45,
+    );
+    await context.close();
+  });
+
+  test("4. on a phone, Mail, Fax, and Email show at beat 7 only, and go once it is sent", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser, PHONE);
+    const ways = stage(page).getByRole("group", { name: "Send it" });
+    await dots(page).nth(5).click();
+    await expect(ways).toBeHidden();
+    await barButton(page, "Play").click();
+    await page.clock.runFor(stepTime(5));
+    await expect(caption(page)).toHaveText(CAPTIONS[6] ?? "");
+    await expect(ways).toBeVisible();
+    await page.clock.runFor(stepTime(6));
+    await expect(caption(page)).toHaveText(END);
+    await expect(ways).toBeHidden();
+    await context.close();
+  });
+
+  test("5. the hand is drawn as a hand: a finger to press, and a pen to sign", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await expect(stage(page).locator('[data-part="hand"] .finger')).toHaveCount(
+      1,
+    );
+    await expect(
+      stage(page).locator('[data-part="hand2"] .pen-body'),
+    ).toHaveCount(1);
+    await expect(
+      stage(page).locator('[data-part="guest"] .guest-hand'),
+    ).toHaveCount(1);
+    await context.close();
+  });
+
+  test("6. the stamp arm and the clock ring hide until a trouble uses them", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    for (let index = 0; index < CAPTIONS.length; index += 1) {
+      await dots(page).nth(index).click();
+      expect(await opacity(page, "stamp"), String(index)).toBe(0);
+      expect(await opacity(page, "ring-track"), String(index)).toBe(0);
+    }
+    await context.close();
+  });
+
+  test("7. the wrong person holds one shot with the desk, its barrier, and the sleeping robot whole", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await breakIt(page, "wrong-person");
+    await page.clock.runFor(beatTime("wrong-person", 0));
+    await expect(caption(page)).toHaveText(
+      "The platform says no. The agent is never asked.",
+    );
+    const picture = await scenePicture(page);
+    for (const selector of [
+      '[data-part="guest"]',
+      '[data-part="barrier"]',
+      '[data-object="worker"]',
+    ]) {
+      expect(inside(await boxOf(page, selector), picture), selector).toBe(true);
+    }
+    await context.close();
+  });
+
+  test("8. on a wide screen, the alert devices are big, and down in the scene", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await breakIt(page, "ehr-down");
+    await page.clock.runFor(stepTime(0) + beatTime("ehr-down", 0));
+    const picture = await scenePicture(page);
+    for (const way of ["slack", "email", "text"]) {
+      const box = await boxOf(page, `[data-alert="${way}"]`);
+      expect(box.width, way).toBeGreaterThan(picture.width * 0.2);
+      expect(box.y - picture.y, way).toBeGreaterThan(picture.height * 0.08);
+      expect(inside(box, picture), way).toBe(true);
+    }
+    await context.close();
+  });
+
+  for (const size of [{ width: 1280, height: 900 }, PHONE]) {
+    test(`9. at ${String(size.width)} wide, no word in the scene is half cut by the edge, at any step`, async ({
+      browser,
+    }) => {
+      const { context, page } = await still(browser, size);
+      for (let index = 0; index < CAPTIONS.length; index += 1) {
+        await dots(page).nth(index).click();
+        const cut = await stage(page)
+          .locator("[data-scene]")
+          .evaluate((scene) => {
+            const picture = scene.getBoundingClientRect();
+            const words = [...scene.querySelectorAll("text")];
+            return words
+              .filter((one) => {
+                let seen = 1;
+                for (
+                  let at: Element | null = one;
+                  at !== null;
+                  at = at.parentElement
+                ) {
+                  seen *= Number(getComputedStyle(at).opacity);
+                }
+                return seen > 0.3 && one.textContent.trim() !== "";
+              })
+              .filter((one) => {
+                const box = one.getBoundingClientRect();
+                const inside =
+                  box.left >= picture.left - 1 &&
+                  box.right <= picture.right + 1 &&
+                  box.top >= picture.top - 1 &&
+                  box.bottom <= picture.bottom + 1;
+                const outside =
+                  box.right <= picture.left + 1 ||
+                  box.left >= picture.right - 1 ||
+                  box.bottom <= picture.top + 1 ||
+                  box.top >= picture.bottom - 1;
+                return !inside && !outside;
+              })
+              .map((one) => one.textContent);
+          });
+        expect(cut, `step ${String(index + 1)}`).toEqual([]);
+      }
+      await context.close();
+    });
+  }
+
+  test("11. no text on the page is under 12 pixels, on a phone", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser, PHONE);
+    const small = await page.evaluate(() =>
+      [...document.querySelectorAll("body *")]
+        .filter((one) => !(one instanceof SVGElement))
+        .filter((one) =>
+          [...one.childNodes].some(
+            (node) =>
+              node.nodeType === Node.TEXT_NODE &&
+              (node.textContent ?? "").trim() !== "",
+          ),
+        )
+        .filter((one) => (one as HTMLElement).offsetParent !== null)
+        .filter((one) => Number.parseFloat(getComputedStyle(one).fontSize) < 12)
+        .map((one) => one.textContent.trim().slice(0, 40)),
+    );
+    expect(small).toEqual([]);
     await context.close();
   });
 });
