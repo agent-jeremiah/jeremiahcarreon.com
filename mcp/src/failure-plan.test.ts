@@ -1,0 +1,483 @@
+import { existsSync, readFileSync } from "node:fs";
+import { describe, expect, test } from "vitest";
+import { CATALOG, ROLES, TRADE_WORDS } from "./catalog.ts";
+import * as scene from "./generated/scene.js";
+import { handle } from "./server.ts";
+
+// The failure plan, from direction/16. The questions come from the server,
+// not from the model's mood. The catalog holds, for each kind of step,
+// what can go wrong: the question in plain words, the answers with the one
+// recommended and why, the trouble each answer adds to the script, the
+// part of the Laravel sample that does it, and the test there that proves
+// it. Every entry must map to something the sample really does.
+//
+// Three tools run the plan, and keep nothing: next_question gives the next
+// open question, answer_question applies one answer, and answer_rest takes
+// the recommended answer for every open question.
+
+const SAMPLE = new URL("../../samples/laravel-php/", import.meta.url);
+const URL_ = "https://mcp.jeremiahcarreon.com/mcp";
+const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+const RECORDED = new URL("../../chat/recorded/", import.meta.url);
+
+type Answers = Record<string, { choice: string; by: string; note?: string }>;
+interface Question {
+  id: string;
+  step: string;
+  text: string;
+  answers: { id: string; label: string; recommended?: true; reason?: string }[];
+}
+interface Next {
+  complete: boolean;
+  answered: number;
+  total: number;
+  question?: Question;
+}
+interface Applied {
+  script: Record<string, unknown> & {
+    troubles?: { id: string; label: string; from: string; goOn?: string }[];
+  };
+  answers: Answers;
+  answered: number;
+  total: number;
+  complete: boolean;
+  link: string;
+}
+
+let id = 0;
+async function call(name: string, args: unknown) {
+  id += 1;
+  const response = await handle(
+    new Request(URL_, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "mcp-protocol-version": "2025-11-25",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id,
+        method: "tools/call",
+        params: { name, arguments: args },
+      }),
+    }),
+  );
+  const body = (await response.json()) as {
+    result: { isError?: boolean; content: { text: string }[] };
+  };
+  const parts = body.result.content.map((one) => one.text);
+  return {
+    isError: body.result.isError === true,
+    parts,
+    text: parts.join("\n"),
+  };
+}
+
+const next = async (script: unknown, answers: Answers = {}) => {
+  const got = await call("next_question", { script, answers });
+  expect(got.isError, got.text).toBe(false);
+  return JSON.parse(got.parts[1] ?? "") as Next;
+};
+const answer = async (
+  script: unknown,
+  answers: Answers,
+  question: string,
+  choice: string,
+  note?: string,
+) => {
+  const got = await call("answer_question", {
+    script,
+    answers,
+    question,
+    choice,
+    ...(note === undefined ? {} : { note }),
+  });
+  return got;
+};
+const rest = async (script: unknown, answers: Answers = {}) => {
+  const got = await call("answer_rest", { script, answers });
+  expect(got.isError, got.text).toBe(false);
+  return JSON.parse(got.parts[1] ?? "") as Applied;
+};
+
+/** A recorded talk's first sketch, from chat/recorded/. */
+function sketchOf(talk: string): Record<string, unknown> {
+  const recording = JSON.parse(
+    readFileSync(new URL(`${talk}.json`, RECORDED), "utf8"),
+  ) as {
+    turns: {
+      replies: {
+        content: {
+          type: string;
+          name?: string;
+          input?: { script?: unknown };
+        }[];
+      }[];
+    }[];
+  };
+  for (const reply of recording.turns[0]?.replies ?? []) {
+    for (const block of reply.content) {
+      if (block.type === "tool_use" && block.name === "check_scene") {
+        return block.input?.script as Record<string, unknown>;
+      }
+    }
+  }
+  throw new Error(`No first sketch in ${talk}.`);
+}
+const clinic = () => clone(sketchOf("clinic-referrals"));
+
+describe("the catalog", () => {
+  test("each entry asks one plain question, with two or three answers, one of them recommended and why", () => {
+    expect(CATALOG.length).toBeGreaterThan(0);
+    const ids = new Set<string>();
+    for (const entry of CATALOG) {
+      expect(entry.id, entry.id).toMatch(/^[a-z][a-z-]{2,20}$/);
+      expect(ids.has(entry.id), entry.id).toBe(false);
+      ids.add(entry.id);
+      expect(entry.question, entry.id).toMatch(/\?$/);
+      expect(entry.question.split("?").length - 1, entry.id).toBe(1);
+      // With "Something else", which the page adds, that is two to four.
+      expect(entry.answers.length, entry.id).toBeGreaterThanOrEqual(1);
+      expect(entry.answers.length, entry.id).toBeLessThanOrEqual(3);
+      const recommended = entry.answers.filter(
+        (one) => one.recommended === true,
+      );
+      expect(recommended, entry.id).toHaveLength(1);
+      expect(recommended[0]?.reason?.length ?? 0, entry.id).toBeGreaterThan(10);
+      for (const one of entry.answers) {
+        expect(one.label.length, `${entry.id}/${one.id}`).toBeLessThanOrEqual(
+          80,
+        );
+        expect(one.id, `${entry.id}/${one.id}`).toMatch(/^[a-z][a-z-]{1,30}$/);
+        if (one.recommended !== true) expect(one.reason).toBeUndefined();
+      }
+    }
+  });
+
+  test("no trade word from our side, no em dash, no semicolon, in any question, answer, or reason", () => {
+    expect(TRADE_WORDS).toEqual(
+      expect.arrayContaining([
+        "api",
+        "webhook",
+        "retry policy",
+        "idempotent",
+        "queue",
+        "endpoint",
+        "payload",
+      ]),
+    );
+    for (const entry of CATALOG) {
+      const words = [
+        entry.question,
+        entry.label,
+        ...entry.answers.flatMap((one) => [one.label, one.reason ?? ""]),
+        ...entry.answers.flatMap((one) =>
+          one.trouble.map((beat) => beat.caption),
+        ),
+      ];
+      for (const said of words) {
+        for (const trade of TRADE_WORDS) {
+          expect(said.toLowerCase(), `${entry.id}: ${trade}`).not.toMatch(
+            new RegExp(`\\b${trade}\\b`),
+          );
+        }
+        expect(said, entry.id).not.toMatch(/[—;]/);
+      }
+    }
+  });
+
+  // Direction/16: "Every entry must map to something the sample really
+  // does." Each answer names the file and the code in the Laravel sample
+  // that does it, and the test there that proves it. Both must be there.
+  test("every answer names code the Laravel sample has, and a test the sample runs", () => {
+    for (const entry of CATALOG) {
+      for (const one of entry.answers) {
+        const where = `${entry.id}/${one.id}`;
+        const file = new URL(one.code.file, SAMPLE);
+        expect(existsSync(file), `${where}: ${one.code.file}`).toBe(true);
+        expect(readFileSync(file, "utf8"), where).toContain(one.code.symbol);
+        expect(one.code.what.length, where).toBeGreaterThan(10);
+        const tests = new URL(one.test.file, SAMPLE);
+        expect(existsSync(tests), `${where}: ${one.test.file}`).toBe(true);
+        expect(readFileSync(tests, "utf8"), where).toContain(
+          `function ${one.test.name}(`,
+        );
+      }
+    }
+  });
+
+  test("every object in every kit has a role the plan reads", () => {
+    for (const kit of scene.KITS) {
+      for (const one of kit.objects) {
+        expect(ROLES[one.object], `${kit.kit}: ${one.object}`).toBeDefined();
+      }
+    }
+  });
+});
+
+describe("next_question", () => {
+  test("gives the clinic's first sketch eleven questions, the first about its first step", async () => {
+    const got = await next(clinic());
+    expect(got.total).toBe(11);
+    expect(got.answered).toBe(0);
+    expect(got.complete).toBe(false);
+    expect(got.question?.step).toBe("start");
+    expect(got.question?.answers.filter((one) => one.recommended)).toHaveLength(
+      1,
+    );
+  });
+
+  test("names the visitor's own systems in the question", async () => {
+    let answers: Answers = {};
+    const script = clinic();
+    const texts: string[] = [];
+    for (;;) {
+      const got = await next(script, answers);
+      if (got.question === undefined) break;
+      texts.push(got.question.text);
+      const pick = got.question.answers[0];
+      if (pick === undefined) throw new Error("No answer.");
+      answers = {
+        ...answers,
+        [got.question.id]: { choice: pick.id, by: "visitor" },
+      };
+    }
+    expect(texts).toHaveLength(11);
+    expect(texts.some((one) => one.includes("Patient records"))).toBe(true);
+    expect(texts.some((one) => one.includes("Referral letter"))).toBe(true);
+    for (const one of texts) expect(one).not.toMatch(/\{|\}/);
+  });
+
+  test("says the plan is complete once every question is answered, and the model's part says so too", async () => {
+    const done = await rest(clinic());
+    const got = await call("next_question", {
+      script: done.script,
+      answers: done.answers,
+    });
+    const parsed = JSON.parse(got.parts[1] ?? "") as Next;
+    expect(parsed).toEqual({ complete: true, answered: 11, total: 11 });
+    expect(got.parts[0]).toMatch(/complete/i);
+  });
+
+  test("tells the model the question's number and the real count", async () => {
+    const got = await call("next_question", { script: clinic(), answers: {} });
+    expect(got.parts[0]).toMatch(/^Question 1 of 11:/);
+    expect(got.parts[0]).toMatch(/Recommended/);
+  });
+});
+
+describe("answer_question", () => {
+  test("adds the answer's trouble to the script, checked, and counts it", async () => {
+    const first = await next(clinic());
+    const question = first.question;
+    if (question === undefined) throw new Error("No question.");
+    const choice = question.answers[0]?.id ?? "";
+    const got = await answer(clinic(), {}, question.id, choice);
+    expect(got.isError, got.text).toBe(false);
+    expect(got.parts[0]).toMatch(
+      /^Recorded: .+\. The failure plan is 1 of 11\.$/,
+    );
+    const applied = JSON.parse(got.parts[1] ?? "") as Applied;
+    expect(applied.answers).toEqual({
+      [question.id]: { choice, by: "visitor" },
+    });
+    expect(applied.answered).toBe(1);
+    const trouble = applied.script.troubles?.find(
+      (one) => one.id === `fp-${question.id}`,
+    );
+    expect(trouble).toBeDefined();
+    expect(scene.checkScript(applied.script, { forLink: true })).toEqual({
+      ok: true,
+    });
+    expect(scene.decodeScript(applied.link.split("#scene=")[1] ?? "")).toEqual(
+      applied.script,
+    );
+  });
+
+  test("keeps the visitor's own words when they typed something else", async () => {
+    const first = await next(clinic());
+    const question = first.question;
+    if (question === undefined) throw new Error("No question.");
+    const choice = question.answers[0]?.id ?? "";
+    const got = await answer(
+      clinic(),
+      {},
+      question.id,
+      choice,
+      "Only the office manager can start one.",
+    );
+    const applied = JSON.parse(got.parts[1] ?? "") as Applied;
+    expect(applied.answers[question.id]).toEqual({
+      choice,
+      by: "visitor",
+      note: "Only the office manager can start one.",
+    });
+  });
+
+  test("a second answer to the same question replaces its trouble, and adds none", async () => {
+    const script = clinic();
+    const plan = await next(script);
+    const question = plan.question;
+    if (question === undefined) throw new Error("No question.");
+    const once = JSON.parse(
+      (await answer(script, {}, question.id, question.answers[0]?.id ?? ""))
+        .parts[1] ?? "",
+    ) as Applied;
+    const twice = JSON.parse(
+      (
+        await answer(
+          once.script,
+          once.answers,
+          question.id,
+          question.answers[0]?.id ?? "",
+        )
+      ).parts[1] ?? "",
+    ) as Applied;
+    expect(twice.script.troubles?.length).toBe(once.script.troubles?.length);
+    expect(twice.answered).toBe(1);
+  });
+
+  test.each([
+    [
+      "a question the plan doesn't have",
+      { question: "no-such-1", choice: "x" },
+      /question/,
+    ],
+    [
+      "an answer the question doesn't have",
+      { question: "start-twice-0", choice: "never" },
+      /answer/,
+    ],
+  ])("refuses %s, and changes nothing", async (_, args, says) => {
+    const got = await call("answer_question", {
+      script: clinic(),
+      answers: {},
+      ...args,
+    });
+    expect(got.isError).toBe(true);
+    expect(got.parts).toHaveLength(1);
+    expect(got.text).toMatch(says);
+  });
+
+  test("a note that holds a key is refused, and nothing in it is said back", async () => {
+    const marked = ["sk-live", "0123456789abcdefABCDEF"].join("-");
+    const got = await call("answer_question", {
+      script: clinic(),
+      answers: {},
+      question: "start-twice-0",
+      choice: "once",
+      note: `Use ${marked}`,
+    });
+    expect(got.isError).toBe(true);
+    expect(got.text).not.toContain(marked);
+  });
+});
+
+describe("answer_rest", () => {
+  test("takes the recommended answer for every open question, and keeps the ones given", async () => {
+    const script = clinic();
+    const plan = await next(script);
+    const question = plan.question;
+    if (question === undefined) throw new Error("No question.");
+    const other = question.answers.find((one) => one.recommended !== true);
+    const given: Answers =
+      other === undefined
+        ? {}
+        : { [question.id]: { choice: other.id, by: "visitor" } };
+    const done = await rest(script, given);
+    expect(done.complete).toBe(true);
+    expect(done.answered).toBe(11);
+    for (const [key, value] of Object.entries(done.answers)) {
+      if (key in given) expect(value).toEqual(given[key]);
+      else expect(value.by).toBe("recommended");
+    }
+    expect(scene.checkScript(done.script, { forLink: true })).toEqual({
+      ok: true,
+    });
+  });
+
+  // Every job's own script and every recorded sketch, with a whole failure
+  // plan, must still play, fit a link, and stay inside the 24 troubles.
+  test.each([
+    ...scene.KITS.map((kit) =>
+      kit.kit === scene.SHARED ? "prior-authorization" : kit.kit,
+    ),
+    "clinic-referrals",
+    "store-orders",
+    "office-invoices",
+  ])(
+    "%s, with every recommended answer, still passes the check",
+    async (name) => {
+      const script =
+        scene.KITS.some((kit) => kit.kit === name) ||
+        name === "prior-authorization"
+          ? scene.visitorScript(name)
+          : sketchOf(name);
+      const done = await rest(script);
+      expect(done.complete).toBe(true);
+      expect(done.total).toBeGreaterThan(3);
+      expect(scene.checkScript(done.script, { forLink: true })).toEqual({
+        ok: true,
+      });
+    },
+  );
+});
+
+describe("a plan that follows the script", () => {
+  test("drops an answer whose step is gone, with its trouble, and keeps the visitor's own troubles", async () => {
+    const done = await rest(clinic());
+    const changed = clone(done.script) as unknown as {
+      cast: { id: string }[];
+      beats: { id: string; verb: string; at: string }[];
+      troubles: { id: string }[];
+    };
+    // The person who signs is gone from the sketch.
+    changed.beats = changed.beats.filter((beat) => beat.verb !== "sign");
+    const got = await next(changed, done.answers);
+    expect(got.total).toBeLessThan(11);
+    const after = await rest(changed, done.answers);
+    const ids = (after.script.troubles ?? []).map((one) => one.id);
+    expect(ids.filter((one) => one.startsWith("fp-sign-"))).toEqual([]);
+    expect(ids).toContain("missing");
+    expect(
+      Object.keys(after.answers).every((key) => !key.startsWith("sign-")),
+    ).toBe(true);
+  });
+
+  test("change_scene can take out a step that a plan's trouble starts from, and the trouble goes with it", async () => {
+    const done = await rest(clinic());
+    const steps = (done.script.beats as { verb: string }[]).map(
+      (one) => one.verb,
+    );
+    const sign = steps.indexOf("sign");
+    expect(sign).toBeGreaterThan(0);
+    const got = await call("change_scene", {
+      script: done.script,
+      changes: [{ op: "remove", path: `/beats/${String(sign)}` }],
+    });
+    expect(got.isError, got.text).toBe(false);
+    const changed = JSON.parse(got.parts[1] ?? "") as {
+      troubles: { id: string }[];
+    };
+    const ids = changed.troubles.map((one) => one.id);
+    expect(ids.some((one) => one.startsWith("fp-sign-who"))).toBe(false);
+    expect(ids).toContain("missing");
+  });
+
+  test("keeps nothing: the same call gives the same answer", async () => {
+    const one = await call("next_question", { script: clinic(), answers: {} });
+    const two = await call("next_question", { script: clinic(), answers: {} });
+    expect(two).toEqual(one);
+  });
+
+  test.each([
+    ["nothing", {}],
+    ["a script that is text", { script: "x", answers: {} }],
+    ["answers that are a list", { script: {}, answers: [] }],
+    ["more", { script: {}, answers: {}, more: 1 }],
+  ])("next_question refuses %s, and says what it takes", async (_, args) => {
+    const got = await call("next_question", args);
+    expect(got.isError).toBe(true);
+    expect(got.text).toMatch(/takes script and answers/);
+  });
+});

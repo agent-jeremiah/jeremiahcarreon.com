@@ -785,6 +785,10 @@ function finite(value: unknown): boolean {
   return true;
 }
 
+/** True if any word in a value looks like a key, a patient's details, or an address. */
+export const holdsRefusedWords = (value: unknown): boolean =>
+  wordsIn(value).some((one) => REFUSED_WORDS.some((rule) => rule.test(one)));
+
 /** A script checked: fine, or every problem with it, by where it is. */
 export function checkScript(
   script: unknown,
@@ -793,9 +797,7 @@ export function checkScript(
   if (!isRecord(script)) {
     return { ok: false, problems: ["(root): must be an object"] };
   }
-  if (
-    wordsIn(script).some((one) => REFUSED_WORDS.some((rule) => rule.test(one)))
-  ) {
+  if (holdsRefusedWords(script)) {
     return { ok: false, refused: true, problems: [REFUSED] };
   }
   const problems: string[] = [];
