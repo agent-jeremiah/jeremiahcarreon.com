@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "bundle": "node bundle-samples.ts",
-    "check": "node bundle-samples.ts && tsc --noEmit",
+    "check": "tsc --noEmit",
     "test": "node bundle-samples.ts && vitest run"
   },
   "devDependencies": {
