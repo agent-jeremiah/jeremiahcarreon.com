@@ -118,6 +118,21 @@ describe("the job", () => {
     expect(KIT_SCENES[JOB_ID]).toBe(script);
   });
 
+  test("has a still for its folder in the cabinet, a WebP file", () => {
+    const still = join(
+      import.meta.dirname,
+      "..",
+      "..",
+      "public",
+      "stills",
+      `${JOB_ID}.webp`,
+    );
+    expect(existsSync(still)).toBe(true);
+    const head = readFileSync(still);
+    expect(head.subarray(0, 4).toString("latin1")).toBe("RIFF");
+    expect(head.subarray(8, 12).toString("latin1")).toBe("WEBP");
+  });
+
   test("its switch is on", () => {
     expect(isOn("salesCallScene")).toBe(true);
   });
