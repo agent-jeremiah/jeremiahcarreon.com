@@ -41,15 +41,20 @@ const { x, station, label, slots = {}, layer = "base" } = Astro.props;
         <g data-part="easel-lamp">
           <ellipse class="yellow glows" cx="0" cy="229" rx="26" ry="7" />
         </g>
-        <circle class="bad" data-part="easel-red" cx="104" cy="252" r="9" />
-        {/* The board and its chart. */}
+        <circle class="bad" data-part="easel-red" cx="52" cy="217" r="9" />
+      </g>
+      <Plate label={label} />
+    </g>
+    {/* The board and its chart, beside its button and not in it, so the
+        button's name is all the words inside it. It lifts and dims with it. */}
+    <g class="station-words" aria-hidden="true">
+      <g class="lift">
         <g data-part="easel-board">
           <g transform={`translate(0 ${n(CHART.y)})`}>
             <Chart slots={slots} parts />
           </g>
         </g>
       </g>
-      <Plate label={label} />
     </g>
   </g>
 )}
