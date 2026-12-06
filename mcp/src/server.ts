@@ -23,6 +23,7 @@ import {
   findChecklist,
 } from "./checklists.ts";
 import { checkAnswers, stepText } from "./flow.ts";
+import { planAWorkflow, QUESTIONS } from "./plan-a-workflow.ts";
 import { handOut } from "./samples.ts";
 import { testPlan } from "./test-plan.ts";
 
@@ -42,7 +43,7 @@ const EMPTY: Bundle = { samples: [], scenes: [] };
 const INSTRUCTIONS = [
   "This server walks a visitor through building their own prior authorization flow, one step at a time, with Jeremiah Carreon's defaults.",
   `Call ${TOOL} with step 1, ask the visitor each question in your own words, and call it again with the next step and the answers so far.`,
-  "For any other job on the site, call list_blueprints. Each blueprint has five parts: Watch, Read, Build, Deploy, and Operate. get_test_plan gives the tests to write first for a job. get_checklist gives practical checklists from Jeremiah's principles and approved defaults, and get_sample_files hands out the tested sample code and infrastructure files, exactly as CI ran them.",
+  "For a job that is not on the site, call plan_a_workflow. For any job on the site, call list_blueprints. Each blueprint has five parts: Watch, Read, Build, Deploy, and Operate. get_test_plan gives the tests to write first for a job. get_checklist gives practical checklists from Jeremiah's principles and approved defaults, and get_sample_files hands out the tested sample code and infrastructure files, exactly as CI ran them.",
   "Never paste a key or patient data into a call, and never ask the visitor to paste one into the chat. Keys and patient details stay in a file or a terminal on the visitor's own machine.",
 ].join(" ");
 
@@ -154,6 +155,29 @@ const TOOLS = [
         },
       },
       required: ["blueprint"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "plan_a_workflow",
+    title: "Plan a workflow that is not one of the nine",
+    description:
+      "For a job that is not on the site. Gives the questions to ask, in order, the nearest of the nine blueprints once the answers point to one, and the four troubles as questions. Call it again with every answer so far. It keeps nothing. Answers are short choices only.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        answers: {
+          type: "object",
+          description: "The visitor's answers so far. Short choices only.",
+          properties: Object.fromEntries(
+            QUESTIONS.map((question) => [
+              question.key,
+              { type: "string", enum: Object.keys(question.choices) },
+            ]),
+          ),
+          additionalProperties: false,
+        },
+      },
       additionalProperties: false,
     },
   },
@@ -345,6 +369,12 @@ function callTool(
         return texts(id, [BLUEPRINT_REFUSED], true);
       }
       return texts(id, [testPlan(args.blueprint)]);
+    }
+    case "plan_a_workflow": {
+      const planned = planAWorkflow(args);
+      return planned.ok
+        ? texts(id, [planned.text])
+        : texts(id, [planned.reason], true);
     }
     case "about_this_server":
       if (!isRecord(args) || !onlyKeys(args, [])) {
