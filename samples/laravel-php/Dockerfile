@@ -14,3 +14,6 @@ RUN composer dump-autoload --optimize --no-scripts
 FROM php:8.5.13-cli-alpine@sha256:b9d7db51a2b83c41420ba04de0b90e6078d4b6440e5cc480fc4dc51b18e0b6db
 WORKDIR /app
 COPY --from=packages /app /app
+# Laravel reads a .env file when it starts. The sample needs no settings,
+# so the file is empty. Any .env on the host is kept out of the image.
+RUN touch .env

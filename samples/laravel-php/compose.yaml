@@ -1,10 +1,9 @@
 # One service. "docker compose run --rm sample <command>" builds the image
-# when it needs to and runs the command in it.
+# the first time and runs the command in it. The code is copied into the
+# image, so after you change a file, run "docker compose build" again.
 services:
   sample:
     build: .
-    # Build from the files here every time, so a run never uses an old image.
-    pull_policy: build
     # The container has no network at all. Nothing in a run can leave the
     # machine, the alert included.
     network_mode: none

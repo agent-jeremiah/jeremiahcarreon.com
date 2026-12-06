@@ -2,3 +2,4 @@ vendor/
 .phpunit.cache/
 bootstrap/cache/*.php
 storage/logs/*.log
+.env
