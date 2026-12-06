@@ -32,3 +32,4 @@ export declare function decodeScript(
   carried: string,
 ): Record<string, unknown> | null;
 export declare function playerLink(script: unknown): string;
+export declare function holdsRefusedWords(value: unknown): boolean;
