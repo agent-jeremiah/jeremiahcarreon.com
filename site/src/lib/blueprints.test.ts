@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   blueprintRows,
+  drawnScenes,
   isDeployFile,
   PART_NAMES,
   PARTS,
@@ -171,5 +172,49 @@ describe("reading a sample's site.json", () => {
       files: [],
     });
     expect(sampleInfo("four", null)).toEqual({ name: "four", files: [] });
+  });
+});
+
+describe("the jobs whose scene is drawn", () => {
+  test("a scene file of its own in src/jobs counts, by its name", () => {
+    expect(drawnScenes(["../jobs/alpha.ts"], [])).toEqual(["alpha"]);
+  });
+
+  test("a test or a script beside a scene file is not a scene", () => {
+    expect(
+      drawnScenes(
+        [
+          "../jobs/alpha.ts",
+          "../jobs/alpha.test.ts",
+          "../jobs/alpha.script.ts",
+        ],
+        [],
+      ),
+    ).toEqual(["alpha"]);
+  });
+
+  test("every job folder whose switch is on counts, and one whose switch is off does not", () => {
+    expect(
+      drawnScenes(
+        [],
+        [
+          { id: "beta", on: true },
+          { id: "gamma", on: false },
+          { id: "delta", on: true },
+        ],
+      ),
+    ).toEqual(["beta", "delta"]);
+  });
+
+  test("both kinds together, the scene files first, each once", () => {
+    expect(
+      drawnScenes(
+        ["../jobs/alpha.ts"],
+        [
+          { id: "beta", on: true },
+          { id: "alpha", on: true },
+        ],
+      ),
+    ).toEqual(["alpha", "beta"]);
   });
 });
