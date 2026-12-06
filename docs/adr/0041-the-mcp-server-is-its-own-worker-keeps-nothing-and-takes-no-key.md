@@ -25,3 +25,7 @@ A flow like this touches API keys and patient data. A server that ever saw eithe
 ## What it can't do
 
 - It can't stop a visitor from pasting a key into their own chat with their own agent. It can only never ask for one, and refuse one it is sent.
+
+## A later note
+
+6 December 2026. The demo page became the stage. "Build your own" now sits on the stage page, under the jobs list, behind the switch `buildYourOwn` in `site/src/switches.ts`.

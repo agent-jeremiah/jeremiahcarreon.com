@@ -3,7 +3,11 @@
 // off, without unpicking the rest. Each pull request that adds a thing
 // adds its switch to this file, with a line on what it turns on.
 
-export const SWITCHES: Record<string, boolean> = {};
+export const SWITCHES: Record<string, boolean> = {
+  // Build your own: the MCP server's address and a first prompt, under the
+  // jobs list on the stage page. Pull request #70.
+  buildYourOwn: true,
+};
 
 /** Whether a new thing is on. A switch that is not in the file is off. */
 export const isOn = (name: string): boolean =>
