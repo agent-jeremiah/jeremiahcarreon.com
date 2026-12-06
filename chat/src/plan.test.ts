@@ -13,6 +13,7 @@ import {
 } from "../test-fixtures/helpers.ts";
 import type { ModelCall } from "./drivers/driver.ts";
 import { recordedDriver, type Recording } from "./drivers/recorded.ts";
+import { RECORDINGS } from "./recordings.ts";
 import { DRAWN_NOW, NOTHING_DRAWN, TAP_APPLIED, TAP_REFUSED } from "./turn.ts";
 
 // Part two of the talk: the failure plan (direction/16, the slice 1b
@@ -888,4 +889,158 @@ describe("recorded mode", () => {
     expect(lines).toContainEqual({ type: "text", text: "The next question." });
     expect(lines.at(-1)).toEqual({ type: "done" });
   });
+});
+
+describe("the recorded talks' part two, against the real server", () => {
+  const REST = "Use the recommended answer for the rest.";
+
+  type Question = NonNullable<PlanPart["question"]>;
+
+  test.each(RECORDINGS.map((recording) => [recording.id, recording] as const))(
+    "%s plays through both taps, the Worker applies each, and each turn offers the next line",
+    async (_, recording) => {
+      const { deps, server } = makeDeps({
+        driver: recordedDriver([recording]),
+      });
+      // What the page keeps between turns.
+      const page = {
+        talk: [] as { role: "visitor" | "chat"; text: string }[],
+        script: null as Record<string, unknown> | null,
+        answers: null as Answers | null,
+        question: null as Question | null,
+      };
+      const turns: {
+        lines: Record<string, unknown>[];
+        tap: Record<string, unknown> | null;
+        before: { script: unknown; answers: unknown };
+      }[] = [];
+      for (const [index, turn] of recording.turns.entries()) {
+        page.talk.push({ role: "visitor", text: turn.visitor });
+        const answer = page.question?.answers.find(
+          (one) => one.label === turn.visitor,
+        );
+        const tap =
+          turn.visitor === REST
+            ? { rest: true }
+            : page.question !== null && answer !== undefined
+              ? { question: page.question.id, choice: answer.id }
+              : null;
+        const before = { script: page.script, answers: page.answers ?? {} };
+        const { lines } = await runChat(
+          {
+            talk: page.talk,
+            script: page.script,
+            answers: page.answers,
+            ...(tap === null ? {} : { tap }),
+          },
+          deps,
+        );
+        turns.push({ lines, tap, before });
+        // Each turn ends well, and offers the recording's next line.
+        expect(lines.at(-1), `turn ${String(index)}`).toEqual({
+          type: "done",
+        });
+        const next = recording.turns[index + 1]?.visitor;
+        expect(ofType(lines, "suggest"), `turn ${String(index)}`).toEqual(
+          next === undefined ? [] : [{ type: "suggest", replies: [next] }],
+        );
+        page.script =
+          (ofType(lines, "script").at(-1)?.script as typeof page.script) ??
+          page.script;
+        page.answers =
+          (ofType(lines, "answers").at(-1)?.answers as Answers | undefined) ??
+          page.answers;
+        page.question =
+          (ofType(lines, "question").at(-1)?.question as
+            Question | undefined) ?? null;
+        page.talk.push({
+          role: "chat",
+          text: ofType(lines, "text")
+            .map((line) => String(line.text))
+            .join(""),
+        });
+      }
+
+      // The last three turns are part two: right, a tap, and the rest.
+      const [right, tapped, rest] = turns.slice(-3);
+      if (right === undefined || tapped === undefined || rest === undefined) {
+        throw new Error("The recording has no part two.");
+      }
+
+      // The picture is right: the count is the server's, and a question is asked.
+      expect(right.tap).toBeNull();
+      const counted = ofType(right.lines, "plan")[0] as {
+        total: number;
+        answered: number;
+      };
+      expect(counted.answered).toBe(0);
+      expect(
+        ofType(right.lines, "text")
+          .map((line) => String(line.text))
+          .join(""),
+      ).toContain(
+        `Now let's plan for what can go wrong. There are ${String(counted.total)} questions. Each takes a tap.`,
+      );
+      expect(ofType(right.lines, "question")).toHaveLength(1);
+
+      // Each tap is applied by the Worker first, with what the page carried,
+      // and only then does the model call next_question.
+      for (const [turn, tool] of [
+        [tapped, "answer_question"],
+        [rest, "answer_rest"],
+      ] as const) {
+        expect(turn.tap).not.toBeNull();
+        const tape = ofType(turn.lines, "tool").filter(
+          (line) => line.phase === "end",
+        );
+        expect(tape.map((line) => [line.tool, line.ok])).toEqual([
+          [tool, true],
+          ["next_question", true],
+        ]);
+      }
+      expect(server.calls("answer_question")).toHaveLength(1);
+      expect(server.calls("answer_question")[0]?.params.arguments).toEqual({
+        ...tapped.before,
+        ...tapped.tap,
+      });
+      expect(server.calls("answer_rest")).toHaveLength(1);
+      expect(server.calls("answer_rest")[0]?.params.arguments).toEqual(
+        rest.before,
+      );
+
+      // The tapped answer is the visitor's, and the rest are recommended.
+      const final = page.answers ?? {};
+      const last = ofType(rest.lines, "plan").at(-1) as {
+        answered: number;
+        total: number;
+        complete: boolean;
+      };
+      expect(last.complete).toBe(true);
+      expect(last.answered).toBe(last.total);
+      expect(last.total).toBe(counted.total);
+      expect(Object.keys(final)).toHaveLength(last.total);
+      const byVisitor = Object.values(final).filter(
+        (one) => one.by === "visitor",
+      );
+      expect(byVisitor).toHaveLength(1);
+      expect(ofType(rest.lines, "question")).toEqual([]);
+      expect(
+        ofType(rest.lines, "text")
+          .map((line) => String(line.text))
+          .join(""),
+      ).toContain(
+        "Your failure plan is complete. Every trouble is under Break it, and each one plays.",
+      );
+
+      // The recording holds only the model's words and its next_question.
+      for (const turn of recording.turns.slice(-3)) {
+        const used = turn.replies.flatMap((reply) =>
+          reply.content.flatMap((block) =>
+            block.type === "tool_use" ? [block.name] : [],
+          ),
+        );
+        expect(used).toEqual(["next_question"]);
+      }
+    },
+  );
 });
