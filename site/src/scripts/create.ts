@@ -411,7 +411,16 @@ function startChat(page: HTMLElement): void {
     const { question } = turn;
     const used = turn.answered || (tap !== undefined && ended === "done");
     if (question !== undefined || used) showTaps(undefined);
-    if (question !== undefined && ended === "done") showTaps(question);
+    if (question !== undefined && ended === "done") {
+      showTaps(question);
+      // On a phone the bubble shows the question and nothing else: the
+      // count is in the line under it, and the talk keeps the whole reply.
+      // A reply that doesn't end with the question, like a note that a
+      // typed answer can't be read, stays as it is.
+      if (reply.trimEnd().endsWith(question.text)) {
+        latest.textContent = question.text;
+      }
+    }
     setBusy(false);
     if (typed && !message.disabled) message.focus();
   }
