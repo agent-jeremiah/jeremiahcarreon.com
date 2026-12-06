@@ -27,8 +27,9 @@ const LINES = [
   "line7",
 ] as const;
 
-const filled = Object.fromEntries(LINES.map((line) => [line, { sx: 1 }]));
-const empty = Object.fromEntries(LINES.map((line) => [line, { sx: 0 }]));
+// Each line is a pen stroke: none of it drawn, then all of it.
+const filled = Object.fromEntries(LINES.map((line) => [line, { d: 1 }]));
+const empty = Object.fromEntries(LINES.map((line) => [line, { d: 0 }]));
 // One line after another, as if written.
 const writing = Object.fromEntries(
   LINES.map((line, at) => [line, 300 + at * 160]),
@@ -42,9 +43,11 @@ const reset: Frame = {
     atsign: { o: 0, dx: 0, dy: 0 },
     flag: { r: 0 },
     page: { o: 0, dx: 0, s: 1 },
+    printout: { o: 0, dy: 0 },
     wire: { o: 0 },
   },
   duration: 0,
+  follow: ["letter"],
 };
 
 export const scene: Scene & {
@@ -67,6 +70,7 @@ export const scene: Scene & {
     atsign: { o: 0 },
     flag: { r: 0 },
     page: { o: 0 },
+    printout: { o: 0 },
     wire: { o: 0 },
   },
   steps: [
@@ -111,29 +115,49 @@ export const scene: Scene & {
     // mailbox. The flag goes up.
     mail: [
       reset,
-      { pose: { sheet: { o: 0, s: 0.3 }, envelope: { o: 1 } }, duration: 600 },
+      {
+        pose: { sheet: { o: 0, s: 0.3 }, envelope: { o: 1 } },
+        duration: 600,
+        follow: ["letter", "out"],
+      },
       {
         pose: {
           envelope: { dx: STATIONS.out - STATIONS.letter, s: 0.8 },
           flag: { r: 60 },
         },
         duration: 1000,
+        follow: ["out"],
       },
     ],
-    // The page feeds through, down the line.
+    // The page feeds into the line, runs down it, and prints out of the
+    // machine at the far end.
     fax: [
       reset,
-      { pose: { sheet: { o: 0.25 }, page: { o: 1 } }, duration: 450 },
+      {
+        pose: { sheet: { o: 0.25 }, page: { o: 1 } },
+        duration: 450,
+        follow: ["letter"],
+      },
       {
         pose: { wire: { o: 1 }, page: { dx: 90, s: 0.8 } },
         duration: 700,
+        follow: ["letter", "out"],
       },
       {
         pose: {
           page: { dx: STATIONS.out - STATIONS.letter - 20, s: 0.6, o: 0 },
+        },
+        duration: 600,
+        follow: ["out"],
+      },
+      {
+        pose: {
+          page: { dx: STATIONS.out - STATIONS.letter - 20, o: 0 },
+          printout: { o: 1, dy: -46 },
           wire: { o: 0 },
         },
-        duration: 700,
+        duration: 900,
+        follow: ["out"],
       },
     ],
     // The letter folds into an envelope with an @, and it flies off.
@@ -146,6 +170,7 @@ export const scene: Scene & {
           atsign: { o: 1 },
         },
         duration: 600,
+        follow: ["letter", "out"],
       },
       {
         pose: {
@@ -153,6 +178,7 @@ export const scene: Scene & {
           atsign: { dx: 260, dy: -90, o: 0 },
         },
         duration: 1100,
+        follow: ["out"],
       },
     ],
   },

@@ -8,7 +8,14 @@
 // that allows styles only from this site's files still holds. With
 // reduced motion, every move takes no time.
 
-import { poseAt, transformOf, type Pose, type Scene } from "../lib/stage";
+import {
+  keyframesFor,
+  poseAt,
+  transformOf,
+  type MoveFrame,
+  type Pose,
+  type Scene,
+} from "../lib/stage";
 
 export interface StageStep {
   id: string;
@@ -31,11 +38,21 @@ const SETTLE = 350;
 const SWIPE = 50;
 const EASE = "cubic-bezier(0.65, 0, 0.35, 1)";
 
+// A pen stroke has a path length of 1. Its dash offset is how much of it
+// is still to draw.
 const frameOf = (pose: Pose): Keyframe => ({
   transform: transformOf(pose),
   opacity: String(pose.o),
+  strokeDashoffset: String(1 - pose.d),
   easing: EASE,
 });
+
+const asKeyframes = (frames: MoveFrame[]): Keyframe[] =>
+  frames.map((frame) => ({
+    ...frameOf(frame.pose),
+    offset: frame.offset,
+    easing: frame.easing,
+  }));
 
 function find<T extends Element>(
   root: ParentNode,
@@ -108,7 +125,7 @@ export function startStage(
       const was = shown[name] ?? to;
       animate(
         name,
-        [frameOf(was), frameOf(to)],
+        asKeyframes(keyframesFor(was, to, step && !reduce)),
         step ? MOVE : SETTLE,
         delays[name] ?? 0,
       );
@@ -125,20 +142,46 @@ export function startStage(
 
   /**
    * On a narrow screen the scene scrolls sideways. It follows the job, so
-   * the station at work stays in view.
+   * the stations at work stay in view: it centers on the middle of them.
    */
-  const follow = (station: string | undefined) => {
-    if (sceneBox === undefined || station === undefined) return;
+  const follow = (names: (string | undefined)[]) => {
+    if (sceneBox === undefined) return;
     if (sceneBox.scrollWidth <= sceneBox.clientWidth) return;
-    const target = root.querySelector(`[data-station="${station}"]`);
-    if (target === null) return;
+    const spots = names.flatMap((name) => {
+      if (name === undefined) return [];
+      const target = root.querySelector(`[data-station="${name}"]`);
+      return target === null ? [] : [target.getBoundingClientRect()];
+    });
+    if (spots.length === 0) return;
     const box = sceneBox.getBoundingClientRect();
-    const spot = target.getBoundingClientRect();
-    const middle = spot.left + spot.width / 2 - box.left + sceneBox.scrollLeft;
+    const left = Math.min(...spots.map((spot) => spot.left));
+    const right = Math.max(...spots.map((spot) => spot.right));
+    const middle = (left + right) / 2 - box.left + sceneBox.scrollLeft;
     sceneBox.scrollTo({
       left: middle - sceneBox.clientWidth / 2,
       behavior: reduce ? "auto" : "smooth",
     });
+  };
+
+  /** The waits that move the view along with a way out. */
+  let following: number[] = [];
+  const stopFollowing = () => {
+    for (const wait of following) window.clearTimeout(wait);
+    following = [];
+  };
+
+  /** Holds every move under way, and lets them go on. */
+  const hold = () => {
+    for (const move of moving.values()) {
+      if (move.playState === "running") move.pause();
+    }
+    root.classList.add("paused");
+  };
+  const release = () => {
+    for (const move of moving.values()) {
+      if (move.playState === "paused") move.play();
+    }
+    root.classList.remove("paused");
   };
 
   /** Puts a step on screen. A step forward while playing moves at full length. */
@@ -152,8 +195,10 @@ export function startStage(
         station.getAttribute("data-station") === working,
       );
     }
+    stopFollowing();
+    root.classList.remove("paused");
     pose(at, step);
-    follow(working);
+    follow([working]);
     if (caption !== undefined) caption.textContent = steps[at]?.caption ?? "";
     if (label !== undefined) {
       label.textContent = `Step ${String(at + 1)} of ${String(steps.length)}`;
@@ -226,6 +271,20 @@ export function startStage(
       animate(name, keyframes, total, 0);
       shown[name] = now;
     }
+    stopFollowing();
+    let start = 0;
+    for (const frame of frames) {
+      const look = frame.follow ?? [];
+      following.push(
+        window.setTimeout(
+          () => {
+            follow(look);
+          },
+          reduce ? 0 : start,
+        ),
+      );
+      start += frame.duration ?? 0;
+    }
     root.dataset.send = way;
   };
 
@@ -245,10 +304,12 @@ export function startStage(
   play?.addEventListener("click", () => {
     if (playing) {
       halt();
+      hold();
       labelPlay();
       return;
     }
     if (at === last) show(0, false);
+    else release();
     go();
   });
   back?.addEventListener("click", () => {

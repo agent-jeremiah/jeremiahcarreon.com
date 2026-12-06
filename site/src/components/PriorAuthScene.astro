@@ -1,8 +1,8 @@
 ---
 // The prior authorization job on the stage: its drawing, and its letter.
 // Where each part sits at each step is data, in jobs/prior-authorization.ts.
-// The drawing is 1,000 by 300, and each station's middle is at the x the
-// data gives it.
+// The drawing is 1,000 wide and 324 tall, with room above the letter for
+// it to lift. Each station's middle is at the x the data gives it.
 import { STATIONS } from "../jobs/prior-authorization";
 import { demo } from "../lib/prior-auth-demo";
 import { NOTE_LIMIT } from "../lib/prior-auth-run";
@@ -39,6 +39,9 @@ const tiles = [
 ] as const;
 
 const x = (id: keyof typeof STATIONS) => STATIONS[id];
+// A line of the letter, as a pen stroke with a little waver in it.
+const stroke = (left: number, y: number, width: number) =>
+  `M${String(left)} ${String(y)} q${String(width / 4)} -2 ${String(width / 2)} 0 t${String(width / 2)} 0`;
 // The letter's lines, as parts of the page that fill in, one by one.
 const lines = [
   { width: 0.46, tone: "dark" },
@@ -71,7 +74,7 @@ const chips = [
 >
   <svg
     slot="scene"
-    viewBox="0 0 1000 300"
+    viewBox="0 -24 1000 324"
     role="img"
     aria-label="A front desk, the EHR, the agent, the letter, and the way out, on one line."
   >
@@ -84,6 +87,17 @@ const chips = [
       x2={x("out")}
       y2="98"
     ></line>
+
+    {/* The far machine's printout sits behind the tile, and rises out. */}
+    <rect
+      class="sheet"
+      data-part="printout"
+      x={x("out") - 20}
+      y="60"
+      width="40"
+      height="52"
+      rx="4"
+    ></rect>
 
     {tiles.map((tile) => (
       <g class="station" data-station={tile.id}>
@@ -146,14 +160,11 @@ const chips = [
             rx="8"
           ></rect>
           {lines.map((line, at) => (
-            <rect
-              class:list={["ln", line.tone]}
+            <path
+              class:list={["pen", line.tone, { first: at === 0 }]}
               data-part={`line${String(at + 1)}`}
-              x={x("letter") - 44}
-              y={32 + at * 17}
-              width={88 * line.width}
-              height={at === 0 ? 6 : 5}
-              rx="3"
+              pathLength="1"
+              d={stroke(x("letter") - 44, 35 + at * 17, 88 * line.width)}
             />
           ))}
         </g>
@@ -335,6 +346,27 @@ const chips = [
         transform 0.45s var(--ease),
         opacity 0.45s var(--ease);
     }
+
+    /* The ring breathes while its station works, and holds on Pause. */
+    .working .ring {
+      animation: pulse 1.6s var(--ease) infinite;
+    }
+
+    :global(.paused) .working .ring {
+      animation-play-state: paused;
+    }
+  }
+
+  @keyframes pulse {
+    0%,
+    100% {
+      stroke-width: 8;
+      opacity: 1;
+    }
+    50% {
+      stroke-width: 14;
+      opacity: 0.55;
+    }
   }
 
   .flag {
@@ -346,20 +378,28 @@ const chips = [
     fill: var(--sheet);
   }
 
-  .ln {
-    transform-origin: 0 50%;
+  /* A pen stroke: its length is 1, and its dash is drawn in from 0. */
+  .pen {
+    fill: none;
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-dasharray: 1;
   }
 
-  .ln.dark {
-    fill: var(--ground);
+  .pen.first {
+    stroke-width: 6;
   }
 
-  .ln.blue {
-    fill: var(--blue);
+  .pen.dark {
+    stroke: var(--ground);
   }
 
-  .ln.gray {
-    fill: #b9c0d0;
+  .pen.blue {
+    stroke: var(--blue);
+  }
+
+  .pen.gray {
+    stroke: #b9c0d0;
   }
 
   .dot {

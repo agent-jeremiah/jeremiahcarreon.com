@@ -17,6 +17,8 @@ export interface Pose {
   r: number;
   /** How solid it is, from 0 to 1. */
   o: number;
+  /** How much of a pen stroke is drawn, from 0 to 1. */
+  d: number;
 }
 
 export type Change = Partial<Pose>;
@@ -42,6 +44,8 @@ export interface Frame {
   pose: Record<string, Change>;
   /** How long the move to this frame takes, in milliseconds. */
   duration?: number;
+  /** The stations a narrow screen keeps in view while this frame plays. */
+  follow?: string[];
 }
 
 export interface Scene {
@@ -53,7 +57,7 @@ export interface Scene {
   sends: Record<string, Frame[]>;
 }
 
-const REST: Pose = { dx: 0, dy: 0, s: 1, sx: 1, r: 0, o: 1 };
+const REST: Pose = { dx: 0, dy: 0, s: 1, sx: 1, r: 0, o: 1, d: 1 };
 
 /** Where every part sits at a step: its start, and every change up to it. */
 export function poseAt(scene: Scene, index: number): Record<string, Pose> {
@@ -81,4 +85,52 @@ export function transformOf(pose: Pose): string {
   if (pose.s !== 1) parts.push(`scale(${String(pose.s)})`);
   if (pose.sx !== 1) parts.push(`scaleX(${String(pose.sx)})`);
   return parts.length === 0 ? "none" : parts.join(" ");
+}
+
+/** One frame of a move: where the part is, when, and how it gets to the next. */
+export interface MoveFrame {
+  pose: Pose;
+  offset: number;
+  easing: string;
+}
+
+/** How far past its end a travelling part runs, as a share of the way. */
+const OVERSHOOT = 0.08;
+/** When in the move it is furthest past. */
+const PEAK = 0.78;
+/** A move shorter than this goes straight there. */
+const SHORT = 20;
+const OUT = "cubic-bezier(0.33, 0, 0.2, 1)";
+const IN_OUT = "cubic-bezier(0.45, 0, 0.55, 1)";
+
+/**
+ * The frames of a move from one pose to the next. A part that travels has
+ * weight: it runs a little past where it is going, and settles back. A
+ * jump, a settle, a short move, or a part that does not travel goes
+ * straight there.
+ */
+export function keyframesFor(
+  from: Pose,
+  to: Pose,
+  settle: boolean,
+): MoveFrame[] {
+  const wayX = to.dx - from.dx;
+  const wayY = to.dy - from.dy;
+  const travels = Math.hypot(wayX, wayY) >= SHORT;
+  if (!settle || !travels) {
+    return [
+      { pose: from, offset: 0, easing: IN_OUT },
+      { pose: to, offset: 1, easing: IN_OUT },
+    ];
+  }
+  const past: Pose = {
+    ...to,
+    dx: to.dx + wayX * OVERSHOOT,
+    dy: to.dy + wayY * OVERSHOOT,
+  };
+  return [
+    { pose: from, offset: 0, easing: OUT },
+    { pose: past, offset: PEAK, easing: IN_OUT },
+    { pose: to, offset: 1, easing: IN_OUT },
+  ];
 }
