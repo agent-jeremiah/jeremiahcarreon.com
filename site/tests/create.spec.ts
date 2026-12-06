@@ -27,8 +27,9 @@ const scriptOf = (name: string) =>
   };
 
 const OPENING = "What eats your team's time? Tell me about one chore.";
+// The PM's decision on note 4, 6 December 2026.
 const UNDER_BOX =
-  "You are talking to an AI model. This site does not store what you type.";
+  "You are talking to an AI model. This site does not store what you type. The model provider handles it under its own policy.";
 const RECORDED =
   "These replies are recorded. No model is answering in this preview.";
 const OVER_STAGE =
