@@ -450,7 +450,7 @@ export const KIT = {
     height: 290,
     // Photos come out of its screen and rise above it. A message that
     // comes back goes into the screen. One with words waits above it.
-    points: { in: { x: 0, y: 437 }, out: { x: 0, y: 266 } },
+    points: { in: { x: 0, y: 437 }, out: { x: 0, y: 278 } },
     parts: {
       "phone-flash": { o: 0, s: 0.6 },
       "phone-glow": { o: 0 },

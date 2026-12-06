@@ -1004,9 +1004,13 @@ export function compile(
         300,
         "out",
       ),
+      // The camera follows it down, so it stays in the shot all the way.
       ...travel(now, "job", outOf, landing, 30, 900, {
-        camera: shotAt(at),
-        with: { ...restFrom(from, "sending"), ...kit.states.receiving },
+        with: {
+          ...restFrom(from, "sending"),
+          ...kit.states.receiving,
+          camera: shotAt(at),
+        },
       }),
       // The reaction: the items fan out where they land.
       ...shuffle(now, laid(at), 300),
@@ -1239,8 +1243,8 @@ export function compile(
           )
         : f({ [part]: { ...start, o: 0, s: 0.3 } }, 0),
       ...(carried ? [] : [f({ [part]: { o: 1, s: 0.5 } }, 300, "out")]),
-      // A long way: the camera pulls back to show it all as it crosses,
-      // and comes in on the station as it lands.
+      // A short way, the camera follows it down. A long way, it pulls
+      // back to show it all as it crosses, and comes in as it lands.
       ...travel(
         now,
         part,
@@ -1249,12 +1253,12 @@ export function compile(
         carried ? 80 : 30,
         span(start, landing),
         {
-          camera: near ? shotAt(at) : WIDE,
+          ...(near ? {} : { camera: WIDE }),
           with: {
             ...restFrom(from, "receiving"),
             ...restFrom(from, "sending"),
             ...kit.states.receiving,
-            ...(near ? {} : { camera: shotAt(at) }),
+            camera: shotAt(at),
           },
         },
       ),
