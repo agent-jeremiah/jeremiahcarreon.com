@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { demo } from "../lib/prior-auth-demo";
-import { openingPose, poseAt, type Pose } from "../lib/stage";
+import { openingPose, poseAt, poseInFailure, type Pose } from "../lib/stage";
 import {
+  ALERT,
   FORMS,
   OUTS,
   scene,
@@ -225,6 +226,84 @@ describe("the three ways out", () => {
       expect(cameras.length, name).toBeGreaterThanOrEqual(2);
       const last = { ...{ dx: 0, dy: 0, s: 1 }, ...cameras.at(-1) };
       expect(aimOf(last as Pose), name).toBeCloseTo(STATIONS.out, 0);
+    }
+  });
+});
+
+// From his word on 6 December 2026: monitoring, with alerts for errors on
+// different channels. A watcher follows each step. In a failing run, the
+// EHR gives no answer, the watcher catches it, one alert goes out on
+// Slack, email, and text, and then the step is tried again and works.
+describe("a failing run", () => {
+  const failure = scene.failure;
+  if (failure === undefined) throw new Error("The scene has no failing run.");
+  const beat = (index: number) => poseInFailure(scene, index);
+  const ALERTS = ["alert-slack", "alert-email", "alert-text"];
+
+  test("goes wrong when the EHR is asked", () => {
+    expect(failure.at).toBe("request");
+  });
+
+  test("says what happens at each beat", () => {
+    expect(failure.beats.map((one) => one.caption)).toEqual([
+      "The EHR gives no answer.",
+      "The watcher sees the step is stuck.",
+      "An alert goes out on Slack, email, and text.",
+      "The step is tried again, and the EHR answers.",
+    ]);
+  });
+
+  test("the job is marked stuck, then the watcher turns to its alert", () => {
+    expect(part(beat(0), "stuck").o).toBe(1);
+    expect(part(beat(0), "alarm").o).toBe(0);
+    expect(part(beat(1), "alarm").o).toBe(1);
+    expect(part(beat(1), "watch-stuck").o).toBe(1);
+    expect(part(beat(1), "watch-ok").o).toBe(0);
+  });
+
+  test("the alert lands on all three channels at once, and not before", () => {
+    for (const name of ALERTS) {
+      expect(part(beat(1), name).o, name).toBe(0);
+      expect(part(beat(2), name).o, name).toBe(1);
+    }
+  });
+
+  test("after the retry, nothing is stuck and the alerts are gone", () => {
+    const end = beat(failure.beats.length - 1);
+    for (const name of [...ALERTS, "stuck", "alarm", "watch-stuck"]) {
+      expect(part(end, name).o, name).toBe(0);
+    }
+    expect(part(end, "watch-ok").o).toBe(1);
+    for (const name of [...ALERTS, "stuck", "alarm"]) {
+      expect(part(pose("answer"), name).o, name).toBe(0);
+    }
+  });
+
+  test("the alert names the stuck step and says no number", () => {
+    const title = demo.steps.find((step) => step.id === failure.at)?.title;
+    expect(title).toBeDefined();
+    expect(ALERT.join(" ")).toContain(title ?? "");
+    expect(ALERT.join(" ")).not.toMatch(/[0-9]/);
+  });
+});
+
+describe("the watcher", () => {
+  test("lights one more light at each step, and none ahead of the job", () => {
+    demo.steps.forEach((step, index) => {
+      const poses = pose(step.id);
+      demo.steps.forEach((_, light) => {
+        const lit = part(poses, `watch${String(light + 1)}`).o === 1;
+        expect(lit, `${step.id}, light ${String(light + 1)}`).toBe(
+          light <= index,
+        );
+      });
+    });
+  });
+
+  test("says all is well on a normal run", () => {
+    for (const step of demo.steps) {
+      expect(part(pose(step.id), "watch-ok").o, step.id).toBe(1);
+      expect(part(pose(step.id), "watch-stuck").o, step.id).toBe(0);
     }
   });
 });

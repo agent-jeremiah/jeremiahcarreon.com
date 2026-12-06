@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import { STATIONS } from "../src/jobs/prior-authorization";
 
 // The home page is a stage. The design the owner picked on 5 December
@@ -1103,6 +1103,123 @@ test.describe("the screen", () => {
     const subtitle = await boxOf(page, "[data-caption]");
     expect(subtitle.y).toBeGreaterThanOrEqual(scene.y + scene.height - 1);
     expect(inside(subtitle, await boxOf(page, "[data-screen]"))).toBe(true);
+    await context.close();
+  });
+});
+
+// Monitoring, from his word on 6 December 2026. A watcher follows the run.
+// "Make it fail" plays a run where the EHR gives no answer: the watcher
+// catches it, one alert lands on Slack, email, and text, and the step is
+// tried again and works. Then the run goes on to the end.
+test.describe("a failing run", () => {
+  const BEATS = [
+    "The EHR gives no answer.",
+    "The watcher sees the step is stuck.",
+    "An alert goes out on Slack, email, and text.",
+    "The step is tried again, and the EHR answers.",
+  ];
+  const MESSAGE = "Stuck: Ask the EHR. No answer from the EHR. Trying again.";
+
+  async function still(browser: Browser) {
+    const context = await browser.newContext({ reducedMotion: "reduce" });
+    const page = await context.newPage();
+    await page.clock.install();
+    await page.goto("/");
+    return { context, page };
+  }
+  const shown = (page: Page, part: string) =>
+    stage(page)
+      .locator(`[data-part="${part}"]`)
+      .evaluate((one) => Number(getComputedStyle(one).opacity));
+  const fail = (page: Page) =>
+    stage(page)
+      .locator("[data-player-bar]")
+      .getByRole("button", { name: "Make it fail" });
+
+  test("a button in the player bar plays a run that fails, catches it, sends the alert, and recovers", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await fail(page).click();
+    await expect(caption(page)).toHaveText(CAPTIONS[0] ?? "");
+    await page.clock.runFor(STEP);
+    await expect(caption(page)).toHaveText(CAPTIONS[1] ?? "");
+    for (const beat of BEATS) {
+      await page.clock.runFor(STEP);
+      await expect(caption(page)).toHaveText(beat);
+    }
+    for (const next of CAPTIONS.slice(2)) {
+      await page.clock.runFor(STEP);
+      await expect(caption(page)).toHaveText(next);
+    }
+    await context.close();
+  });
+
+  test("the alert lands on Slack, email, and text, with the same message", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await fail(page).click();
+    await page.clock.runFor(STEP * 4);
+    await expect(caption(page)).toHaveText(BEATS[2] ?? "");
+    for (const [way, label] of [
+      ["slack", "Slack"],
+      ["email", "Email"],
+      ["text", "Text"],
+    ]) {
+      const alert = stage(page).locator(`[data-alert="${way ?? ""}"]`);
+      expect(await shown(page, `alert-${way ?? ""}`), way).toBe(1);
+      await expect(alert, way).toContainText(label ?? "");
+      await expect(alert, way).toContainText(MESSAGE);
+    }
+    // The line that says it is scripted stays on the screen.
+    await expect(stage(page).locator(".notice")).toBeVisible();
+    await context.close();
+  });
+
+  test("the watcher says all is well, turns to stuck, and back", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await fail(page).click();
+    expect(await shown(page, "watch-ok")).toBe(1);
+    expect(await shown(page, "watch-stuck")).toBe(0);
+    await page.clock.runFor(STEP * 3);
+    await expect(caption(page)).toHaveText(BEATS[1] ?? "");
+    expect(await shown(page, "watch-stuck")).toBe(1);
+    expect(await shown(page, "alarm")).toBe(1);
+    await page.clock.runFor(STEP * 3);
+    await expect(caption(page)).toHaveText(CAPTIONS[2] ?? "");
+    expect(await shown(page, "watch-ok")).toBe(1);
+    expect(await shown(page, "alarm")).toBe(0);
+    for (const way of ["slack", "email", "text"]) {
+      expect(await shown(page, `alert-${way}`), way).toBe(0);
+    }
+    await context.close();
+  });
+
+  test("a jump during the failing run leaves it, clean", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await fail(page).click();
+    await page.clock.runFor(STEP * 4);
+    await expect(caption(page)).toHaveText(BEATS[2] ?? "");
+    await dots(page).nth(3).click();
+    await expect(caption(page)).toHaveText(CAPTIONS[3] ?? "");
+    await page.clock.runFor(STEP * 3);
+    await expect(caption(page)).toHaveText(CAPTIONS[3] ?? "");
+    for (const part of ["alert-slack", "stuck", "alarm"]) {
+      expect(await shown(page, part), part).toBe(0);
+    }
+    await context.close();
+  });
+
+  test("a plain Play never fails", async ({ browser }) => {
+    const { context, page } = await still(browser);
+    await button(page, "Play").click();
+    await page.clock.runFor(STEP * 2);
+    await expect(caption(page)).toHaveText(CAPTIONS[2] ?? "");
     await context.close();
   });
 });
