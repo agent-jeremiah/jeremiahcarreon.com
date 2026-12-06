@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 import { demo } from "../lib/prior-auth-demo";
 import { STATIONS } from "../jobs/prior-authorization";
 import { script } from "../jobs/prior-authorization.script";
-import { KIT, STATES } from "./kit";
+import { KIT, STATES, type KitObject } from "./kit";
 import { compile, layout, VERBS, type Script } from "./script";
 
 // The kit and the script, from direction/07. Scenes are made from a kit
@@ -133,6 +133,26 @@ describe("the kit", () => {
       "way-out",
     ]) {
       expect(Object.keys(KIT), id).toContain(id);
+    }
+  });
+});
+
+// From the workstation, 6 December: in a close shot, the station fills at
+// least half the height of the picture. Each object says how tall the
+// thing the eye reads stands above the floor. Its close shot may be at
+// most twice that tall. On a wide screen the shot's height is what fills
+// the picture, so the object fills half of it or more.
+describe("a close shot", () => {
+  test("each object says how tall it stands", () => {
+    for (const [name, object] of Object.entries<KitObject>(KIT)) {
+      expect(object.height, name).toBeGreaterThan(0);
+    }
+  });
+
+  test("is at most twice as tall as its object, so the object fills half the picture", () => {
+    for (const [name, object] of Object.entries<KitObject>(KIT)) {
+      const tall = object.shot?.sx ?? 460;
+      expect(tall, name).toBeLessThanOrEqual(2 * (object.height ?? 0));
     }
   });
 });
