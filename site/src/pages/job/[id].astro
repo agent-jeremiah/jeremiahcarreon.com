@@ -7,7 +7,6 @@
 import Base from "../../layouts/Base.astro";
 import StagePage from "../../components/StagePage.astro";
 import { buildItems, type BuildItem } from "../../data/build-items";
-import { HEADLINE } from "../../data/headline";
 import { profile } from "../../data/profile";
 import { folderOf } from "../../kit/folders";
 import KitScene from "../../kit/KitScene.astro";
@@ -31,6 +30,6 @@ const fromKit = folderOf(item.id)?.on ?? false;
   job={item}
 >
   <StagePage picked={item} fromKit={fromKit}>
-    {fromKit && <KitScene slot="scene" job={item} headline={HEADLINE} />}
+    {fromKit && <KitScene slot="scene" job={item} />}
   </StagePage>
 </Base>
