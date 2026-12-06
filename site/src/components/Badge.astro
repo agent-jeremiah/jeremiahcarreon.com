@@ -1,0 +1,283 @@
+---
+// The About card, from direction/03: a staff badge, drawn large, hanging
+// from a clip beside the drawer on a wide screen and under it on a phone.
+// A round window with the robot waving, his name, his three roles, his
+// summary, the resume buttons, and his links. Every word comes from his
+// resume data. It swings a little as the page loads and when the pointer
+// crosses it. With reduced motion it hangs still.
+import { profile } from "../data/profile";
+---
+
+<section class="about" id="about" aria-labelledby="about-title">
+  <h2 id="about-title" class="hidden-heading">
+    About
+  </h2>
+  <div class="hanger" aria-hidden="true">
+    <span class="lanyard"></span>
+    <span class="clip"></span>
+  </div>
+  <div class="badge">
+    <div class="window">
+      <svg
+        viewBox="0 0 120 120"
+        role="img"
+        aria-label="The robot, waving"
+        data-robot
+      >
+        <circle class="sky" cx="60" cy="60" r="60"></circle>
+        <rect class="steel" x="58" y="12" width="4" height="16"></rect>
+        <circle class="bulb" cx="60" cy="11" r="6"></circle>
+        <rect
+          class="yellow"
+          x="32"
+          y="26"
+          width="56"
+          height="40"
+          rx="14"
+        ></rect>
+        <rect class="ground" x="39" y="35" width="42" height="20" rx="9"></rect>
+        <circle class="paper" cx="51" cy="45" r="5"></circle>
+        <circle class="paper" cx="69" cy="45" r="5"></circle>
+        <rect
+          class="yellow"
+          x="36"
+          y="70"
+          width="48"
+          height="44"
+          rx="12"
+        ></rect>
+        <path class="limb" d="M38 82 L26 104"></path>
+        <g class="wave-arm">
+          <path class="limb" d="M82 82 L100 60"></path>
+        </g>
+      </svg>
+    </div>
+    <h3 class="name">
+      {profile.firstName} {profile.lastName}
+    </h3>
+    <ul class="roles" aria-label="Roles">
+      {profile.roles.map((role) => (
+        <li>{role}</li>
+      ))}
+    </ul>
+    <p class="summary">{profile.summary}</p>
+    <p class="buttons">
+      <a class="pill light" href="/resume">
+        See the resume
+      </a>
+      <a class="pill" href="/resume.pdf">
+        Resume (PDF)
+      </a>
+    </p>
+    <p class="links">
+      <a href={`mailto:${profile.email}`}>{profile.email}</a>
+      <a href={profile.linkedin}>LinkedIn</a>
+      <a href={profile.github}>GitHub</a>
+    </p>
+  </div>
+</section>
+
+<style>
+  .about {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .hidden-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* The lanyard and the clip it hangs from. */
+  .hanger {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .lanyard {
+    width: 14px;
+    height: 34px;
+    background: #2f5bff;
+  }
+
+  .clip {
+    width: 46px;
+    height: 16px;
+    border-radius: 4px;
+    background: #aeb6cc;
+  }
+
+  .badge {
+    display: grid;
+    gap: 10px;
+    justify-items: center;
+    width: 100%;
+    max-width: 340px;
+    padding: 22px 20px 20px;
+    border-radius: 22px;
+    background: #ffffff;
+    color: var(--ground);
+    text-align: center;
+    transform-origin: 50% -50px;
+  }
+
+  .window {
+    width: 108px;
+    height: 108px;
+    overflow: hidden;
+    border: 6px solid #ffc83d;
+    border-radius: 50%;
+  }
+
+  .window svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .sky {
+    fill: #253052;
+  }
+
+  .steel {
+    fill: #aeb6cc;
+  }
+
+  .bulb {
+    fill: #ff6b4a;
+  }
+
+  .yellow {
+    fill: #ffc83d;
+  }
+
+  .ground {
+    fill: #0b1020;
+  }
+
+  .paper {
+    fill: #ffffff;
+  }
+
+  .limb {
+    fill: none;
+    stroke: #ffc83d;
+    stroke-width: 9;
+    stroke-linecap: round;
+  }
+
+  .wave-arm {
+    transform-box: view-box;
+    transform-origin: 82px 82px;
+  }
+
+  .name {
+    margin: 0;
+    font: 800 24px / 1.1 var(--head);
+  }
+
+  .roles {
+    margin: 0;
+    padding: 0;
+    color: #3a466e;
+    font-size: 14px;
+    font-weight: 600;
+    list-style: none;
+  }
+
+  .summary {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.45;
+    text-align: left;
+  }
+
+  .buttons,
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 14px;
+    margin: 0;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: 999px;
+    background: #253052;
+    color: #ffffff;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .pill.light {
+    background: #ffc83d;
+    color: var(--ground);
+  }
+
+  .links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: #253052;
+    font-weight: 700;
+  }
+
+  /* It swings a little as the page loads, and when the pointer crosses
+     it. The robot waves. With reduced motion, it hangs still. */
+  @media (prefers-reduced-motion: no-preference) {
+    .badge {
+      animation: swing 2.4s ease-out;
+    }
+
+    .badge:hover {
+      animation: swing 1.6s ease-out;
+    }
+
+    .wave-arm {
+      animation: wave 2.2s ease-in-out infinite;
+    }
+  }
+
+  @keyframes swing {
+    0% {
+      transform: rotate(4deg);
+    }
+    30% {
+      transform: rotate(-3deg);
+    }
+    55% {
+      transform: rotate(1.5deg);
+    }
+    80% {
+      transform: rotate(-0.5deg);
+    }
+    100% {
+      transform: rotate(0);
+    }
+  }
+
+  @keyframes wave {
+    0%,
+    60%,
+    100% {
+      transform: rotate(0);
+    }
+    20% {
+      transform: rotate(-22deg);
+    }
+    40% {
+      transform: rotate(12deg);
+    }
+  }
+</style>

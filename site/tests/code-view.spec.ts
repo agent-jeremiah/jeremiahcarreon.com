@@ -43,7 +43,8 @@ async function still(
   });
   const page = await context.newPage();
   await page.clock.install();
-  await page.goto("/");
+  // The job's own page: it is picked, so its view tabs are in the title bar.
+  await page.goto("/job/prior-authorization");
   return { context, page };
 }
 
@@ -65,7 +66,7 @@ const litSpot = (page: Page) =>
       return (line.top - pane.top) / pane.height;
     });
 
-test("Watch and Code are tabs in the screen's top strip, and the code loads only when Code opens", async ({
+test("Watch and Code are tabs in the monitor's title bar, big enough to tap, and the code loads only when Code opens", async ({
   browser,
 }) => {
   const { context, page } = await still(browser);
@@ -73,8 +74,12 @@ test("Watch and Code are tabs in the screen's top strip, and the code loads only
   page.on("request", (request) => asked.push(new URL(request.url()).pathname));
   await page.reload();
   await expect(
-    stage(page).locator(".strip").getByRole("tablist", { name: "View" }),
+    stage(page).locator(".bezel-top").getByRole("tablist", { name: "View" }),
   ).toBeVisible();
+  for (const name of ["Watch", "Code"]) {
+    const box = await tab(page, name).boundingBox();
+    expect(box?.height ?? 0, name).toBeGreaterThanOrEqual(40);
+  }
   await expect(tab(page, "Watch")).toHaveAttribute("aria-selected", "true");
   expect(asked.filter((path) => path.startsWith("/code/"))).toEqual([]);
   await openCode(page);
@@ -242,7 +247,7 @@ test("See the code on the end card opens the code view", async ({
 test("with scripts off, there is no code view to open", async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
-  await page.goto("/");
+  await page.goto("/job/prior-authorization");
   await expect(stage(page).getByRole("tab", { name: "Code" })).toHaveCount(0);
   await context.close();
 });

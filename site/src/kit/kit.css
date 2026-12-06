@@ -1,0 +1,593 @@
+/* The kit's look: every drawing in src/kit, in the one palette, with no
+   outlines. Scoped to the drawing, [data-shots], so nothing else on the
+   page is touched. The scene and every kit component share it. */
+
+[data-shots] * {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* The palette: ground, floor, blue, violet, yellow, coral, paper,
+     steel, good, and bad. Flat shapes, no outlines. */
+[data-shots] .wall,
+[data-shots] .ground {
+  fill: #0b1020;
+}
+
+[data-shots] .ground.soft {
+  opacity: 0.35;
+}
+
+[data-shots] .floor {
+  fill: #253052;
+}
+
+[data-shots] .floor-line {
+  fill: #aeb6cc;
+  opacity: 0.25;
+}
+
+[data-shots] .bezel {
+  fill: #253052;
+}
+
+[data-shots] .blue {
+  fill: #2f5bff;
+}
+
+[data-shots] .violet {
+  fill: #7c5cff;
+}
+
+[data-shots] .sheen {
+  fill: #ffffff;
+  opacity: 0.14;
+}
+
+[data-shots] .yellow,
+[data-shots] .press {
+  fill: #ffc83d;
+}
+
+[data-shots] .coral {
+  fill: #ff6b4a;
+}
+
+[data-shots] .paper {
+  fill: #ffffff;
+}
+
+[data-shots] .paper.faint {
+  opacity: 0.45;
+}
+
+[data-shots] .steel {
+  fill: #aeb6cc;
+}
+
+[data-shots] .steel.dim {
+  opacity: 0.55;
+}
+
+[data-shots] .bad {
+  fill: #ff5a5a;
+}
+
+[data-shots] .ink {
+  fill: #253052;
+}
+
+[data-shots] .ink.soft {
+  fill: #aeb6cc;
+}
+
+[data-shots] .mark {
+  fill: #ffc83d;
+  opacity: 0.55;
+}
+
+[data-shots] .shadow {
+  fill: url("#shade");
+}
+
+[data-shots] .spot,
+[data-shots] .shadow {
+  pointer-events: none;
+}
+
+[data-shots] .spot {
+  fill: url("#spot");
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+[data-shots] .pivot {
+  fill: none;
+}
+
+/* A way out's hit area: it takes a click anywhere over the object. */
+[data-shots] .hit {
+  fill: transparent;
+}
+
+[data-shots] .good {
+  fill: #7fe0b0;
+}
+
+/* Words in the scene, at least 14 pixels tall on a phone. */
+[data-shots] .card-text,
+[data-shots] .tag-text,
+[data-shots] .flag-text,
+[data-shots] .tray-text {
+  font: 700 25px var(--sans);
+}
+
+[data-shots] .card-text {
+  font-size: 28px;
+}
+
+[data-shots] .tag-text {
+  font-size: 32px;
+}
+
+[data-shots] .card-text,
+[data-shots] .tag-text,
+[data-shots] .tray-text {
+  fill: #0b1020;
+}
+
+[data-shots] .flag-text {
+  fill: #ffffff;
+}
+
+[data-shots] .tray-text {
+  font-size: 22px;
+}
+
+[data-shots] .name {
+  fill: #aeb6cc;
+  font: 700 33px var(--head);
+}
+
+[data-shots] .note {
+  fill: #7fe0b0;
+  font: 600 25px var(--sans);
+}
+
+[data-shots] .chip rect {
+  fill: #ffc83d;
+}
+
+[data-shots] .chip text {
+  fill: #0b1020;
+  font: 700 27px var(--sans);
+}
+
+[data-shots] .ring {
+  fill: none;
+  stroke: #ffc83d;
+  stroke-width: 4;
+}
+
+[data-shots] .ring-track {
+  fill: none;
+  stroke: #253052;
+  stroke-width: 6;
+}
+
+[data-shots] .ring-fill {
+  fill: none;
+  stroke: #ffc83d;
+  stroke-width: 6;
+  stroke-dasharray: 1;
+}
+
+[data-shots] .ring-red {
+  fill: none;
+  stroke: #ff5a5a;
+  stroke-width: 6;
+}
+
+[data-shots] .shackle,
+[data-shots] .stamp-arm,
+[data-shots] .lamp-arm,
+[data-shots] .wire,
+[data-shots] .pen-body {
+  fill: none;
+  stroke: #aeb6cc;
+  stroke-linecap: round;
+}
+
+[data-shots] .shackle {
+  stroke-width: 6;
+}
+
+[data-shots] .stamp-arm,
+[data-shots] .lamp-arm {
+  stroke-width: 8;
+}
+
+[data-shots] .wire {
+  stroke-width: 4;
+  opacity: 0.6;
+}
+
+[data-shots] .pen-body {
+  stroke: #253052;
+  stroke-width: 6;
+}
+
+[data-shots] .limb {
+  fill: none;
+  stroke: #ffc83d;
+  stroke-width: 18;
+  stroke-linecap: round;
+}
+
+[data-shots] .bulb {
+  fill: #ff6b4a;
+}
+
+[data-shots] .chest {
+  fill: #7fe0b0;
+}
+
+[data-shots] .lamp-light {
+  fill: #ffc83d;
+  opacity: 0.22;
+}
+
+[data-shots] .cursor {
+  fill: #7fe0b0;
+}
+
+[data-shots] .cable {
+  fill: none;
+  stroke: #0b1020;
+  stroke-width: 7;
+}
+
+[data-shots] .cable-lit {
+  fill: none;
+  stroke: #ffc83d;
+  stroke-width: 7;
+}
+
+[data-shots] .cable-dot {
+  fill: #aeb6cc;
+  opacity: 0.35;
+}
+
+/* A person's hand: a mitten in steel, with a finger out to press, or
+     holding a pen. The guest's is the same hand in a darker steel. */
+[data-shots] .skin {
+  fill: #aeb6cc;
+}
+
+[data-shots] .cuff {
+  fill: #253052;
+}
+
+[data-shots] .guest-hand {
+  fill: #6b7593;
+}
+
+/* The way out's names, each on a plate under its object, clear of the
+     cable. They show when the way out is at work, and at the end. */
+[data-shots] .plate {
+  fill: #0b1020;
+  opacity: 0.6;
+}
+
+/* Every name plate, in every job, at one size: about two thirds of the
+   first plates, shrunk from the top of the plate. On a phone two thirds
+   would draw the words under 14 pixels, the least any word in a scene may
+   be, so there they keep their first size. */
+@media (min-width: 861px) {
+  [data-shots] .nameplate {
+    transform: scale(0.667);
+    transform-box: fill-box;
+    transform-origin: 50% 0;
+  }
+}
+
+[data-shots] .way .plate,
+[data-shots] .way .name {
+  transition: opacity 0.5s ease;
+}
+
+/* A station's plate shows while it works, and at the end. That holds
+   whether the step was reached by Play or picked by its dot. */
+[data-stage]:not(.ended) [data-shots] .station:not(.working) .plate,
+[data-stage]:not(.ended) [data-shots] .station:not(.working) .name {
+  opacity: 0;
+}
+
+/* On a phone the end keeps the last close shot, not the wide one, so the
+   idle stations' plates stay hidden there too. Half of one would show at
+   the edge. */
+@media (max-width: 860px) {
+  [data-stage].ended [data-shots] .station:not(.working) .plate,
+  [data-stage].ended [data-shots] .station:not(.working) .name {
+    opacity: 0;
+  }
+}
+
+/* The desk's card dims with its desk, and the agent's flag and tray
+     with the agent. */
+.started:not(.ended):not([data-step="press"]) [data-shots] .follow-desk,
+.started:not(.ended):not([data-step="answer"]):not([data-step="pick"])
+  [data-shots]
+  .follow-agent {
+  opacity: 0.5;
+}
+
+/* The camera moves the whole drawing from its corner. So do the
+     beacon and the devices, which the player pins to the screen's corners. */
+[data-shots] .camera,
+[data-shots] [data-at] {
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+
+[data-shots] .sticky {
+  display: none;
+}
+
+[data-shots] .sticky.on {
+  display: inline;
+}
+
+[data-shots] .sticky rect {
+  fill: #ffc83d;
+}
+
+[data-shots] .sticky text {
+  fill: #0b1020;
+  font: 600 22px var(--sans);
+}
+
+[data-shots] .star {
+  fill: #ff6b4a;
+}
+
+[data-shots] .seen {
+  fill: #ff6b4a;
+  font: 800 28px var(--head);
+}
+
+[data-shots] .blank {
+  fill: none;
+  stroke: #aeb6cc;
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+}
+
+[data-shots] .sign-line {
+  fill: #aeb6cc;
+}
+
+[data-shots] .pen {
+  fill: none;
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+}
+
+[data-shots] .pen.dark {
+  stroke: #253052;
+}
+
+[data-shots] .pen.blue-ink {
+  stroke: #2f5bff;
+}
+
+[data-shots] .flap {
+  fill: none;
+  stroke: #aeb6cc;
+  stroke-width: 3;
+}
+
+[data-shots] .tick {
+  fill: none;
+  stroke: #0b1020;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+[data-shots] .stuck-text {
+  fill: #ffffff;
+  font: 800 30px var(--head);
+}
+
+[data-shots] .retry {
+  fill: none;
+  stroke: #ffc83d;
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+[data-shots] .retry-head {
+  fill: #ffc83d;
+}
+
+[data-shots] .beacon-green {
+  fill: #7fe0b0;
+}
+
+[data-shots] .beam-light {
+  fill: #ff5a5a;
+  opacity: 0.35;
+}
+
+[data-shots] .bolt {
+  fill: none;
+  stroke: #ffc83d;
+  stroke-width: 5;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+}
+
+[data-shots] .alert-text {
+  fill: #0b1020;
+  font: 700 19px var(--sans);
+}
+
+[data-shots] .device-name {
+  fill: #ffffff;
+  font: 700 24px var(--head);
+}
+
+/* The beacon, the devices, and the bolts lie over the scene, so a click
+     goes through to the stations. */
+[data-shots] [data-at],
+[data-shots] .bolt {
+  pointer-events: none;
+}
+
+/* The working station lifts a little under a soft light from above.
+     The others dim to about half. No outline. */
+[data-shots] .station {
+  cursor: pointer;
+  transition: opacity 0.5s ease;
+}
+
+[data-shots] .lift {
+  transition: transform 0.5s ease;
+}
+
+.started:not(.ended) [data-shots] .station:not(.working) {
+  opacity: 0.5;
+}
+
+[data-shots] .station.working .spot {
+  opacity: 1;
+}
+
+[data-shots] .station.working .lift {
+  transform: translateY(-6px);
+}
+
+[data-shots] .follow-desk,
+[data-shots] .follow-agent {
+  transition:
+    transform 0.5s ease,
+    opacity 0.5s ease;
+}
+
+.started:not(.ended)[data-step="press"] [data-shots] .follow-desk,
+.started:not(.ended)[data-step="answer"] [data-shots] .follow-agent,
+.started:not(.ended)[data-step="pick"] [data-shots] .follow-agent {
+  transform: translateY(-6px);
+}
+
+[data-shots] .station:focus-visible,
+[data-shots] .way:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+
+/* A click shows no ring. The keyboard still gets the one above. */
+[data-shots] .station:focus:not(:focus-visible),
+[data-shots] .way:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* At rest the scene is alive: the robot blinks, its antenna glows, the
+     cursor blinks, the lamp breathes, the beacon breathes, and the cable's
+     lights run toward the way out. With reduced motion, nothing moves. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-shots] .blink {
+    animation: blink 4.2s infinite;
+  }
+  [data-shots] .bulb {
+    animation: glow 2.4s ease-in-out infinite;
+  }
+  [data-shots] .cursor {
+    animation: cursor 1.1s steps(1) infinite;
+  }
+  [data-shots] .lamp-light {
+    animation: breathe 3.2s ease-in-out infinite;
+  }
+  [data-shots] .beacon-green {
+    animation: breathe 2.6s ease-in-out infinite;
+  }
+  [data-shots] .beam {
+    animation: turn 1.2s linear infinite;
+    transform-origin: 31px 34px;
+    transform-box: view-box;
+  }
+  [data-shots] .chest {
+    animation: glow 1.8s ease-in-out infinite;
+  }
+  [data-shots] .cable-dot {
+    animation: run 1.6s linear infinite;
+  }
+  [data-shots] .d1 {
+    animation-delay: 0.2s;
+  }
+  [data-shots] .d2 {
+    animation-delay: 0.4s;
+  }
+  [data-shots] .d3 {
+    animation-delay: 0.6s;
+  }
+  [data-shots] .d4 {
+    animation-delay: 0.8s;
+  }
+  [data-shots] .d5 {
+    animation-delay: 1s;
+  }
+  [data-shots] .d6 {
+    animation-delay: 1.2s;
+  }
+  [data-shots] .d7 {
+    animation-delay: 1.4s;
+  }
+}
+
+@keyframes blink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes glow {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes cursor {
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.6;
+  }
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes run {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  12% {
+    opacity: 0.9;
+  }
+}

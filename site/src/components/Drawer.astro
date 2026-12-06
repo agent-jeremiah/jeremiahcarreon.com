@@ -1,0 +1,367 @@
+---
+// The file cabinet, from direction/03 and the workstation's fixes of 6
+// December: under the monitor, the front of a desk with two drawers, one
+// above the other, both pulled open. The top one holds the AI agents. The
+// one under it holds the systems and data, and a last folder for the
+// visitor's own workflow. Each drawer's front has a label plate and a
+// handle.
+//
+// Each folder is drawn as a hanging folder: a tab on a manila body, the
+// tabs stepped left to right as in a real drawer. The tab holds the number
+// and the name. A job with a scene shows a small still of it on the body.
+//
+// Each folder is a link to its job's own address, so the drawer works
+// with no script. With a script, a folder lifts under the pointer and with
+// the arrow keys, and a pick lifts it toward the monitor before its page
+// opens. On a wide screen all ten folders are in view at once. On a phone
+// each drawer is a row of tabs that scrolls sideways and snaps, and the
+// one in the middle is lifted.
+import { buildGroups, type BuildItem } from "../data/build-items";
+import { profile } from "../data/profile";
+import { stillOf } from "../kit/folders";
+
+interface Props {
+  /** The job on the screen, if one is picked. */
+  picked?: BuildItem;
+  /**
+   * The jobs that have a scene drawn. Prior authorization's still is in
+   * /stills. A job folder's still is in its folder.
+   */
+  drawn: Set<string>;
+}
+
+const { picked, drawn } = Astro.props;
+const stillFor = (id: string) => stillOf(id) ?? `/stills/${id}.webp`;
+const groupKeys = ["agents", "systems"];
+// The email "Your workflow here" opens: a subject, and three questions.
+const ask = `mailto:${profile.email}?${new URLSearchParams({
+  subject: "A workflow I'd like built",
+  body: "What is the work today?\nWhich systems does it touch?\nWhat would done look like?\n",
+})
+  .toString()
+  .replaceAll("+", "%20")}`;
+let number = 0;
+---
+
+<nav class="cabinet" aria-label="Jobs" data-jobs>
+  <div class="desk-top"></div>
+  {buildGroups.map((group, at) => (
+    <div class="drawer" data-drawer>
+      <ul class="row" aria-label={group.name} data-row>
+        {group.items.map((item, place) => {
+          number += 1;
+          const state =
+            item.id === picked?.id
+              ? "on-screen"
+              : drawn.has(item.id)
+                ? "ready"
+                : "coming";
+          return (
+            <li>
+              <a
+                class="folder"
+                href={`/job/${item.id}`}
+                aria-current={item.id === picked?.id ? "page" : undefined}
+                data-folder
+                data-id={item.id}
+                data-group={groupKeys[at]}
+                data-state={state}
+                data-step={place % 3}
+              >
+                <span class="tab">
+                  <span class="num">{String(number).padStart(2, "0")}</span>
+                  <span class="name">{item.title}</span>
+                </span>
+                <span class="face">
+                  {drawn.has(item.id) && (
+                    <img
+                      class="still"
+                      src={stillFor(item.id)}
+                      width="320"
+                      height="180"
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      data-still
+                    />
+                  )}
+                  {state === "coming" && (
+                    <span class="soon">Scene coming soon</span>
+                  )}
+                  {item.production && <span class="mark">In production</span>}
+                </span>
+              </a>
+            </li>
+          );
+        })}
+        {at === buildGroups.length - 1 && (
+          <li>
+            <a
+              class="folder yours"
+              href={ask}
+              data-folder
+              data-group="yours"
+              data-state="yours"
+              data-step={group.items.length % 3}
+            >
+              <span class="tab">
+                <span class="name">Your workflow here</span>
+              </span>
+              <span class="face">
+                <span class="soon">Tell me what you'd like built.</span>
+              </span>
+            </a>
+          </li>
+        )}
+      </ul>
+      <div class="drawer-front">
+        <span class="plate" aria-hidden="true" data-divider>
+          {group.name}
+        </span>
+        <span class="handle"></span>
+      </div>
+    </div>
+  ))}
+</nav>
+
+<style>
+  /* The desk's front, and its two drawers pulled out toward the visitor,
+     one above the other. */
+  .cabinet {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+    margin-top: 18px;
+    padding: 0 0 14px;
+    border-radius: 10px 10px 16px 16px;
+    background: #1a2238;
+  }
+
+  .desk-top {
+    height: 14px;
+    border-radius: 10px 10px 0 0;
+    background: #2f5bff;
+  }
+
+  .drawer {
+    min-width: 0;
+    margin: 0 10px;
+  }
+
+  /* The inside of the drawer, dark, with the folders hanging in it. */
+  .row {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    align-items: end;
+    gap: 10px;
+    margin: 0;
+    padding: 18px 12px 0;
+    border-radius: 8px 8px 0 0;
+    background: #0b1020;
+    box-shadow: inset 0 10px 18px rgb(0 0 0 / 45%);
+    list-style: none;
+  }
+
+  .row li {
+    min-width: 0;
+  }
+
+  .drawer-front {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 10px 12px;
+    border-radius: 0 0 12px 12px;
+    background: #253052;
+  }
+
+  /* The label plate on the drawer's front. */
+  .plate {
+    padding: 3px 12px;
+    border: 2px solid #aeb6cc;
+    border-radius: 5px;
+    background: #ffffff;
+    color: var(--ground);
+    font: 700 13px / 1.2 var(--head);
+  }
+
+  .handle {
+    width: 110px;
+    height: 10px;
+    border-radius: 5px;
+    background: #aeb6cc;
+  }
+
+  /* A hanging folder: a tab on a manila body. */
+  .folder {
+    display: flex;
+    flex-direction: column;
+    color: var(--ground);
+    text-decoration: none;
+    transition: transform 0.3s ease;
+  }
+
+  /* The tab on top holds the number and the name. Yellow for the agents,
+     blue for the systems. The tabs step left to right, as in a real
+     drawer. */
+  .tab {
+    display: grid;
+    gap: 1px;
+    width: 80%;
+    padding: 5px 7px 6px;
+    border-radius: 7px 7px 0 0;
+    background: #ffc83d;
+  }
+
+  .folder[data-step="1"] .tab {
+    margin-left: 10%;
+  }
+
+  .folder[data-step="2"] .tab {
+    margin-left: 20%;
+  }
+
+  .folder[data-group="systems"] .tab {
+    background: #7f9cff;
+  }
+
+  .num {
+    font: 800 12px var(--head);
+  }
+
+  .name {
+    font: 700 13px / 1.2 var(--sans);
+    transition: font-size 0.3s ease;
+  }
+
+  .face {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 4px;
+    min-height: 112px;
+    padding: 8px;
+    border-radius: 3px 3px 6px 6px;
+    background: #e9d3a2;
+    box-shadow: inset 0 3px 0 rgb(0 0 0 / 8%);
+  }
+
+  /* A small still of the job's scene, like a photo clipped to it. */
+  .still {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-bottom: auto;
+    border: 3px solid #ffffff;
+    border-radius: 3px;
+    background: #0b1020;
+  }
+
+  .mark {
+    color: #0e3b26;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .soon {
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  /* A job with no scene yet: a paler folder, in lighter colors, so its
+     words still read clearly. */
+  .folder[data-state="coming"] .tab {
+    background: #ffe7a6;
+  }
+
+  .folder[data-state="coming"][data-group="systems"] .tab {
+    background: #cfd9ff;
+  }
+
+  .folder[data-state="coming"] .face {
+    background: #f3e6c6;
+  }
+
+  /* The folder whose job is on the screen: its place stays, empty and
+     marked. */
+  .folder[data-state="on-screen"] .tab,
+  .folder[data-state="on-screen"] .face {
+    border: 2px dashed #aeb6cc;
+    background: transparent;
+    color: var(--quiet);
+  }
+
+  .folder[data-state="on-screen"] .still {
+    visibility: hidden;
+  }
+
+  .folder[data-state="on-screen"] .mark {
+    color: var(--good);
+  }
+
+  /* Your workflow here: a dashed outline, no color. */
+  .yours .tab,
+  .yours .face {
+    border: 2px dashed #aeb6cc;
+    background: transparent;
+    color: var(--ink);
+  }
+
+  /* Flipping through: the folder under the pointer or the keyboard lifts,
+     and its name grows. */
+  .folder:hover,
+  .folder:focus-visible,
+  .folder:global(.centred) {
+    transform: translateY(-12px);
+  }
+
+  .folder:hover .name,
+  .folder:focus-visible .name,
+  .folder:global(.centred) .name {
+    font-size: 14px;
+  }
+
+  .folder:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  /* A picked folder's copy, flying up toward the monitor. The script
+     places and moves it. */
+  .folder:global(.flight) {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 50;
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .folder,
+    .name {
+      transition: none;
+    }
+  }
+
+  /* On a phone: each drawer is a row of tabs that snaps to each one. */
+  @media (max-width: 860px) {
+    .row {
+      display: flex;
+      align-items: flex-end;
+      padding: 18px calc(50% - 75px) 4px;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+    }
+
+    .row li {
+      flex: none;
+      width: 150px;
+      scroll-snap-align: center;
+    }
+
+    .face {
+      min-height: 64px;
+    }
+  }
+</style>

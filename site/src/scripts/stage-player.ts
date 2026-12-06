@@ -333,17 +333,22 @@ export function startStage(
     for (const step of scene.steps.slice(0, index + 1)) addTape(step.tape);
   };
 
+  /** The stations that work now: each lifts, and gets the light. */
+  const light = (working: string[]) => {
+    for (const station of stations) {
+      station.classList.toggle(
+        "working",
+        working.includes(station.getAttribute("data-station") ?? ""),
+      );
+    }
+  };
+
   /** What the page says about the step at an index, apart from the scene. */
   const mark = (index: number) => {
     at = Math.min(Math.max(index, 0), last);
     const id = steps[at]?.id ?? "";
-    const working = scene.steps[at]?.station;
-    for (const station of stations) {
-      station.classList.toggle(
-        "working",
-        station.getAttribute("data-station") === working,
-      );
-    }
+    const working = scene.steps.at(at);
+    light([working?.station ?? "", ...(working?.also ?? [])]);
     if (caption !== undefined) caption.textContent = steps[at]?.caption ?? "";
     if (label !== undefined) {
       label.textContent = `Step ${String(at + 1)} of ${String(steps.length)}`;
@@ -355,7 +360,12 @@ export function startStage(
     const reached = (stepId: string) =>
       steps.findIndex((one) => one.id === stepId) <= at;
     for (const reveal of reveals) {
-      reveal.hidden = !reached(reveal.dataset.fromStep ?? "");
+      const until = reveal.dataset.untilStep;
+      const past =
+        until !== undefined &&
+        until !== "" &&
+        steps.findIndex((one) => one.id === until) < at;
+      reveal.hidden = !reached(reveal.dataset.fromStep ?? "") || past;
     }
     if (waysBox !== undefined) waysBox.hidden = at !== last;
     if (back !== undefined) back.disabled = at === 0;
@@ -426,6 +436,7 @@ export function startStage(
     root.dataset.trouble = trouble.id;
     root.dataset.beat = String(index);
     if (one?.code !== undefined) root.dataset.code = one.code;
+    if (one?.station !== undefined) light([one.station, ...(one.also ?? [])]);
     if (caption !== undefined) caption.textContent = one?.caption ?? "";
     addTape(one?.tape);
     const time = one === undefined ? 0 : playFrames(framesOf(one));
@@ -437,7 +448,17 @@ export function startStage(
     clearTimer();
     playing = false;
     if (!stopped) {
-      playFrames(scene.end ?? []);
+      // On a tall phone screen a wide shot can't be read, so the end keeps
+      // the last close shot, dimmed, with the buttons under the picture.
+      const tall = shown.width / shown.height < TALL;
+      const end = (scene.end ?? []).map((frame) => {
+        if (!tall) return frame;
+        const pose = Object.fromEntries(
+          Object.entries(frame.pose).filter(([name]) => name !== CAMERA),
+        );
+        return { ...frame, pose };
+      });
+      playFrames(end);
       if (caption !== undefined && hooks.end !== undefined) {
         caption.textContent = hooks.end;
       }
@@ -445,6 +466,11 @@ export function startStage(
     root.classList.add("ended");
     root.classList.toggle("stopped", stopped);
     if (endCard !== undefined) endCard.hidden = false;
+    // Once the job is sent, the phone's ways out go. The end card's
+    // buttons are all that is left.
+    if (waysBox !== undefined) waysBox.hidden = true;
+    // The letter can be read again at the end.
+    if (read !== undefined && !stopped) read.hidden = false;
     for (const station of stations) station.classList.remove("working");
     labelPlay();
   };
@@ -517,6 +543,7 @@ export function startStage(
     }
     hideEnd();
     playFrames(frames);
+    if (waysBox !== undefined) waysBox.hidden = true;
     addTape([hooks.sendTape?.[way] ?? ""].filter((line) => line !== ""));
     root.dataset.send = way;
     const said = wayButtons.find((one) => one.dataset.sendButton === way)
@@ -655,6 +682,9 @@ export function startStage(
   const showTape = (open: boolean) => {
     if (tape === undefined || tapeButton === undefined) return;
     tape.hidden = !open;
+    // On a wide screen the tape has its own column, and the scene makes
+    // room for it.
+    root.classList.toggle("taped", open);
     tapeButton.setAttribute("aria-pressed", String(open));
     tapeButton.textContent = open ? "Hide the tape" : "Show the tape";
   };

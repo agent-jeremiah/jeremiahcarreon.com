@@ -1,0 +1,259 @@
+---
+// The job: one sheet, born in the desk's monitor, in all its forms. And a
+// second slip, for a request that arrives twice.
+import { BLANK, D, J, n, RECORD_LINE, shift, starAt, stroke } from "./draw";
+
+interface Props {
+  /** The x of its station's middle. */
+  x: number;
+  /** The values the letter's blanks will hold. */
+  values: readonly string[];
+}
+
+const { x, values } = Astro.props;
+const CHIPS = values.map((text) => ({ text }));
+const lines = [100, 84, 92, 70, 60];
+---
+
+<g transform={shift(x, D)}>
+  {/* A second slip, for a request that arrives twice. */}
+  <g data-part="slip2">
+    <rect
+      class="paper"
+      x={J.x - 45}
+      y={J.y - 30}
+      width="90"
+      height="60"
+      rx="6"
+    ></rect>
+    <rect
+      class="ink"
+      x={J.x - 30}
+      y={J.y - 14}
+      width="60"
+      height="8"
+      rx="4"
+    ></rect>
+    <path class="star" d={starAt(J.x + 40, J.y - 25)}></path>
+    <text
+      aria-hidden="true"
+      class="seen"
+      data-part="seen"
+      x={J.x}
+      y={J.y + 14}
+      text-anchor="middle"
+    >
+      Seen
+    </text>
+  </g>
+
+  {/*
+    The job: one sheet, born in the desk's monitor and in sight until
+    it is sent. Each form is a part inside it.
+  */}
+  <g class="job" data-part="job">
+    <g data-part="slip">
+      <rect
+        class="paper"
+        x={J.x - 45}
+        y={J.y - 30}
+        width="90"
+        height="60"
+        rx="6"
+      ></rect>
+      <rect
+        class="ink"
+        x={J.x - 30}
+        y={J.y - 14}
+        width="60"
+        height="8"
+        rx="4"
+      ></rect>
+      <rect
+        class="ink soft"
+        x={J.x - 30}
+        y={J.y + 4}
+        width="38"
+        height="8"
+        rx="4"
+      ></rect>
+      <path class="star" data-part="star" d={starAt(J.x + 40, J.y - 25)}></path>
+    </g>
+    <g data-part="record">
+      <rect
+        class="paper"
+        x={J.x - 65}
+        y={J.y - 85}
+        width="130"
+        height="170"
+        rx="8"
+      ></rect>
+      {lines.map((width, at) => (
+        <>
+          <rect
+            class="mark"
+            data-part={at < 4 ? `mark${String(at + 1)}` : undefined}
+            x={J.x - 56}
+            y={RECORD_LINE.y + at * RECORD_LINE.gap - 5 - 14}
+            width="112"
+            height="24"
+            rx="6"
+          />
+          <rect
+            class="ink soft"
+            x={J.x - 50}
+            y={RECORD_LINE.y + at * RECORD_LINE.gap - 5 - 8}
+            width={width}
+            height="12"
+            rx="6"
+          />
+        </>
+      ))}
+      <rect
+        class="bad"
+        data-part="missing"
+        x={J.x - 50}
+        y={RECORD_LINE.y + 3 * RECORD_LINE.gap - 5 - 8}
+        width="100"
+        height="12"
+        rx="6"
+      ></rect>
+    </g>
+    <g data-part="letterform">
+      <rect
+        class="paper"
+        x={J.x - 100}
+        y={J.y - 140}
+        width="200"
+        height="250"
+        rx="8"
+      ></rect>
+      <path
+        class="pen dark"
+        data-part="line1"
+        pathLength="1"
+        d={stroke(J.x - 80, J.y - 112, 100)}
+      ></path>
+      <path
+        class="pen blue-ink"
+        data-part="line2"
+        pathLength="1"
+        d={stroke(J.x - 80, J.y - 90, 150)}
+      ></path>
+      {CHIPS.map((_, at) => (
+        <rect
+          class="blank"
+          data-part={`blank${String(at + 1)}`}
+          x={J.x - 75}
+          y={BLANK.y + at * BLANK.gap + 10 - 13}
+          width="150"
+          height="26"
+          rx="6"
+        />
+      ))}
+      <path
+        class="pen blue-ink"
+        data-part="line3"
+        pathLength="1"
+        d={stroke(J.x - 80, J.y + 76, 130)}
+      ></path>
+      <rect
+        class="sign-line"
+        x={J.x - 35}
+        y={J.y + 98}
+        width="115"
+        height="3"
+      ></rect>
+      <path
+        class="pen dark"
+        data-part="signature"
+        pathLength="1"
+        d={`M${n(J.x - 30)} ${n(J.y + 94)} c10 -18 16 10 24 -6 s12 -12 18 2 s14 -8 20 -2 s12 6 22 -4`}
+      ></path>
+      <g data-part="tag-waiting">
+        <rect
+          class="steel"
+          x={J.x - 180}
+          y={J.y - 184}
+          width="360"
+          height="40"
+          rx="18"
+        ></rect>
+        <text
+          aria-hidden="true"
+          class="tag-text"
+          x={J.x}
+          y={J.y - 154}
+          text-anchor="middle"
+        >
+          Waiting for a person
+        </text>
+      </g>
+      <g data-part="tag-signed">
+        <rect
+          class="good"
+          x={J.x - 80}
+          y={J.y - 184}
+          width="160"
+          height="40"
+          rx="18"
+        ></rect>
+        <text
+          aria-hidden="true"
+          class="tag-text"
+          x={J.x}
+          y={J.y - 154}
+          text-anchor="middle"
+        >
+          Signed
+        </text>
+      </g>
+    </g>
+    <g data-part="envelope">
+      <rect
+        class="paper"
+        x={J.x - 65}
+        y={J.y - 43}
+        width="130"
+        height="86"
+        rx="8"
+      ></rect>
+      <path
+        class="flap"
+        d={`M${n(J.x - 65)} ${n(J.y - 40)} L${n(J.x)} ${n(J.y + 6)} L${n(J.x + 65)} ${n(J.y - 40)}`}
+      ></path>
+    </g>
+    <path
+      class="paper"
+      data-part="plane"
+      d={`M${n(J.x - 60)} ${n(J.y)} L${n(J.x + 60)} ${n(J.y - 30)} L${n(J.x - 10)} ${n(J.y + 10)} Z M${n(J.x - 10)} ${n(J.y + 10)} L${n(J.x)} ${n(J.y + 34)} L${n(J.x + 60)} ${n(J.y - 30)} Z`}
+    ></path>
+    {/* The visitor's note, on the job, once there is one. */}
+    <g class="sticky" data-sticky>
+      <rect x={J.x + 40} y={J.y - 120} width="190" height="52" rx="5"></rect>
+      <text x={J.x + 52} y={J.y - 86} data-sticky-text></text>
+    </g>
+    <g data-part="stuck">
+      <circle class="bad" cx={J.x + 56} cy={J.y - 36} r="22"></circle>
+      <text
+        aria-hidden="true"
+        class="stuck-text"
+        x={J.x + 56}
+        y={J.y - 26}
+        text-anchor="middle"
+      >
+        !
+      </text>
+    </g>
+    <g data-part="retry-arrow">
+      <path
+        class="retry"
+        d={`M${n(J.x + 66)} ${n(J.y)} a66 66 0 1 1 -20 -47`}
+      ></path>
+      <path
+        class="retry-head"
+        d={`M${n(J.x + 52)} ${n(J.y - 64)} l-6 22 l22 -4 Z`}
+      ></path>
+    </g>
+  </g>
+</g>
