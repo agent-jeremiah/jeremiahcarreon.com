@@ -638,6 +638,21 @@ test.describe("a change on the stage, and the wide shot", () => {
     ).toBeVisible();
   });
 
+  // Direction/20, fix B: the caption is the visitor's words, sent by the
+  // model with its change, ahead of anything the chat says.
+  test("the caption is the line the chat sent with its change, in the visitor's words", async ({
+    page,
+  }) => {
+    await answer(page, ["first", "second-told"]);
+    await page.goto("/create");
+    await page.getByRole("button", { name: CHIPS[0].text }).click();
+    await expect(stage(page).locator("[data-place]")).toHaveCount(4);
+    await say(page, "A doctor signs each letter.");
+    await expect(stage(page).locator("[data-caption]")).toHaveText(
+      "Now the letters go out by fax",
+    );
+  });
+
   test("the caption is the chat's own first sentence, when it said one before the script came", async ({
     page,
   }) => {

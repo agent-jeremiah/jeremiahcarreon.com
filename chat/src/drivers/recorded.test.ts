@@ -277,6 +277,60 @@ describe("a recording's file", () => {
   });
 });
 
+// Direction/20, fix B: "Now the doctor's mark starts it", not "Changed:
+// Doctor's note". Each recorded change carries its caption, in the
+// visitor's own words, as the model is told to send one.
+describe("a recording's changes", () => {
+  const plain = (text: string) =>
+    new Set(text.toLowerCase().match(/[a-z0-9]+/g) ?? []);
+  const SMALL = new Set([
+    "a",
+    "an",
+    "the",
+    "it",
+    "and",
+    "of",
+    "to",
+    "in",
+    "at",
+    "our",
+    "now",
+    "added",
+  ]);
+  test.each(RECORDINGS.map((one) => [one.id, one] as const))(
+    "%s: each change has its caption, short, plain, and in the visitor's words",
+    (_, recording) => {
+      let seen = 0;
+      for (const turn of recording.turns) {
+        for (const reply of turn.replies) {
+          for (const block of reply.content) {
+            if (block.type !== "tool_use" || block.name !== "change_scene") {
+              continue;
+            }
+            seen += 1;
+            const caption = (block.input as { caption?: unknown }).caption;
+            expect(typeof caption, turn.visitor).toBe("string");
+            const words = String(caption);
+            expect(words.length).toBeGreaterThan(0);
+            expect(words.length).toBeLessThanOrEqual(80);
+            expect(words).toMatch(/^[A-Z]/);
+            expect(words).not.toMatch(/[—;]/);
+            // It shares a word that matters with what the visitor said.
+            const theirs = plain(turn.visitor);
+            const shared = [...plain(words)].filter(
+              (one) => theirs.has(one) && !SMALL.has(one),
+            );
+            expect(shared.length, `${words} | ${turn.visitor}`).toBeGreaterThan(
+              0,
+            );
+          }
+        }
+      }
+      expect(seen).toBeGreaterThan(0);
+    },
+  );
+});
+
 describe("the driver for a config", () => {
   test("is recorded when the config says so", () => {
     expect(driverFor({ mode: "recorded" }, { recordings: FIXTURES }).mode).toBe(
