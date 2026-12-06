@@ -15,14 +15,20 @@ import Stage from "../components/Stage.astro";
 import Alert from "./Alert.astro";
 import Beacon from "./Beacon.astro";
 import Cable from "./Cable.astro";
+import CardCatalog from "./CardCatalog.astro";
+import ChatWindow from "./ChatWindow.astro";
 import Conveyor from "./Conveyor.astro";
+import CrateJob from "./CrateJob.astro";
 import Floor from "./Floor.astro";
 import LabelPrinter from "./LabelPrinter.astro";
 import OrderJob from "./OrderJob.astro";
 import PersonDesk from "./PersonDesk.astro";
 import RobotCounter from "./RobotCounter.astro";
 import Shelf from "./Shelf.astro";
+import Sources from "./Sources.astro";
 import Storefront from "./Storefront.astro";
+import Warehouse from "./Warehouse.astro";
+import WashArch from "./WashArch.astro";
 import { KIT, SCREEN } from "./kit";
 import { layout } from "./script";
 import "./kit.css";
@@ -48,6 +54,11 @@ const DRAWINGS = {
   "label-printer": LabelPrinter,
   conveyor: Conveyor,
   "person-desk": PersonDesk,
+  sources: Sources,
+  "wash-arch": WashArch,
+  warehouse: Warehouse,
+  "card-catalog": CardCatalog,
+  "chat-window": ChatWindow,
 } as const;
 const drawingOf = (object: string) => {
   if (!Object.hasOwn(DRAWINGS, object)) {
@@ -148,7 +159,11 @@ const names = script.cast.map((one) => one.label.toLowerCase()).join(", ");
           slots={script.words}
         />
       ))}
-      <OrderJob x={born.x} y={born.y} words={script.words} />
+      {script.job === "crates" ? (
+        <CrateJob x={born.x} y={born.y} words={script.words} places={places} />
+      ) : (
+        <OrderJob x={born.x} y={born.y} words={script.words} />
+      )}
       {cast.map(({ Drawing, ...one }) => (
         <Drawing
           x={one.x}

@@ -13,6 +13,10 @@ export const SWITCHES: Record<string, boolean> = {
   // The eBay store agent's page plays its scene, drawn from the kit, in
   // place of "Scene coming". A suggested scene. He has not described it.
   ebayStoreScene: true,
+  // The data warehouse and chat bot page plays its scene, drawn from the
+  // kit, in place of "This scene is being drawn". A suggested scene. He
+  // has not described it.
+  dataWarehouseScene: true,
 };
 
 /** Whether a new thing is on. A switch that is not in the file is off. */
