@@ -51,7 +51,7 @@ test.describe("/create with the real chat Worker", () => {
   });
 
   for (const chip of CHIPS) {
-    test(`${chip.trade}: a chip's talk draws a checked script, then changes it, one question at a time`, async ({
+    test(`${chip.trade}: a chip's talk draws a checked script, changes it, and plans for what can go wrong, one question at a time`, async ({
       page,
     }) => {
       const recording = RECORDINGS.find((one) => one.id === chip.id);
@@ -68,12 +68,16 @@ test.describe("/create with the real chat Worker", () => {
       await expect(lines.first()).toContainText("The script is good.");
       await expect(stage.locator("[data-place]").first()).toBeVisible();
 
-      // Then each recorded reply, by its suggested chip, until the end.
+      // Then each recorded reply, until the end: by its suggested chip, or
+      // in the failure plan, by its tap.
       for (const turn of recording.turns.slice(1)) {
-        const next = page
+        const suggested = page
           .locator("[data-suggest]")
           .getByRole("button", { name: turn.visitor });
-        await next.click();
+        const tapped = page
+          .getByRole("group", { name: "Answers to tap" })
+          .getByRole("button", { name: turn.visitor.replace(/\.$/, "") });
+        await suggested.or(tapped).first().click();
         const changes = turn.replies.some((reply) =>
           reply.content.some(
             (block) =>
@@ -85,6 +89,23 @@ test.describe("/create with the real chat Worker", () => {
           await expect(lines.last()).toContainText("The script is good, with");
         }
       }
+
+      // The failure plan, part two of the talk, ends complete, at the
+      // server's own count.
+      const count = recording.turns
+        .flatMap((turn) => turn.replies)
+        .flatMap((reply) => reply.content)
+        .map((block) => (block.type === "text" ? block.text : ""))
+        .map((text) => /There are (\d+) questions/.exec(text)?.[1])
+        .find((one) => one !== undefined);
+      expect(count).toBeDefined();
+      await expect(page.locator("[data-plan]")).toHaveText(
+        `Failure plan: ${String(count)} of ${String(count)}`,
+      );
+      await expect(page.getByRole("log")).toContainText(
+        "Your failure plan is complete.",
+      );
+      await expect(lines.filter({ hasText: "answer_rest" })).toHaveCount(1);
 
       // Every reply the chat gave asks at most one question. The opening
       // line is the chat's too.
