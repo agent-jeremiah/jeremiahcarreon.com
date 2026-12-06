@@ -1,0 +1,42 @@
+---
+// The job as a sale: a sale ticket, and then the new count as a pulse of
+// light. Two more pulses go out with it, one to each other channel. Each
+// is drawn about its middle, at the place the job is born.
+import { n } from "../../kit/draw";
+
+interface Props {
+  /** Where it is born: the first station's way in. */
+  x: number;
+  y: number;
+  words?: Record<string, string>;
+}
+
+const { x, y } = Astro.props;
+const at = `translate(${n(x)} ${n(y)})`;
+---
+
+<g transform={at} aria-hidden="true">
+  {/* The two other pulses, one for each other channel. */}
+  {["pulse2", "pulse3"].map((name) => (
+    <g class="job" data-part={name}>
+      <circle class="pulse-ring" cx="0" cy="0" r="30" />
+      <circle class="yellow" cx="0" cy="0" r="19" />
+      <circle class="paper" cx="0" cy="0" r="10" />
+    </g>
+  ))}
+
+  {/* The job: one thing the eye can follow, in each of its forms. */}
+  <g class="job" data-part="job">
+    <g data-part="ticket">
+      <rect class="paper" x="-50" y="-32" width="100" height="64" rx="6" />
+      <rect class="yellow" x="-50" y="-32" width="100" height="16" rx="6" />
+      <rect class="ink" x="-36" y="-4" width="56" height="8" rx="4" />
+      <rect class="ink soft" x="-36" y="12" width="40" height="8" rx="4" />
+    </g>
+    <g data-part="pulse">
+      <circle class="pulse-ring" cx="0" cy="0" r="34" />
+      <circle class="yellow" cx="0" cy="0" r="22" />
+      <circle class="paper" cx="0" cy="0" r="12" />
+    </g>
+  </g>
+</g>

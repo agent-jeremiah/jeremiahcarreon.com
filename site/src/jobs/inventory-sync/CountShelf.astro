@@ -1,0 +1,78 @@
+---
+// A shelf of five boxes: the one true count of what is in stock. A kit
+// object, drawn about its anchor, in the same look as the eBay job's
+// shelf. Its boxes are drawn over the cast, so a box that leaves crosses
+// in front of its neighbours. They do not dim with the shelf.
+import { OBJECTS } from "./objects";
+import { FLOOR, n } from "../../kit/draw";
+import Plate from "../../kit/Plate.astro";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+  slots?: Record<string, string>;
+  layer?: "base" | "over";
+}
+
+const { x, station, label, layer = "base" } = Astro.props;
+const boxes = OBJECTS["count-shelf"].stock;
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="0" cy="340" rx="210" ry="240" />
+      <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="145" ry="12" />
+      <g class="lift" data-object="count-shelf">
+        <rect class="shelf-back" x="-116" y="296" width="232" height="304" />
+        <rect class="steel" x="-128" y="286" width="12" height="314" />
+        <rect class="steel" x="116" y="286" width="12" height="314" />
+        {[286, 400, 540].map((top) => (
+          <rect class="steel" x="-132" y={top} width="264" height="10" rx="3" />
+        ))}
+        <circle class="good" data-part="count-lamp" cx="0" cy="268" r="9" />
+        <circle class="bad" data-part="count-red" cx="0" cy="268" r="9" />
+      </g>
+      <Plate label={label} />
+    </g>
+  </g>
+)}
+{layer === "over" && (
+  <g transform={`translate(${n(x)} 0)`} aria-hidden="true">
+    {boxes.map((box) => (
+      <g data-part={box.part}>
+        <rect
+          class="box-glow"
+          data-part={`${box.part}-glow`}
+          x={box.x - 42}
+          y={box.y - 35}
+          width="84"
+          height="70"
+          rx="12"
+        />
+        <rect
+          class="coral"
+          x={box.x - 33}
+          y={box.y - 27}
+          width="66"
+          height="54"
+          rx="5"
+        />
+        <rect
+          class="box-tape"
+          x={box.x - 6}
+          y={box.y - 27}
+          width="12"
+          height="54"
+        />
+      </g>
+    ))}
+  </g>
+)}

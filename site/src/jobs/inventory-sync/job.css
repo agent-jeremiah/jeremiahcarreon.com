@@ -1,0 +1,27 @@
+/* Inventory sync's own look: the classes only its drawings use, in the
+   one palette, with no outlines. Scoped by [data-shots], like the kit's.
+   The look its drawings share with other jobs is in
+   src/kit/kit-objects.css. The eBay store agent's shelf has the same box
+   glow, in its own folder. */
+
+[data-shots] .box-glow {
+  fill: none;
+  stroke: #ffc83d;
+  stroke-width: 6;
+}
+
+[data-shots] .slot-glow {
+  fill: #ffc83d;
+  fill-opacity: 0.6;
+}
+
+/* Words in the scene, at least 14 pixels tall on a phone. */
+[data-shots] .market-letter {
+  fill: #0b1020;
+  font: 800 36px var(--head);
+}
+
+[data-shots] .market-sold {
+  fill: #0b1020;
+  font: 700 32px var(--sans);
+}

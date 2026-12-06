@@ -1,0 +1,9 @@
+---
+// Marketplace A, with its coral awning. See Marketplace.astro.
+import Marketplace from "./Marketplace.astro";
+import type { Props as Shop } from "./Marketplace.astro";
+
+type Props = Omit<Shop, "letter">;
+---
+
+<Marketplace letter="a" {...(Astro.props as Props)} />
