@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { buildItems } from "../../data/build-items";
@@ -120,6 +120,15 @@ describe("the job", () => {
   test("its switch is on, and it is in its own folder, not in src/switches.ts", () => {
     expect(job.on).toBe(true);
     expect(Object.hasOwn(SWITCHES, "monitoringScene")).toBe(false);
+  });
+
+  test("compiles to the scene it was before it moved into its own folder, value for value", () => {
+    // Frozen from the scene-monitoring branch at 7d3aaaf, before the job
+    // folders.
+    const before = JSON.parse(
+      readFileSync(join(import.meta.dirname, "scene.before.json"), "utf8"),
+    ) as unknown;
+    expect(JSON.parse(JSON.stringify(scene)) as unknown).toEqual(before);
   });
 
   test("its folder holds the objects, the job kind, and the verbs only it uses", () => {
