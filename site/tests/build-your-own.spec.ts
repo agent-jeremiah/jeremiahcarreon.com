@@ -71,9 +71,9 @@ test("its address and prompt wrap on a phone, so the page never scrolls sideways
 test("offers a second prompt, to start from one of the blueprints", async ({
   page,
 }) => {
-  await page.goto("/");
-  await expect(block(page).locator("[data-prompt-blueprint]")).toHaveText(
+  await page.goto("/job/prior-authorization?view=build");
+  await expect(tab(page).locator("[data-prompt-blueprint]")).toHaveText(
     "Use the MCP server at https://mcp.jeremiahcarreon.com/mcp. Call list_blueprints, help me pick the one closest to my project, then walk me through it part by part: Watch, Read, Build, Deploy, and Operate.",
   );
-  await expect(block(page)).not.toContainText(/\b(curl|npx|wget|claude mcp)\b/);
+  await expect(tab(page)).not.toContainText(/\b(curl|npx|wget|claude mcp)\b/);
 });
