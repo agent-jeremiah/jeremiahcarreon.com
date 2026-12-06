@@ -1,0 +1,177 @@
+{
+  "id": "office-invoices",
+  "chip": "Every month I copy supplier invoices from email into our accounting system, then chase people to approve them.",
+  "trade": "accounts desk",
+  "turns": [
+    {
+      "visitor": "Every month I copy supplier invoices from email into our accounting system, then chase people to approve them.",
+      "replies": [
+        {
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_rec_006",
+              "name": "check_scene",
+              "input": {
+                "script": {
+                  "cast": [
+                    {
+                      "id": "inbox",
+                      "object": "front-desk",
+                      "label": "Invoice inbox"
+                    },
+                    {
+                      "id": "agent",
+                      "object": "robot",
+                      "label": "The agent"
+                    },
+                    {
+                      "id": "approve",
+                      "object": "writing-desk",
+                      "label": "Approval"
+                    },
+                    {
+                      "id": "books",
+                      "object": "cabinet",
+                      "label": "Accounting system"
+                    }
+                  ],
+                  "values": [
+                    "Sample Supply Co.",
+                    "Invoice A-12",
+                    "Office paper"
+                  ],
+                  "beats": [
+                    {
+                      "id": "arrive",
+                      "title": "An invoice arrives",
+                      "caption": "A supplier's invoice arrives by email.",
+                      "verb": "press",
+                      "at": "inbox"
+                    },
+                    {
+                      "id": "read",
+                      "title": "Read it",
+                      "caption": "The agent reads the invoice.",
+                      "verb": "produce",
+                      "at": "agent",
+                      "from": "inbox",
+                      "form": "record"
+                    },
+                    {
+                      "id": "pick",
+                      "title": "Pick the details",
+                      "caption": "It picks the supplier, the number, and the amount.",
+                      "verb": "pick",
+                      "at": "agent"
+                    },
+                    {
+                      "id": "draft",
+                      "title": "Fill in the entry",
+                      "caption": "It fills in the entry for approval.",
+                      "verb": "fill",
+                      "at": "approve",
+                      "from": "agent"
+                    },
+                    {
+                      "id": "sign",
+                      "title": "A person approves",
+                      "caption": "The person who owns the budget approves it.",
+                      "verb": "sign",
+                      "at": "approve"
+                    },
+                    {
+                      "id": "enter",
+                      "title": "Enter it",
+                      "caption": "The entry goes into the accounting system.",
+                      "verb": "deliver",
+                      "at": "books",
+                      "tape": ["Entered in the books."]
+                    }
+                  ],
+                  "troubles": [
+                    {
+                      "id": "missing",
+                      "label": "Something is missing",
+                      "from": "pick",
+                      "beats": [
+                        {
+                          "caption": "The invoice has no amount on it.",
+                          "verb": "pick",
+                          "at": "agent",
+                          "missing": 2
+                        },
+                        {
+                          "caption": "It asks a person. It does not guess.",
+                          "verb": "ask",
+                          "at": "agent"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "stop_reason": "tool_use"
+        },
+        {
+          "content": [
+            {
+              "type": "text",
+              "text": "Here is a first sketch. An invoice arrives, and the agent reads it and picks the supplier, the number, and the amount. It fills in the entry, the person who owns the budget approves it, and then it goes into your accounting system.\n\nDoes every invoice go to the same person to approve, or does it depend on the amount?"
+            }
+          ],
+          "stop_reason": "end_turn"
+        }
+      ]
+    },
+    {
+      "visitor": "Anything over 1000 dollars needs our director. Smaller ones, the office manager.",
+      "replies": [
+        {
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_rec_007",
+              "name": "change_scene",
+              "input": {
+                "changes": [
+                  {
+                    "op": "replace",
+                    "path": "/beats/4/caption",
+                    "value": "The office manager approves it, or the director if it is over 1000 dollars."
+                  }
+                ]
+              }
+            }
+          ],
+          "stop_reason": "tool_use"
+        },
+        {
+          "content": [
+            {
+              "type": "text",
+              "text": "Got it. The right person approves before anything is entered.\n\nAbout how long does one invoice take by hand, and how many come in a week?"
+            }
+          ],
+          "stop_reason": "end_turn"
+        }
+      ]
+    },
+    {
+      "visitor": "Maybe 10 minutes each, and about 25 a week.",
+      "replies": [
+        {
+          "content": [
+            {
+              "type": "text",
+              "text": "Thanks. By your numbers, 10 minutes, 25 times a week, is 4 hours 10 minutes a week by hand.\n\nDoes the picture look right to you? If it does, the next step is to plan for what can go wrong."
+            }
+          ],
+          "stop_reason": "end_turn"
+        }
+      ]
+    }
+  ]
+}

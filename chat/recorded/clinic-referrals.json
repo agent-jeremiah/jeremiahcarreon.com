@@ -1,0 +1,237 @@
+{
+  "id": "clinic-referrals",
+  "chip": "Our front desk faxes referral letters to specialists by hand. It eats most of the morning.",
+  "trade": "clinic",
+  "turns": [
+    {
+      "visitor": "Our front desk faxes referral letters to specialists by hand. It eats most of the morning.",
+      "replies": [
+        {
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_rec_001",
+              "name": "check_scene",
+              "input": {
+                "script": {
+                  "cast": [
+                    {
+                      "id": "desk",
+                      "object": "front-desk",
+                      "label": "Front desk"
+                    },
+                    {
+                      "id": "records",
+                      "object": "cabinet",
+                      "label": "Patient records"
+                    },
+                    {
+                      "id": "agent",
+                      "object": "robot",
+                      "label": "The agent"
+                    },
+                    {
+                      "id": "letter",
+                      "object": "writing-desk",
+                      "label": "Referral letter"
+                    },
+                    {
+                      "id": "out",
+                      "object": "way-out",
+                      "label": "Fax, mail, or email"
+                    }
+                  ],
+                  "values": ["Pat Sample", "Knee pain", "Dr. Sample"],
+                  "beats": [
+                    {
+                      "id": "start",
+                      "title": "A referral starts",
+                      "caption": "Someone at the front desk starts a referral.",
+                      "verb": "press",
+                      "at": "desk"
+                    },
+                    {
+                      "id": "ask",
+                      "title": "Ask for the record",
+                      "caption": "The request goes to the patient records.",
+                      "verb": "deliver",
+                      "at": "records"
+                    },
+                    {
+                      "id": "record",
+                      "title": "The record comes back",
+                      "caption": "The patient's record comes back.",
+                      "verb": "produce",
+                      "at": "agent",
+                      "from": "records",
+                      "form": "record"
+                    },
+                    {
+                      "id": "pick",
+                      "title": "Pick what the letter needs",
+                      "caption": "The agent picks what the letter needs.",
+                      "verb": "pick",
+                      "at": "agent"
+                    },
+                    {
+                      "id": "draft",
+                      "title": "Draft the letter",
+                      "caption": "It drafts the referral letter.",
+                      "verb": "fill",
+                      "at": "letter",
+                      "from": "agent"
+                    },
+                    {
+                      "id": "sign",
+                      "title": "A person signs",
+                      "caption": "A person reads the letter and signs.",
+                      "verb": "sign",
+                      "at": "letter"
+                    },
+                    {
+                      "id": "send",
+                      "title": "Send it",
+                      "caption": "The letter goes out by fax.",
+                      "verb": "send",
+                      "at": "out",
+                      "way": "fax",
+                      "tape": ["Sent by fax."]
+                    }
+                  ],
+                  "troubles": [
+                    {
+                      "id": "missing",
+                      "label": "Something is missing",
+                      "from": "pick",
+                      "beats": [
+                        {
+                          "caption": "The reason for the referral is missing.",
+                          "verb": "pick",
+                          "at": "agent",
+                          "missing": 1
+                        },
+                        {
+                          "caption": "It asks a person. It does not guess.",
+                          "verb": "ask",
+                          "at": "agent"
+                        }
+                      ]
+                    }
+                  ],
+                  "ways": {
+                    "fax": "Sent by fax."
+                  }
+                }
+              }
+            }
+          ],
+          "stop_reason": "tool_use"
+        },
+        {
+          "content": [
+            {
+              "type": "text",
+              "text": "Here is a first sketch of your referrals. Someone starts a referral, and the agent pulls the patient's record and picks what the letter needs. It drafts the letter, a person reads it and signs, and it goes out by fax.\n\nWhat starts a referral today? For example, a doctor's note at the end of a visit, or a call from the patient."
+            }
+          ],
+          "stop_reason": "end_turn"
+        }
+      ]
+    },
+    {
+      "visitor": "The doctor marks it in our records system at the end of the visit.",
+      "replies": [
+        {
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_rec_002",
+              "name": "change_scene",
+              "input": {
+                "changes": [
+                  {
+                    "op": "replace",
+                    "path": "/cast/0/label",
+                    "value": "Doctor's note"
+                  },
+                  {
+                    "op": "replace",
+                    "path": "/beats/0/title",
+                    "value": "The doctor marks it"
+                  },
+                  {
+                    "op": "replace",
+                    "path": "/beats/0/caption",
+                    "value": "The doctor marks a referral at the end of the visit."
+                  }
+                ]
+              }
+            }
+          ],
+          "stop_reason": "tool_use"
+        },
+        {
+          "content": [
+            {
+              "type": "text",
+              "text": "Done. The doctor's mark starts it now.\n\nWho reads the letter before it leaves, and who signs it?"
+            }
+          ],
+          "stop_reason": "end_turn"
+        }
+      ]
+    },
+    {
+      "visitor": "One of our nurses reads it, and the doctor who made the referral signs it.",
+      "replies": [
+        {
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_rec_003",
+              "name": "change_scene",
+              "input": {
+                "changes": [
+                  {
+                    "op": "replace",
+                    "path": "/beats/5/title",
+                    "value": "A nurse reads, the doctor signs"
+                  },
+                  {
+                    "op": "replace",
+                    "path": "/beats/5/caption",
+                    "value": "A nurse reads the letter, and the doctor signs it."
+                  }
+                ]
+              }
+            }
+          ],
+          "stop_reason": "tool_use"
+        },
+        {
+          "content": [
+            {
+              "type": "text",
+              "text": "Got it. Nothing goes out until the doctor signs.\n\nHow long does one referral take by hand, and about how many do you send in a week?"
+            }
+          ],
+          "stop_reason": "end_turn"
+        }
+      ]
+    },
+    {
+      "visitor": "About 20 minutes each. Maybe 30 a week.",
+      "replies": [
+        {
+          "content": [
+            {
+              "type": "text",
+              "text": "Thanks. By your numbers, 20 minutes, 30 times a week, is 10 hours a week by hand.\n\nThe picture shows the normal run now. Does it look right to you? If it does, the next step is to plan for what can go wrong."
+            }
+          ],
+          "stop_reason": "end_turn"
+        }
+      ]
+    }
+  ]
+}

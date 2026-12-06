@@ -7,9 +7,16 @@
 //
 //   import clinicReferrals from "../recorded/clinic-referrals.json" with { type: "json" };
 
+import clinicReferrals from "../recorded/clinic-referrals.json" with { type: "json" };
+import officeInvoices from "../recorded/office-invoices.json" with { type: "json" };
+import storeOrders from "../recorded/store-orders.json" with { type: "json" };
 import { parseRecording, type Recording } from "./drivers/recorded.ts";
 
-const FILES: readonly unknown[] = [];
+const FILES: readonly unknown[] = [
+  clinicReferrals,
+  officeInvoices,
+  storeOrders,
+];
 
 /** Every recorded talk, checked as it loads. */
 export const RECORDINGS: readonly Recording[] = FILES.map((file) =>

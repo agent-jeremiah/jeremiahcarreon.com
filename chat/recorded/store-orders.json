@@ -1,0 +1,208 @@
+{
+  "id": "store-orders",
+  "chip": "When an order comes in on our web store, someone types it again into the warehouse system.",
+  "trade": "store",
+  "turns": [
+    {
+      "visitor": "When an order comes in on our web store, someone types it again into the warehouse system.",
+      "replies": [
+        {
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_rec_004",
+              "name": "check_scene",
+              "input": {
+                "script": {
+                  "kit": "rest-apis",
+                  "job": "parcel",
+                  "end": "Done. This is a preview, so no order was placed.",
+                  "lightEachBeat": true,
+                  "words": {
+                    "seen": "Seen",
+                    "reason": "Missing: address"
+                  },
+                  "cast": [
+                    {
+                      "id": "store",
+                      "object": "cart-store",
+                      "label": "Your web store"
+                    },
+                    {
+                      "id": "check",
+                      "object": "api-gate",
+                      "label": "Order check"
+                    },
+                    {
+                      "id": "system",
+                      "object": "erp-cabinet",
+                      "label": "Warehouse system"
+                    },
+                    {
+                      "id": "word",
+                      "object": "antenna",
+                      "label": "Word goes out"
+                    },
+                    {
+                      "id": "floor",
+                      "object": "warehouse-building",
+                      "label": "Packing floor"
+                    },
+                    {
+                      "id": "accounts",
+                      "object": "office",
+                      "label": "Accounts"
+                    }
+                  ],
+                  "beats": [
+                    {
+                      "id": "order",
+                      "title": "An order comes in",
+                      "caption": "Your web store sends an order.",
+                      "verb": "deliver",
+                      "at": "check",
+                      "from": "store",
+                      "form": "parcel",
+                      "tape": ["Order in from the store."]
+                    },
+                    {
+                      "id": "shape",
+                      "title": "Check it is whole",
+                      "caption": "It checks the order has everything.",
+                      "verb": "fit",
+                      "at": "check",
+                      "tape": ["Order checked. Let in."]
+                    },
+                    {
+                      "id": "enter",
+                      "title": "Enter it once",
+                      "caption": "It enters the order in the warehouse system.",
+                      "verb": "deliver",
+                      "at": "system",
+                      "from": "check",
+                      "tape": ["Order entered once."]
+                    },
+                    {
+                      "id": "tell",
+                      "title": "Tell the team",
+                      "caption": "The packing floor and accounts hear about it.",
+                      "verb": "broadcast",
+                      "at": "word",
+                      "from": "system",
+                      "to": ["floor", "accounts"],
+                      "tape": ["Packing floor and accounts told."]
+                    }
+                  ],
+                  "troubles": [
+                    {
+                      "id": "missing",
+                      "label": "Something is missing",
+                      "from": "order",
+                      "beats": [
+                        {
+                          "caption": "An order comes in with the address left out.",
+                          "verb": "deliver",
+                          "at": "check",
+                          "from": "store",
+                          "form": "notched",
+                          "tape": ["Order in. The address is missing."]
+                        },
+                        {
+                          "caption": "It is not whole.",
+                          "verb": "fit",
+                          "at": "check",
+                          "tape": ["Check failed."]
+                        },
+                        {
+                          "caption": "It goes back with the reason, and nothing is entered.",
+                          "verb": "refuse",
+                          "at": "check",
+                          "from": "store",
+                          "form": "card",
+                          "tape": ["Turned back: missing address."]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "stop_reason": "tool_use"
+        },
+        {
+          "content": [
+            {
+              "type": "text",
+              "text": "Here is a first sketch. An order comes in from your web store, and it is checked to be sure it has everything. It goes into the warehouse system once, and then the packing floor and accounts hear about it.\n\nDoes a person need to look at an order before it goes to the warehouse, or should every order go straight through?"
+            }
+          ],
+          "stop_reason": "end_turn"
+        }
+      ]
+    },
+    {
+      "visitor": "Big orders, over 500 dollars, need a manager to look first.",
+      "replies": [
+        {
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_rec_005",
+              "name": "change_scene",
+              "input": {
+                "changes": [
+                  {
+                    "op": "add",
+                    "path": "/cast/2",
+                    "value": {
+                      "id": "manager",
+                      "object": "writing-desk",
+                      "label": "Manager looks"
+                    }
+                  },
+                  {
+                    "op": "add",
+                    "path": "/beats/2",
+                    "value": {
+                      "id": "look",
+                      "title": "A manager looks",
+                      "caption": "An order over 500 dollars waits for a manager to look.",
+                      "verb": "sign",
+                      "at": "manager",
+                      "tape": ["A manager looked."]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "stop_reason": "tool_use"
+        },
+        {
+          "content": [
+            {
+              "type": "text",
+              "text": "Added. An order over 500 dollars now waits for a manager before it goes in.\n\nHow long does it take to type one order in by hand, and about how many orders come in a week?"
+            }
+          ],
+          "stop_reason": "end_turn"
+        }
+      ]
+    },
+    {
+      "visitor": "About 5 minutes an order, and around 200 orders a week.",
+      "replies": [
+        {
+          "content": [
+            {
+              "type": "text",
+              "text": "Thanks. By your numbers, 5 minutes, 200 times a week, is 16 hours 40 minutes a week by hand.\n\nDoes the picture look right to you? If it does, the next step is to plan for what can go wrong."
+            }
+          ],
+          "stop_reason": "end_turn"
+        }
+      ]
+    }
+  ]
+}
