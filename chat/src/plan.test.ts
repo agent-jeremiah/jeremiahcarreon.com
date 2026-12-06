@@ -157,7 +157,7 @@ describe("the request's answers and tap", () => {
     expect(server.sent).toHaveLength(0);
   });
 
-  test("40 answers go through, as many as the server's plan can hold", async () => {
+  test("64 answers go through, as many as the server's plan can hold", async () => {
     const forty = Object.fromEntries(
       Array.from({ length: 64 }, (_, index) => [`q-${String(index)}`, answer]),
     );
