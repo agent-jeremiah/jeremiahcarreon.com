@@ -320,3 +320,75 @@ export function asked(question: Question) {
 /** The recommended answer of a question. */
 export const recommendedOf = (question: Question): Answer | undefined =>
   question.entry.answers.find((one) => one.recommended === true);
+
+/** Where a question's trouble happens, as the sheet groups it. */
+function headingOf(question: Question): string {
+  switch (question.entry.applies) {
+    case "start":
+    case "timer":
+      return "At the start";
+    case "read":
+      return `At ${question.label}`;
+    case "agent":
+      return "The agent";
+    case "sign":
+      return "Signing";
+    case "out":
+    case "out-signed":
+    case "out-second":
+      return "Sending";
+    case "run-stuck":
+    case "run-record":
+      return "The whole run";
+  }
+}
+
+/**
+ * The whole plan, for the page's sheet "Your failure plan" (direction/20,
+ * fix C). Grouped by where it happens, in the plan's own order. Each row:
+ * the trouble's name, the question, and the answer chosen, if any.
+ */
+export function planGroups(questions: readonly Question[], answers: Answers) {
+  const groups: {
+    heading: string;
+    rows: {
+      id: string;
+      trouble: string;
+      question: ReturnType<typeof asked>;
+      chosen?: {
+        choice: string;
+        label: string;
+        by: Given["by"];
+        note?: string;
+      };
+    }[];
+  }[] = [];
+  for (const question of questions) {
+    const heading = headingOf(question);
+    let group = groups.find((one) => one.heading === heading);
+    if (group === undefined) {
+      group = { heading, rows: [] };
+      groups.push(group);
+    }
+    const given = answers[question.id];
+    const answer = question.entry.answers.find(
+      (one) => one.id === given?.choice,
+    );
+    group.rows.push({
+      id: question.id,
+      trouble: fill(question.entry.label, question.label).slice(0, 60),
+      question: asked(question),
+      ...(given === undefined || answer === undefined
+        ? {}
+        : {
+            chosen: {
+              choice: answer.id,
+              label: answer.label,
+              by: given.by,
+              ...(given.note === undefined ? {} : { note: given.note }),
+            },
+          }),
+    });
+  }
+  return groups;
+}

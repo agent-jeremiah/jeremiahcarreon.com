@@ -27,11 +27,18 @@ interface Question {
   text: string;
   answers: { id: string; label: string; recommended?: true; reason?: string }[];
 }
+interface Row {
+  id: string;
+  trouble: string;
+  question: Question;
+  chosen?: { choice: string; label: string; by: string; note?: string };
+}
 interface Next {
   complete: boolean;
   answered: number;
   total: number;
   question?: Question;
+  groups: { heading: string; rows: Row[] }[];
 }
 interface Applied {
   script: Record<string, unknown> & {
@@ -149,6 +156,22 @@ const ids = async (script: unknown) => {
 // system it reads, and three where someone signs. Slice 1d added eight
 // here: one at the system, four at the agent, and three at the way out.
 const CLINIC = 25;
+
+/** The clinic's sketch with a trouble the visitor told the chat about. */
+const clinicWithOwn = () => ({
+  ...clinic(),
+  troubles: [
+    {
+      id: "missing",
+      label: "The doctor's note is missing",
+      from: "pick",
+      beats: [
+        { caption: "The doctor's note is missing.", verb: "pick", at: "agent" },
+        { caption: "It asks the front desk.", verb: "ask", at: "agent" },
+      ],
+    },
+  ],
+});
 
 describe("the catalog", () => {
   test("each entry asks one plain question, with two or three answers, one of them recommended and why", () => {
@@ -359,11 +382,12 @@ describe("next_question", () => {
       answers: done.answers,
     });
     const parsed = JSON.parse(got.parts[1] ?? "") as Next;
-    expect(parsed).toEqual({
+    expect(parsed).toMatchObject({
       complete: true,
       answered: CLINIC,
       total: CLINIC,
     });
+    expect(parsed.question).toBeUndefined();
     expect(got.parts[0]).toMatch(/complete/i);
   });
 
@@ -373,6 +397,121 @@ describe("next_question", () => {
       new RegExp(`^Question 1 of ${String(CLINIC)}:`),
     );
     expect(got.parts[0]).toMatch(/Recommended/);
+  });
+});
+
+// Direction/20, fix C: one sheet, "Your failure plan". next_question gives
+// the whole plan back, for the page to read, in its second part. The model
+// never reads that part.
+describe("the whole plan, for the sheet", () => {
+  test("is grouped by where it happens: the start, each system read, the agent, signing, sending, the whole run", async () => {
+    const got = await next(clinic());
+    expect(got.groups.map((one) => one.heading)).toEqual([
+      "At the start",
+      "At Patient records",
+      "The agent",
+      "Signing",
+      "Sending",
+      "The whole run",
+    ]);
+    const store = await next(clone(sketchOf("store-orders")));
+    expect(store.groups.map((one) => one.heading)).toEqual([
+      "At the start",
+      "The agent",
+      "At Warehouse system",
+      "Sending",
+      "The whole run",
+    ]);
+  });
+
+  test("holds every question once, in the plan's own order, each with its trouble's name in the visitor's words", async () => {
+    let answers: Answers = {};
+    const script = clinic();
+    const order: string[] = [];
+    for (;;) {
+      const got = await next(script, answers);
+      if (got.question === undefined) break;
+      order.push(got.question.id);
+      const pick = got.question.answers[0];
+      if (pick === undefined) throw new Error("No answer.");
+      answers = {
+        ...answers,
+        [got.question.id]: { choice: pick.id, by: "visitor" },
+      };
+    }
+    const got = await next(script);
+    const rows = got.groups.flatMap((one) => one.rows);
+    expect(rows.map((one) => one.id)).toEqual(order);
+    expect(rows).toHaveLength(got.total);
+    for (const row of rows) {
+      expect(row.trouble).not.toMatch(/\{|\}/);
+      expect(row.trouble.length).toBeGreaterThan(0);
+      expect(row.chosen).toBeUndefined();
+    }
+    expect(rows.map((one) => one.trouble)).toContain(
+      "Missing from Patient records",
+    );
+    // The row's question is the one next_question asks.
+    expect(rows[0]?.question).toEqual(got.question);
+  });
+
+  test("a row with an answer says which, in the answer's words, and who chose it", async () => {
+    const script = clinic();
+    // The plan's first question with an answer that is not the recommended one.
+    const first = (await next(script)).groups
+      .flatMap((one) => one.rows)
+      .map((one) => one.question)
+      .find((one) => one.answers.some((pick) => pick.recommended !== true));
+    const other = first?.answers.find((one) => one.recommended !== true);
+    if (first === undefined || other === undefined)
+      throw new Error("No answer.");
+    const given = await answer(script, {}, first.id, other.id);
+    const applied = JSON.parse(given.parts[1] ?? "") as Applied;
+    const done = await rest(applied.script, applied.answers);
+    const got = await next(done.script, done.answers);
+    expect(got.complete).toBe(true);
+    const rows = got.groups.flatMap((one) => one.rows);
+    expect(rows).toHaveLength(CLINIC);
+    const mine = rows.find((one) => one.id === first.id);
+    expect(mine?.chosen).toEqual({
+      choice: other.id,
+      label: other.label,
+      by: "visitor",
+    });
+    for (const row of rows.filter((one) => one.id !== first.id)) {
+      const recommended = row.question.answers.find((one) => one.recommended);
+      expect(row.chosen).toEqual({
+        choice: recommended?.id,
+        label: recommended?.label,
+        by: "recommended",
+      });
+    }
+  });
+
+  test("a typed answer's row keeps the visitor's own words", async () => {
+    const script = clinic();
+    const first = (await next(script)).question;
+    const pick = first?.answers[0];
+    if (first === undefined || pick === undefined)
+      throw new Error("No answer.");
+    const given = await answer(
+      script,
+      {},
+      first.id,
+      pick.id,
+      "Only once, please.",
+    );
+    const applied = JSON.parse(given.parts[1] ?? "") as Applied;
+    const got = await next(applied.script, applied.answers);
+    const mine = got.groups
+      .flatMap((one) => one.rows)
+      .find((one) => one.id === first.id);
+    expect(mine?.chosen?.note).toBe("Only once, please.");
+  });
+
+  test("the model's part of next_question holds none of it", async () => {
+    const got = await call("next_question", { script: clinic(), answers: {} });
+    expect(got.parts[0]).not.toMatch(/At the start|The whole run/);
   });
 });
 
@@ -566,11 +705,39 @@ describe("the recorded talks", () => {
       ]);
     },
   );
+
+  // Direction/20, fix C: "Something is missing" from the first sketch and
+  // "Missing from Patient records" from the plan were one trouble, listed
+  // twice. The plan makes the troubles, so a sketch draws none.
+  test.each(["clinic-referrals", "store-orders", "office-invoices"])(
+    "%s draws no troubles of its own, so none is listed twice",
+    (talk) => {
+      const recording = JSON.parse(
+        readFileSync(new URL(`${talk}.json`, RECORDED), "utf8"),
+      ) as {
+        turns: {
+          replies: {
+            content: { type: string; input?: { script?: unknown } }[];
+          }[];
+        }[];
+      };
+      const scripts = recording.turns
+        .flatMap((turn) => turn.replies)
+        .flatMap((reply) => reply.content)
+        .flatMap((block) =>
+          block.input?.script === undefined ? [] : [block.input.script],
+        );
+      expect(scripts.length).toBeGreaterThan(0);
+      for (const script of scripts) {
+        expect(script).not.toHaveProperty("troubles");
+      }
+    },
+  );
 });
 
 describe("a plan that follows the script", () => {
   test("drops an answer whose step is gone, with its trouble, and keeps the visitor's own troubles", async () => {
-    const done = await rest(clinic());
+    const done = await rest(clinicWithOwn());
     const changed = clone(done.script) as unknown as {
       cast: { id: string }[];
       beats: { id: string; verb: string; at: string }[];
@@ -590,7 +757,7 @@ describe("a plan that follows the script", () => {
   });
 
   test("change_scene can take out a step that a plan's trouble starts from, and the trouble goes with it", async () => {
-    const done = await rest(clinic());
+    const done = await rest(clinicWithOwn());
     const steps = (done.script.beats as { verb: string }[]).map(
       (one) => one.verb,
     );

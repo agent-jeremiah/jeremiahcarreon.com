@@ -37,6 +37,7 @@ import {
   type Tap,
 } from "../lib/create-chat";
 import { readLines } from "../lib/ndjson";
+import { planSheet } from "./create-plan";
 
 const ENDPOINT = "/api/chat";
 
@@ -66,6 +67,7 @@ function startChat(page: HTMLElement): void {
   const more = find("[data-more]", HTMLButtonElement);
   const closeTalk = find("[data-close-talk]", HTMLButtonElement);
   const plan = find("[data-plan]", HTMLElement);
+  const planOpen = find("[data-open-plan]", HTMLButtonElement);
   const tapsBox = find("[data-taps]", HTMLElement);
   const chipsBox = find("[data-chips]", HTMLElement);
   const chips = [...chipsBox.querySelectorAll<HTMLButtonElement>("button")];
@@ -168,7 +170,43 @@ function startChat(page: HTMLElement): void {
     over.disabled = off;
     for (const chip of suggest.querySelectorAll("button")) chip.disabled = off;
     for (const tap of tapsBox.querySelectorAll("button")) tap.disabled = off;
+    sheet.setBusy(off);
   };
+
+  // Your failure plan: the plan line and Break it open it (direction/20, C).
+  const sheet = planSheet(find("[data-plan-sheet]", HTMLDialogElement), {
+    tap: (question, answer) => {
+      const one = { question: question.id, choice: answer.id };
+      void say(tapLine(question, one), one);
+    },
+    play: (trouble) => {
+      page
+        .querySelector<HTMLButtonElement>(
+          `[data-create-stage] [data-trouble="${CSS.escape(trouble)}"]`,
+        )
+        ?.click();
+    },
+  });
+  planOpen.addEventListener("click", () => {
+    sheet.open(planOpen);
+  });
+  // Break it on the stage opens the sheet, not the stage's own tray. Caught
+  // on the way down, so the player never opens the tray.
+  page.addEventListener(
+    "click",
+    (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const breakIt = target.closest<HTMLElement>(
+        '[data-create-stage] [data-action="break"]',
+      );
+      if (breakIt === null) return;
+      event.preventDefault();
+      event.stopPropagation();
+      sheet.open(breakIt);
+    },
+    { capture: true },
+  );
 
   /** A button for the taps, with its words as text. */
   const tapButton = (className: string, label: string, act: () => void) => {
@@ -356,6 +394,7 @@ function startChat(page: HTMLElement): void {
           break;
         case "script":
           script = event.script;
+          sheet.troubles(event.script);
           draw(event.script, reply);
           break;
         case "suggest":
@@ -365,8 +404,9 @@ function startChat(page: HTMLElement): void {
           turn.question = event.question;
           break;
         case "plan":
-          plan.textContent = planLine(event.answered, event.total);
+          planOpen.textContent = planLine(event.answered, event.total);
           plan.hidden = false;
+          if (event.groups !== undefined) sheet.show(event.groups);
           break;
         case "answers":
           answers = event.answers;
@@ -434,7 +474,8 @@ function startChat(page: HTMLElement): void {
     answers = null;
     showTaps(undefined);
     plan.hidden = true;
-    plan.textContent = "";
+    planOpen.textContent = "";
+    sheet.reset();
     log.replaceChildren(
       ...(opening === undefined ? [] : [opening.cloneNode(true)]),
     );

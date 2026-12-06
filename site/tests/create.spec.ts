@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
@@ -910,6 +911,13 @@ const REST = "Use the recommended answer for the rest";
 const progress = (page: Page) => page.locator("[data-plan]");
 const taps = (page: Page) =>
   page.getByRole("group", { name: "Answers to tap" });
+const sheet = (page: Page) =>
+  page.getByRole("dialog", { name: "Your failure plan" });
+/** A row of the sheet, by its trouble's name. */
+const rowOf = (page: Page, trouble: string) =>
+  sheet(page)
+    .getByRole("listitem")
+    .filter({ has: page.getByText(trouble, { exact: true }) });
 
 /** The referral talk, up to the failure plan's first question. */
 async function toFirstQuestion(page: Page, more: string[] = []) {
@@ -1180,17 +1188,27 @@ test.describe("the failure plan", () => {
     await expect(page.getByRole("button", { name: REST })).toHaveCount(0);
   });
 
-  test("each new trouble shows under Break it, and plays", async ({ page }) => {
+  // Direction/20, fix C: Break it and the plan line open one sheet, "Your
+  // failure plan". This test took the place of "each new trouble shows
+  // under Break it, and plays", which pressed the trouble's pill in the
+  // tray. The tray is gone from /create, so Play in the sheet is pressed.
+  test("each new trouble is a row in Your failure plan, Break it opens it, and Play plays the trouble", async ({
+    page,
+  }) => {
     test.setTimeout(90_000);
     await toFirstQuestion(page, ["plan-tap", "plan-rest"]);
     const breakIt = stage(page).locator('.player-bar [data-action="break"]');
-    const tray = stage(page).locator("[data-tray] [data-trouble]");
 
     await taps(page).getByRole("button", { name: OTHER?.label }).click();
     await expect(progress(page)).toHaveText("Failure plan: 1 of 3");
-    await expect(tray).toHaveText(["Patient records doesn't answer"]);
     await breakIt.click();
-    await tray.filter({ hasText: "Patient records doesn't answer" }).click();
+    await expect(sheet(page)).toBeVisible();
+    await expect(stage(page).locator("[data-tray]")).toBeHidden();
+    await rowOf(page, "Patient records doesn't answer")
+      .getByRole("button", { name: "Play" })
+      .click();
+    // Play shuts the sheet, so the stage can be seen.
+    await expect(sheet(page)).toBeHidden();
     await expect(stage(page)).toHaveAttribute(
       "data-trouble",
       "fp-read-down-2",
@@ -1200,17 +1218,14 @@ test.describe("the failure plan", () => {
       "Patient records does not answer.",
     );
 
-    // The rest: every trouble of the new script is listed, and the new
-    // ones play too.
+    // The rest: every row has its answer, and the new ones play too.
     await taps(page).getByRole("button", { name: REST }).click();
     await expect(progress(page)).toHaveText("Failure plan: 3 of 3");
-    await expect(tray).toHaveText([
-      "Patient records doesn't answer",
-      "No reason for the referral",
-      "No one signs the letter",
-    ]);
-    await breakIt.click();
-    await tray.filter({ hasText: "No one signs the letter" }).click();
+    await progress(page).getByRole("button").click();
+    await expect(sheet(page).getByText("Not planned yet")).toHaveCount(0);
+    await rowOf(page, "No one signs the letter")
+      .getByRole("button", { name: "Play" })
+      .click();
     await expect(stage(page)).toHaveAttribute(
       "data-trouble",
       "fp-sign-slow-6",
@@ -1219,6 +1234,130 @@ test.describe("the failure plan", () => {
     await expect(stage(page).locator("[data-caption]")).toHaveText(
       "No one signs by the end of the day.",
     );
+  });
+
+  test("the plan line opens Your failure plan, at the top, with its heading in view, grouped by where it happens", async ({
+    page,
+  }) => {
+    await toFirstQuestion(page, ["plan-tap"]);
+    await taps(page).getByRole("button", { name: OTHER?.label }).click();
+    await expect(progress(page)).toHaveText("Failure plan: 1 of 3");
+    const opener = progress(page).getByRole("button", {
+      name: "Failure plan: 1 of 3",
+    });
+    await opener.click();
+    await expect(sheet(page)).toBeVisible();
+    const heading = sheet(page).getByRole("heading", {
+      name: "Your failure plan",
+    });
+    await expect(heading).toBeInViewport();
+    expect(await sheet(page).evaluate((one) => one.scrollTop)).toBe(0);
+    await expect(sheet(page).getByRole("heading", { level: 3 })).toHaveText([
+      "At Patient records",
+      "The agent",
+      "Signing",
+    ]);
+    // A row with an answer: the trouble, the answer chosen, Play, Change.
+    const done = rowOf(page, "Patient records doesn't answer");
+    await expect(done).toContainText(OTHER?.label ?? "");
+    await expect(done.getByRole("button", { name: "Play" })).toBeVisible();
+    await expect(done.getByRole("button", { name: "Change" })).toBeVisible();
+    await expect(done.getByText("Not planned yet")).toHaveCount(0);
+    // A row with no answer yet: "Not planned yet", and its answers to tap.
+    const open = rowOf(page, "No one signs the letter");
+    await expect(open.getByText("Not planned yet")).toBeVisible();
+    await expect(open.getByRole("button", { name: "Play" })).toHaveCount(0);
+    await expect(
+      open.getByRole("button", { name: /Remind the doctor once/ }),
+    ).toBeVisible();
+    // Close, or Escape, shuts it, and the focus goes back.
+    await sheet(page).getByRole("button", { name: "Close" }).click();
+    await expect(sheet(page)).toBeHidden();
+    await expect(opener).toBeFocused();
+    await opener.click();
+    await page.keyboard.press("Escape");
+    await expect(sheet(page)).toBeHidden();
+  });
+
+  test("a tap in the sheet plans any row, in any order: it sends that question's tap, and shuts the sheet", async ({
+    page,
+  }) => {
+    const chat = await toFirstQuestion(page, ["plan-tap"]);
+    await progress(page).getByRole("button").click();
+    await rowOf(page, "No one signs the letter")
+      .getByRole("button", { name: /Remind the doctor once/ })
+      .click();
+    await expect(sheet(page)).toBeHidden();
+    await expect.poll(() => chat.posts.length).toBe(3);
+    expect(chat.posts[2]).toMatchObject({
+      tap: { question: "sign-slow-6", choice: "remind" },
+    });
+  });
+
+  test("Change shows a planned row's answers to tap, and a tap sends the new answer", async ({
+    page,
+  }) => {
+    const chat = await toFirstQuestion(page, ["plan-tap", "plan-tap"]);
+    await taps(page).getByRole("button", { name: OTHER?.label }).click();
+    await expect(progress(page)).toHaveText("Failure plan: 1 of 3");
+    await progress(page).getByRole("button").click();
+    const done = rowOf(page, "Patient records doesn't answer");
+    const change = done.getByRole("button", { name: "Change" });
+    await expect(change).toHaveAttribute("aria-expanded", "false");
+    await expect(
+      done.getByRole("button", { name: new RegExp(RECOMMENDED?.label ?? "") }),
+    ).toBeHidden();
+    await change.click();
+    await expect(change).toHaveAttribute("aria-expanded", "true");
+    await done
+      .getByRole("button", { name: new RegExp(RECOMMENDED?.label ?? "") })
+      .click();
+    await expect.poll(() => chat.posts.length).toBe(4);
+    expect(chat.posts[3]).toMatchObject({
+      tap: { question: Q1.id, choice: RECOMMENDED?.id },
+    });
+  });
+
+  for (const [where, width, height] of [
+    ["wide", 1440, 900],
+    ["phone", 390, 844],
+  ] as const) {
+    test(`${where}: the page passes the accessibility rules for WCAG 2.2 AA, with Your failure plan open and a row changing`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await toFirstQuestion(page, ["plan-tap"]);
+      await taps(page).getByRole("button", { name: OTHER?.label }).click();
+      await expect(progress(page)).toHaveText("Failure plan: 1 of 3");
+      await progress(page).getByRole("button").click();
+      await rowOf(page, "Patient records doesn't answer")
+        .getByRole("button", { name: "Change" })
+        .click();
+      const results = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+        .analyze();
+      expect(results.violations).toEqual([]);
+    });
+  }
+
+  test("phone: Your failure plan is a full sheet, and opens at the top", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await toFirstQuestion(page);
+    await progress(page).getByRole("button").click();
+    await expect(sheet(page)).toBeVisible();
+    const box = await boxOf(sheet(page));
+    expect(box.x).toBeLessThanOrEqual(0.5);
+    expect(box.y).toBeLessThanOrEqual(0.5);
+    expect(box.width).toBeGreaterThanOrEqual(389);
+    expect(box.height).toBeGreaterThanOrEqual(843);
+    await expect(
+      sheet(page).getByRole("heading", { name: "Your failure plan" }),
+    ).toBeInViewport();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(390);
   });
 
   test("keeps the answers in memory only: nothing in the browser's storage", async ({
@@ -1493,10 +1632,14 @@ test.describe("a talk under way", () => {
       .getByRole("button", { name: "A doctor signs each letter." })
       .click();
     await expect(stage(page)).toHaveClass(/changing/);
+    // Direction/20, fix C: Break it opens Your failure plan. A trouble the
+    // script holds of its own, outside the plan, is listed there too.
     await stage(page).locator('.player-bar [data-action="break"]').click();
-    await stage(page)
-      .locator("[data-tray] [data-trouble]")
-      .filter({ hasText: "No reason given" })
+    await expect(sheet(page).getByRole("heading", { level: 3 })).toHaveText([
+      "From the talk",
+    ]);
+    await rowOf(page, "No reason given")
+      .getByRole("button", { name: "Play" })
       .click();
     // The run has started, so the change on show ends at once.
     await expect(stage(page)).not.toHaveClass(/changing/, { timeout: 1000 });

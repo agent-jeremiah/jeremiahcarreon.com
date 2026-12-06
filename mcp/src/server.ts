@@ -28,6 +28,7 @@ import { planAWorkflow, QUESTIONS } from "./plan-a-workflow.ts";
 import {
   asked,
   keptAnswers,
+  planGroups,
   pruned,
   questionsFor,
   recommendedOf,
@@ -795,10 +796,13 @@ function callTool(
       const answered = questions.filter((one) => one.id in kept).length;
       const total = questions.length;
       const open = questions.find((one) => !(one.id in kept));
+      // The whole plan, for the page's sheet. Only in the second part,
+      // which the chat never shows its model.
+      const groups = planGroups(questions, kept);
       if (open === undefined) {
         return texts(id, [
           `The failure plan is complete: ${String(answered)} of ${String(total)}. Every answer is a trouble in the script, under Break it.`,
-          JSON.stringify({ complete: true, answered, total }),
+          JSON.stringify({ complete: true, answered, total, groups }),
         ]);
       }
       const question = asked(open);
@@ -813,7 +817,7 @@ function callTool(
           "- Something else, in the visitor's own words.",
           "Ask it in the visitor's words, naming their systems. The page shows these answers as taps.",
         ].join("\n"),
-        JSON.stringify({ complete: false, answered, total, question }),
+        JSON.stringify({ complete: false, answered, total, question, groups }),
       ]);
     }
     case "answer_question": {

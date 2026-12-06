@@ -286,6 +286,7 @@ describe("a tap", () => {
         answered: next.answered,
         total: next.total,
         complete: false,
+        groups: next.groups,
       },
       { type: "text", text: `${GOT_IT} ${asked.text}` },
       {
@@ -496,6 +497,7 @@ describe("the model's tools", () => {
         answered: plan.answered,
         total: plan.total,
         complete: false,
+        groups: plan.groups,
       },
     ]);
     expect(lines.at(-1)).toEqual({ type: "done" });
