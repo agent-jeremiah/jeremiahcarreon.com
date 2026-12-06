@@ -132,12 +132,13 @@ test.describe("the pages the sitemap lists", () => {
   test("a job with no line and no scene says its scene is being drawn, and asks no one to press play", async ({
     page,
   }) => {
-    await page.goto("/job/rma-photo-review");
+    // RMA photo review was the example here until its scene was drawn.
+    await page.goto("/job/sql-reporting");
     const description = await page
       .locator('meta[name="description"]')
       .getAttribute("content");
     expect(description).toBe(
-      "RMA photo review, one of the jobs Jeremiah Carreon builds. Its scene is being drawn.",
+      "SQL reporting, one of the jobs Jeremiah Carreon builds. Its scene is being drawn.",
     );
   });
 
