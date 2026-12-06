@@ -27,6 +27,8 @@ export interface Answer {
 export interface Question {
   id: string;
   step?: string;
+  /** A call is the visitor's. A safeguard is built in (direction/21). */
+  kind?: "call" | "safeguard";
   text: string;
   answers: Answer[];
 }
@@ -55,8 +57,7 @@ export interface PlanRow {
   chosen?: {
     choice: string;
     label: string;
-    by: "visitor" | "recommended";
-    note?: string;
+    by: "visitor" | "recommended" | "built-in";
   };
 }
 
@@ -64,6 +65,12 @@ export interface PlanRow {
 export interface PlanGroup {
   heading: string;
   rows: PlanRow[];
+}
+
+/** The sheet in two parts: the visitor's calls, and the built-in ones. */
+export interface PlanSheet {
+  calls: PlanRow[];
+  builtIn: PlanGroup[];
 }
 
 /** One line of the stream, as the contract names it. */
@@ -93,7 +100,10 @@ export type ChatEvent =
       answered: number;
       total: number;
       complete: boolean;
-      groups?: PlanGroup[];
+      /** Everything found, and how many are built in (direction/21). */
+      found?: number;
+      builtIn?: number;
+      sheet?: PlanSheet;
     }
   | { type: "answers"; answers: Answers }
   | { type: "done" }
@@ -135,14 +145,18 @@ function readQuestion(value: unknown): Question | undefined {
   if (!isRecord(value) || !isText(value.id) || !isText(value.text)) {
     return undefined;
   }
-  const { step, answers } = value;
+  const { step, answers, kind } = value;
   if (step !== undefined && !isText(step)) return undefined;
+  if (kind !== undefined && kind !== "call" && kind !== "safeguard") {
+    return undefined;
+  }
   if (!Array.isArray(answers) || answers.length === 0) return undefined;
   const read = answers.map(readAnswer);
   if (read.some((one) => one === undefined)) return undefined;
   return {
     id: value.id,
     ...(step === undefined ? {} : { step }),
+    ...(kind === undefined ? {} : { kind }),
     text: value.text,
     answers: read.filter((one) => one !== undefined),
   };
@@ -180,18 +194,25 @@ function readRow(value: unknown): PlanRow | undefined {
     !isRecord(chosen) ||
     !isText(chosen.choice) ||
     !isText(chosen.label) ||
-    (chosen.by !== "visitor" && chosen.by !== "recommended") ||
-    (chosen.note !== undefined && !isText(chosen.note))
+    (chosen.by !== "visitor" &&
+      chosen.by !== "recommended" &&
+      chosen.by !== "built-in")
   ) {
     return undefined;
   }
-  row.chosen = {
-    choice: chosen.choice,
-    label: chosen.label,
-    by: chosen.by,
-    ...(chosen.note === undefined ? {} : { note: chosen.note }),
-  };
+  row.chosen = { choice: chosen.choice, label: chosen.label, by: chosen.by };
   return row;
+}
+
+/** The sheet, or nothing if any part of it is not one. */
+function readSheet(value: unknown): PlanSheet | undefined {
+  if (!isRecord(value) || !Array.isArray(value.calls)) return undefined;
+  const calls = value.calls.map(readRow);
+  const builtIn = readGroups(value.builtIn);
+  if (calls.some((row) => row === undefined) || builtIn === undefined) {
+    return undefined;
+  }
+  return { calls: calls as PlanRow[], builtIn };
 }
 
 /** The sheet's groups, or nothing if any part of them is not one. */
@@ -275,13 +296,16 @@ export function parseEvent(line: string): ChatEvent | undefined {
     ) {
       return undefined;
     }
-    const groups = readGroups(value.groups);
+    const sheet = readSheet(value.sheet);
+    const { found, builtIn } = value;
     return {
       type,
       answered,
       total,
       complete,
-      ...(groups === undefined ? {} : { groups }),
+      ...(isCount(found) ? { found } : {}),
+      ...(isCount(builtIn) ? { builtIn } : {}),
+      ...(sheet === undefined ? {} : { sheet }),
     };
   }
   if (type === "answers") {
@@ -340,7 +364,7 @@ export function prepareSend(
 
 /** The progress line: "Failure plan: 4 of 11". */
 export const planLine = (answered: number, total: number): string =>
-  `Failure plan: ${String(answered)} of ${String(total)}`;
+  `Your calls: ${String(answered)} of ${String(total)}`;
 
 /** The visitor's line in the talk for a tap: the answer's label, or the rest's. */
 export function tapLine(question: Question, tap: Tap): string {

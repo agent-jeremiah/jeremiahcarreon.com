@@ -179,6 +179,12 @@ function startChat(page: HTMLElement): void {
       const one = { question: question.id, choice: answer.id };
       void say(tapLine(question, one), one);
     },
+    // A visitor who differs from a built-in answer says so in their own
+    // words. Their message goes with that question's id.
+    differ: (question) => {
+      asked = question;
+      message.focus();
+    },
     play: (trouble) => {
       page
         .querySelector<HTMLButtonElement>(
@@ -421,7 +427,7 @@ function startChat(page: HTMLElement): void {
         case "plan":
           planOpen.textContent = planLine(event.answered, event.total);
           plan.hidden = false;
-          if (event.groups !== undefined) sheet.show(event.groups);
+          if (event.sheet !== undefined) sheet.show(event.sheet);
           break;
         case "answers":
           answers = event.answers;
