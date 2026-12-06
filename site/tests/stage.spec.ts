@@ -45,7 +45,7 @@ const ITEMS = [
 ];
 
 /** The jobs, past prior authorization, whose scenes are drawn and switched on. */
-const DRAWN = new Set(["ebay-store-agent"]);
+const DRAWN = new Set(["ebay-store-agent", "inventory-sync"]);
 
 const CAPTIONS = [
   "Staff clicks one button.",
