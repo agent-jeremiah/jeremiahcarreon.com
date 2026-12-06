@@ -2,6 +2,8 @@
 import "../styles/global.css";
 import { profile } from "../data/profile";
 import { picture, pictureAlt } from "../lib/link-preview";
+import { isOn } from "../switches";
+import CopyAddress from "../components/CopyAddress.astro";
 
 interface Props {
   title: string;
@@ -14,6 +16,11 @@ interface Props {
   bare?: boolean;
   /** A slimmer bar and foot, for a page that has to stay one screen. */
   tight?: boolean;
+  /**
+   * Offer "Copy address" in the bar. It needs a script, so only the pages
+   * that already run one offer it. The rest ship no JavaScript.
+   */
+  copy?: boolean;
 }
 
 const {
@@ -23,6 +30,7 @@ const {
   structuredData,
   bare = false,
   tight = false,
+  copy = false,
 } = Astro.props;
 
 // The address search engines should file this page under. A page that
@@ -109,6 +117,7 @@ const name = `${profile.firstName} ${profile.lastName}`;
             <a class="pill fill" href={`mailto:${profile.email}`}>
               Email me
             </a>
+            {copy && isOn("copyAddress") && <CopyAddress />}
           </nav>
         </div>
       </header>

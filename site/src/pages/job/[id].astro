@@ -14,11 +14,14 @@ export function getStaticPaths() {
 
 const { item } = Astro.props as { item: BuildItem };
 const name = `${profile.firstName} ${profile.lastName}`;
+// Only a job whose scene is drawn runs a script, and "Copy address" needs
+// one. The prior authorization job is the one drawn today.
 ---
 
 <Base
   title={`${item.title}, ${name}`}
   description={item.text ?? `${item.title}, one of the jobs ${name} builds.`}
+  copy={item.id === "prior-authorization"}
 >
   <StagePage picked={item} />
 </Base>

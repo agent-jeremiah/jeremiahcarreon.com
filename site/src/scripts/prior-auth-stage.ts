@@ -9,6 +9,8 @@ import { planRun, type Run } from "../lib/prior-auth-run";
 import { startStage } from "./stage-player";
 // The code view, if the page has one. It finds its own panel.
 import "./code-view";
+// "Copy address" in the bar, if the page offers it.
+import "./copy-address";
 
 function fill(root: HTMLElement, run: Run): void {
   for (const part of root.querySelectorAll(

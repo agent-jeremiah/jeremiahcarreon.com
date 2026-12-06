@@ -1,0 +1,39 @@
+---
+// "Copy address", next to "Email me". It works only with its script, so
+// it keeps its room but stays out of sight and out of the tab order until
+// the script is ready. Then nothing on the bar moves when it shows.
+//
+// Its script rides in the stage's one script file, so a page that offers
+// it still runs one script. A page with no script does not offer it.
+import { profile } from "../data/profile";
+import { LABEL } from "../lib/copy-address";
+---
+
+<button type="button" class="pill copy" data-copy-address={profile.email}>
+  {LABEL}
+</button>
+<span class="copied" aria-live="polite" data-copy-said></span>
+
+<style>
+  .copy {
+    background: transparent;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .copy:not(.ready) {
+    visibility: hidden;
+  }
+
+  /* Read out, not shown. The button's own words say "Copied". */
+  .copied {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>

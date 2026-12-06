@@ -8,6 +8,8 @@
 // no scene yet says so, and never shows an empty stage.
 import { buildGroups, type BuildItem } from "../data/build-items";
 import { profile } from "../data/profile";
+import { ABOUT_FACTS, factLines } from "../lib/about-facts";
+import { isOn } from "../switches";
 import PriorAuthScene from "./PriorAuthScene.astro";
 
 interface Props {
@@ -19,6 +21,9 @@ const drawn = new Set(["prior-authorization"]);
 const hrefOf = (item: BuildItem) =>
   item.id === "prior-authorization" ? "/" : `/job/${item.id}`;
 let number = 0;
+// Three facts I have not given yet. Behind a switch that stays off until
+// I do. An empty one reads as empty, never as a guess.
+const facts = factLines(ABOUT_FACTS, isOn("aboutFacts"));
 
 // The headline is the session's placeholder. He has not confirmed it.
 const HEADLINE = "I build software that takes the busywork off your team.";
@@ -98,6 +103,16 @@ const LEAD = "Pick a job. Press play. Watch it run.";
     </ul>
     <div class="about-main">
       <p class="summary">{profile.summary}</p>
+      {facts.length > 0 && (
+        <dl class="facts">
+          {facts.map((fact) => (
+            <div class:list={["fact", { empty: fact.empty }]}>
+              <dt>{fact.label}</dt>
+              <dd>{fact.text}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <p class="links">
         <a class="pill light" href="/resume">
           See the resume
@@ -293,6 +308,46 @@ const LEAD = "Pick a job. Press play. Watch it run.";
     color: #dce2f0;
     font-size: 19px;
     line-height: 1.55;
+  }
+
+  /* The three facts: a label, then my words. An empty one has a dashed
+     edge and quiet words, so it can't pass for a real answer. */
+  .facts {
+    display: grid;
+    gap: 8px;
+    margin: 22px 0 0;
+  }
+
+  .fact {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    padding: 8px 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+
+  .fact dt {
+    min-width: 10em;
+    color: var(--quiet);
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .fact dd {
+    margin: 0;
+    color: var(--ink);
+    font-size: 16px;
+  }
+
+  .fact.empty {
+    border-style: dashed;
+    border-color: var(--line-strong);
+  }
+
+  .fact.empty dd {
+    color: var(--dim);
+    font-style: italic;
   }
 
   .links {
