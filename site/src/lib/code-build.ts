@@ -142,6 +142,19 @@ export function sampleIds(): string[] {
   );
 }
 
+/**
+ * A sample's name on its tab: "Laravel on PHP". When the framework's name
+ * already says the language, as "Laravel Go" does, it says it once.
+ */
+export function sampleLabel(sample: {
+  framework: string;
+  language: string;
+}): string {
+  return sample.framework.endsWith(` ${sample.language}`)
+    ? sample.framework
+    : `${sample.framework} on ${sample.language}`;
+}
+
 /** The sample the job is built in. It always comes first. */
 const FIRST = "laravel-php";
 

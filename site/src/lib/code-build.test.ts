@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { loadSample, orderSamples, SAMPLES } from "./code-build";
+import { loadSample, orderSamples, sampleLabel, SAMPLES } from "./code-build";
 
 // At build time, the site reads each sample, colors its code, and finds
 // its steps. What it shows is the code CI ran, so it can't drift.
@@ -88,6 +88,22 @@ describe("a run named for a trouble in site.json", () => {
         .result,
     ).toBe("answered");
     expect(steps).toContain("send");
+  });
+});
+
+describe("a sample's name on its tab", () => {
+  // From direction/12, fix 2: "Laravel on PHP", but "Laravel Go" and
+  // "Laravel Rust", never "Laravel Go on Go".
+  test("names the language once", () => {
+    expect(sampleLabel({ framework: "Laravel", language: "PHP" })).toBe(
+      "Laravel on PHP",
+    );
+    expect(sampleLabel({ framework: "Laravel Go", language: "Go" })).toBe(
+      "Laravel Go",
+    );
+    expect(sampleLabel({ framework: "Laravel Rust", language: "Rust" })).toBe(
+      "Laravel Rust",
+    );
   });
 });
 
