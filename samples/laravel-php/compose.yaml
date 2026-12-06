@@ -1,9 +1,29 @@
-# One service. "docker compose run --rm sample <command>" builds the image
-# the first time and runs the command in it. The code is copied into the
-# image, so after you change a file, run "docker compose build" again.
+# Two services from one image. Neither has any network, so nothing in a
+# run can leave the machine, the alert included.
+#
+# "docker compose run --rm sample <command>" runs one command, such as the
+# run or the tests. It builds the image the first time. The code is
+# copied into the image, so after you change a file, run
+# "docker compose build" again.
+#
+# "docker compose up" starts the queue worker alone. It keeps its database
+# in a SQLite file in a volume, migrates it, and waits for jobs.
 services:
   sample:
     build: .
-    # The container has no network at all. Nothing in a run can leave the
-    # machine, the alert included.
+    image: prior-auth-laravel-php:local
+    profiles: ["cli"]
     network_mode: none
+
+  worker:
+    build: .
+    image: prior-auth-laravel-php:local
+    network_mode: none
+    environment:
+      DB_DATABASE: /data/database.sqlite
+    volumes:
+      - database:/data
+    command: sh -c "touch /data/database.sqlite && php artisan migrate --force && exec php artisan queue:work --sleep=1"
+
+volumes:
+  database:
