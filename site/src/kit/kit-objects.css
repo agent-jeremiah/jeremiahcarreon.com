@@ -184,11 +184,10 @@
   stroke: #ff5a5a;
 }
 
+/* The screen brightens as word comes in. A soft light, no outline. */
 [data-shots] .wall-glow {
-  fill: none;
-  stroke: #ffc83d;
-  stroke-width: 6;
-  opacity: 0.6;
+  fill: #ffffff;
+  opacity: 0.08;
 }
 
 [data-shots] .log-hit {

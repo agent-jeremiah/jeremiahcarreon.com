@@ -897,6 +897,14 @@ export function compile(
   };
 
   // Monitoring's verbs: a heartbeat runs a wire from a service to its dial.
+  /**
+   * The services and the wall in one shot, with room on the left for the
+   * big beacon, so it never sits on the rack.
+   */
+  const wiresShot = (a: Place, b: Place): Change => {
+    const base = pairShot(a, b);
+    return { ...base, dx: (base.dx ?? 0) - 28, s: (base.s ?? 0) + 55 };
+  };
   /** A wire's points along the floor: light, port, up, across, down, dial. */
   const wireOf = (from: Place, at: Place, line: number) => {
     const wires = kitOf(from).wires;
@@ -988,7 +996,7 @@ export function compile(
       // The camera takes in both stations, and the lights swell.
       f(
         {
-          camera: pairShot(from, at),
+          camera: wiresShot(from, at),
           ...rack.states.sending,
           job: { o: 0, s: 0.5 },
         },
@@ -1086,7 +1094,7 @@ export function compile(
     return [
       f(
         {
-          camera: pairShot(from, at),
+          camera: wiresShot(from, at),
           job: { o: 0, s: 0.5 },
           [wire.light]: { s: 1.3 },
         },
@@ -1197,8 +1205,10 @@ export function compile(
     const start = point(from, "in");
     const dest = to(at.x + log.line.x, log.line.y);
     return [
-      f({ ...kitOf(from).states.working, job: { ...start, s: 0.5 } }, 300),
-      f({ ...restFrom(from, "working"), job: { o: 1, s: 1 } }, 300, "out"),
+      // The pulse comes back out of where it went in, and gathers itself.
+      f({ job: { ...start, o: 1, s: 0.7 } }, 300, "out"),
+      f({ job: { s: 1.25 } }, 200, "out"),
+      f({ job: { s: 1 } }, 200, "in"),
       ...travel(now, "job", start, dest, 100, span(start, dest), {
         camera: shotAt(at),
       }),
@@ -1212,7 +1222,7 @@ export function compile(
   };
 
   /**
-   * clear: the log rolls away and the face comes back. The dial swings
+   * clear: the log rolls away as the face comes back. The dial swings
    * back, the job runs its wire home to the service, whose light goes
    * green, and then the beacon goes green.
    */
@@ -1226,16 +1236,20 @@ export function compile(
     return [
       f(
         {
-          camera: pairShot(from, at),
+          camera: wiresShot(from, at),
           ...(log === undefined
             ? {}
-            : { [log.hit]: { o: 0 }, [log.strip]: { o: 0, dy: -30 } }),
-          job: { ...to(hub.x, hub.y), s: 0.8 },
+            : {
+                [log.hit]: { o: 0 },
+                [log.strip]: { o: 0, dy: -30 },
+                [log.face]: { o: 1, dy: 0 },
+              }),
         },
         600,
         "inOut",
       ),
-      f(log === undefined ? {} : { [log.face]: { o: 1, dy: 0 } }, 300, "out"),
+      // The job hops back into the dial it went over in.
+      f({ job: { ...to(hub.x, hub.y), s: 0.8 } }, 300, "out"),
       // The dial swings back, a little past, and settles.
       f(
         {
@@ -1269,13 +1283,14 @@ export function compile(
 
   /**
    * alert, over a station: the camera pulls back and down, so the top of
-   * the picture is clear. The beacon turns, a bolt flies to each device,
+   * the picture is clear, and aims right of the station, so on a phone the
+   * station sits left of the devices. The beacon turns, a bolt flies to each device,
    * and each shakes as it lands. The job swells with the beacon.
    */
   const alertOver = (beat: ScriptBeat): Frame[] => {
     const at = placeOf(beat.at);
     return [
-      f({ camera: { dx: at.x + 40, dy: 330, s: 760, sx: 660 } }, 600, "inOut"),
+      f({ camera: { dx: at.x + 160, dy: 330, s: 760, sx: 660 } }, 600, "inOut"),
       f({ "beacon-red": { o: 1 }, job: { s: 1.3 } }, 300, "out"),
       ...BOLTS.flatMap((bolt, index) => {
         const device = DEVICES[index];
