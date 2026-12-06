@@ -1,0 +1,135 @@
+import type { AddressInfo } from "node:net";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { CHIPS } from "../../site/src/data/create-chips.ts";
+import { createLocalServer } from "./server.ts";
+import { localHandlers } from "./stack.ts";
+
+// The whole stack on one machine, as the one command runs it: the built
+// site, the MCP server, and the chat on recorded replies. The chat reaches
+// the server over plain HTTP on this machine's loopback address, as a real
+// MCP client, with no side door into its code.
+
+let base = "";
+let root = "";
+let close: () => Promise<void> = () => Promise.resolve();
+
+beforeAll(async () => {
+  root = mkdtempSync(join(tmpdir(), "local-stack-"));
+  writeFileSync(join(root, "index.html"), "<h1>Home</h1>");
+  const server = createLocalServer({
+    root,
+    rules: [],
+    // The handlers learn the port once the server listens.
+    chat: (request) => handlers.chat(request),
+    mcp: (request) => handlers.mcp(request),
+  });
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const { port } = server.address() as AddressInfo;
+  base = `http://127.0.0.1:${String(port)}`;
+  handlers = localHandlers({
+    mcpEndpoint: `${base}/mcp`,
+    bundle: { samples: [], scenes: [] },
+    mode: undefined,
+  });
+  close = () =>
+    new Promise<void>((resolve) => {
+      server.close(() => {
+        resolve();
+      });
+    });
+});
+
+let handlers: ReturnType<typeof localHandlers>;
+
+afterAll(async () => {
+  await close();
+  rmSync(root, { recursive: true, force: true });
+});
+
+const lines = (text: string) =>
+  text
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line) as Record<string, unknown>);
+
+describe("the one command's stack", () => {
+  test("says its replies are recorded", async () => {
+    const response = await fetch(`${base}/api/chat`);
+    expect(await response.json()).toEqual({ mode: "recorded" });
+  });
+
+  test("a chip's first message comes back drawn: real tool calls, a checked script, and the next reply offered", async () => {
+    const chip = CHIPS[0];
+    if (chip === undefined) throw new Error("There are no chips.");
+    const response = await fetch(`${base}/api/chat`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        talk: [{ role: "visitor", text: chip.text }],
+        script: null,
+      }),
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toMatch(
+      /^application\/x-ndjson/,
+    );
+    const got = lines(await response.text());
+    const types = got.map((line) => line.type);
+    expect(types[0]).toBe("start");
+    expect(got[0]?.mode).toBe("recorded");
+    expect(got).toContainEqual(
+      expect.objectContaining({
+        type: "tool",
+        phase: "end",
+        tool: "check_scene",
+        ok: true,
+      }),
+    );
+    const drawn = got.find((line) => line.type === "script");
+    expect(drawn?.link).toMatch(
+      /^https:\/\/jeremiahcarreon\.com\/create#scene=/,
+    );
+    expect(types).toContain("text");
+    expect(types).toContain("suggest");
+    expect(types.at(-1)).toBe("done");
+  });
+
+  test("the MCP server answers an outside agent at /mcp, too", async () => {
+    const response = await fetch(`${base}/mcp`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "mcp-protocol-version": "2025-11-25",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/list",
+        params: {},
+      }),
+    });
+    const body = (await response.json()) as {
+      result: { tools: { name: string }[] };
+    };
+    expect(body.result.tools.map((tool) => tool.name)).toContain(
+      "change_scene",
+    );
+  });
+
+  test("asks for live, and gets recorded until slice 2, and says so", () => {
+    const seen: string[] = [];
+    const live = localHandlers({
+      mcpEndpoint: `${base}/mcp`,
+      bundle: { samples: [], scenes: [] },
+      mode: "live",
+      say: (line) => seen.push(line),
+    });
+    expect(live.mode).toBe("recorded");
+    expect(seen.join(" ")).toMatch(/slice 2/);
+  });
+});
