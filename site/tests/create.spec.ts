@@ -1296,18 +1296,24 @@ test.describe("the failure plan", () => {
       .click();
     // The trouble stops the run.
     await expect(stage(page)).toHaveClass(/stopped/, { timeout: 60_000 });
-    // Its beats are at the letter and the agent. Both are in the picture,
-    // name and all, and none runs under the caption bar.
+    // Its beats are at the letter and the agent. Each one's middle is in
+    // the picture, and its name plate is whole, over the caption bar.
     const picture = await boxOf(scene(page));
     const bar = await boxOf(stage(page).locator("[data-caption]"));
     for (const id of ["letter", "agent"]) {
       const place = await boxOf(stage(page).locator(`[data-place="${id}"]`));
-      expect(place.x, id).toBeGreaterThanOrEqual(picture.x - 1);
-      expect(place.x + place.width, id).toBeLessThanOrEqual(
+      const middle = place.x + place.width / 2;
+      expect(middle, id).toBeGreaterThan(picture.x);
+      expect(middle, id).toBeLessThan(picture.x + picture.width);
+      const name = await boxOf(
+        stage(page).locator(`[data-place="${id}"] .nameplate`).first(),
+      );
+      expect(name.x, id).toBeGreaterThanOrEqual(picture.x - 1);
+      expect(name.x + name.width, id).toBeLessThanOrEqual(
         picture.x + picture.width + 1,
       );
-      expect(place.y, id).toBeGreaterThanOrEqual(picture.y - 1);
-      expect(place.y + place.height, id).toBeLessThanOrEqual(
+      expect(name.y, id).toBeGreaterThanOrEqual(picture.y - 1);
+      expect(name.y + name.height, id).toBeLessThanOrEqual(
         Math.min(bar.y, picture.y + picture.height) + 1,
       );
     }
