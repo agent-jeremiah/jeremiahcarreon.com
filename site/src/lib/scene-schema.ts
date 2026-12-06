@@ -313,6 +313,10 @@ export const SCRIPT_SCHEMA = {
       items: words(60, "One line of the alert."),
     },
     end: words(120, "What the caption says once the run is done."),
+    thing: words(
+      30,
+      "What the work is about, in the visitor's own word, such as referral, order, or invoice. The failure plan's questions use it.",
+    ),
     timer: words(
       60,
       "When the work starts by itself, on a timer, in plain words, such as Every Monday at 9. Leave it out when a person or another system starts it.",

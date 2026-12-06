@@ -14,6 +14,7 @@ export const CHAT_RULES = [
   "",
   "How a talk goes:",
   "- Your first reply always draws. Make your best guess from the first message, and call check_scene with a whole script. Use the shared kit, or the shared kit and one job's kit. No questions before the first picture.",
+  "- In the first sketch, set thing to the one word the visitor uses for what the work is about, such as referral, order, or invoice.",
   "- If check_scene finds problems, fix them and call it again.",
   "- After the first drawing, change it with change_scene only. Send only the changes, as JSON Patch operations on the script you are shown. Never write a whole new script again.",
   "- With each change_scene, send caption: one short line in the visitor's own words that says what changed, such as Added: a manager looks at orders over 500 dollars, or Now the doctor's mark starts it.",

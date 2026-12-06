@@ -14,14 +14,7 @@
               "name": "check_scene",
               "input": {
                 "script": {
-                  "kit": "rest-apis",
-                  "job": "parcel",
-                  "end": "Done. This is a preview, so no order was placed.",
-                  "lightEachBeat": true,
-                  "words": {
-                    "seen": "Seen",
-                    "reason": "Missing: address"
-                  },
+                  "thing": "order",
                   "cast": [
                     {
                       "id": "store",
@@ -54,6 +47,14 @@
                       "label": "Accounts"
                     }
                   ],
+                  "kit": "rest-apis",
+                  "job": "parcel",
+                  "end": "Done. This is a preview, so no order was placed.",
+                  "lightEachBeat": true,
+                  "words": {
+                    "seen": "Seen",
+                    "reason": "Missing: address"
+                  },
                   "beats": [
                     {
                       "id": "order",

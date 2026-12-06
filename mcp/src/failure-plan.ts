@@ -39,6 +39,8 @@ export interface Question {
   /** The station it is about, for {station}: the system it reads, or the step's own. */
   station: string;
   label: string;
+  /** What the work is about, for {thing}: the script's own word, or job. */
+  thing: string;
 }
 
 interface Beat {
@@ -75,8 +77,18 @@ function short(label: string): string {
   return cut > 0 ? room.slice(0, cut) : room;
 }
 
-const fill = (text: string, station: string) =>
-  text.replaceAll("{station}", short(station));
+/** "a" or "an", by how the word sounds as it is spelled. */
+const article = (word: string) => (/^[aeiou]/i.test(word) ? "an" : "a");
+
+/**
+ * A catalog line with the script's own words in: {station}, the station by
+ * its label, {thing}, what the work is about, and {a thing}, with a or an.
+ */
+const fill = (text: string, question: Pick<Question, "label" | "thing">) =>
+  text
+    .replaceAll("{station}", short(question.label))
+    .replaceAll("{a thing}", `${article(question.thing)} ${question.thing}`)
+    .replaceAll("{thing}", question.thing);
 
 /** Every question the catalog asks of this script, in the order they are asked. */
 export function questionsFor(script: Record<string, unknown>): Question[] {
@@ -88,6 +100,11 @@ export function questionsFor(script: Record<string, unknown>): Question[] {
   };
   const labelOf = (station: string) =>
     cast.find((one) => one.id === station)?.label ?? station;
+  // What the work is about, in the visitor's word (direction/21).
+  const thing =
+    typeof script.thing === "string" && script.thing.trim() !== ""
+      ? script.thing.trim().toLowerCase()
+      : "job";
   const found: Question[] = [];
   const ask = (applies: Entry["applies"], index: number, station: string) => {
     const beat = beats[index];
@@ -100,6 +117,7 @@ export function questionsFor(script: Record<string, unknown>): Question[] {
         stepId: beat.id,
         station,
         label: labelOf(station),
+        thing,
       });
     }
   };
@@ -223,7 +241,7 @@ function troubleFor(
     }
   };
   const beatOf = (one: TroubleBeat): Record<string, unknown> => ({
-    caption: fill(one.caption, question.label),
+    caption: fill(one.caption, question),
     verb: one.verb,
     at: where(one.at),
     ...(one.from === undefined ? {} : { from: where(one.from) }),
@@ -240,7 +258,7 @@ function troubleFor(
         : undefined;
   return {
     id: `fp-${question.id}`,
-    label: fill(question.entry.label, question.label).slice(0, 60),
+    label: fill(question.entry.label, question).slice(0, 60),
     from: question.stepId,
     ...(goOn === undefined ? {} : { goOn }),
     beats: answer.trouble.map(beatOf),
@@ -345,7 +363,7 @@ export function asked(question: Question) {
   return {
     id: question.id,
     step: question.stepId,
-    text: fill(question.entry.question, question.label),
+    text: fill(question.entry.question, question),
     kind: kindOf(question.entry),
     answers: question.entry.answers.map((one) => ({
       id: one.id,
@@ -406,7 +424,7 @@ export function planSheet(questions: readonly Question[], answers: Answers) {
     );
     return {
       id: question.id,
-      trouble: fill(question.entry.label, question.label).slice(0, 60),
+      trouble: fill(question.entry.label, question).slice(0, 60),
       question: asked(question),
       ...(given === undefined || answer === undefined
         ? {}

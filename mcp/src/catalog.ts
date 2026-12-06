@@ -158,8 +158,7 @@ export const CATALOG: readonly Entry[] = [
   {
     id: "start-twice",
     applies: "start",
-    question:
-      "The same request comes in twice at {station}. What should happen?",
+    question: "The same {thing} is started twice. What should happen?",
     label: "Started twice",
     answers: [
       {
@@ -197,7 +196,7 @@ export const CATALOG: readonly Entry[] = [
     id: "start-person",
     applies: "start",
     question:
-      "Someone who isn't allowed to tries to start it at {station}. What should happen?",
+      "Someone who isn't allowed to tries to start {a thing} at {station}. What should happen?",
     label: "The wrong person starts it",
     answers: [
       {
@@ -578,7 +577,7 @@ export const CATALOG: readonly Entry[] = [
     id: "read-which",
     applies: "read",
     question:
-      "{station} has no record for this, or has two. What should happen?",
+      "{station} has no record for this {thing}, or has two. What should happen?",
     label: "No record, or two, at {station}",
     answers: [
       {
@@ -654,8 +653,7 @@ export const CATALOG: readonly Entry[] = [
   {
     id: "agent-blank",
     applies: "agent",
-    question:
-      "The agent's answer at {station} leaves a blank. What should happen?",
+    question: "The agent's answer leaves a blank. What should happen?",
     label: "The agent leaves a blank",
     answers: [
       {
@@ -691,8 +689,7 @@ export const CATALOG: readonly Entry[] = [
   {
     id: "agent-down",
     applies: "agent",
-    question:
-      "The model behind the agent at {station} is down. What should happen?",
+    question: "The model behind the agent is down. What should happen?",
     label: "The model is down",
     answers: [
       {
@@ -736,8 +733,7 @@ export const CATALOG: readonly Entry[] = [
   {
     id: "agent-refuses",
     applies: "agent",
-    question:
-      "The agent at {station} won't answer this one. What should happen?",
+    question: "The agent won't answer this one. What should happen?",
     label: "The agent won't answer",
     answers: [
       {
@@ -773,8 +769,7 @@ export const CATALOG: readonly Entry[] = [
   {
     id: "agent-cost",
     applies: "agent",
-    question:
-      "One run at {station} would cost more than you set. What should happen?",
+    question: "One run would cost more than you set. What should happen?",
     label: "A run would cost too much",
     answers: [
       {
@@ -811,7 +806,7 @@ export const CATALOG: readonly Entry[] = [
   {
     id: "agent-sees",
     applies: "agent",
-    question: "Which details may the agent at {station} read?",
+    question: "Which details may the agent read?",
     label: "What the agent may read",
     answers: [
       {
@@ -1190,7 +1185,8 @@ export const CATALOG: readonly Entry[] = [
   {
     id: "run-stuck",
     applies: "run-stuck",
-    question: "The job gets stuck partway, at {station}. What should happen?",
+    question:
+      "One {thing} gets stuck partway, at {station}. What should happen?",
     label: "The job is stuck",
     answers: [
       {
@@ -1228,7 +1224,7 @@ export const CATALOG: readonly Entry[] = [
     id: "run-record",
     applies: "run-record",
     question:
-      "Later, someone asks what happened to one job. What should they find?",
+      "Later, someone asks what happened to one {thing}. What should they find?",
     label: "Someone asks what happened",
     answers: [
       {
