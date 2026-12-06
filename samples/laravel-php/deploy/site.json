@@ -1,0 +1,20 @@
+{
+  "files": [
+    "aws/README.md",
+    "aws/versions.tf",
+    "aws/variables.tf",
+    "aws/locals.tf",
+    "aws/network.tf",
+    "aws/database.tf",
+    "aws/queue.tf",
+    "aws/secrets.tf",
+    "aws/app.tf",
+    "aws/alerts.tf",
+    "aws/web.tf",
+    "aws/outputs.tf",
+    "aws/tests/plan.tftest.hcl",
+    "aws/.terraform.lock.hcl",
+    "aws/resources.json",
+    "github/deploy.yml"
+  ]
+}
