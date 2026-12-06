@@ -221,6 +221,8 @@ describe("a marked string", () => {
     expect(printed()).not.toContain(MARK);
   });
 
+  // A tap never calls the model (direction/20, fix A), so the marked
+  // string goes through two turns: a tap, and an answer the visitor typed.
   test("in the failure plan's answers, a tap's line, and a typed note is in no event and no console line", async () => {
     const script = example();
     const { plan } = await planCall("next_question", { script, answers: {} });
@@ -239,34 +241,46 @@ describe("a marked string", () => {
     const { plan: next } = await planCall("next_question", { script, answers });
     const open = next.question;
     const tapped = open?.answers[0];
+    if (open === undefined || tapped === undefined) {
+      throw new Error("The plan has no second question.");
+    }
     const driver = fakeDriver([
       calls([
         use("answer_question", {
-          question: question.id,
-          choice: choice.id,
+          question: open.id,
+          choice: tapped.id,
           note: `We ${MARK} first.`,
         }),
       ]),
-      says(`Noted ${MARK}.`),
     ]);
     const { deps, server, events } = makeDeps({ driver });
-    const { lines } = await runChat(
+    // A tap, with the marked string in its line and in the answers.
+    const tap = await runChat(
       {
         talk: talk("We fax letters.", "A question.", `Tapped ${MARK}.`),
         script,
         answers,
-        ...(open === undefined || tapped === undefined
-          ? {}
-          : { tap: { question: open.id, choice: tapped.id } }),
+        tap: { question: open.id, choice: tapped.id },
       },
       deps,
     );
-    // It did go through: the model and the server saw it.
+    // An answer the visitor typed, with the marked string in its note.
+    const typed = await runChat(
+      {
+        talk: talk("We fax letters.", "A question.", `We ${MARK} first.`),
+        script,
+        answers,
+      },
+      deps,
+    );
+    // It did go through: the server saw it, and the model saw the typed one.
+    expect(driver.sent).toHaveLength(1);
     expect(JSON.stringify(driver.sent[0]?.messages)).toContain(MARK);
-    expect(server.calls("answer_question").length).toBeGreaterThan(0);
     expect(JSON.stringify(server.calls("answer_question"))).toContain(MARK);
     // And it was kept nowhere, and never put on the tape.
-    const tape = lines.filter((line) => line.type === "tool");
+    const tape = [...tap.lines, ...typed.lines].filter(
+      (line) => line.type === "tool",
+    );
     expect(tape.length).toBeGreaterThan(0);
     expect(JSON.stringify(tape)).not.toContain(MARK);
     expect(JSON.stringify(events)).not.toContain(MARK);

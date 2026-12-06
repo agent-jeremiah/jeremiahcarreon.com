@@ -229,6 +229,8 @@ export function prepareSend(
   script: Record<string, unknown> | null,
   answers: Answers | null = null,
   tap?: Tap,
+  /** The question whose taps are on show, when the visitor types instead. */
+  question?: string,
 ): Prepared {
   const text = message.trim();
   if (text === "") return { send: false, say: "" };
@@ -242,6 +244,7 @@ export function prepareSend(
       script,
       ...(answers === null ? {} : { answers }),
       ...(tap === undefined ? {} : { tap }),
+      ...(tap === undefined && question !== undefined ? { question } : {}),
     }),
   };
 }
