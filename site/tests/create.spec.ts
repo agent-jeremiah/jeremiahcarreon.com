@@ -1050,7 +1050,7 @@ test.describe("the failure plan", () => {
       { role: "visitor", text: "Yes, that is the picture." },
       {
         role: "chat",
-        text: "I found 5 things that can go wrong with this. 2 have one safe answer, so I built those in. You can watch each one. 3 need your call. Patient records doesn't answer at all. What should happen?",
+        text: "I found 5 things that can go wrong with this. 2 have one safe answer, so I built those in. You can watch each one. 3 need your call.\n\nPatient records doesn't answer at all. What should happen?",
       },
     ]);
     // No answers yet, so none are sent. The script is the one part two
@@ -1377,7 +1377,8 @@ test.describe("the failure plan", () => {
     await toFirstQuestion(page, ["plan-rest"]);
     await taps(page).getByRole("button", { name: REST }).click();
     await expect(progress(page)).toHaveText("Your calls: 3 of 3");
-    await expect(stage(page).locator("[data-trouble]")).toHaveCount(3);
+    // The three calls, and the one built in from the start.
+    await expect(stage(page).locator("[data-trouble]")).toHaveCount(4);
     // Every step the stage shows from here on, in order.
     await page.evaluate(() => {
       const seen: string[] = [];
@@ -1422,7 +1423,8 @@ test.describe("the failure plan", () => {
     await toFirstQuestion(page, ["plan-rest"]);
     await taps(page).getByRole("button", { name: REST }).click();
     await expect(progress(page)).toHaveText("Your calls: 3 of 3");
-    await expect(stage(page).locator("[data-trouble]")).toHaveCount(3);
+    // The three calls, and the one built in from the start.
+    await expect(stage(page).locator("[data-trouble]")).toHaveCount(4);
     await expect(sheet(page)).toBeVisible();
     // The tallest name plate on the wide shot, before the trouble plays.
     const wideTallest = Math.max(
@@ -1695,7 +1697,7 @@ test.describe("the failure plan", () => {
     );
     // The talk keeps the chat's whole reply.
     await expect(log(page)).toContainText(
-      `There are ${String(PLAN_TOTAL)} questions.`,
+      `${String(PLAN_TOTAL)} need your call.`,
     );
     await taps(page).getByRole("button", { name: OTHER?.label }).click();
     await expect(bubble).toHaveText(Q2.text);
