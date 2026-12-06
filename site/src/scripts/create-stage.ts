@@ -167,11 +167,17 @@ function fill(group: Element, filling: Filling): void {
       station.setAttribute("aria-label", `${filling.label}: go to its step`);
     }
   }
-  // The plate under a station is as wide as its label.
+  // A plate is as wide as its own words: the station's label, or a word of
+  // its own, like the way out's Mail, Fax, and Email (direction/20, H).
   for (const plate of group.querySelectorAll(".nameplate rect.plate")) {
     const x = Number(plate.getAttribute("x") ?? "0");
     const width = Number(plate.getAttribute("width") ?? "0");
-    const fitted = plateFor(filling.label, x + width / 2);
+    const own = plate.parentElement?.querySelector(".name")?.textContent;
+    const words = own?.trim() ?? "";
+    const fitted = plateFor(
+      words === "" ? filling.label : words,
+      x + width / 2,
+    );
     plate.setAttribute("x", String(fitted.x));
     plate.setAttribute("width", String(fitted.width));
   }
@@ -334,6 +340,15 @@ export async function drawScript(
       throw new Error(`No drawing of ${place.object}.`);
     }
     fill(drawing, filling);
+    // The way out draws only the ways the script sends by, if it names any.
+    const said = Object.keys(visitor.ways ?? {});
+    if (said.length > 0) {
+      for (const way of drawing.querySelectorAll<SVGElement>(
+        ".way[data-send]",
+      )) {
+        if (!said.includes(way.dataset.send ?? "")) way.remove();
+      }
+    }
     drawing.setAttribute("data-place", place.id);
     base?.append(placed(drawing, place.x));
     const both = [drawing];

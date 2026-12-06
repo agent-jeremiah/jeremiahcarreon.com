@@ -36,17 +36,17 @@
                     {
                       "id": "system",
                       "object": "erp-cabinet",
-                      "label": "Warehouse system"
+                      "label": "Warehouse"
                     },
                     {
                       "id": "word",
                       "object": "antenna",
-                      "label": "Word goes out"
+                      "label": "Heads up"
                     },
                     {
                       "id": "floor",
                       "object": "warehouse-building",
-                      "label": "Packing floor"
+                      "label": "Packing"
                     },
                     {
                       "id": "accounts",
