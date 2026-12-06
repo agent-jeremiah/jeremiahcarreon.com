@@ -60,21 +60,43 @@ for (const { name, width, height } of widths) {
         "Monitoring and observability added to systems",
         "Automation without AI, real time inventory updates across all marketplace channels",
         "Custom SQL queries for reporting",
+        "Large data warehouse ETLs for Databricks or Snowflake, and then using that as the context or data for an internal company chat bot with RAG or LangChain",
       ]);
-      // My ninth item, the data warehouse ETLs with the chat bot, is not
-      // shipped yet. A section called "What I build" can't hold it.
-      await expect(section).not.toContainText(/Databricks|Snowflake/);
       const first = group("AI agents").first();
       await expect(
         first.getByRole("link", { name: "Watch the demo" }),
       ).toHaveAttribute("href", "/demo/prior-authorization");
       // Every other item is a name only: no words of mine, and no link.
       const items = section.getByRole("listitem");
-      await expect(items).toHaveCount(8);
-      for (let at = 1; at < 8; at += 1) {
+      await expect(items).toHaveCount(9);
+      for (let at = 1; at < 9; at += 1) {
         await expect(items.nth(at).getByRole("link")).toHaveCount(0);
         await expect(items.nth(at).locator("p")).toHaveCount(0);
       }
+    });
+
+    test("marks the eight I have shipped as in production, and not the ninth", async ({
+      page,
+    }) => {
+      await page.goto("/");
+      const items = page
+        .getByRole("region", { name: "What I build" })
+        .getByRole("listitem");
+      for (let at = 0; at < 8; at += 1) {
+        await expect(
+          items.nth(at).getByText("In production", { exact: true }),
+        ).toBeVisible();
+      }
+      // The data warehouse ETLs with the chat bot are in my capacity, and
+      // not shipped. Nothing on the page may say they ran in production.
+      const ninth = items.nth(8);
+      await expect(ninth).toContainText("Databricks or Snowflake");
+      await expect(ninth).not.toContainText(
+        /production|shipped|built|deployed/i,
+      );
+      await expect(
+        page.getByText("In production", { exact: true }),
+      ).toHaveCount(8);
     });
 
     test("does not talk about the AI agent that builds the site", async ({
