@@ -20,7 +20,7 @@ interface Props {
 const { x, station, label, slots = {}, layer = "base" } = Astro.props;
 const wall = KIT["dashboard-wall"];
 const { r, lines, graph, spike } = wall.gauges;
-const { face, strip, hit, line } = wall.log;
+const { face, strip, hit, words, line } = wall.log;
 const left = -wall.anchor;
 const BAND = r - 9;
 
@@ -60,8 +60,8 @@ const LOG_LINES = [
       <ellipse class="spot" cx="0" cy="350" rx="290" ry="250" />
       <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="170" ry="12" />
       <g class="lift" data-object="dashboard-wall">
-        <circle class="good" data-part="wall-lamp" cx="0" cy="211" r="8" />
-        <circle class="bad" data-part="wall-red" cx="0" cy="211" r="8" />
+        <circle class="good" data-part="wall-lamp" cx="0" cy="218" r="8" />
+        <circle class="bad" data-part="wall-red" cx="0" cy="218" r="8" />
         <rect class="steel dim" x="-12" y="546" width="24" height="46" />
         <rect class="steel" x="-90" y="590" width="180" height="10" rx="4" />
         <rect class="ink" x="-205" y="222" width="410" height="326" rx="16" />
@@ -139,17 +139,23 @@ const LOG_LINES = [
             height="44"
             rx="6"
           />
-          <text
-            aria-hidden="true"
-            class="log-text"
-            x={line.x + 22}
-            y={line.y + 10}
-          >
+        </g>
+      </g>
+      <Plate label={label} />
+    </g>
+  </g>
+)}
+{layer === "over" && (
+  <g transform={`translate(${n(x)} 0)`} aria-hidden="true">
+    {/* The log's words, out of the button, so its name is its label. */}
+    <g class="station" data-station={station}>
+      <g class="lift">
+        <g data-part={words}>
+          <text class="log-text" x={line.x + 22} y={line.y + 10}>
             {slots.cause ?? ""}
           </text>
         </g>
       </g>
-      <Plate label={label} />
     </g>
   </g>
 )}

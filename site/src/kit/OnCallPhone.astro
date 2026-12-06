@@ -87,16 +87,6 @@ const { hand, ring, body } = KIT["on-call-phone"].taps;
               height="186"
               rx="12"
             />
-            <path class="on-it-tick" d="M-20 370 l14 14 l26 -28" />
-            <text
-              aria-hidden="true"
-              class="on-it-text"
-              x="0"
-              y="446"
-              text-anchor="middle"
-            >
-              {slots.taken ?? ""}
-            </text>
           </g>
           <rect class="steel" x="-14" y="502" width="28" height="8" rx="4" />
         </g>
@@ -108,6 +98,15 @@ const { hand, ring, body } = KIT["on-call-phone"].taps;
 {layer === "over" && (
   <g transform={`translate(${n(x)} 0)`}>
     <g class="station" data-station={station} aria-hidden="true">
+      {/* What it shows once taken, out of the button, so its name is its label. */}
+      <g class="lift">
+        <g data-part="phone-on-it-words">
+          <path class="on-it-tick" d="M-20 370 l14 14 l26 -28" />
+          <text class="on-it-text" x="0" y="446" text-anchor="middle">
+            {slots.taken ?? ""}
+          </text>
+        </g>
+      </g>
       <circle class="tap-ring" data-part={ring} cx="6" cy="412" r="26" />
       <g class="hand" data-part={hand}>
         <path class="finger-line" d="M58 470 L12 418" />

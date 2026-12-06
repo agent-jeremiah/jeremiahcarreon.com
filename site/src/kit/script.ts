@@ -1214,7 +1214,11 @@ export function compile(
       }),
       // The face gives way, and the log rolls down in its place.
       f({ [log.face]: { o: 0, dy: 30 }, ...kit.states.receiving }, 300, "in"),
-      f({ [log.strip]: { o: 1, dy: 0 } }, 600, "out"),
+      f(
+        { [log.strip]: { o: 1, dy: 0 }, [log.words]: { o: 1, dy: 0 } },
+        600,
+        "out",
+      ),
       // The line with the cause lights.
       f({ [log.hit]: { o: 1 }, job: { s: 1.25 } }, 300, "out"),
       f({ ...restFrom(at, "receiving"), job: { s: 1 } }, 300),
@@ -1242,6 +1246,7 @@ export function compile(
             : {
                 [log.hit]: { o: 0 },
                 [log.strip]: { o: 0, dy: -30 },
+                [log.words]: { o: 0, dy: -30 },
                 [log.face]: { o: 1, dy: 0 },
               }),
         },
@@ -1290,7 +1295,7 @@ export function compile(
   const alertOver = (beat: ScriptBeat): Frame[] => {
     const at = placeOf(beat.at);
     return [
-      f({ camera: { dx: at.x + 160, dy: 330, s: 760, sx: 660 } }, 600, "inOut"),
+      f({ camera: { dx: at.x + 145, dy: 330, s: 730, sx: 700 } }, 600, "inOut"),
       f({ "beacon-red": { o: 1 }, job: { s: 1.3 } }, 300, "out"),
       ...BOLTS.flatMap((bolt, index) => {
         const device = DEVICES[index];

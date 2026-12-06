@@ -134,6 +134,8 @@ export interface LogStrip {
   face: string;
   strip: string;
   hit: string;
+  /** The line's words, drawn over the job, which move with the strip. */
+  words: string;
   /** Where the line starts, from the anchor and from the top. */
   line: Point;
 }
@@ -597,6 +599,7 @@ export const KIT = {
       "graph-spike": { d: 0 },
       "log-strip": { o: 0, dy: -30 },
       "log-hit": { o: 0 },
+      "log-words": { o: 0, dy: -30 },
     },
     states: {
       rest: {},
@@ -608,7 +611,9 @@ export const KIT = {
       dimmed: { "wall-lamp": { o: 0.1 } },
     },
     slots: ["cause"],
-    shot: { dx: 0, dy: 430, s: 600, sx: 460 },
+    // Sized so its neighbours' words are whole on a wide screen, where
+    // they show, and out of the picture on a phone, where they don't.
+    shot: { dx: -10, dy: 430, s: 640, sx: 510 },
     gauges: {
       r: 40,
       rest: -40,
@@ -625,6 +630,7 @@ export const KIT = {
       face: "wall-face",
       strip: "log-strip",
       hit: "log-hit",
+      words: "log-words",
       line: { x: -150, y: 420 },
     },
   },
@@ -640,6 +646,7 @@ export const KIT = {
       "phone-glow": { o: 0 },
       "phone-alarm": { o: 0 },
       "phone-on-it": { o: 0 },
+      "phone-on-it-words": { o: 0 },
       "tap-hand": { dx: 170, dy: 150, o: 0 },
       "tap-ring": { o: 0, s: 0.4 },
     },
@@ -650,7 +657,7 @@ export const KIT = {
       // The hand comes to it.
       working: { "tap-hand": { dx: 0, dy: 0, o: 1 } },
       // It shows that someone has it.
-      sending: { "phone-on-it": { o: 1 } },
+      sending: { "phone-on-it": { o: 1 }, "phone-on-it-words": { o: 1 } },
       // It shows the alarm.
       failed: { "phone-alarm": { o: 1 } },
       dimmed: { "phone-screen": { o: 0.4 } },

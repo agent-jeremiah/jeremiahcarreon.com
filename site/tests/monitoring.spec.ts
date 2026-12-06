@@ -263,9 +263,10 @@ test.describe("the monitoring page", () => {
     expect(await opacity(page, "beacon-red")).toBe(0);
     expect(await opacity(page, "beacon-amber")).toBe(1);
     await expect(
-      stage(page).locator('[data-part="phone-on-it"]'),
+      stage(page).locator('[data-part="phone-on-it-words"]'),
     ).toContainText("On it");
     expect(await opacity(page, "phone-on-it")).toBe(1);
+    expect(await opacity(page, "phone-on-it-words")).toBe(1);
     await dots(page).nth(4).click();
     expect(await opacity(page, "log-hit")).toBe(1);
     await expect(stage(page).locator("[data-scene]")).toContainText(
