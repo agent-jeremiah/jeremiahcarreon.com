@@ -1,14 +1,29 @@
-// The code view's script. Watch and Code are two views of the same run.
-// The first time Code opens, it imports the sample as a script of this
-// site's, so the page loads no code until a visitor asks. The mark on the
-// code follows the step the player is on, and in a failing run, the beat.
-// Everything it writes goes in as text.
+// The code view's script. Watch and Code are two views of the same run,
+// as tabs in the screen's top strip. The first time Code opens, it
+// imports the sample as a script of this site's, so the page loads no
+// code until a visitor asks. The player marks the part of the code the
+// run is on (data-code on the stage) and the trouble it is in, if any. The
+// view lights those lines, in whichever file holds them, and scrolls them
+// near the top of the pane. Everything it writes goes in as text.
 
-import type { CodeLine, Sample } from "../lib/code-build";
+import type { CodeLine, Mark, Sample } from "../lib/code-build";
+import type { TraceBeat } from "../lib/code-sample";
 
 interface Loaded {
   default: Sample;
 }
+
+/** A mark of the sample's, or none. */
+const markOf = (sample: Sample, key: string): Mark | undefined =>
+  Object.hasOwn(sample.marks, key) ? sample.marks[key] : undefined;
+
+/** A recorded run of the sample's, or the main one. */
+const traceOf = (sample: Sample, run: string): TraceBeat[] =>
+  Object.hasOwn(sample.traces, run)
+    ? sample.traces[run]
+    : Object.hasOwn(sample.traces, "main")
+      ? sample.traces.main
+      : [];
 
 const isSample = (value: unknown): value is Loaded =>
   typeof value === "object" && value !== null && "default" in value;
@@ -21,47 +36,55 @@ function lineOf(number: number, pieces: CodeLine): HTMLElement {
   no.className = "no";
   no.textContent = String(number);
   no.setAttribute("aria-hidden", "true");
-  line.append(no);
-  for (const [kind, text] of pieces) {
+  const text = document.createElement("span");
+  text.className = "tx";
+  for (const [kind, piece] of pieces) {
     if (kind === "") {
-      line.append(text);
+      text.append(piece);
       continue;
     }
-    const piece = document.createElement("span");
-    piece.className = kind;
-    piece.textContent = text;
-    line.append(piece);
+    const span = document.createElement("span");
+    span.className = kind;
+    span.textContent = piece;
+    text.append(span);
   }
+  line.append(no, text);
   return line;
 }
 
 function start(root: HTMLElement, panel: HTMLElement): void {
-  const buttons = [...root.querySelectorAll<HTMLButtonElement>("[data-view]")];
+  const tabs = [...root.querySelectorAll<HTMLButtonElement>("[data-view]")];
   const langs = [...panel.querySelectorAll<HTMLButtonElement>("[data-lang]")];
   const files = panel.querySelector<HTMLElement>("[data-files]");
   const code = panel.querySelector<HTMLElement>("[data-code]");
   const body = panel.querySelector<HTMLElement>("[data-code-body]");
   const values = panel.querySelector<HTMLElement>("[data-values]");
-  const beatCode = JSON.parse(panel.dataset.beatCode ?? "[]") as string[];
   const cache = new Map<string, Sample>();
   let sample: Sample | undefined;
   let file = "";
+  let shownMark = "";
 
-  /** Where the run is: the marked part of the code, and whether it fails. */
-  const where = () => {
-    const beat = Number(root.dataset.beat ?? "-1");
-    const step = root.dataset.step ?? "";
-    if (beat >= 0) return { part: beatCode[beat] ?? step, failing: true };
-    return { part: step, failing: false };
-  };
+  /** The marked part of the code the run is on, and the run it is in. */
+  const where = () => ({
+    part: root.dataset.code ?? root.dataset.step ?? "",
+    step: root.dataset.step ?? "",
+    run: root.dataset.trouble ?? "main",
+  });
 
   const showValues = () => {
     if (values === null || sample === undefined) return;
-    const { part, failing } = where();
-    const trace = failing ? sample.traceFail : sample.trace;
+    const { part, step, run } = where();
+    const trace = traceOf(sample, run);
     const merged: Record<string, string> = {};
     for (const beat of trace) {
       if (beat.step === part) Object.assign(merged, beat.data);
+    }
+    // A trouble's own mark has no beat of its own in some runs. Then the
+    // values are the step's.
+    if (Object.keys(merged).length === 0) {
+      for (const beat of trace) {
+        if (beat.step === step) Object.assign(merged, beat.data);
+      }
     }
     values.replaceChildren();
     for (const [key, value] of Object.entries(merged)) {
@@ -73,20 +96,27 @@ function start(root: HTMLElement, panel: HTMLElement): void {
     }
   };
 
-  const mark = () => {
+  /** Lights the lines the run is on, and brings them near the top. */
+  const light = () => {
     if (code === null || body === null || sample === undefined) return;
-    const range = file === sample.flow ? sample.steps[where().part] : undefined;
+    const { part, step } = where();
+    const mark = markOf(sample, part) ?? markOf(sample, step);
+    const lines = [...code.querySelectorAll<HTMLElement>(".line")];
     let first: HTMLElement | undefined;
-    for (const line of code.querySelectorAll<HTMLElement>(".line")) {
+    for (const line of lines) {
       const number = Number(line.dataset.line);
       const on =
-        range !== undefined && number >= range.start && number <= range.end;
+        mark !== undefined &&
+        mark.file === file &&
+        number >= mark.start &&
+        number <= mark.end;
       line.classList.toggle("on", on);
       if (on && first === undefined) first = line;
     }
-    // Brings the marked lines into view inside the code, not the page.
-    if (first !== undefined) {
-      body.scrollTop = Math.max(first.offsetTop - body.clientHeight / 4, 0);
+    if (first !== undefined && !panel.hidden) {
+      const gap =
+        first.getBoundingClientRect().top - body.getBoundingClientRect().top;
+      body.scrollTop = Math.max(body.scrollTop + gap - 12, 0);
     }
     showValues();
   };
@@ -102,7 +132,22 @@ function start(root: HTMLElement, panel: HTMLElement): void {
     for (const tab of files.querySelectorAll<HTMLButtonElement>("button")) {
       tab.setAttribute("aria-pressed", String(tab.dataset.file === path));
     }
-    mark();
+    light();
+  };
+
+  /** When the run moves on, the view follows it, into another file if need be. */
+  const follow = () => {
+    if (sample === undefined) return;
+    const { part, step } = where();
+    const key = `${part}|${step}`;
+    const mark = markOf(sample, part) ?? markOf(sample, step);
+    if (key !== shownMark && mark !== undefined && mark.file !== file) {
+      shownMark = key;
+      showFile(mark.file);
+      return;
+    }
+    shownMark = key;
+    light();
   };
 
   const showSample = (loaded: Sample) => {
@@ -121,7 +166,10 @@ function start(root: HTMLElement, panel: HTMLElement): void {
         return tab;
       }),
     );
-    showFile(loaded.flow);
+    const { part, step } = where();
+    const mark = markOf(loaded, part) ?? markOf(loaded, step);
+    shownMark = `${part}|${step}`;
+    showFile(mark?.file ?? loaded.flow);
   };
 
   const load = async (lang: HTMLButtonElement) => {
@@ -146,20 +194,22 @@ function start(root: HTMLElement, panel: HTMLElement): void {
     const coding = view === "code";
     root.classList.toggle("coding", coding);
     panel.hidden = !coding;
-    for (const one of buttons) {
-      one.setAttribute("aria-pressed", String(one.dataset.view === view));
+    for (const tab of tabs) {
+      tab.setAttribute("aria-selected", String(tab.dataset.view === view));
     }
     const first = langs.find(
       (one) => one.getAttribute("aria-pressed") === "true",
     );
     if (coding && sample === undefined && first !== undefined) {
       void load(first);
+    } else if (coding) {
+      light();
     }
   };
 
-  for (const one of buttons) {
-    one.addEventListener("click", () => {
-      open(one.dataset.view ?? "watch");
+  for (const tab of tabs) {
+    tab.addEventListener("click", () => {
+      open(tab.dataset.view ?? "watch");
     });
   }
   for (const lang of langs) {
@@ -167,11 +217,11 @@ function start(root: HTMLElement, panel: HTMLElement): void {
       void load(lang);
     });
   }
-  // The player marks the step and the beat on the stage. The mark on the
-  // code follows them.
-  new MutationObserver(mark).observe(root, {
+  // The player marks the step, the part of the code, and the trouble on
+  // the stage. The view follows them.
+  new MutationObserver(follow).observe(root, {
     attributes: true,
-    attributeFilter: ["data-step", "data-beat"],
+    attributeFilter: ["data-step", "data-code", "data-trouble"],
   });
 }
 

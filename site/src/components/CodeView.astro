@@ -1,21 +1,20 @@
 ---
-// The code view: the same run, as code. It sits on the screen next to the
-// machine, like an editor. The code is a real sample project in samples/,
-// read and colored at build time, and fetched as a script of this site's
-// when the view first opens. The mark on the code follows the step, and
-// the values under it come from a recorded run of that code in CI. Its
-// script, scripts/code-view.ts, loads with the job's one script file.
+// The code view: the same run, as code. On a wide screen it takes a
+// little more than half the picture, like an editor, and the machine runs
+// beside it. On a phone it sits under the player bar. The frame in
+// Stage.astro places it.
+//
+// The code is a real sample project in samples/, read and colored at
+// build time, and fetched as a script of this site's when the view first
+// opens. The lit lines follow the step, and in a trouble they follow the
+// beat, into whichever file holds them. The values under the code come
+// from a recorded run of that code in CI. Its script,
+// scripts/code-view.ts, loads with the job's one script file.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sampleIds, SAMPLES } from "../lib/code-build";
 import { parseSite } from "../lib/code-sample";
 
-interface Props {
-  /** For each beat of the failing run, the marked part of the code it runs. */
-  beatCode: string[];
-}
-
-const { beatCode } = Astro.props;
 const samples = sampleIds().map((id) => ({
   id,
   ...parseSite(
@@ -24,13 +23,7 @@ const samples = sampleIds().map((id) => ({
 }));
 ---
 
-<section
-  class="code"
-  aria-label="The code"
-  data-code-view
-  data-beat-code={JSON.stringify(beatCode)}
-  hidden
->
+<section class="code" aria-label="The code" data-code-view hidden>
   <div class="bar">
     <p class="langs" role="group" aria-label="Language">
       {samples.map((sample, at) => (
@@ -51,9 +44,7 @@ const samples = sampleIds().map((id) => ({
     <pre><code data-code></code></pre>
   </div>
   <div class="values" aria-live="polite">
-    <p class="values-title" data-values-title>
-      Values at this step
-    </p>
+    <p class="values-title">Values at this step</p>
     <dl data-values></dl>
   </div>
   <p class="note">
@@ -67,6 +58,7 @@ const samples = sampleIds().map((id) => ({
     display: flex;
     flex-direction: column;
     min-height: 0;
+    overflow: hidden;
     background: #0d1117;
     color: #e1e4e8;
   }
@@ -75,24 +67,27 @@ const samples = sampleIds().map((id) => ({
     display: none;
   }
 
-  /* Wide: the left half of the screen. Narrow: under the picture. */
+  /* On a wide screen the frame stretches it to the picture's height. It
+     takes no size of its own, so it never makes the picture taller. */
   @media (min-width: 861px) {
     .code {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      left: 0;
-      width: 50%;
+      contain: size;
       border-right: 1px solid var(--line-strong);
     }
   }
 
+  /* On a phone it sits under the bar, with room for twelve lines and
+     more. */
   @media (max-width: 860px) {
     .code {
-      height: 420px;
-      margin: 10px;
+      margin-top: 12px;
       border: 1px solid var(--line-strong);
       border-radius: 12px;
+    }
+
+    .body {
+      min-height: calc(12 * 1.5em + 16px);
+      max-height: 70vh;
     }
   }
 
@@ -142,35 +137,43 @@ const samples = sampleIds().map((id) => ({
     flex: 1;
     min-height: 0;
     overflow: auto;
-  }
-
-  pre {
-    margin: 0;
-    padding: 8px 0;
     font:
-      13px / 1.55 ui-monospace,
+      14px / 1.5 ui-monospace,
       SFMono-Regular,
       Menlo,
       Consolas,
       monospace;
   }
 
+  pre {
+    margin: 0;
+    padding: 8px 0;
+    font: inherit;
+  }
+
+  /* A line: its number, then its code. A long line wraps, and the wrapped
+     part is indented under the start of the code. */
   code :global(.line) {
-    display: block;
-    padding: 0 12px 0 0;
-    white-space: pre;
+    display: grid;
+    grid-template-columns: 3.2em minmax(0, 1fr);
+    column-gap: 12px;
+    padding-right: 12px;
   }
 
   code :global(.no) {
-    display: inline-block;
-    width: 3.2em;
-    margin-right: 12px;
     color: #6e7681;
     text-align: right;
     user-select: none;
   }
 
-  /* The lines the step is running. */
+  code :global(.tx) {
+    padding-left: 2ch;
+    text-indent: -2ch;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  /* The lines the run is on. */
   code :global(.line.on) {
     background: rgb(255 200 61 / 14%);
     box-shadow: inset 3px 0 0 var(--accent);
@@ -210,6 +213,8 @@ const samples = sampleIds().map((id) => ({
   }
 
   .values {
+    max-height: 30%;
+    overflow: auto;
     padding: 8px 12px;
     border-top: 1px solid #21262d;
     background: #161b22;

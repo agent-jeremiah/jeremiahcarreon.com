@@ -70,7 +70,7 @@ export const SEND_TAPE = {
 
 // The camera's shots. Wide shows every station. Close puts one station
 // in the middle, with its neighbours at the edges.
-const CLOSE = { width: 640, height: 430, y: 425 };
+const CLOSE = { width: 640, height: 460, y: 405 };
 const close = (x: number): Change => ({
   dx: x,
   dy: CLOSE.y,
@@ -78,7 +78,7 @@ const close = (x: number): Change => ({
   sx: CLOSE.height,
 });
 const WIDE: Change = { dx: 1000, dy: 430, s: 2080, sx: 480 };
-const OUT_SHOT: Change = { dx: 1700, dy: 425, s: 700, sx: 430 };
+const OUT_SHOT: Change = { dx: 1800, dy: 455, s: 760, sx: 520 };
 
 /** The job's offsets at each place it stops. */
 const AT = {
@@ -195,6 +195,7 @@ export const scene: Scene & {
     ...each(CHIP_NAMES, (at) => ({ ...onRecord(at), o: 0 })),
     ...each(["mark1", "mark2", "mark3", "mark4"], () => ({ o: 0 })),
     "needs-person": { o: 0, dy: 30 },
+    tray: { o: 0 },
     // The writing desk.
     "lamp-light": { o: 0 },
     ...each(BLANK_NAMES, () => ({ o: 1 })),
@@ -323,7 +324,7 @@ export const scene: Scene & {
       frames: [
         f({ pupils: { dx: 22, dy: 0 } }, 300),
         f({ hand2: { dx: 0, o: 1 } }, 700, "out"),
-        f({ signature: { d: 1 }, hand2: { dx: -40 } }, 700, "inOut"),
+        f({ signature: { d: 1 }, hand2: { dx: 90 } }, 700, "inOut"),
         f({ "tag-waiting": { o: 0 }, "tag-signed": { o: 1 } }, 300),
         f({ hand2: { dx: 420, o: 0 } }, 600, "in"),
       ],
@@ -335,8 +336,15 @@ export const scene: Scene & {
       id: "send",
       station: "out",
       frames: [
-        f({ camera: OUT_SHOT }, 600),
-        f({ letterform: { o: 0, s: 0.4 }, envelope: { o: 1 } }, 400),
+        f(
+          {
+            letterform: { o: 0, s: 0.4 },
+            envelope: { o: 1 },
+            ...each(CHIP_NAMES, () => ({ o: 0 })),
+          },
+          400,
+        ),
+        f({ camera: OUT_SHOT }, 500),
         ...arc(
           "job",
           AT.onDesk,
@@ -573,7 +581,15 @@ export const scene: Scene & {
           caption: "It stops and asks a person. It does not guess.",
           code: "missing-field",
           frames: [
-            f({ arm: { r: 0 }, "needs-person": { o: 1, dy: 0 } }, 500, "out"),
+            f(
+              {
+                arm: { r: 0 },
+                "needs-person": { o: 1, dy: 0 },
+                tray: { o: 1 },
+              },
+              500,
+              "out",
+            ),
             ...arc("job", AT.onTable, AT.inTray, 50, 900, {
               job: { ...AT.inTray, s: 0.7 },
             }),
@@ -599,6 +615,7 @@ export const scene: Scene & {
           tick: { o: 0 },
           "inbox-dot": { o: 0 },
           "inbox-line": { o: 0 },
+          ...each(CHIP_NAMES, () => ({ o: 0 })),
         },
         400,
       ),
@@ -626,6 +643,7 @@ export const scene: Scene & {
           tick: { o: 0 },
           "inbox-dot": { o: 0 },
           "inbox-line": { o: 0 },
+          ...each(CHIP_NAMES, () => ({ o: 0 })),
         },
         400,
       ),
@@ -656,6 +674,7 @@ export const scene: Scene & {
           tick: { o: 0 },
           "inbox-dot": { o: 0 },
           "inbox-line": { o: 0 },
+          ...each(CHIP_NAMES, () => ({ o: 0 })),
         },
         400,
       ),

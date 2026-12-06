@@ -1,44 +1,50 @@
 ---
-// The stage is a screen: a monitor the full width of the page, about 16
-// by 9, with a stand. The owner's idea, with his yes on 6 December 2026.
+// The stage is a screen: a monitor the full width of the page, with a
+// stand. The second pass, from the storyboard of 6 December 2026
+// (direction/00 and 01).
 //
-// On the screen: the scene, a title card before Play, the step's caption
-// as a subtitle, and the line that says the demo is scripted. Under it, a
-// slim player bar: Play, Back, Next, and a timeline with a mark for each
-// step. A job's ways out and its note show inside the screen from the
-// step the job names, and on a phone they drop below the picture.
+// The picture has three bands, top to bottom: a thin strip with the line
+// that says the demo is scripted and the view tabs, the scene, and a band
+// for the caption, so the caption never sits on a drawing. Over the scene
+// go the end card, the ledger tape, and the letter when a visitor opens
+// it. Under the picture is the player bar: Play, Back, Next, a timeline
+// with a mark for each step, and the buttons that open "Break it" and
+// "Change something", and show or hide the tape.
 //
 // Any job uses this frame. The job gives its name and mark ("head"), the
-// title card ("title"), the drawing ("scene"), and anything to read, such
-// as a letter ("panel").
+// title card ("title"), the drawing ("scene"), a letter to read
+// ("panel"), and its code view ("code"). On a wide screen the code view
+// takes the left of the picture, like an editor. On a phone it sits under
+// the player bar, so Play is right under the picture.
 //
 // Without a script, the screen shows the title card, the steps show as a
 // plain list under it, and no control shows. The list is in a noscript
-// block, and the bar keeps its room, so nothing jumps when the player in
-// scripts/stage-player.ts starts.
+// block, and the bar and the tabs keep their room, so nothing jumps when
+// the player in scripts/stage-player.ts starts.
 import type { StageStep } from "../scripts/stage-player";
 
 interface Props {
   steps: StageStep[];
   notice: string;
-  /** Ways out at the end, such as mail, with what the status says after. */
-  sends?: { id: string; label: string; said: string }[];
-  /** The step from which the ways out and the note show. */
-  sendsFrom?: string;
+  /** What the caption says once the run is done. */
+  end: string;
+  /** The ways out at the end, such as mail, with what the status says after. */
+  ways?: { id: string; label: string; said: string }[];
   /** Offer a note and a run again from a named step. */
   rerun?: { limit: number; rule: string };
-  /** Offer "Make it fail", for a job whose scene has a failing run. */
-  failing?: boolean;
-  /** Offer Watch and Code, for a job with a code view in its "code" slot. */
+  /** The troubles "Break it" offers. */
+  troubles?: { id: string; label: string }[];
+  /** Offer the Code tab, for a job with a code view in its "code" slot. */
   views?: boolean;
+  /** The step from which "Read the letter" shows. */
+  letterFrom?: string;
 }
 
-const { steps, notice, sends, sendsFrom, rerun, failing, views } = Astro.props;
-// The ways out show at the last step, when they can be pressed.
-const lastStep = steps.at(-1)?.id;
+const { steps, notice, end, ways, rerun, troubles, views, letterFrom } =
+  Astro.props;
 ---
 
-<div class="monitor">
+<div class="monitor" data-monitor>
   <div class="bezel-top">
     <div class="head">
       <slot name="head" />
@@ -49,106 +55,156 @@ const lastStep = steps.at(-1)?.id;
       <div class="title-card" data-title-card>
         <slot name="title" />
       </div>
-      <div class="scene" data-scene data-live-only hidden>
-        <slot name="scene" />
+      <div class="strip">
+        <p class="notice">{notice}</p>
+        {views && (
+          <div class="tabs" role="tablist" aria-label="View">
+            <button
+              type="button"
+              role="tab"
+              aria-selected="true"
+              data-view="watch"
+            >
+              Watch
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-view="code"
+            >
+              Code
+            </button>
+          </div>
+        )}
       </div>
-      <p class="subtitle" data-caption aria-live="polite" data-live-only hidden>
-        {steps[0]?.caption}
-      </p>
-      <p class="notice">{notice}</p>
-    </div>
-
-    {views && (
-      <p class="views" role="group" aria-label="View">
-        <button type="button" data-view="watch" aria-pressed="true">
-          Watch
-        </button>
-        <button type="button" data-view="code" aria-pressed="false">
-          Code
-        </button>
-      </p>
-    )}
-
-    <div
-      class="side"
-      data-from-step={sendsFrom}
-      hidden={sendsFrom !== undefined}
-    >
-      <slot name="panel" />
-
-      {(sends || rerun) && (
-        <div
-          class="send-panel"
-          data-send-panel
-          data-from-step={sendsFrom}
-          data-live-only
-          hidden
-        >
-          {sends && (
-            <>
-              <p
-                class="buttons"
-                role="group"
-                aria-label="Send it"
-                data-from-step={lastStep}
-                hidden
-              >
-                {sends.map((send) => (
-                  <button
-                    type="button"
-                    class="ghost"
-                    data-send={send.id}
-                    data-said={send.said}
-                    disabled
-                  >
-                    {send.label}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  class="ghost"
-                  data-action="retry"
-                  disabled
-                >
-                  Retry
-                </button>
-              </p>
-              <p class="status" role="status" data-status />
-            </>
+      <div class="band">
+        <div class="scene" data-scene data-live-only hidden>
+          <slot name="scene" />
+        </div>
+        {letterFrom && (
+          <button
+            type="button"
+            class="read"
+            data-action="read"
+            data-from-step={letterFrom}
+            aria-expanded="false"
+            hidden
+          >
+            Read the letter
+          </button>
+        )}
+        <aside class="tape" aria-label="Ledger tape" data-tape hidden>
+          <ol data-tape-lines></ol>
+        </aside>
+        <div class="end-card" data-end-card hidden>
+          <button type="button" class="play" data-action="replay">
+            Play again
+          </button>
+          {troubles && (
+            <button
+              type="button"
+              class="ghost"
+              data-action="break"
+              data-end-only
+            >
+              Break it
+            </button>
           )}
-          {rerun && (
-            <div class="rerun">
-              <p class="rule">{rerun.rule}</p>
-              <p class="field">
-                <label for="stage-note">Add a note for the next run</label>
-                <input
-                  id="stage-note"
-                  type="text"
-                  maxlength={rerun.limit}
-                  autocomplete="off"
-                  data-note-input
-                />
-              </p>
-              <p class="field">
-                <label for="stage-from">Run again from</label>
-                <select id="stage-from" data-from>
-                  {steps.map((step) => (
-                    <option value={step.id}>{step.title}</option>
-                  ))}
-                </select>
-              </p>
-              <p>
-                <button type="button" class="ghost" data-action="again">
-                  Run again
-                </button>
-              </p>
-            </div>
+          {views && (
+            <button
+              type="button"
+              class="ghost"
+              data-action="see-code"
+              data-end-only
+            >
+              See the code
+            </button>
           )}
         </div>
-      )}
+      </div>
+      <p class="caption" data-caption aria-live="polite">
+        {steps[0]?.caption}
+      </p>
     </div>
 
-    <slot name="code" />
+    <section
+      class="letter-card"
+      aria-label="The letter"
+      data-letter-card
+      hidden
+    >
+      <slot name="panel" />
+      <button type="button" class="ghost small" data-action="close-letter">
+        Close the letter
+      </button>
+    </section>
+
+    {ways && (
+      <p class="ways" role="group" aria-label="Send it" data-ways hidden>
+        {ways.map((way) => (
+          <button
+            type="button"
+            class="ghost"
+            data-send-button={way.id}
+            data-said={way.said}
+          >
+            {way.label}
+          </button>
+        ))}
+      </p>
+    )}
+    <p class="status" role="status" data-status></p>
+
+    {troubles && (
+      <div class="sheet" data-tray hidden>
+        <p class="sheet-title" id="tray-title">
+          Break it: pick what goes wrong
+        </p>
+        <p class="choices" role="group" aria-labelledby="tray-title">
+          {troubles.map((trouble) => (
+            <button type="button" class="ghost" data-trouble={trouble.id}>
+              {trouble.label}
+            </button>
+          ))}
+        </p>
+        <button type="button" class="ghost small" data-action="close-sheet">
+          Close
+        </button>
+      </div>
+    )}
+    {rerun && (
+      <div class="sheet" data-change hidden>
+        <p class="sheet-title">Change something</p>
+        <p class="rule">{rerun.rule}</p>
+        <p class="field">
+          <label for="stage-note">Add a note for the next run</label>
+          <input
+            id="stage-note"
+            type="text"
+            maxlength={rerun.limit}
+            autocomplete="off"
+            data-note-input
+          />
+        </p>
+        <p class="field">
+          <label for="stage-from">Run again from</label>
+          <select id="stage-from" data-from>
+            {steps.map((step) => (
+              <option value={step.id}>{step.title}</option>
+            ))}
+          </select>
+        </p>
+        <p class="sheet-buttons">
+          <button type="button" class="play" data-action="again">
+            Run again
+          </button>
+          <button type="button" class="ghost small" data-action="close-sheet">
+            Close
+          </button>
+        </p>
+      </div>
+    )}
   </div>
 
   <div class="bar-room">
@@ -162,11 +218,6 @@ const lastStep = steps.at(-1)?.id;
       <button type="button" class="ghost small" data-action="next">
         Next
       </button>
-      {failing && (
-        <button type="button" class="ghost small" data-action="fail">
-          Make it fail
-        </button>
-      )}
       <div class="track-wrap">
         <input
           class="timeline"
@@ -194,8 +245,40 @@ const lastStep = steps.at(-1)?.id;
       <span class="step-label" data-step-label>
         Step 1 of {String(steps.length)}
       </span>
+      <span class="more">
+        {troubles && (
+          <button
+            type="button"
+            class="ghost small"
+            data-action="break"
+            aria-expanded="false"
+          >
+            Break it
+          </button>
+        )}
+        {rerun && (
+          <button
+            type="button"
+            class="ghost small"
+            data-action="change"
+            aria-expanded="false"
+          >
+            Change something
+          </button>
+        )}
+        <button
+          type="button"
+          class="ghost small"
+          data-action="tape"
+          aria-pressed="false"
+        >
+          Show the tape
+        </button>
+      </span>
     </div>
   </div>
+
+  <slot name="code" />
 </div>
 <div class="stand" aria-hidden="true">
   <span class="neck"></span>
@@ -213,11 +296,16 @@ const lastStep = steps.at(-1)?.id;
       </li>
     ))}
   </ol>
+  <p class="steps-end">{end}</p>
 </noscript>
 
 <style>
-  /* The monitor: a bezel, the screen, and the player bar. */
+  /* The monitor: a bezel, the screen, the player bar, and on a phone the
+     code under the bar. A grid, so on a wide screen the code view can
+     sit over the left of the picture. */
   .monitor {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     padding: 14px 16px 12px;
     border: 1px solid var(--line-strong);
     border-radius: 28px;
@@ -226,67 +314,81 @@ const lastStep = steps.at(-1)?.id;
   }
 
   .bezel-top {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 16px;
+    grid-row: 1;
     padding: 2px 6px 12px;
-  }
-
-  .head {
-    flex: 1;
-    min-width: 0;
-  }
-
-  /* Watch and Code: two views of the same run, in the screen's top right
-     corner, like a video player's. It comes after the picture in the
-     page, so the title card's Play is still the first thing the keyboard
-     reaches. It keeps its room before the script shows it. */
-  .views {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    z-index: 3;
-    display: flex;
-    gap: 2px;
-    margin: 0;
-    padding: 2px;
-    background: rgb(11 16 32 / 85%);
-    visibility: hidden;
-    border: 1px solid var(--line-strong);
-    border-radius: 999px;
-  }
-
-  .views button {
-    min-height: 38px;
-    padding: 0 16px;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    color: var(--quiet);
-    font: 600 14px var(--sans);
-  }
-
-  :global(.live) .views {
-    visibility: visible;
-  }
-
-  .views button[aria-pressed="true"] {
-    background: var(--accent);
-    color: var(--ground);
   }
 
   .screen {
     position: relative;
+    grid-row: 2;
+    grid-column: 1;
     overflow: hidden;
-    border: 1px solid #070b16;
     border-radius: 14px;
-    background: #080c18;
+    background: #0b1020;
   }
 
+  .bar-room {
+    grid-row: 3;
+  }
+
+  /* The picture: a strip, the scene, and the caption band. */
   .picture {
     position: relative;
+    display: grid;
+    grid-template-rows: 36px minmax(0, 1fr) 64px;
     aspect-ratio: 16 / 9;
+  }
+
+  .strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 8px 0 16px;
+    border-bottom: 1px solid #1b2440;
+  }
+
+  .notice {
+    margin: 0;
+    overflow: hidden;
+    color: var(--dim);
+    font-size: 12px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  /* Watch and Code, as tabs in the strip. Logs, Deploy, and Build join
+     them later. They keep their room before the script shows them. */
+  .tabs {
+    display: flex;
+    gap: 2px;
+    visibility: hidden;
+  }
+
+  :global(.live) .tabs {
+    visibility: visible;
+  }
+
+  .tabs button {
+    min-height: 30px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--quiet);
+    font: 600 13px var(--sans);
+    cursor: pointer;
+  }
+
+  .tabs button[aria-selected="true"] {
+    background: #1b2440;
+    color: var(--ink);
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+
+  .band {
+    position: relative;
+    min-height: 0;
   }
 
   .scene {
@@ -303,13 +405,25 @@ const lastStep = steps.at(-1)?.id;
     height: 100%;
   }
 
-  /* Before Play, a title card, like a video before it starts. */
-  /* First in the page, so its Play is the first thing the keyboard
-     reaches. On top of the scene. */
+  .caption {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 0 16px;
+    border-top: 1px solid #1b2440;
+    font: 600 clamp(15px, 1.7vw, 22px) / 1.25 var(--head);
+    letter-spacing: -0.01em;
+    text-align: center;
+  }
+
+  /* Before Play, a title card over the whole picture, like a video
+     before it starts. First in the page, so its Play is the first thing
+     the keyboard reaches. */
   .title-card {
     position: absolute;
     inset: 0;
-    z-index: 2;
+    z-index: 4;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -318,8 +432,8 @@ const lastStep = steps.at(-1)?.id;
     padding: 24px;
     background: radial-gradient(
       ellipse at center,
-      rgb(11 16 32 / 72%),
-      rgb(11 16 32 / 94%)
+      rgb(11 16 32 / 80%),
+      rgb(11 16 32 / 96%)
     );
     text-align: center;
     pointer-events: none;
@@ -337,131 +451,201 @@ const lastStep = steps.at(-1)?.id;
     pointer-events: none;
   }
 
+  /* At rest, under the title card, the scene is dim and the caption
+     waits. */
+  :global(.at-start) .scene {
+    opacity: 0.35;
+  }
+
+  :global(.at-start) .caption {
+    visibility: hidden;
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     .title-card {
       transition: opacity 0.6s var(--ease);
     }
+
+    .scene {
+      transition:
+        opacity 0.6s var(--ease),
+        left 0.6s var(--ease);
+    }
   }
 
-  /* At rest, under the title card, the scene is dim, and its caption
-     and names hide, so the card reads clean. */
-  :global(.at-start) .scene {
-    opacity: 0.4;
-  }
-
-  :global(.at-start) .subtitle {
-    visibility: hidden;
-  }
-
-  /* The caption, as a subtitle. */
-  .subtitle {
+  /* "Read the letter", over the top right of the scene, from the letter
+     step on. */
+  .read {
     position: absolute;
-    left: 50%;
-    bottom: 44px;
-    max-width: 80%;
+    top: 10px;
+    right: 10px;
+    z-index: 2;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: #ffffff;
+    color: var(--ground);
+    font: 600 14px var(--sans);
+    cursor: pointer;
+  }
+
+  /* The ledger tape: a strip of paper that prints a line per beat. */
+  .tape {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    z-index: 2;
+    width: min(260px, 40%);
+    max-height: 60%;
+    overflow: hidden;
+    border-radius: 6px;
+    background: #ffffff;
+    color: var(--ground);
+    box-shadow: 0 6px 18px rgb(0 0 0 / 35%);
+  }
+
+  .tape ol {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
     margin: 0;
-    padding: 8px 16px;
-    border-radius: 10px;
-    background: rgb(11 16 32 / 78%);
-    font: 600 clamp(14px, 1.7vw, 22px) / 1.3 var(--head);
-    letter-spacing: -0.01em;
-    text-align: center;
+    padding: 6px 10px;
+    list-style: none;
+    font:
+      12px / 1.5 ui-monospace,
+      SFMono-Regular,
+      Menlo,
+      Consolas,
+      monospace;
+  }
+
+  .tape :global(li) {
+    border-bottom: 1px dashed #aeb6cc;
+  }
+
+  .tape :global(li.fresh) {
+    background: #fff4cf;
+  }
+
+  /* The end card: three buttons in the middle of the picture. */
+  .end-card:not([hidden]) {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    align-content: center;
+    gap: 10px;
+    background: rgb(11 16 32 / 45%);
+  }
+
+  :global(.stopped) .end-card [data-end-only] {
+    display: none;
+  }
+
+  /* The letter, opened over the scene. On a phone, under the picture. */
+  .letter-card:not([hidden]) {
+    position: absolute;
+    top: 46px;
+    left: 50%;
+    z-index: 5;
+    display: grid;
+    gap: 8px;
+    width: min(460px, 90%);
+    max-height: calc(100% - 130px);
+    overflow: auto;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #ffffff;
+    color: var(--ground);
+    box-shadow: 0 14px 40px rgb(0 0 0 / 45%);
     transform: translateX(-50%);
   }
 
-  /* On top of the title card too: the line stays on the screen. */
-  .notice {
-    position: absolute;
-    left: 16px;
-    bottom: 12px;
-    z-index: 3;
-    margin: 0;
-    color: var(--dim);
-    font-size: 12px;
+  .letter-card .ghost {
+    justify-self: end;
+    border-color: #aeb6cc;
+    color: var(--ground);
   }
 
-  /* The letter, the ways out, and the note, in one column on the left of
-     the screen from the letter step. The scene's ways out sit on the
-     right, so nothing covers them. */
-  .side {
+  /* The ways out on a phone, stacked and big enough to tap. On a wide
+     screen the drawn objects are the buttons. */
+  .ways:not([hidden]) {
+    display: none;
+  }
+
+  .status {
+    margin: 0;
+    padding: 0 16px;
+    color: var(--good);
+    font-weight: 600;
+  }
+
+  .status:empty {
+    display: none;
+  }
+
+  /* "Break it" and "Change something" open over the bottom of the
+     picture. On a phone they open as sheets from the bottom. */
+  .sheet:not([hidden]) {
     position: absolute;
-    top: 14px;
-    left: 14px;
-    bottom: 40px;
-    display: flex;
-    flex-direction: column;
+    bottom: 74px;
+    left: 50%;
+    z-index: 5;
+    display: grid;
     gap: 10px;
-    width: min(36%, 400px);
-    overflow: auto;
-    pointer-events: none;
-  }
-
-  .side > :global(*) {
-    pointer-events: auto;
-  }
-
-  .send-panel {
-    padding: 12px;
+    width: min(560px, 92%);
+    padding: 14px 16px;
     border: 1px solid var(--line-strong);
-    border-radius: 12px;
-    background: rgb(19 26 46 / 94%);
+    border-radius: 14px;
+    background: #131a2e;
+    box-shadow: 0 14px 40px rgb(0 0 0 / 45%);
+    transform: translateX(-50%);
   }
 
-  .send-panel p {
+  .sheet p {
     margin: 0;
   }
 
-  /* On a wide screen, while the letter shows, the screen splits like an
-     editor: the letter on the left, the scene on the right. So the letter
-     covers nothing drawn. */
-  @media (min-width: 861px) {
-    .screen:has(> .side:not([hidden])) .scene {
-      left: calc(min(36%, 400px) + 28px);
-    }
-
-    .screen:has(> .side:not([hidden])) .subtitle {
-      left: calc((min(36%, 400px) + 28px + 100%) / 2);
-      max-width: calc(100% - min(36%, 400px) - 60px);
-    }
+  .sheet-title {
+    font: 700 16px var(--head);
   }
 
-  /* In the code view, a wide screen splits in half like an editor: the
-     code on the left, the machine running on the right. The letter's
-     column waits in the Watch view. */
-  @media (min-width: 861px) {
-    :global(.coding) .screen .scene,
-    :global(.coding) .screen:has(> .side:not([hidden])) .scene {
-      left: 50%;
-    }
-
-    :global(.coding) .screen .subtitle,
-    :global(.coding) .screen:has(> .side:not([hidden])) .subtitle {
-      left: 75%;
-      max-width: calc(50% - 40px);
-    }
-
-    :global(.coding) .side {
-      display: none;
-    }
-
-    :global(.coding) .notice {
-      left: calc(50% + 16px);
-    }
-  }
-
-  @media (min-width: 861px) and (prefers-reduced-motion: no-preference) {
-    .scene,
-    .subtitle {
-      transition:
-        left 0.6s var(--ease),
-        opacity 0.6s var(--ease);
-    }
-  }
-
-  .buttons:not([hidden]) {
+  .choices,
+  .sheet-buttons {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+  }
+
+  .rule {
+    color: var(--quiet);
+    font-size: 13px;
+  }
+
+  .field {
+    display: grid;
+    gap: 4px;
+  }
+
+  .field label {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  input[type="text"],
+  select {
+    width: 100%;
+    min-height: 44px;
+    padding: 6px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    background: var(--ground);
+    color: var(--ink);
+    font: 400 15px/1.2 var(--sans);
   }
 
   button {
@@ -485,7 +669,7 @@ const lastStep = steps.at(-1)?.id;
     padding: 0 16px;
     border: 1px solid var(--line-strong);
     border-radius: 999px;
-    background: transparent;
+    background: #131a2e;
     color: var(--ink);
     font-size: 15px;
     font-weight: 600;
@@ -496,84 +680,19 @@ const lastStep = steps.at(-1)?.id;
     font-size: 14px;
   }
 
-  /* The ways out, ready to press. */
-  .buttons .ghost:enabled {
-    border-color: var(--accent);
-    background: rgb(255 255 255 / 6%);
-  }
-
   .ghost:disabled {
     border-color: var(--line);
     color: var(--dim);
     cursor: not-allowed;
   }
 
-  .status {
-    margin-top: 10px;
-    color: var(--good);
-    font-weight: 600;
+  .ghost[aria-expanded="true"],
+  .ghost[aria-pressed="true"] {
+    border-color: var(--accent);
   }
 
-  .status:empty {
-    display: none;
-  }
-
-  .rerun {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 10px;
-    margin-top: 10px;
-    padding-top: 10px;
-    border-top: 1px solid var(--line);
-  }
-
-  /* Before the ways out show, the note needs no line above it. */
-  .buttons[hidden] ~ .rerun {
-    margin-top: 0;
-    padding-top: 0;
-    border-top: 0;
-  }
-
-  .rerun > .rule,
-  .rerun > p:last-child {
-    grid-column: 1 / -1;
-  }
-
-  .rule {
-    color: var(--quiet);
-    font-size: 13px;
-  }
-
-  .field {
-    display: grid;
-    gap: 4px;
-    margin-top: 10px;
-  }
-
-  .field label {
-    font-size: 14px;
-    font-weight: 600;
-  }
-
-  input[type="text"],
-  select {
-    width: 100%;
-    min-width: 0;
-    min-height: 44px;
-    padding: 6px 10px;
-    border: 1px solid var(--line-strong);
-    border-radius: 10px;
-    background: var(--ground);
-    color: var(--ink);
-    font: 400 15px/1.2 var(--sans);
-  }
-
-  .rerun > p:last-child {
-    margin-top: 10px;
-  }
-
-  /* The slim player bar under the picture. Its room is kept before the
-     script shows it, so the page does not jump. */
+  /* The player bar under the picture. Its room is kept before the script
+     shows it, so the page does not jump. */
   .bar-room {
     min-height: 44px;
     padding-top: 12px;
@@ -582,13 +701,14 @@ const lastStep = steps.at(-1)?.id;
 
   .player-bar:not([hidden]) {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 10px;
   }
 
   .track-wrap {
     flex: 1;
-    min-width: 0;
+    min-width: 160px;
   }
 
   .timeline {
@@ -598,7 +718,6 @@ const lastStep = steps.at(-1)?.id;
     accent-color: var(--accent);
   }
 
-  /* A mark on the timeline for each step. */
   .dots {
     display: flex;
     justify-content: space-between;
@@ -638,6 +757,54 @@ const lastStep = steps.at(-1)?.id;
     white-space: nowrap;
   }
 
+  .more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  /* At rest, the title card's Play is the one to press. The bar's Play
+     stays quiet until the run starts. */
+  :global(.at-start) .player-bar .play {
+    border: 1px solid var(--line-strong);
+    background: transparent;
+    color: var(--ink);
+  }
+
+  /* The code view. On a wide screen it takes a little more than half the
+     picture, under the strip, and the scene moves over to the rest. */
+  .monitor > :global([data-code-view]) {
+    grid-row: 4;
+    grid-column: 1;
+  }
+
+  @media (min-width: 861px) {
+    .monitor > :global([data-code-view]) {
+      z-index: 2;
+      grid-row: 2;
+      justify-self: start;
+      width: 56%;
+      margin-top: 37px;
+      border-bottom-left-radius: 14px;
+    }
+
+    :global(.coding) .scene,
+    :global(.coding) .end-card,
+    :global(.coding) .caption {
+      margin-left: 56%;
+    }
+
+    :global(.coding) .scene {
+      left: 56%;
+      margin-left: 0;
+    }
+
+    :global(.coding) .tape,
+    :global(.coding) .read {
+      display: none;
+    }
+  }
+
   /* The stand: a neck and a base. */
   .stand {
     display: flex;
@@ -674,89 +841,84 @@ const lastStep = steps.at(-1)?.id;
     font-size: 17px;
   }
 
-  .steps-list p {
+  .steps-list p,
+  .steps-end {
     margin: 4px 0 0;
   }
 
-  /* At rest, the title card's Play is the one to press. The bar's Play
-     stays quiet until the run starts. */
-  :global(.at-start) .play {
-    border: 1px solid var(--line-strong);
-    background: transparent;
-    color: var(--ink);
-  }
-
-  /* On a narrow screen, the letter and the ways out drop below the
-     picture, and the bar wraps. */
+  /* On a phone: the picture is 4 by 5, the bar sits right under it, and
+     the code under the bar. The letter, the ways out, and the sheets open
+     under the picture or from the bottom of the screen. */
   @media (max-width: 860px) {
     .monitor {
       padding: 10px;
       border-radius: 20px;
     }
 
-    /* On a phone the screen is taller than 16 by 9, so the title card
-       fits. The scene is 4 by 3 at the top, and the subtitle and the
-       scripted line sit under it, off the picture. */
     .picture {
-      display: flex;
-      flex-direction: column;
-      min-height: 390px;
-      aspect-ratio: auto;
+      grid-template-rows: 32px minmax(0, 1fr) 72px;
+      aspect-ratio: 4 / 5;
     }
 
-    .scene {
-      position: relative;
-      inset: auto;
-      flex: none;
-      aspect-ratio: 4 / 3;
-    }
-
-    .views {
-      position: static;
-      width: max-content;
-      margin: 10px 10px 0;
-    }
-
-    .side {
-      position: static;
-      width: auto;
-      margin: 10px;
-      overflow: visible;
-    }
-
-    .subtitle {
-      position: static;
-      align-self: center;
-      max-width: none;
-      margin: 12px 12px 0;
-      padding: 6px 12px;
-      transform: none;
+    .strip {
+      padding: 0 4px 0 10px;
     }
 
     .notice {
-      position: static;
-      margin: auto 12px 10px;
       font-size: 11px;
+      white-space: normal;
+      line-height: 1.2;
     }
 
-    .bar-room {
-      min-height: 96px;
+    .letter-card:not([hidden]) {
+      position: static;
+      width: auto;
+      max-height: none;
+      margin: 10px;
+      transform: none;
     }
-  }
 
-  /* On a small phone the bar takes three rows. */
-  @media (max-width: 480px) {
+    .ways:not([hidden]) {
+      display: grid;
+      gap: 8px;
+      margin: 10px;
+    }
+
+    .ways .ghost {
+      min-height: 52px;
+      font-size: 17px;
+    }
+
+    .sheet:not([hidden]) {
+      position: fixed;
+      top: auto;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      width: auto;
+      border-radius: 18px 18px 0 0;
+      transform: none;
+    }
+
     .bar-room {
       min-height: 150px;
-    }
-
-    .player-bar:not([hidden]) {
-      flex-wrap: wrap;
     }
 
     .track-wrap {
       flex-basis: 100%;
       order: 5;
+    }
+
+    .more {
+      order: 6;
+      flex-wrap: nowrap;
+      gap: 4px;
+    }
+
+    .more .ghost.small {
+      min-height: 40px;
+      padding: 0 10px;
+      font-size: 13px;
     }
 
     .base {

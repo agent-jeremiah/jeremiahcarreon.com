@@ -3,7 +3,7 @@
 // fields the note names, and writes the note on the letter. Everything it
 // writes goes in as text.
 
-import { scene } from "../jobs/prior-authorization";
+import { scene, SEND_TAPE } from "../jobs/prior-authorization";
 import { demo } from "../lib/prior-auth-demo";
 import { planRun, type Run } from "../lib/prior-auth-run";
 import { startStage } from "./stage-player";
@@ -53,6 +53,8 @@ for (const root of document.querySelectorAll<HTMLElement>(
   '[data-stage-job="prior-authorization"]',
 )) {
   startStage(root, scene, demo.steps, {
+    sendTape: SEND_TAPE,
+    end: demo.end,
     rerun: (from, note) => {
       const run = planRun(from, note);
       fill(root, run);

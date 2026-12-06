@@ -1,27 +1,34 @@
-// The stage's player. It plays any job's scene: the same buttons, the
-// same keys, and the same motion, from the scene's data. A job's own
-// script hands it the scene, the steps, and, if the job has them, what a
-// new run does with a note.
+// The stage's player, second pass. It plays any job's scene: the same
+// buttons, the same keys, and the same motion, from the scene's data. A
+// job's own script hands it the scene, the steps, and the job's extras.
 //
-// The machine is the control: a station is a button that goes to its
-// step, and a timeline under the scene scrubs like a video. Play, Back,
-// Next, the dots, the arrow keys, and a swipe do too.
+// A step is a run of frames. The player turns them into one keyframe
+// track per part, so each part winds up, moves, reacts, and settles. The
+// camera's pose is a shot, a box of the drawing to keep whole, fitted to
+// the screen it is on. A trouble plays its beats in place of the normal
+// steps, then goes on or stops. The ledger tape prints a line per beat and
+// never changes one. At the end, the camera pulls back and the end card
+// shows.
 //
 // Every part moves through the browser's animation interface, and holds
 // where it ends. So nothing writes a style into the page, and the policy
 // that allows styles only from this site's files still holds. With
-// reduced motion, every move takes no time.
+// reduced motion, every move takes no time, and the beats still step on.
 
 import {
+  durationOf,
+  HOLD,
   keyframesFor,
   openingPose,
   poseAt,
   poseBetween,
-  poseInFailure,
+  shot,
   transformOf,
+  type Frame,
   type MoveFrame,
   type Pose,
   type Scene,
+  type Trouble,
 } from "../lib/stage";
 
 export interface StageStep {
@@ -33,35 +40,29 @@ export interface StageStep {
 export interface StageHooks {
   /** A new run, from a step, with the note in the box. Returns the step to start on. */
   rerun?: (from: string, note: string) => string;
+  /** What the tape prints for each way out. */
+  sendTape?: Record<string, string>;
+  /** What the caption says once the run is done. */
+  end?: string;
 }
 
-/** How long each step stays on screen while the job plays, in milliseconds. */
-const STEP = 3000;
-/** How long a part takes to move to the next step. */
-const MOVE = 900;
 /** How long it takes to settle after a jump. */
 const SETTLE = 350;
 /** How far a swipe has to go sideways, in pixels. */
 const SWIPE = 50;
 /** A press that moves further than this is a drag, not a click. */
 const DRAG = 6;
-const EASE = "cubic-bezier(0.65, 0, 0.35, 1)";
+/** The part that is the camera. */
+const CAMERA = "camera";
+/** Below this shape, the screen is a tall one, like a phone. */
+const TALL = 1.4;
 
-// A pen stroke has a path length of 1. Its dash offset is how much of it
-// is still to draw.
-const frameOf = (pose: Pose): Keyframe => ({
-  transform: transformOf(pose),
-  opacity: String(pose.o),
-  strokeDashoffset: String(1 - pose.d),
-  easing: EASE,
-});
-
-const asKeyframes = (frames: MoveFrame[]): Keyframe[] =>
-  frames.map((frame) => ({
-    ...frameOf(frame.pose),
-    offset: frame.offset,
-    easing: frame.easing,
-  }));
+const EASES: Record<NonNullable<Frame["ease"]>, string> = {
+  inOut: "cubic-bezier(0.65, 0, 0.35, 1)",
+  in: "cubic-bezier(0.5, 0, 0.75, 0)",
+  out: "cubic-bezier(0.25, 1, 0.5, 1)",
+  linear: "linear",
+};
 
 function find<T extends Element>(
   root: ParentNode,
@@ -70,6 +71,13 @@ function find<T extends Element>(
 ): T | undefined {
   const found = root.querySelector(selector);
   return found instanceof kind ? found : undefined;
+}
+
+/** A point given from a corner of the screen: "tl:24,12" or "tr:-260,18,1.4". */
+function parseAt(spec: string) {
+  const [corner = "tl", rest = "0,0"] = spec.split(":");
+  const [x = 0, y = 0, s = 1] = rest.split(",").map(Number);
+  return { corner, x, y, s };
 }
 
 export function startStage(
@@ -87,81 +95,206 @@ export function startStage(
   const stations = [...root.querySelectorAll("[data-station]")];
   const dots = [...root.querySelectorAll<HTMLButtonElement>("[data-dot]")];
   const reveals = [...root.querySelectorAll<HTMLElement>("[data-from-step]")];
-  const sends = [...root.querySelectorAll<HTMLButtonElement>("[data-send]")];
+  const ways = [...root.querySelectorAll("[data-send]")];
+  const wayButtons = [
+    ...root.querySelectorAll<HTMLButtonElement>("[data-send-button]"),
+  ];
   const caption = find(root, "[data-caption]", HTMLElement);
   const label = find(root, "[data-step-label]", HTMLElement);
   const status = find(root, "[data-status]", HTMLElement);
   const play = find(root, '[data-action="play"]', HTMLButtonElement);
-  // The title card's own Play, before the job starts.
   const opener = find(root, '[data-action="start"]', HTMLButtonElement);
   const back = find(root, '[data-action="back"]', HTMLButtonElement);
   const next = find(root, '[data-action="next"]', HTMLButtonElement);
-  const retry = find(root, '[data-action="retry"]', HTMLButtonElement);
-  const again = find(root, '[data-action="again"]', HTMLButtonElement);
-  // Plays the job's failing run, if it has one.
-  const fail = find(root, '[data-action="fail"]', HTMLButtonElement);
+  const timeline = find(root, "[data-timeline]", HTMLInputElement);
+  const sceneBox = find(root, "[data-scene]", HTMLElement);
+  const svg = find(root, "[data-shots]", SVGSVGElement);
+  const endCard = find(root, "[data-end-card]", HTMLElement);
+  const tape = find(root, "[data-tape]", HTMLElement);
+  const tapeLines = find(root, "[data-tape-lines]", HTMLElement);
+  const tapeButton = find(root, '[data-action="tape"]', HTMLButtonElement);
+  const letter = find(root, "[data-letter-card]", HTMLElement);
+  const read = find(root, '[data-action="read"]', HTMLButtonElement);
+  const tray = find(root, "[data-tray]", HTMLElement);
+  const change = find(root, "[data-change]", HTMLElement);
+  const waysBox = find(root, "[data-ways]", HTMLElement);
   const note = find(root, "[data-note-input]", HTMLInputElement);
   const from = find(root, "[data-from]", HTMLSelectElement);
-  const timeline = find(root, "[data-timeline]", HTMLInputElement);
-  const sceneBox = find(root, "[data-scene]", Element);
+  const breakButton = find(
+    root,
+    '.player-bar [data-action="break"], [data-player-bar] [data-action="break"]',
+    HTMLButtonElement,
+  );
+  const changeButton = find(root, '[data-action="change"]', HTMLButtonElement);
 
-  const shown: Record<string, Pose> = openingPose(scene);
+  // The drawing's box, and what the screen shows of it at scale 1.
+  const box = svg?.viewBox.baseVal;
+  const view = {
+    x: (box?.x ?? 0) + (box?.width ?? 0) / 2,
+    y: (box?.y ?? 0) + (box?.height ?? 0) / 2,
+  };
+  let shown = { width: box?.width ?? 1, height: box?.height ?? 1 };
+  const measure = () => {
+    const rect = sceneBox?.getBoundingClientRect();
+    if (box === undefined || rect === undefined || rect.width === 0) return;
+    const k = Math.max(rect.width / box.width, rect.height / box.height);
+    shown = { width: rect.width / k, height: rect.height / k };
+  };
+
+  /** A pose as a keyframe. The camera's pose is a shot, fitted to the screen. */
+  const frameOf = (name: string, pose: Pose): Keyframe => {
+    if (name === CAMERA) {
+      const move = shot(
+        { x: pose.dx, y: pose.dy, width: pose.s, height: pose.sx },
+        shown,
+        view,
+      );
+      return {
+        transform: `translate(${String(move.dx)}px, ${String(move.dy)}px) scale(${String(move.s)})`,
+      };
+    }
+    return {
+      transform: transformOf(pose),
+      opacity: String(pose.o),
+      strokeDashoffset: String(1 - pose.d),
+    };
+  };
+
+  const shownPoses: Record<string, Pose> = openingPose(scene);
   const moving = new Map<string, Animation>();
   let at = 0;
   let playing = false;
   let started = false;
   let timer: number | undefined;
-  // In a failing run: the step that goes wrong, its beats, and the beat
-  // on screen. Not in one, the beat is -1.
-  const beats = scene.failure?.beats ?? [];
-  const failAt = steps.findIndex((one) => one.id === scene.failure?.at);
-  let failing = false;
+  let dueAt = 0;
+  let left = 0;
+  // A run that has a trouble in it, and the beat on screen. Not in one, -1.
+  let trouble: Trouble | undefined;
   let beat = -1;
 
-  /** Moves each named part through its keyframes, from where it is now. */
-  const animate = (
-    name: string,
-    frames: Keyframe[],
-    duration: number,
-    delay: number,
-  ) => {
+  const animate = (name: string, frames: Keyframe[], duration: number) => {
     const part = parts.get(name);
     if (part === undefined) return;
     moving.get(name)?.cancel();
     moving.set(
       name,
-      part.animate(frames, {
-        duration: reduce ? 0 : duration,
-        delay: reduce ? 0 : delay,
-        fill: "both",
-      }),
+      part.animate(frames, { duration: reduce ? 0 : duration, fill: "both" }),
     );
   };
 
-  /** Moves every part to a pose: with weight on a step, straight otherwise. */
-  const place = (
-    target: Record<string, Pose>,
-    how: "step" | "settle" | "now",
-    delays: Record<string, number> = {},
-  ) => {
+  /** Moves every part to a pose, straight there. */
+  const place = (target: Record<string, Pose>, how: "settle" | "now") => {
     for (const [name, to] of Object.entries(target)) {
-      const was = shown[name] ?? to;
+      const was = shownPoses[name] ?? to;
+      const keys: MoveFrame[] = keyframesFor(was, to, false);
       animate(
         name,
-        asKeyframes(keyframesFor(was, to, how === "step" && !reduce)),
-        how === "step" ? MOVE : how === "settle" ? SETTLE : 0,
-        how === "step" ? (delays[name] ?? 0) : 0,
+        keys.map((one) => ({
+          ...frameOf(name, one.pose),
+          offset: one.offset,
+          easing: one.easing,
+        })),
+        how === "settle" ? SETTLE : 0,
       );
-      shown[name] = to;
+      shownPoses[name] = to;
+    }
+  };
+
+  /** Plays a run of frames, from where each part is now. Returns its length. */
+  const playFrames = (frames: Frame[]): number => {
+    const total = durationOf(frames);
+    const names = new Set(frames.flatMap((one) => Object.keys(one.pose)));
+    for (const name of names) {
+      if (!Object.hasOwn(shownPoses, name)) continue;
+      let now = shownPoses[name];
+      const first = frames[0]?.ease ?? "inOut";
+      const keys: Keyframe[] = [
+        { ...frameOf(name, now), offset: 0, easing: EASES[first] },
+      ];
+      let time = 0;
+      frames.forEach((frame, index) => {
+        time += frame.duration ?? 600;
+        now = { ...now, ...frame.pose[name] };
+        const ease = frames[index + 1]?.ease ?? "inOut";
+        keys.push({
+          ...frameOf(name, now),
+          offset: total === 0 ? 1 : time / total,
+          easing: EASES[ease],
+        });
+      });
+      animate(name, keys, total);
+      shownPoses[name] = now;
+    }
+    return total;
+  };
+
+  /** A step or a beat, as frames: its pose at once, then its frames. */
+  const framesOf = (moves: {
+    pose?: Record<string, Partial<Pose>>;
+    frames?: Frame[];
+  }): Frame[] => [
+    ...(moves.pose === undefined ? [] : [{ pose: moves.pose, duration: 0 }]),
+    ...(moves.frames ?? []),
+  ];
+
+  // The beacon and the devices sit at the screen's corners. The bolts run
+  // between them. Their places change with the screen's shape.
+  const layout = () => {
+    measure();
+    const tall = shown.width / shown.height < TALL;
+    const edge = {
+      left: view.x - shown.width / 2,
+      top: view.y - shown.height / 2,
+      right: view.x + shown.width / 2,
+    };
+    const point = (spec: string, dx = 0, dy = 0) => {
+      const one = parseAt(spec);
+      const x = one.corner === "tr" ? edge.right + one.x : edge.left + one.x;
+      return { x: x + dx * one.s, y: edge.top + one.y + dy * one.s, s: one.s };
+    };
+    for (const pinned of root.querySelectorAll<SVGGElement>("[data-at]")) {
+      const spec =
+        (tall ? pinned.dataset.atTall : undefined) ?? pinned.dataset.at ?? "";
+      const where = point(spec);
+      pinned.animate(
+        [
+          {
+            transform: `translate(${String(where.x)}px, ${String(where.y)}px) scale(${String(where.s)})`,
+          },
+        ],
+        { duration: 0, fill: "forwards" },
+      );
+    }
+    for (const bolt of root.querySelectorAll<SVGPathElement>("[data-bolt]")) {
+      const spec =
+        (tall ? bolt.dataset.boltTall : undefined) ?? bolt.dataset.bolt ?? "";
+      const [start = "tl:0,0", end = "tl:0,0"] = spec.split(">");
+      const a = point(start);
+      // The bolt lands on the device's middle.
+      const b = point(end, 115, 65);
+      const steps = 6;
+      const path = Array.from({ length: steps + 1 }, (_, index) => {
+        const share = index / steps;
+        const wobble =
+          index === 0 || index === steps ? 0 : index % 2 ? 14 : -14;
+        const x = a.x + (b.x - a.x) * share;
+        const y = a.y + (b.y - a.y) * share + wobble;
+        return `${index === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`;
+      }).join(" ");
+      bolt.setAttribute("d", path);
+    }
+    // The camera keeps its shot on the new shape.
+    if (Object.hasOwn(shownPoses, CAMERA) && parts.has(CAMERA)) {
+      animate(CAMERA, [frameOf(CAMERA, shownPoses[CAMERA])], 0);
     }
   };
 
   const labelPlay = () => {
     if (play === undefined) return;
-    play.textContent = playing ? "Pause" : at === last ? "Play again" : "Play";
+    const ended = root.classList.contains("ended");
+    play.textContent = playing ? "Pause" : ended ? "Play again" : "Play";
     root.classList.toggle("playing", playing);
     root.classList.toggle("at-start", !started && !playing);
-    // Once the job has started, the title card gives way to the scene.
     root.classList.toggle("started", started);
   };
 
@@ -177,6 +310,27 @@ export function startStage(
       if (move.playState === "paused") move.play();
     }
     root.classList.remove("paused");
+  };
+
+  // The ledger tape: it adds lines, and never changes one.
+  const addTape = (lines: readonly string[] | undefined) => {
+    if (tapeLines === undefined || lines === undefined) return;
+    for (const old of tapeLines.querySelectorAll("li.fresh")) {
+      old.classList.remove("fresh");
+    }
+    for (const line of lines) {
+      const item = document.createElement("li");
+      item.className = "fresh";
+      item.textContent = line;
+      tapeLines.append(item);
+    }
+  };
+  const clearTape = () => {
+    tapeLines?.replaceChildren();
+  };
+  const tapeUpTo = (index: number) => {
+    clearTape();
+    for (const step of scene.steps.slice(0, index + 1)) addTape(step.tape);
   };
 
   /** What the page says about the step at an index, apart from the scene. */
@@ -203,12 +357,12 @@ export function startStage(
     for (const reveal of reveals) {
       reveal.hidden = !reached(reveal.dataset.fromStep ?? "");
     }
+    if (waysBox !== undefined) waysBox.hidden = at !== last;
     if (back !== undefined) back.disabled = at === 0;
     if (next !== undefined) next.disabled = at === last;
-    for (const send of sends) send.disabled = at !== last;
-    if (retry !== undefined) retry.disabled = at !== last;
     if (status !== undefined) status.textContent = "";
     if (timeline !== undefined) {
+      timeline.value = String(at);
       timeline.setAttribute(
         "aria-valuetext",
         `Step ${String(at + 1)} of ${String(steps.length)}: ${steps[at]?.caption ?? ""}`,
@@ -216,136 +370,203 @@ export function startStage(
     }
     delete root.dataset.send;
     root.dataset.step = id;
+    root.dataset.code = id;
     labelPlay();
   };
 
-  /** Puts a step on screen. A step forward while playing moves with weight. */
-  const show = (index: number, step: boolean) => {
-    started = true;
-    root.classList.remove("paused");
-    mark(index);
-    if (timeline !== undefined) timeline.value = String(at);
-    place(
-      poseAt(scene, at),
-      step ? "step" : "settle",
-      scene.steps[at]?.delays ?? {},
-    );
+  const clearTimer = () => {
+    window.clearTimeout(timer);
+    timer = undefined;
   };
 
-  /** Leaves a failing run. The next step on screen is clean. */
-  const leaveFailure = () => {
-    failing = false;
+  /** Leaves a trouble, and the end card. The next step on screen is clean. */
+  const leaveTrouble = () => {
+    trouble = undefined;
     beat = -1;
+    delete root.dataset.trouble;
     delete root.dataset.beat;
+  };
+  const hideEnd = () => {
+    root.classList.remove("ended", "stopped");
+    if (endCard !== undefined) endCard.hidden = true;
   };
 
   const halt = () => {
-    window.clearTimeout(timer);
-    timer = undefined;
+    clearTimer();
     playing = false;
-    leaveFailure();
+    leaveTrouble();
   };
 
-  /** Puts a beat of the failing run on screen, with its caption. */
+  const schedule = (ms: number) => {
+    clearTimer();
+    dueAt = performance.now() + ms;
+    timer = window.setTimeout(advance, ms);
+  };
+
+  /** Puts a step on screen: played through its frames, or settled there. */
+  const show = (index: number, step: boolean): number => {
+    started = true;
+    root.classList.remove("paused");
+    hideEnd();
+    mark(index);
+    const sceneStep = scene.steps.at(at);
+    if (step && sceneStep !== undefined) {
+      addTape(sceneStep.tape);
+      return playFrames(framesOf(sceneStep));
+    }
+    place(poseAt(scene, at), "settle");
+    return 0;
+  };
+
+  /** A beat of the trouble: its caption, its tape lines, and its frames. */
   const showBeat = (index: number) => {
+    if (trouble === undefined) return;
     beat = index;
+    const one = trouble.beats.at(index);
+    root.dataset.trouble = trouble.id;
     root.dataset.beat = String(index);
-    if (caption !== undefined)
-      caption.textContent = beats[index]?.caption ?? "";
-    place(poseInFailure(scene, index), "step", beats[index]?.delays ?? {});
+    if (one?.code !== undefined) root.dataset.code = one.code;
+    if (caption !== undefined) caption.textContent = one?.caption ?? "";
+    addTape(one?.tape);
+    const time = one === undefined ? 0 : playFrames(framesOf(one));
+    schedule(time + HOLD);
   };
 
-  const tick = () => {
-    // At the step that goes wrong, its beats play first, one per tick.
-    if (failing && at === failAt && beat < beats.length - 1) {
-      showBeat(beat + 1);
-      timer = window.setTimeout(tick, STEP);
-      return;
+  /** The run is done: the camera pulls back, and the end card shows. */
+  const finish = (stopped: boolean) => {
+    clearTimer();
+    playing = false;
+    if (!stopped) {
+      playFrames(scene.end ?? []);
+      if (caption !== undefined && hooks.end !== undefined) {
+        caption.textContent = hooks.end;
+      }
     }
-    if (failing && beat >= 0) leaveFailure();
-    if (at >= last) {
-      halt();
-      labelPlay();
-      return;
-    }
-    show(at + 1, true);
-    timer = window.setTimeout(tick, STEP);
-  };
-
-  const go = () => {
-    playing = true;
+    root.classList.add("ended");
+    root.classList.toggle("stopped", stopped);
+    if (endCard !== undefined) endCard.hidden = false;
+    for (const station of stations) station.classList.remove("working");
     labelPlay();
-    timer = window.setTimeout(tick, STEP);
   };
 
-  /** A jump, by any means, pauses the run. */
+  /** Plays what comes next, and sets a time for the one after. */
+  function advance(): void {
+    if (trouble !== undefined && beat >= 0) {
+      if (beat < trouble.beats.length - 1) {
+        showBeat(beat + 1);
+        return;
+      }
+      const goOn = trouble.goOn;
+      if (goOn === undefined) {
+        leaveTrouble();
+        finish(true);
+        return;
+      }
+      leaveTrouble();
+      at = steps.findIndex((one) => one.id === goOn) - 1;
+    }
+    const nextIndex = at + 1;
+    if (trouble !== undefined && steps[nextIndex]?.id === trouble.from) {
+      mark(nextIndex);
+      showBeat(0);
+      return;
+    }
+    if (nextIndex > last) {
+      finish(false);
+      return;
+    }
+    const time = show(nextIndex, true);
+    schedule(time + HOLD);
+  }
+
+  /** A new run from a step, with a trouble in it or none. */
+  const runFrom = (index: number, withTrouble?: Trouble) => {
+    halt();
+    hideEnd();
+    closeSheets();
+    started = true;
+    playing = true;
+    trouble = withTrouble;
+    beat = -1;
+    // Everything back to where it is before that step, then go.
+    place(poseAt(scene, index - 1), index === 0 ? "now" : "settle");
+    tapeUpTo(index - 1);
+    at = index - 1;
+    labelPlay();
+    advance();
+  };
+
+  /** A jump, by any means, pauses the run and leaves any trouble. */
   const jump = (index: number) => {
     halt();
-    show(index, index === at + 1);
+    closeSheets();
+    show(index, false);
+    tapeUpTo(at);
   };
 
-  /** Plays one way out, such as mail, frame by frame, as one motion per part. */
+  /** Plays one way out. From any step, it first goes to the last. */
   const sendBy = (way: string) => {
-    const frames = scene.sends[way] ?? [];
-    const total = frames.reduce((sum, one) => sum + (one.duration ?? 0), 0);
-    const names = new Set(frames.flatMap((one) => Object.keys(one.pose)));
-    for (const name of names) {
-      if (!Object.hasOwn(shown, name)) continue;
-      let now = shown[name];
-      const keyframes: Keyframe[] = [{ ...frameOf(now), offset: 0 }];
-      let time = 0;
-      for (const frame of frames) {
-        time += frame.duration ?? 0;
-        now = { ...now, ...frame.pose[name] };
-        keyframes.push({
-          ...frameOf(now),
-          offset: total === 0 ? 1 : time / total,
-        });
+    const frames = (scene.sends[way] as Frame[] | undefined) ?? [];
+    if (frames.length === 0) return;
+    if (at !== last || !root.classList.contains("ended")) {
+      halt();
+      if (at !== last) {
+        show(last, false);
+        tapeUpTo(last - 1);
       }
-      animate(name, keyframes, total, 0);
-      shown[name] = now;
     }
+    hideEnd();
+    playFrames(frames);
+    addTape([hooks.sendTape?.[way] ?? ""].filter((line) => line !== ""));
     root.dataset.send = way;
-  };
-
-  /**
-   * A new run, from a named step, with the note in the box. The job rides
-   * back along the line to that step, and runs again from there.
-   */
-  const start = (step: string) => {
-    halt();
-    const begin = hooks.rerun?.(step, note?.value ?? "") ?? step;
-    show(
-      Math.max(
-        steps.findIndex((one) => one.id === begin),
-        0,
-      ),
-      true,
-    );
-    go();
-  };
-
-  /** A run from the start where one step goes wrong, and recovers. */
-  const failRun = () => {
-    halt();
-    show(0, false);
-    failing = true;
-    go();
+    const said = wayButtons.find((one) => one.dataset.sendButton === way)
+      ?.dataset.said;
+    if (status !== undefined) status.textContent = said ?? "";
   };
 
   const toggle = () => {
     if (playing) {
-      halt();
+      left = Math.max(dueAt - performance.now(), 0);
+      clearTimer();
+      playing = false;
       hold();
       labelPlay();
       return;
     }
-    // The first Play moves the camera in. From the end, it starts over.
-    if (!started) show(0, true);
-    else if (at === last) show(0, false);
-    else release();
-    go();
+    if (!started || root.classList.contains("ended")) {
+      runFrom(0);
+      return;
+    }
+    if (root.classList.contains("paused")) {
+      release();
+      playing = true;
+      labelPlay();
+      schedule(left);
+      return;
+    }
+    // Stopped on a step after a jump: go on from there.
+    playing = true;
+    labelPlay();
+    advance();
   };
+
+  // The sheets: "Break it" and "Change something".
+  function closeSheets(): void {
+    for (const sheet of [tray, change]) {
+      if (sheet !== undefined) sheet.hidden = true;
+    }
+    breakButton?.setAttribute("aria-expanded", "false");
+    changeButton?.setAttribute("aria-expanded", "false");
+  }
+  const openSheet = (sheet: HTMLElement | undefined, button?: HTMLElement) => {
+    if (sheet === undefined) return;
+    const open = sheet.hidden;
+    closeSheets();
+    sheet.hidden = !open;
+    button?.setAttribute("aria-expanded", String(open));
+    if (open) sheet.querySelector<HTMLElement>("button, input")?.focus();
+  };
+
   play?.addEventListener("click", toggle);
   opener?.addEventListener("click", () => {
     toggle();
@@ -362,19 +583,107 @@ export function startStage(
       jump(index);
     });
   });
-  for (const send of sends) {
-    send.addEventListener("click", () => {
-      sendBy(send.dataset.send ?? "");
-      if (status !== undefined) status.textContent = send.dataset.said ?? "";
+  for (const button of root.querySelectorAll<HTMLButtonElement>(
+    '[data-action="replay"]',
+  )) {
+    button.addEventListener("click", () => {
+      runFrom(0);
+      play?.focus();
     });
   }
-  retry?.addEventListener("click", () => {
-    start(steps[0]?.id ?? "");
+  for (const button of root.querySelectorAll<HTMLButtonElement>(
+    '[data-action="break"]',
+  )) {
+    button.addEventListener("click", () => {
+      openSheet(tray, breakButton);
+    });
+  }
+  changeButton?.addEventListener("click", () => {
+    openSheet(change, changeButton);
   });
-  fail?.addEventListener("click", failRun);
-  again?.addEventListener("click", () => {
-    start(from?.value ?? steps.at(0)?.id ?? "");
+  for (const button of root.querySelectorAll<HTMLButtonElement>(
+    '[data-action="close-sheet"]',
+  )) {
+    button.addEventListener("click", closeSheets);
+  }
+  root.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeSheets();
   });
+  for (const button of root.querySelectorAll<HTMLButtonElement>(
+    "[data-trouble]",
+  )) {
+    button.addEventListener("click", () => {
+      const chosen = scene.troubles?.find(
+        (one) => one.id === button.dataset.trouble,
+      );
+      if (chosen !== undefined) runFrom(0, chosen);
+    });
+  }
+  root
+    .querySelector('[data-action="see-code"]')
+    ?.addEventListener("click", () => {
+      root.querySelector<HTMLElement>('[data-view="code"]')?.click();
+    });
+  root.querySelector('[data-action="again"]')?.addEventListener("click", () => {
+    const step = from?.value ?? steps.at(0)?.id ?? "";
+    const begin = hooks.rerun?.(step, note?.value ?? "") ?? step;
+    runFrom(
+      Math.max(
+        steps.findIndex((one) => one.id === begin),
+        0,
+      ),
+    );
+  });
+
+  // The letter, opened over the scene, and closed again.
+  const showLetter = (open: boolean) => {
+    if (letter === undefined) return;
+    letter.hidden = !open;
+    read?.setAttribute("aria-expanded", String(open));
+  };
+  read?.addEventListener("click", () => {
+    showLetter(letter?.hidden === true);
+  });
+  root
+    .querySelector('[data-action="close-letter"]')
+    ?.addEventListener("click", () => {
+      showLetter(false);
+      read?.focus();
+    });
+
+  // The tape: shown on a wide screen, hidden at first on a phone.
+  const showTape = (open: boolean) => {
+    if (tape === undefined || tapeButton === undefined) return;
+    tape.hidden = !open;
+    tapeButton.setAttribute("aria-pressed", String(open));
+    tapeButton.textContent = open ? "Hide the tape" : "Show the tape";
+  };
+  tapeButton?.addEventListener("click", () => {
+    showTape(tape?.hidden === true);
+  });
+
+  // The ways out: the drawn objects on a wide screen, buttons on a phone.
+  for (const way of ways) {
+    const send = () => {
+      sendBy(way.getAttribute("data-send") ?? "");
+    };
+    way.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (!dragged) send();
+    });
+    way.addEventListener("keydown", (event) => {
+      if (!(event instanceof KeyboardEvent)) return;
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      event.stopPropagation();
+      send();
+    });
+  }
+  for (const button of wayButtons) {
+    button.addEventListener("click", () => {
+      sendBy(button.dataset.sendButton ?? "");
+    });
+  }
 
   // A station is a button: a click, Enter, or Space goes to its step.
   let dragged = false;
@@ -391,6 +700,7 @@ export function startStage(
     station.addEventListener("keydown", (event) => {
       if (!(event instanceof KeyboardEvent)) return;
       if (event.key !== "Enter" && event.key !== " ") return;
+      if (event.target !== station) return;
       event.preventDefault();
       const index = stepOf(station);
       if (index >= 0) jump(index);
@@ -402,9 +712,11 @@ export function startStage(
   // arrow keys move one whole step.
   timeline?.addEventListener("input", () => {
     halt();
+    hideEnd();
     started = true;
     const spot = Number(timeline.value);
     mark(Math.round(spot));
+    timeline.value = String(spot);
     place(poseBetween(scene, spot), "now");
   });
   timeline?.addEventListener("change", () => {
@@ -440,10 +752,8 @@ export function startStage(
   // mostly sideways. A drag is never a click on a station.
   let down: { x: number; y: number } | undefined;
   sceneBox?.addEventListener("pointerdown", (event) => {
-    if (event instanceof PointerEvent) {
-      down = { x: event.clientX, y: event.clientY };
-      dragged = false;
-    }
+    down = { x: event.clientX, y: event.clientY };
+    dragged = false;
   });
   sceneBox?.addEventListener("dragstart", (event) => {
     event.preventDefault();
@@ -452,7 +762,7 @@ export function startStage(
     down = undefined;
   });
   sceneBox?.addEventListener("pointerup", (event) => {
-    if (down === undefined || !(event instanceof PointerEvent)) return;
+    if (down === undefined) return;
     const dx = event.clientX - down.x;
     const dy = event.clientY - down.y;
     down = undefined;
@@ -465,7 +775,10 @@ export function startStage(
     live.hidden = false;
   }
   root.classList.add("live");
+  showTape(!window.matchMedia("(max-width: 860px)").matches);
   // The scene opens wide, on the first step, before the first Play.
   mark(0);
-  place(shown, "now");
+  layout();
+  place(shownPoses, "now");
+  if (sceneBox !== undefined) new ResizeObserver(layout).observe(sceneBox);
 }
