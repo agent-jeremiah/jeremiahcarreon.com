@@ -305,7 +305,7 @@ function startChat(page: HTMLElement): void {
 
   async function say(text: string, tap?: Tap): Promise<void> {
     if (busy || shut) return;
-    const ready = prepareSend(text, talk, script, answers, tap);
+    const ready = prepareSend(text, talk, script, answers, tap, asked?.id);
     if (!ready.send) {
       if (ready.say !== "") {
         message.value = "";

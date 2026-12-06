@@ -11,10 +11,15 @@ import {
   use,
   type PlanPart,
 } from "../test-fixtures/helpers.ts";
-import type { ModelCall } from "./drivers/driver.ts";
 import { recordedDriver, type Recording } from "./drivers/recorded.ts";
 import { RECORDINGS } from "./recordings.ts";
-import { DRAWN_NOW, NOTHING_DRAWN, TAP_APPLIED, TAP_REFUSED } from "./turn.ts";
+import {
+  GOT_IT,
+  PLAN_COMPLETE,
+  planOpening,
+  TAP_NOT_TAKEN,
+} from "./part-two.ts";
+import { NOTHING_DRAWN } from "./turn.ts";
 
 // Part two of the talk: the failure plan (direction/16, the slice 1b
 // contract). The questions and their answers come from the real MCP server,
@@ -63,13 +68,6 @@ const partTwo = (line: string) =>
 
 const ofType = (lines: Record<string, unknown>[], type: string) =>
   lines.filter((line) => line.type === type);
-
-const toolUses = (call: ModelCall | undefined) =>
-  (call?.messages ?? []).flatMap((message) =>
-    typeof message.content === "string"
-      ? []
-      : message.content.filter((block) => block.type === "tool_use"),
-  );
 
 describe("the request's answers and tap", () => {
   const good = () => ({ talk: talk(FIRST), script: example() });
@@ -197,23 +195,19 @@ describe("the request's answers and tap", () => {
   });
 });
 
+// Direction/20, fix A: a tap is applied by the Worker, and the Worker says
+// what comes next. The model is never called for a tap. part-two.test.ts
+// holds the words on every path.
 describe("a tap", () => {
-  test("is applied by the Worker, with the carried script and answers, before the model is called", async () => {
+  /** A driver that has no reply, so any call to it fails the turn. */
+  const silent = () => fakeDriver([]);
+
+  test("is applied by the Worker, with the carried script and answers, and the model is never called", async () => {
     const { script, answers } = await oneAnswered();
     const { question, choice } = await openQuestion(script, answers);
-    const driver = fakeDriver([says("Next question.")]);
+    const driver = silent();
     const { deps, server } = makeDeps({ driver });
-    // The model is called only once the server has the tap.
-    let appliedFirst = false;
-    const watched = {
-      ...driver,
-      call: (request: ModelCall, onText: (piece: string) => void) => {
-        appliedFirst = server.calls("answer_question").length === 1;
-        return driver.call(request, onText);
-      },
-    };
-    deps.driver = watched;
-    await runChat(
+    const { lines } = await runChat(
       {
         talk: partTwo(choice.label),
         script,
@@ -230,29 +224,11 @@ describe("a tap", () => {
       question: question.id,
       choice: choice.id,
     });
-    expect(appliedFirst).toBe(true);
+    expect(driver.sent).toHaveLength(0);
+    expect(lines.at(-1)).toEqual({ type: "done" });
   });
 
-  test("never reaches the model: its call holds no tap, and no tool call for it", async () => {
-    const { script, answers } = await oneAnswered();
-    const { question, choice } = await openQuestion(script, answers);
-    const driver = fakeDriver([says("Next question.")]);
-    const { deps } = makeDeps({ driver });
-    await runChat(
-      {
-        talk: partTwo(choice.label),
-        script,
-        answers,
-        tap: { question: question.id, choice: choice.id },
-      },
-      deps,
-    );
-    const call = driver.sent[0];
-    expect(toolUses(call)).toEqual([]);
-    expect(JSON.stringify(call?.messages)).not.toContain('"tap"');
-  });
-
-  test("sends the tool lines, then script, answers, and plan, then the model's turn", async () => {
+  test("sends the tool lines, script, answers, and plan, then the next question, all from code", async () => {
     const { script, answers } = await oneAnswered();
     const { question, choice } = await openQuestion(script, answers);
     const { plan } = await planCall("answer_question", {
@@ -261,8 +237,11 @@ describe("a tap", () => {
       question: question.id,
       choice: choice.id,
     });
-    const driver = fakeDriver([says("Next question.")]);
-    const { deps } = makeDeps({ driver });
+    const { plan: next } = await planCall("next_question", {
+      script: plan.script,
+      answers: plan.answers,
+    });
+    const { deps } = makeDeps({ driver: silent() });
     const { lines } = await runChat(
       {
         talk: partTwo(choice.label),
@@ -272,6 +251,8 @@ describe("a tap", () => {
       },
       deps,
     );
+    const asked = next.question;
+    if (asked === undefined) throw new Error("The plan has no next question.");
     expect(lines).toEqual([
       { type: "start", mode: "recorded" },
       { type: "tool", phase: "start", call: "c1", tool: "answer_question" },
@@ -291,49 +272,33 @@ describe("a tap", () => {
         total: plan.total,
         complete: plan.complete,
       },
-      { type: "text", text: "Next question." },
+      { type: "tool", phase: "start", call: "c2", tool: "next_question" },
+      {
+        type: "tool",
+        phase: "end",
+        call: "c2",
+        tool: "next_question",
+        ok: true,
+        note: `Question ${String(next.answered + 1)} of ${String(next.total)}.`,
+      },
+      {
+        type: "plan",
+        answered: next.answered,
+        total: next.total,
+        complete: false,
+      },
+      { type: "text", text: `${GOT_IT} ${asked.text}` },
+      {
+        type: "question",
+        question: asked,
+        answered: next.answered,
+        total: next.total,
+      },
       { type: "done" },
     ]);
-    expect(plan.answers?.[question.id]).toEqual({
-      choice: choice.id,
-      by: "visitor",
-    });
   });
 
-  test("the model is told it was recorded, and sees the changed script", async () => {
-    const { script, answers } = await oneAnswered();
-    const { question, choice } = await openQuestion(script, answers);
-    const { parts, plan } = await planCall("answer_question", {
-      script,
-      answers,
-      question: question.id,
-      choice: choice.id,
-    });
-    const driver = fakeDriver([says("Next question.")]);
-    const { deps } = makeDeps({ driver });
-    await runChat(
-      {
-        talk: partTwo(choice.label),
-        script,
-        answers,
-        tap: { question: question.id, choice: choice.id },
-      },
-      deps,
-    );
-    expect(driver.sent[0]?.messages.at(-1)).toEqual({
-      role: "user",
-      content: [
-        { type: "text", text: choice.label },
-        { type: "text", text: `${TAP_APPLIED}\n${parts[0] ?? ""}` },
-        {
-          type: "text",
-          text: `${DRAWN_NOW}\n${JSON.stringify(plan.script)}`,
-        },
-      ],
-    });
-  });
-
-  test("a next_question after it is sent the tap's answers, so the model asks the next one", async () => {
+  test("the Worker's next_question is sent the tap's answers, so the next question follows them", async () => {
     const { script, answers } = await oneAnswered();
     const { question, choice } = await openQuestion(script, answers);
     const { plan } = await planCall("answer_question", {
@@ -342,11 +307,7 @@ describe("a tap", () => {
       question: question.id,
       choice: choice.id,
     });
-    const driver = fakeDriver([
-      calls([use("next_question", {})]),
-      says("Next question."),
-    ]);
-    const { deps, server } = makeDeps({ driver });
+    const { deps, server } = makeDeps({ driver: silent() });
     await runChat(
       {
         talk: partTwo(choice.label),
@@ -365,7 +326,7 @@ describe("a tap", () => {
   test("use the recommended answer for the rest: answer_rest with the carried script and answers, and the plan is complete", async () => {
     const { script, answers } = await oneAnswered();
     const { plan } = await planCall("answer_rest", { script, answers });
-    const driver = fakeDriver([says("Your failure plan is complete.")]);
+    const driver = silent();
     const { deps, server } = makeDeps({ driver });
     const { lines } = await runChat(
       {
@@ -400,12 +361,16 @@ describe("a tap", () => {
         complete: true,
       },
     ]);
+    expect(ofType(lines, "text")).toEqual([
+      { type: "text", text: PLAN_COMPLETE },
+    ]);
+    expect(driver.sent).toHaveLength(0);
   });
 
-  test("the server refusing it is a failed tool line, nothing changes, and the model is told", async () => {
+  test("the server refusing it is a failed tool line, nothing changes, and code says so with the question again", async () => {
     const { script, answers } = await oneAnswered();
     const { question } = await openQuestion(script, answers);
-    const driver = fakeDriver([says("Let me ask again.")]);
+    const driver = silent();
     const { deps } = makeDeps({ driver });
     const { lines } = await runChat(
       {
@@ -422,17 +387,14 @@ describe("a tap", () => {
       tool: "answer_question",
       ok: false,
     });
-    for (const type of ["script", "answers", "plan"]) {
+    for (const type of ["script", "answers"]) {
       expect(ofType(lines, type)).toEqual([]);
     }
-    expect(driver.sent[0]?.messages.at(-1)?.content).toEqual([
-      { type: "text", text: "A made-up answer." },
-      {
-        type: "text",
-        text: expect.stringMatching(`^${TAP_REFUSED}\n.`) as string,
-      },
-      { type: "text", text: `${DRAWN_NOW}\n${JSON.stringify(script)}` },
+    expect(ofType(lines, "text")).toEqual([
+      { type: "text", text: TAP_NOT_TAKEN },
     ]);
+    expect(ofType(lines, "question").at(-1)?.question).toEqual(question);
+    expect(driver.sent).toHaveLength(0);
     expect(lines.at(-1)).toEqual({ type: "done" });
   });
 });
@@ -508,27 +470,22 @@ describe("the model's tools", () => {
     );
   });
 
-  test("next_question: the model reads part 1 only, and the page gets question and plan lines", async () => {
+  test("next_question: code says the count and the question, the page gets question and plan lines, and the model isn't called again", async () => {
     const script = example();
-    const { parts, plan } = await nextQuestion(script);
-    const driver = fakeDriver([
-      calls([use("next_question", {})]),
-      says("Now let's plan for what can go wrong."),
-    ]);
+    const { plan } = await nextQuestion(script);
+    const driver = fakeDriver([calls([use("next_question", {})])]);
     const { deps } = makeDeps({ driver });
     const { lines } = await runChat({ talk: partTwo(RIGHT), script }, deps);
-    const results = driver.sent[1]?.messages.at(-1)?.content;
-    expect(results).toEqual([
-      {
-        type: "tool_result",
-        tool_use_id: expect.any(String) as string,
-        content: parts[0],
-      },
+    expect(driver.sent).toHaveLength(1);
+    const asked = plan.question;
+    if (asked === undefined) throw new Error("The plan has no question.");
+    expect(ofType(lines, "text")).toEqual([
+      { type: "text", text: `${planOpening(plan.total)}\n\n${asked.text}` },
     ]);
     expect(ofType(lines, "question")).toEqual([
       {
         type: "question",
-        question: plan.question,
+        question: asked,
         answered: plan.answered,
         total: plan.total,
       },
@@ -555,17 +512,18 @@ describe("the model's tools", () => {
     ]);
   });
 
-  test("a typed answer: answer_question is filled in, and what the Worker carries moves on", async () => {
+  test("a typed answer: answer_question is filled in, what the Worker carries moves on, and code carries the plan on", async () => {
     const script = example();
     const { question, choice } = await openQuestion(script);
     const note = "We would call them first.";
-    const { parts, plan } = await planCall("answer_question", {
+    const { plan } = await planCall("answer_question", {
       script,
       answers: {},
       question: question.id,
       choice: choice.id,
       note,
     });
+    const { plan: next } = await nextQuestion(plan.script ?? {}, plan.answers);
     const driver = fakeDriver([
       calls([
         use("answer_question", {
@@ -574,14 +532,13 @@ describe("the model's tools", () => {
           note,
         }),
       ]),
-      calls([use("next_question", {})]),
-      says("Next one."),
     ]);
     const { deps, server } = makeDeps({ driver });
     const { lines } = await runChat(
       { talk: partTwo(note), script, answers: {} },
       deps,
     );
+    expect(driver.sent).toHaveLength(1);
     expect(server.calls("answer_question")[0]?.params.arguments).toEqual({
       script,
       answers: {},
@@ -593,12 +550,6 @@ describe("the model's tools", () => {
       script: plan.script,
       answers: plan.answers,
     });
-    expect(JSON.stringify(driver.sent[1]?.messages.at(-1))).toContain(
-      JSON.stringify(parts[0]).slice(1, -1),
-    );
-    expect(JSON.stringify(driver.sent[1]?.messages.at(-1))).not.toContain(
-      "#scene=",
-    );
     expect(ofType(lines, "answers")).toEqual([
       { type: "answers", answers: plan.answers },
     ]);
@@ -610,70 +561,25 @@ describe("the model's tools", () => {
       by: "visitor",
       note,
     });
-  });
-
-  test("of two questions in a turn, only the last is sent, and one answered in the turn is not", async () => {
-    const script = example();
-    const first = await openQuestion(script);
-    const { plan: answered } = await planCall("answer_question", {
-      script,
-      answers: {},
-      question: first.question.id,
-      choice: first.choice.id,
-    });
-    const { plan: second } = await nextQuestion(
-      answered.script ?? {},
-      answered.answers,
-    );
-    const driver = fakeDriver([
-      calls([use("next_question", {})]),
-      calls([
-        use("answer_question", {
-          question: first.question.id,
-          choice: first.choice.id,
-        }),
-      ]),
-      calls([use("next_question", {})]),
-      says("Next one."),
+    const asked = next.question;
+    expect(ofType(lines, "text")).toEqual([
+      {
+        type: "text",
+        text: asked === undefined ? PLAN_COMPLETE : `${GOT_IT} ${asked.text}`,
+      },
     ]);
-    const { deps } = makeDeps({ driver });
-    const { lines } = await runChat({ talk: partTwo(RIGHT), script }, deps);
-    const questions = ofType(lines, "question");
-    expect(questions).toHaveLength(second.question === undefined ? 0 : 1);
-    if (second.question !== undefined) {
-      expect(questions[0]?.question).toEqual(second.question);
-    }
-    expect(ofType(lines, "plan")).toHaveLength(3);
   });
 
-  test("a question answered in its own turn sends no question line", async () => {
-    const script = example();
-    const { question, choice } = await openQuestion(script);
-    const driver = fakeDriver([
-      calls([use("next_question", {})]),
-      calls([
-        use("answer_question", { question: question.id, choice: choice.id }),
-      ]),
-      says("Thanks."),
-    ]);
-    const { deps } = makeDeps({ driver });
-    const { lines } = await runChat({ talk: partTwo(RIGHT), script }, deps);
-    expect(ofType(lines, "question")).toEqual([]);
-  });
-
-  test("answer_rest completes the plan: every open question takes its recommended answer", async () => {
+  test("answer_rest from the visitor's own words completes the plan, and code says so only at N of N", async () => {
     const { script, answers } = await oneAnswered();
     const [kept] = Object.keys(answers);
-    const driver = fakeDriver([
-      calls([use("answer_rest", {})]),
-      calls([use("next_question", {})]),
-      says("Your failure plan is complete."),
-    ]);
+    const driver = fakeDriver([calls([use("answer_rest", {})])]);
     const { deps, server } = makeDeps({ driver });
     const { lines } = await runChat(
       { talk: partTwo("Just use what you recommend."), script, answers },
       deps,
     );
+    expect(driver.sent).toHaveLength(1);
     expect(server.calls("answer_rest")[0]?.params.arguments).toEqual({
       script,
       answers,
@@ -689,50 +595,24 @@ describe("the model's tools", () => {
       if (id !== kept) expect(one.by).toBe("recommended");
     }
     expect(ofType(lines, "question")).toEqual([]);
-  });
-
-  test("change_scene after an answer builds on the answered script", async () => {
-    const script = example();
-    const { question, choice } = await openQuestion(script);
-    const { plan } = await planCall("answer_question", {
-      script,
-      answers: {},
-      question: question.id,
-      choice: choice.id,
-    });
-    const changes = [
-      { op: "replace", path: "/beats/0/caption", value: "A customer writes." },
-    ];
-    const driver = fakeDriver([
-      calls([
-        use("answer_question", { question: question.id, choice: choice.id }),
-      ]),
-      calls([use("change_scene", { changes })]),
-      says("Done."),
+    expect(ofType(lines, "text")).toEqual([
+      { type: "text", text: PLAN_COMPLETE },
     ]);
-    const { deps, server } = makeDeps({ driver });
-    await runChat({ talk: partTwo(RIGHT), script }, deps);
-    expect(server.calls("change_scene")[0]?.params.arguments).toEqual({
-      script: plan.script,
-      changes,
-    });
   });
 });
 
 describe("the counted question", () => {
-  test("the N the model reads, and the page's plan line, are the server's total", async () => {
+  test("the N the chat says, and the page's plan line, are the server's total", async () => {
     const script = example();
     const { plan } = await nextQuestion(script);
     expect(plan.total).toBeGreaterThan(0);
-    const driver = fakeDriver([
-      calls([use("next_question", {})]),
-      says("Now let's plan for what can go wrong."),
-    ]);
+    const driver = fakeDriver([calls([use("next_question", {})])]);
     const { deps } = makeDeps({ driver });
     const { lines } = await runChat({ talk: partTwo(RIGHT), script }, deps);
-    expect(JSON.stringify(driver.sent[1]?.messages.at(-1))).toContain(
-      `of ${String(plan.total)}`,
-    );
+    const said = ofType(lines, "text")
+      .map((line) => line.text as string)
+      .join("");
+    expect(said).toContain(`There are ${String(plan.total)} questions.`);
     expect(ofType(lines, "plan")[0]?.total).toBe(plan.total);
   });
 });
@@ -766,7 +646,8 @@ describe("a tap's turn and the caps", () => {
     const { lines } = await runChat(body, deps);
     expect(lines.at(-1)).toMatchObject({ type: "stop", reason: "rate" });
     expect(server.calls("answer_question")).toHaveLength(60);
-    expect(driver.sent).toHaveLength(60);
+    // A tap never calls the model (direction/20, fix A).
+    expect(driver.sent).toHaveLength(0);
   });
 
   test("its line counts as a visitor message toward the talk's turns", async () => {
@@ -792,49 +673,27 @@ describe("a tap's turn and the caps", () => {
     expect(lines.at(-1)).toMatchObject({ type: "stop", reason: "day" });
     expect(server.calls("answer_question")).toHaveLength(0);
   });
-
-  test("its tool call is one of the turn's six", async () => {
-    const body = await tapTurn();
-    const driver = fakeDriver((_, index) =>
-      index < 7 ? calls([use("next_question", {})]) : says("Here it is."),
-    );
-    const { deps, server } = makeDeps({ driver });
-    await runChat(body, deps);
-    expect(server.calls("answer_question")).toHaveLength(1);
-    expect(server.calls("next_question")).toHaveLength(5);
-  });
 });
 
 describe("the prompt in part two", () => {
-  test("the system prompt and tools are the same, byte for byte, on a sketch turn, a tap turn, and a typed turn", async () => {
+  // A tap calls no model, so the turns that do are a sketch and typed answers.
+  test("the system prompt and tools are the same, byte for byte, on a sketch turn and on typed answers", async () => {
     const script = example();
     const { question, choice } = await openQuestion(script);
-    const driver = fakeDriver([
-      says("A sketch."),
-      says("Next."),
-      calls([
-        use("answer_question", {
-          question: question.id,
-          choice: choice.id,
-          note: "In my words.",
-        }),
-      ]),
-      says("Next."),
+    const typed = calls([
+      use("answer_question", {
+        question: question.id,
+        choice: choice.id,
+        note: "In my words.",
+      }),
     ]);
+    const driver = fakeDriver([says("A sketch."), typed, typed]);
     const { deps } = makeDeps({ driver });
     await runChat({ talk: talk(FIRST), script: null }, deps);
-    await runChat(
-      {
-        talk: partTwo(choice.label),
-        script,
-        answers: {},
-        tap: { question: question.id, choice: choice.id },
-      },
-      deps,
-    );
+    await runChat({ talk: partTwo("In my words."), script, answers: {} }, deps);
     await runChat({ talk: partTwo("In my words."), script, answers: {} }, deps);
     const [one, ...rest] = driver.sent;
-    expect(rest).toHaveLength(3);
+    expect(rest).toHaveLength(2);
     for (const call of rest) {
       expect(JSON.stringify(call.system)).toBe(JSON.stringify(one?.system));
       expect(JSON.stringify(call.tools)).toBe(JSON.stringify(one?.tools));
@@ -843,7 +702,7 @@ describe("the prompt in part two", () => {
 });
 
 describe("recorded mode", () => {
-  test("a tap's label picks the recording's turn, the Worker applies the tap, and the recording holds only the model's words and its next_question", async () => {
+  test("a tap never reaches the recording: the Worker applies it, and code says the next question", async () => {
     const script = example();
     const { question, choice } = await openQuestion(script);
     const recording: Recording = {
@@ -852,26 +711,6 @@ describe("recorded mode", () => {
       trade: "store",
       turns: [
         { visitor: FIRST, replies: [{ content: [], stop_reason: "end_turn" }] },
-        {
-          visitor: choice.label,
-          replies: [
-            {
-              content: [
-                {
-                  type: "tool_use",
-                  id: "r1",
-                  name: "next_question",
-                  input: {},
-                },
-              ],
-              stop_reason: "tool_use",
-            },
-            {
-              content: [{ type: "text", text: "The next question." }],
-              stop_reason: "end_turn",
-            },
-          ],
-        },
       ],
     };
     const { deps, server } = makeDeps({ driver: recordedDriver([recording]) });
@@ -886,22 +725,24 @@ describe("recorded mode", () => {
     );
     expect(server.calls("answer_question")).toHaveLength(1);
     expect(server.calls("next_question")).toHaveLength(1);
-    expect(lines).toContainEqual({ type: "text", text: "The next question." });
+    const said = ofType(lines, "text")
+      .map((line) => String(line.text))
+      .join("");
+    expect(said.startsWith(`${GOT_IT} `) || said === PLAN_COMPLETE).toBe(true);
     expect(lines.at(-1)).toEqual({ type: "done" });
   });
 });
 
-describe("the recorded talks' part two, against the real server", () => {
+describe("the recorded talks, against the real server", () => {
   const REST = "Use the recommended answer for the rest.";
 
   type Question = NonNullable<PlanPart["question"]>;
 
   test.each(RECORDINGS.map((recording) => [recording.id, recording] as const))(
-    "%s plays through both taps, the Worker applies each, and each turn offers the next line",
+    "%s plays part one by its own lines, then part two goes by taps, from code, to N of N",
     async (_, recording) => {
-      const { deps, server } = makeDeps({
-        driver: recordedDriver([recording]),
-      });
+      const driver = recordedDriver([recording]);
+      const { deps, server } = makeDeps({ driver });
       // What the page keeps between turns.
       const page = {
         talk: [] as { role: "visitor" | "chat"; text: string }[],
@@ -909,22 +750,11 @@ describe("the recorded talks' part two, against the real server", () => {
         answers: null as Answers | null,
         question: null as Question | null,
       };
-      const turns: {
-        lines: Record<string, unknown>[];
-        tap: Record<string, unknown> | null;
-        before: { script: unknown; answers: unknown };
-      }[] = [];
-      for (const [index, turn] of recording.turns.entries()) {
-        page.talk.push({ role: "visitor", text: turn.visitor });
-        const answer = page.question?.answers.find(
-          (one) => one.label === turn.visitor,
-        );
-        const tap =
-          turn.visitor === REST
-            ? { rest: true }
-            : page.question !== null && answer !== undefined
-              ? { question: page.question.id, choice: answer.id }
-              : null;
+      const play = async (
+        said: string,
+        tap: Record<string, unknown> | null,
+      ) => {
+        page.talk.push({ role: "visitor", text: said });
         const before = { script: page.script, answers: page.answers ?? {} };
         const { lines } = await runChat(
           {
@@ -934,15 +764,6 @@ describe("the recorded talks' part two, against the real server", () => {
             ...(tap === null ? {} : { tap }),
           },
           deps,
-        );
-        turns.push({ lines, tap, before });
-        // Each turn ends well, and offers the recording's next line.
-        expect(lines.at(-1), `turn ${String(index)}`).toEqual({
-          type: "done",
-        });
-        const next = recording.turns[index + 1]?.visitor;
-        expect(ofType(lines, "suggest"), `turn ${String(index)}`).toEqual(
-          next === undefined ? [] : [{ type: "suggest", replies: [next] }],
         );
         page.script =
           (ofType(lines, "script").at(-1)?.script as typeof page.script) ??
@@ -959,49 +780,50 @@ describe("the recorded talks' part two, against the real server", () => {
             .map((line) => String(line.text))
             .join(""),
         });
-      }
+        return { lines, before };
+      };
 
-      // The last three turns are part two: right, a tap, and the rest.
-      const [right, tapped, rest] = turns.slice(-3);
-      if (right === undefined || tapped === undefined || rest === undefined) {
-        throw new Error("The recording has no part two.");
+      // Part one: each of the recording's own lines, each offering the next.
+      let right: Record<string, unknown>[] = [];
+      for (const [index, turn] of recording.turns.entries()) {
+        const { lines } = await play(turn.visitor, null);
+        expect(lines.at(-1), `turn ${String(index)}`).toEqual({
+          type: "done",
+        });
+        const next = recording.turns[index + 1]?.visitor;
+        expect(ofType(lines, "suggest"), `turn ${String(index)}`).toEqual(
+          next === undefined ? [] : [{ type: "suggest", replies: [next] }],
+        );
+        right = lines;
       }
 
       // The picture is right: the count is the server's, and a question is asked.
-      expect(right.tap).toBeNull();
-      const counted = ofType(right.lines, "plan")[0] as {
+      const counted = ofType(right, "plan")[0] as {
         total: number;
         answered: number;
       };
       expect(counted.answered).toBe(0);
       expect(
-        ofType(right.lines, "text")
+        ofType(right, "text")
           .map((line) => String(line.text))
           .join(""),
-      ).toContain(
-        `Now let's plan for what can go wrong. There are ${String(counted.total)} questions. Each takes a tap.`,
-      );
-      expect(ofType(right.lines, "question")).toHaveLength(1);
+      ).toContain(planOpening(counted.total));
+      expect(page.question).not.toBeNull();
 
-      // Each tap is applied by the Worker first, with what the page carried,
-      // and only then does the model call next_question.
-      for (const [turn, tool] of [
-        [tapped, "answer_question"],
-        [rest, "answer_rest"],
-      ] as const) {
-        expect(turn.tap).not.toBeNull();
-        const tape = ofType(turn.lines, "tool").filter(
-          (line) => line.phase === "end",
-        );
-        expect(tape.map((line) => [line.tool, line.ok])).toEqual([
-          [tool, true],
-          ["next_question", true],
-        ]);
-      }
+      // A tap on the recommended answer, then the rest, as a visitor might.
+      const first = page.question;
+      const pick = first?.answers.find((one) => one.recommended === true);
+      if (first === null || pick === undefined) throw new Error("No question.");
+      const tapped = await play(pick.label, {
+        question: first.id,
+        choice: pick.id,
+      });
+      const rest = await play(REST, { rest: true });
       expect(server.calls("answer_question")).toHaveLength(1);
       expect(server.calls("answer_question")[0]?.params.arguments).toEqual({
         ...tapped.before,
-        ...tapped.tap,
+        question: first.id,
+        choice: pick.id,
       });
       expect(server.calls("answer_rest")).toHaveLength(1);
       expect(server.calls("answer_rest")[0]?.params.arguments).toEqual(
@@ -1019,28 +841,19 @@ describe("the recorded talks' part two, against the real server", () => {
       expect(last.answered).toBe(last.total);
       expect(last.total).toBe(counted.total);
       expect(Object.keys(final)).toHaveLength(last.total);
-      const byVisitor = Object.values(final).filter(
-        (one) => one.by === "visitor",
-      );
-      expect(byVisitor).toHaveLength(1);
-      expect(ofType(rest.lines, "question")).toEqual([]);
       expect(
-        ofType(rest.lines, "text")
-          .map((line) => String(line.text))
-          .join(""),
-      ).toContain(
-        "Your failure plan is complete. Every trouble is under Break it, and each one plays.",
-      );
+        Object.values(final).filter((one) => one.by === "visitor"),
+      ).toHaveLength(1);
+      expect(ofType(rest.lines, "question")).toEqual([]);
+      expect(ofType(rest.lines, "text")).toEqual([
+        { type: "text", text: PLAN_COMPLETE },
+      ]);
 
-      // The recording holds only the model's words and its next_question.
-      for (const turn of recording.turns.slice(-3)) {
-        const used = turn.replies.flatMap((reply) =>
-          reply.content.flatMap((block) =>
-            block.type === "tool_use" ? [block.name] : [],
-          ),
-        );
-        expect(used).toEqual(["next_question"]);
-      }
+      // The recording holds no part two: its last turn only asks for the plan.
+      const lastTurn = recording.turns.at(-1);
+      expect(lastTurn?.replies.flatMap((reply) => reply.content)).toEqual([
+        expect.objectContaining({ type: "tool_use", name: "next_question" }),
+      ]);
     },
   );
 });

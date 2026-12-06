@@ -1026,9 +1026,11 @@ test.describe("the failure plan", () => {
     await page.keyboard.type("Call the clinic's office first.");
     await page.keyboard.press("Enter");
     await expect.poll(() => chat.posts.length).toBe(3);
+    // A typed answer carries the question on show (direction/20, fix A).
     expect(chat.posts[2]).toEqual({
       talk: expect.anything() as unknown,
       script: scriptOf("first"),
+      question: Q1.id,
     });
   });
 

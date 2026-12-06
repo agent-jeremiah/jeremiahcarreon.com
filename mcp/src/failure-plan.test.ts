@@ -535,54 +535,35 @@ describe("answer_rest", () => {
   );
 });
 
-// Direction/16: "The count is the real count for their workflow." The
-// recorded talks say a count, so each must be the server's own, for the
-// script as the talk has drawn it by then.
+// Direction/20, fix A: part two's words are written by code, from the
+// server's question and count, so the recorded talks hold none of them.
+// The chat's part-two tests hold that the count said is the server's own.
 describe("the recorded talks", () => {
   test.each(["clinic-referrals", "store-orders", "office-invoices"])(
-    "%s says the real count of questions",
-    async (talk) => {
+    "%s holds no words of part two, and its last turn only asks for the plan",
+    (talk) => {
       const recording = JSON.parse(
         readFileSync(new URL(`${talk}.json`, RECORDED), "utf8"),
       ) as {
         turns: {
           replies: {
-            content: {
-              type: string;
-              name?: string;
-              text?: string;
-              input?: { script?: unknown; changes?: unknown };
-            }[];
+            content: { type: string; name?: string; text?: string }[];
           }[];
         }[];
       };
-      let script: unknown = null;
-      let said: number | undefined;
-      let real: number | undefined;
-      for (const turn of recording.turns) {
-        for (const reply of turn.replies) {
-          for (const block of reply.content) {
-            if (block.type === "tool_use" && block.name === "check_scene") {
-              script = block.input?.script;
-            }
-            if (block.type === "tool_use" && block.name === "change_scene") {
-              const got = await call("change_scene", {
-                script,
-                changes: block.input?.changes,
-              });
-              expect(got.isError, got.text).toBe(false);
-              script = JSON.parse(got.parts[1] ?? "") as unknown;
-            }
-            const count = /There are (\d+) questions/.exec(block.text ?? "");
-            if (count !== null && said === undefined) {
-              said = Number(count[1]);
-              real = (await next(script)).total;
-            }
-          }
-        }
-      }
-      expect(said).toBeDefined();
-      expect(said).toBe(real);
+      const said = recording.turns
+        .flatMap((turn) => turn.replies)
+        .flatMap((reply) => reply.content)
+        .map((block) => block.text ?? "")
+        .join(" ");
+      expect(said).not.toMatch(/There are \d+ questions/);
+      expect(said).not.toMatch(/failure plan is complete/i);
+      const last = recording.turns
+        .at(-1)
+        ?.replies.flatMap((reply) => reply.content);
+      expect(last).toEqual([
+        expect.objectContaining({ type: "tool_use", name: "next_question" }),
+      ]);
     },
   );
 });

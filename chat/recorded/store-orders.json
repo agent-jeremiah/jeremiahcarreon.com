@@ -217,65 +217,6 @@
             }
           ],
           "stop_reason": "tool_use"
-        },
-        {
-          "content": [
-            {
-              "type": "text",
-              "text": "Now let's plan for what can go wrong. There are 25 questions. Each takes a tap.\n\nSay your web store sends the same order twice. What should happen?"
-            }
-          ],
-          "stop_reason": "end_turn"
-        }
-      ]
-    },
-    {
-      "visitor": "Do it once. The second start does nothing new.",
-      "replies": [
-        {
-          "content": [
-            {
-              "type": "tool_use",
-              "id": "toolu_plan_store_2",
-              "name": "next_question",
-              "input": {}
-            }
-          ],
-          "stop_reason": "tool_use"
-        },
-        {
-          "content": [
-            {
-              "type": "text",
-              "text": "Got it. Someone who isn't allowed to tries to put an order in from your web store. What should happen?"
-            }
-          ],
-          "stop_reason": "end_turn"
-        }
-      ]
-    },
-    {
-      "visitor": "Use the recommended answer for the rest.",
-      "replies": [
-        {
-          "content": [
-            {
-              "type": "tool_use",
-              "id": "toolu_plan_store_3",
-              "name": "next_question",
-              "input": {}
-            }
-          ],
-          "stop_reason": "tool_use"
-        },
-        {
-          "content": [
-            {
-              "type": "text",
-              "text": "Your failure plan is complete. Every trouble is under Break it, and each one plays."
-            }
-          ],
-          "stop_reason": "end_turn"
         }
       ]
     }

@@ -142,9 +142,15 @@ async function stationWhole(page: Page, station: string): Promise<boolean> {
 
 /** The beacon's height on screen, in pixels. */
 async function beaconHeight(page: Page): Promise<number> {
-  const box = await stage(page)
-    .locator('[data-part="beacon-red"]')
-    .boundingBox();
+  // A job's script loads after its page, and its scene shows once the
+  // player starts. Measured before that, the beacon has no box, and the
+  // test failed under load with a height of 0. Wait for it to show.
+  const beacon = stage(page).locator('[data-part="beacon-red"]');
+  await expect(stage(page).locator("[data-scene]")).toBeVisible();
+  await expect
+    .poll(async () => (await beacon.boundingBox())?.height ?? 0)
+    .toBeGreaterThan(0);
+  const box = await beacon.boundingBox();
   return box?.height ?? 0;
 }
 

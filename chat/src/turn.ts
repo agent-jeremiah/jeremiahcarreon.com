@@ -31,6 +31,15 @@ import type { McpClient, McpTool } from "./mcp-client.ts";
 import { CHAT_RULES } from "./prompt.ts";
 import type { chatEvents, StopReason } from "./record.ts";
 
+import {
+  GOT_IT,
+  PLAN_COMPLETE,
+  planOpening,
+  TAP_NOT_TAKEN,
+  TYPED_ANSWER,
+  TYPED_IN_RECORDED,
+} from "./part-two.ts";
+
 export type Script = Record<string, unknown>;
 
 /** One entry of a talk, as the page sends it. */
@@ -59,6 +68,8 @@ export interface Turn {
   script: Script | null;
   answers: Answers | null;
   tap: Tap | null;
+  /** The question on show, when the visitor types while its taps are up. */
+  question?: string | null;
 }
 
 /** One line of the stream. */
@@ -102,14 +113,6 @@ export const NOTHING_DRAWN =
 /** What the model is told when the server does not answer. */
 export const SERVER_SILENT =
   "The server did not answer. Tell the visitor the drawing could not be checked this time.";
-
-/** What the model is told with the visitor's message when a tap was applied. */
-export const TAP_APPLIED =
-  "The visitor tapped an answer, and it is recorded. The server said:";
-
-/** What the model is told with the visitor's message when a tap was not. */
-export const TAP_REFUSED =
-  "The visitor tapped an answer, but the server did not take it. The server said:";
 
 /** The catalog's tools, whose second part is the plan as JSON. */
 const PLAN_TOOLS = ["next_question", "answer_question", "answer_rest"];
@@ -394,7 +397,7 @@ export async function runTurn(
   async function serve(
     tool: string,
     args: Record<string, unknown>,
-  ): Promise<{ ok: boolean; read: string } | null> {
+  ): Promise<{ ok: boolean; read: string; plan: PlanPart | null } | null> {
     spent.calls += 1;
     const call = `c${String(spent.calls)}`;
     emit({ type: "tool", phase: "start", call, tool });
@@ -433,9 +436,9 @@ export async function runTurn(
       emit({ type: "script", script: drawn.script, link: drawn.link });
       // The model wrote the script, or sees it with the next message. The
       // link and the changed script would only cost it tokens to read.
-      return { ok, read: `${noteFor(true, parts)} ${DRAWN}` };
+      return { ok, read: `${noteFor(true, parts)} ${DRAWN}`, plan: null };
     }
-    if (plan === null) return { ok, read: parts.join("\n\n") };
+    if (plan === null) return { ok, read: parts.join("\n\n"), plan: null };
     if (ANSWER_TOOLS.includes(tool)) {
       if (plan.script !== undefined && plan.link !== undefined) {
         carried.script = plan.script;
@@ -466,7 +469,7 @@ export async function runTurn(
       complete: plan.complete,
     });
     // Part 1 only. Part 2 is the Worker's, and the model needs none of it.
-    return { ok, read: parts[0] ?? "" };
+    return { ok, read: parts[0] ?? "", plan };
   }
 
   async function runTool(use: Extract<Block, { type: "tool_use" }>) {
@@ -495,11 +498,58 @@ export async function runTurn(
     if (filled.includes("answers")) args.answers = carried.answers;
     const served = await serve(use.name, args);
     if (served === null) return result(SERVER_SILENT, true);
+    if (served.ok && ANSWER_TOOLS.includes(use.name)) part.answered = true;
+    if (served.ok && use.name === "next_question" && served.plan !== null) {
+      part.asked = served.plan;
+    }
     return result(served.read, !served.ok);
   }
 
-  // A tap is applied by the Worker, exactly, before the model is called.
-  let told: string | null = null;
+  /** The words for the open question of the plan, as code writes them. */
+  function sayPlan(plan: PlanPart, lead: "opening" | "got-it"): void {
+    const asked = plan.question?.text;
+    if (plan.complete || typeof asked !== "string") {
+      // The server says complete only at N of N.
+      emit({ type: "text", text: PLAN_COMPLETE });
+      return;
+    }
+    const text =
+      lead === "got-it"
+        ? `${GOT_IT} ${asked}`
+        : plan.answered === 0
+          ? `${planOpening(plan.total)}\n\n${asked}`
+          : asked;
+    emit({ type: "text", text });
+  }
+
+  /** Code carries part two on: asks the server for the open question. */
+  async function carryOn(lead: "opening" | "got-it" | "show"): Promise<void> {
+    const served = await serve("next_question", {
+      script: carried.script,
+      answers: carried.answers,
+    });
+    if (lead === "show") return;
+    if (served === null || served.plan === null) {
+      emit({ type: "text", text: TAP_NOT_TAKEN });
+      return;
+    }
+    sayPlan(served.plan, lead);
+  }
+
+  /** Ends a turn of part two: the open question as taps, then done. */
+  function finish(): void {
+    if (open.asked !== null) emit(open.asked);
+    emit({ type: "done" });
+  }
+
+  // Part two's state in this turn: an answer applied, and a plan asked for.
+  const part: { answered: boolean; asked: PlanPart | null } = {
+    answered: false,
+    asked: null,
+  };
+
+  // A tap is applied by the Worker, and the Worker says what comes next.
+  // The model is never called for one (direction/20, fix A).
   if (turn.tap !== null && carried.script !== null) {
     const base = { script: carried.script, answers: carried.answers };
     const served =
@@ -510,10 +560,37 @@ export async function runTurn(
             question: turn.tap.question,
             choice: turn.tap.choice,
           });
+    if (served?.ok === true) {
+      await carryOn("got-it");
+    } else {
+      emit({ type: "text", text: TAP_NOT_TAKEN });
+      await carryOn("show");
+    }
+    finish();
+    return;
+  }
+
+  // A typed answer while a question is on show.
+  let told: string | null = null;
+  const typing = typeof turn.question === "string" && carried.script !== null;
+  if (typing) {
+    if (driver.mode === "recorded") {
+      // The recorded preview can't read words. The question stays up.
+      emit({ type: "text", text: TYPED_IN_RECORDED });
+      await carryOn("show");
+      finish();
+      return;
+    }
+    // Live: the model's one job is to match the words to an answer.
+    const served = await serve("next_question", {
+      script: carried.script,
+      answers: carried.answers,
+    });
+    const question = served?.plan?.question;
     told =
-      served === null
-        ? `${TAP_REFUSED}\nThe server did not answer.`
-        : `${served.ok ? TAP_APPLIED : TAP_REFUSED}\n${served.read}`;
+      question === undefined
+        ? null
+        : `${TYPED_ANSWER}\n${JSON.stringify(question)}`;
   }
 
   const messages = messagesFor(turn.talk, carried.script, told);
@@ -554,6 +631,18 @@ export async function runTurn(
     messages.push({ role: "assistant", content: reply.content });
     const results: Block[] = [];
     for (const use of uses) results.push(await runTool(use));
+    // In part two, code writes the words: after a typed answer is matched,
+    // or when the model asks for the plan. The model isn't called again.
+    if (part.answered) {
+      await carryOn("got-it");
+      finish();
+      return;
+    }
+    if (part.asked !== null) {
+      sayPlan(part.asked, "opening");
+      finish();
+      return;
+    }
     messages.push({ role: "user", content: results });
   }
 }
