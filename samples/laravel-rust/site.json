@@ -19,6 +19,9 @@
     { "path": "src/priorauth/worker.rs", "title": "The queue worker" },
     { "path": "src/console/prior_auth_run.rs", "title": "The command" }
   ],
+  "runs": {
+    "ehr-slow": "fail"
+  },
   "run": "docker compose run --rm sample ./app prior-auth:run",
   "test": "docker compose run --rm sample cargo test --offline"
 }

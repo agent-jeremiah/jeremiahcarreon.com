@@ -86,7 +86,7 @@ fn rust_files() -> Vec<String> {
 fn site_json_names_the_sample_and_its_two_commands() {
     let site = site();
 
-    assert_eq!(site.keys().map(String::as_str).collect::<Vec<_>>(), ["language", "framework", "beta", "job", "flow", "files", "run", "test"]);
+    assert_eq!(site.keys().map(String::as_str).collect::<Vec<_>>(), ["language", "framework", "beta", "job", "flow", "files", "runs", "run", "test"]);
     assert_eq!(site["language"], "Rust");
     assert_eq!(site["framework"], "Laravel Rust");
     assert_eq!(site["beta"], true);
