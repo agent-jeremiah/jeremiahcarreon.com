@@ -1,5 +1,12 @@
 ---
+import RobotEmptyFolder from "../components/RobotEmptyFolder.astro";
 import Base from "../layouts/Base.astro";
+import { isOn } from "../switches";
+
+// With the robotFace switch on, the robot holds an empty folder and looks
+// into it, with one line and a way back to the drawer. With it off, the
+// page is the plain one from before.
+const face = isOn("robotFace");
 ---
 
 <Base
@@ -7,24 +14,34 @@ import Base from "../layouts/Base.astro";
   description="Nothing lives at this address on jeremiahcarreon.com."
   noindex
 >
-  <main class="wrap">
-    <section class="label undelivered" aria-labelledby="status">
-      <div class="zone">
-        <p class="fl">Status</p>
-        <h1 id="status">No such address</h1>
-        <p>
-          Nothing lives at this address. The link may be old, or it may have a
-          typo.
-        </p>
-      </div>
-      <div class="zone">
-        <p class="fl">Return to</p>
-        <p class="back">
-          <a href="/">Go to the home page</a>
-        </p>
-      </div>
-    </section>
-  </main>
+  {face ? (
+    <main class="wrap nothing">
+      <RobotEmptyFolder />
+      <h1>Nothing is filed here.</h1>
+      <p class="to-drawer">
+        <a href="/#drawer">Back to the drawer</a>
+      </p>
+    </main>
+  ) : (
+    <main class="wrap">
+      <section class="label undelivered" aria-labelledby="status">
+        <div class="zone">
+          <p class="fl">Status</p>
+          <h1 id="status">No such address</h1>
+          <p>
+            Nothing lives at this address. The link may be old, or it may have a
+            typo.
+          </p>
+        </div>
+        <div class="zone">
+          <p class="fl">Return to</p>
+          <p class="back">
+            <a href="/">Go to the home page</a>
+          </p>
+        </div>
+      </section>
+    </main>
+  )}
 </Base>
 
 <style>
@@ -32,7 +49,7 @@ import Base from "../layouts/Base.astro";
     margin-top: 28px;
   }
 
-  h1 {
+  .undelivered h1 {
     font: 800 clamp(40px, 9vw, 76px) / 0.9 var(--sans);
     font-stretch: 62%;
     text-transform: uppercase;
@@ -48,5 +65,38 @@ import Base from "../layouts/Base.astro";
     display: inline-flex;
     align-items: center;
     min-height: 44px;
+  }
+
+  /* The robot and its empty folder, the line, and the way back. */
+  .nothing {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    padding-top: 40px;
+    padding-bottom: 56px;
+    text-align: center;
+  }
+
+  .nothing h1 {
+    margin: 0;
+    font: 800 clamp(28px, 5vw, 44px) / 1.1 var(--head);
+    letter-spacing: -0.02em;
+  }
+
+  .to-drawer {
+    margin: 0;
+  }
+
+  .to-drawer a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 0 26px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--ground);
+    font: 700 17px var(--sans);
+    text-decoration: none;
   }
 </style>
