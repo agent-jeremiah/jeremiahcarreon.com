@@ -100,7 +100,11 @@ export const LEAST_WORDS = 4;
 export function changeCaption(
   said: string,
   change: Change | undefined,
+  told = "",
 ): string {
+  // The line the chat sent with its change, in the visitor's words, comes
+  // first (direction/20, fix B).
+  if (told.trim() !== "") return told.trim();
   const named =
     change === undefined
       ? ""

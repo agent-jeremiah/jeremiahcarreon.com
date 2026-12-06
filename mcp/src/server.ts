@@ -47,6 +47,9 @@ import {
 import { handOut } from "./samples.ts";
 import { testPlan } from "./test-plan.ts";
 
+/** A change's caption, for the page: one short line, at most this long. */
+const MAX_CAPTION = 80;
+
 export const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 
 const PATH = "/mcp";
@@ -268,6 +271,12 @@ const TOOLS = [
           type: "object",
           description:
             "The script as it is now, in the format get_scene_format gives.",
+        },
+        caption: {
+          type: "string",
+          maxLength: MAX_CAPTION,
+          description:
+            "One short line that says what changed, in the visitor's own words, such as: Added: a manager looks at orders over 500 dollars. A page that shows the change uses it as the caption. The server keeps nothing.",
         },
         changes: {
           type: "array",
@@ -589,6 +598,9 @@ function planned(
   ]);
 }
 
+const CAPTION_REFUSED = `The caption is one line of words, at most ${String(MAX_CAPTION)} characters, in the visitor's own words. Leave it out if there is none.`;
+const CAPTION_HELD =
+  "The caption holds words that look like a key, a patient's details, or an address. Nothing in it is said back. Use sample data only.";
 const SCENE_FORMAT = [
   "The script format for a scene as a JSON Schema, then the kits, then a worked example, each as JSON.",
   "A script says who is on stage and what happens. The cast is a list of stations, left to right, each played by a kit object. Each beat has a caption, the station it happens at, and one verb. The stage turns each verb into motion. Troubles are runs where something goes wrong. A script has no poses and no pixels.",
@@ -705,13 +717,25 @@ function callTool(
     case "change_scene": {
       if (
         !isRecord(args) ||
-        !onlyKeys(args, ["script", "changes"]) ||
+        !onlyKeys(args, ["script", "changes", "caption"]) ||
         !isRecord(args.script) ||
         !Array.isArray(args.changes) ||
         args.changes.length === 0 ||
         args.changes.length > MAX_CHANGES
       ) {
         return texts(id, [CHANGE_REFUSED], true);
+      }
+      const { caption } = args;
+      if (
+        caption !== undefined &&
+        (typeof caption !== "string" ||
+          caption.trim() === "" ||
+          caption.length > MAX_CAPTION)
+      ) {
+        return texts(id, [CAPTION_REFUSED], true);
+      }
+      if (scene.holdsRefusedWords(caption)) {
+        return texts(id, [CAPTION_HELD], true);
       }
       const applied = applyChanges(args.script, args.changes as unknown[]);
       if (!applied.ok) {

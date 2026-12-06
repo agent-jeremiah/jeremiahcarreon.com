@@ -59,6 +59,11 @@ export interface StageHooks {
   stopShot?: (trouble: string) => Change | undefined;
 }
 
+/** A short look at one trouble takes about this long, whatever its beats. */
+const PREVIEW = 5000;
+/** A short look plays no faster than this. */
+const FASTEST = 2.5;
+
 /** How long it takes to settle after a jump. */
 const SETTLE = 350;
 /** How far a swipe has to go sideways, in pixels. */
@@ -100,6 +105,12 @@ export interface StageHandle {
    * run does not start, and Play goes on from that shot.
    */
   shoot: (camera: Partial<Pose>, duration: number) => void;
+  /**
+   * Plays one trouble as a short look: from the page's lead step, its
+   * beats, and then it stops, not ended, so Play runs the whole workflow.
+   * Calls done once it stops on its own.
+   */
+  preview: (trouble: string, done: () => void) => void;
 }
 
 export function startStage(
@@ -287,7 +298,12 @@ export function startStage(
   };
 
   /** Plays a run of frames, from where each part is now. Returns its length. */
-  const playFrames = (frames: Frame[]): number => {
+  const playFrames = (given: Frame[]): number => {
+    // A short look plays its frames faster, all in step.
+    const frames = given.map((one) => ({
+      ...one,
+      duration: (one.duration ?? 600) * pace,
+    }));
     const total = durationOf(frames);
     const names = new Set(frames.flatMap((one) => Object.keys(one.pose)));
     for (const name of names) {
@@ -299,7 +315,7 @@ export function startStage(
       ];
       let time = 0;
       frames.forEach((frame, index) => {
-        time += frame.duration ?? 600;
+        time += frame.duration;
         now = { ...now, ...frame.pose[name] };
         const ease = frames[index + 1]?.ease ?? "inOut";
         keys.push({
@@ -488,7 +504,14 @@ export function startStage(
     if (endCard !== undefined) endCard.hidden = true;
   };
 
+  // A short look at one trouble, and what to do when it stops by itself.
+  let previewDone: (() => void) | undefined;
+  // How long each frame and hold takes, against its own time. 1 but in a short look.
+  let pace = 1;
+
   const halt = () => {
+    previewDone = undefined;
+    pace = 1;
     clearTimer();
     playing = false;
     leaveTrouble();
@@ -528,7 +551,7 @@ export function startStage(
     if (caption !== undefined) caption.textContent = one?.caption ?? "";
     addTape(one?.tape);
     const time = one === undefined ? 0 : playFrames(framesOf(one));
-    schedule(time + HOLD);
+    schedule(time + HOLD * pace);
   };
 
   /** The run is done: the camera pulls back, and the end card shows. */
@@ -584,6 +607,16 @@ export function startStage(
       }
       // The trouble is handled. The robot wipes its brow.
       wipeBrow(root);
+      // A short look stops here, not ended. Play starts the whole run.
+      if (previewDone !== undefined) {
+        const done = previewDone;
+        leaveTrouble();
+        halt();
+        started = false;
+        labelPlay();
+        done();
+        return;
+      }
       const goOn = trouble.goOn;
       if (goOn === undefined) {
         const stoppedBy = trouble.id;
@@ -605,12 +638,13 @@ export function startStage(
       return;
     }
     const time = show(nextIndex, true);
-    schedule(time + HOLD);
+    schedule(time + HOLD * pace);
   }
 
   /** A new run from a step, with a trouble in it or none. */
-  const runFrom = (index: number, withTrouble?: Trouble) => {
+  const runFrom = (index: number, withTrouble?: Trouble, speed = 1) => {
     halt();
+    pace = speed;
     hideEnd();
     closeSheets();
     started = true;
@@ -623,6 +657,19 @@ export function startStage(
     at = index - 1;
     labelPlay();
     advance();
+  };
+
+  /**
+   * A run with a trouble in it. It starts a step or so before it goes
+   * wrong, when the page asks, not from the very first step.
+   */
+  const leadOf = (chosen: Trouble) => {
+    const from = steps.findIndex((one) => one.id === chosen.from);
+    const lead = hooks.troubleLead;
+    return { start: lead === undefined ? 0 : Math.max(0, from - lead), from };
+  };
+  const runTrouble = (chosen: Trouble, speed = 1) => {
+    runFrom(leadOf(chosen).start, chosen, speed);
   };
 
   /** A jump, by any means, pauses the run and leaves any trouble. */
@@ -771,12 +818,7 @@ export function startStage(
       const chosen = scene.troubles?.find(
         (one) => one.id === button.dataset.trouble,
       );
-      if (chosen === undefined) return;
-      // The run starts a step or so before it goes wrong, when the page
-      // asks, not from the very first step.
-      const from = steps.findIndex((one) => one.id === chosen.from);
-      const lead = hooks.troubleLead;
-      runFrom(lead === undefined ? 0 : Math.max(0, from - lead), chosen);
+      if (chosen !== undefined) runTrouble(chosen);
     });
   }
   root
@@ -1004,6 +1046,18 @@ export function startStage(
     shoot: (camera, duration) => {
       if (!Object.hasOwn(shownPoses, CAMERA)) return;
       playFrames([{ pose: { [CAMERA]: camera }, duration, ease: "inOut" }]);
+    },
+    preview: (id, done) => {
+      const chosen = scene.troubles?.find((one) => one.id === id);
+      if (chosen === undefined) return;
+      // Its own time: the steps before it goes wrong, then its beats.
+      const { start, from } = leadOf(chosen);
+      const own = [...scene.steps.slice(start, from), ...chosen.beats].reduce(
+        (sum, one) => sum + durationOf(framesOf(one)) + HOLD,
+        0,
+      );
+      runTrouble(chosen, Math.max(Math.min(1, PREVIEW / own), 1 / FASTEST));
+      previewDone = done;
     },
   };
 }

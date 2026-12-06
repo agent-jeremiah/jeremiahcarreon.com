@@ -16,6 +16,10 @@ describe("the chat's rules", () => {
       /shared kit, or the shared kit and one job's kit/,
     ],
     ["after that, change_scene only", /change it with change_scene only/],
+    [
+      "each change comes with its caption, in the visitor's own words",
+      /With each change_scene, send caption: one short line in the visitor's own words that says what changed/,
+    ],
     ["never a whole new script", /never write a whole new script/i],
     ["one question per reply", /one question per reply, never two/i],
     [

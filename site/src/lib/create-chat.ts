@@ -79,7 +79,13 @@ export type ChatEvent =
       ok: boolean;
       note: string;
     }
-  | { type: "script"; script: Record<string, unknown>; link: string }
+  | {
+      type: "script";
+      script: Record<string, unknown>;
+      link: string;
+      /** A change's caption, in the visitor's words. */
+      caption?: string;
+    }
   | { type: "suggest"; replies: string[] }
   | { type: "question"; question: Question; answered: number; total: number }
   | {
@@ -234,9 +240,14 @@ export function parseEvent(line: string): ChatEvent | undefined {
     return undefined;
   }
   if (type === "script") {
-    return isRecord(value.script) && isText(value.link)
-      ? { type, script: value.script, link: value.link }
-      : undefined;
+    if (!isRecord(value.script) || !isText(value.link)) return undefined;
+    const { caption } = value;
+    return {
+      type,
+      script: value.script,
+      link: value.link,
+      ...(isText(caption) ? { caption } : {}),
+    };
   }
   if (type === "suggest") {
     const { replies } = value;

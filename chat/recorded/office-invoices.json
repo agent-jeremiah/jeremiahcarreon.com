@@ -116,6 +116,7 @@
               "id": "toolu_rec_007",
               "name": "change_scene",
               "input": {
+                "caption": "Now the director approves anything over 1000 dollars",
                 "changes": [
                   {
                     "op": "replace",
