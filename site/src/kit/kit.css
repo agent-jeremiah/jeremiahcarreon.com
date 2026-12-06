@@ -279,6 +279,18 @@
   opacity: 0.6;
 }
 
+/* Every name plate, in every job, at one size: about two thirds of the
+   first plates, shrunk from the top of the plate. On a phone two thirds
+   would draw the words under 14 pixels, the least any word in a scene may
+   be, so there they keep their first size. */
+@media (min-width: 861px) {
+  [data-shots] .nameplate {
+    transform: scale(0.667);
+    transform-box: fill-box;
+    transform-origin: 50% 0;
+  }
+}
+
 [data-shots] .way .plate,
 [data-shots] .way .name {
   transition: opacity 0.5s ease;

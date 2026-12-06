@@ -62,6 +62,8 @@ const breaking = isOn("failingRun");
 // The code view, behind its switch, once there is a sample to show.
 const coding = isOn("codeView") && sampleIds().length > 0;
 const n = (value: number) => String(value);
+/** A station's name, from the script's cast, for its plate. */
+const labelOf = (id: string) => script.cast.find((one) => one.id === id)?.label;
 ---
 
 <Stage
@@ -135,10 +137,10 @@ const n = (value: number) => String(value);
     <g class="camera" data-part="camera">
       <Floor />
       <Cable start={60} end={OUTS.inbox + 80} lit={OUTS.mailbox} />
-      <FrontDesk x={STATIONS.desk} />
-      <Cabinet x={STATIONS.ehr} />
-      <Robot x={STATIONS.agent} />
-      <WritingDesk x={STATIONS.letter} />
+      <FrontDesk x={STATIONS.desk} label={labelOf("desk")} />
+      <Cabinet x={STATIONS.ehr} label={labelOf("ehr")} />
+      <Robot x={STATIONS.agent} label={labelOf("agent")} />
+      <WritingDesk x={STATIONS.letter} label={labelOf("letter")} />
       <WayOut x={STATIONS.out} />
       <Hand x={STATIONS.desk} />
       <Job x={STATIONS.desk} values={script.values} />
