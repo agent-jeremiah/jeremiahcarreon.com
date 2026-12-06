@@ -500,12 +500,18 @@ export function compile(
     const kit = kitOf(at);
     const frames: Frame[] = [];
     let start = jobOf(now);
+    const near = Math.abs(places.indexOf(at) - places.indexOf(from)) <= 1;
+    const nextDoor = near && from !== at;
     if (beat.form !== undefined) {
       start = point(from, "out");
       frames.push(
-        // The camera goes to where the job leaves from, as it takes its form.
+        // The camera goes to where the job leaves from, as it takes its
+        // form. When it goes next door, the shot holds both from the start.
         f(
-          { ...sendFrom(now, from, beat.form).pose, camera: shotAt(from) },
+          {
+            ...sendFrom(now, from, beat.form).pose,
+            camera: nextDoor ? pairShot(from, at) : shotAt(from),
+          },
           400,
           "out",
         ),
@@ -520,7 +526,7 @@ export function compile(
       firstItem === undefined
         ? point(at, "in")
         : to(at.x + firstItem.x, firstItem.y);
-    const near = Math.abs(places.indexOf(at) - places.indexOf(from)) <= 1;
+
     if (near) {
       frames.push(
         // A job sent in a new form lights both stations, so both stay in view.
