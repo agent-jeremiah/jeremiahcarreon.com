@@ -22,7 +22,9 @@ CI runs this exact command on every change to the sample. It uses sample data on
 
 ## Connect an agent
 
-The site has an MCP server at `https://mcp.jeremiahcarreon.com/mcp`. It has no login, keeps nothing, and never asks for a key or patient data. Hand this prompt to Claude, or to any agent that can use an MCP server:
+The site has an MCP server, in `mcp/`. It is not live yet. It goes live by its own deploy, done by hand, and not by a merge. Until then, the address below does not answer.
+
+Once it is live, the server is at `https://mcp.jeremiahcarreon.com/mcp`. It has no login, keeps nothing, and never asks for a key or patient data. Hand this prompt to Claude, or to any agent that can use an MCP server:
 
 > Use the MCP server at https://mcp.jeremiahcarreon.com/mcp. Call its build_prior_authorization tool with step 1, then walk me through building my own prior authorization flow, one step at a time.
 
