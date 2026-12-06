@@ -114,6 +114,14 @@ describe("reading the samples", () => {
     expect(readBundle(root).samples[0]?.stack).toBe("Laravel on PHP");
   });
 
+  test("with no title, a sample is named by its stack", () => {
+    const root = repoWith(
+      { "a.php": "<?php\n" },
+      { framework: "Laravel", language: "PHP", files: ["a.php"] },
+    );
+    expect(readBundle(root).samples[0]?.title).toBe("Laravel on PHP");
+  });
+
   test("a deploy folder lists its own files in deploy/site.json, and they come in under deploy/", () => {
     const root = repoWith(
       {
