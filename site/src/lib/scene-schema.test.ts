@@ -756,7 +756,8 @@ describe("the link that carries a script", () => {
   test("a script over the size limit is a problem", () => {
     const script = example();
     const beat = at(script.beats, 0);
-    for (let n = 0; n < 120; n++) {
+    // Grow it until it is past the limit, whatever the limit is.
+    for (let n = 0; JSON.stringify(script).length <= MAX_SCRIPT_BYTES; n++) {
       script.beats.push({
         ...beat,
         id: `beat-${String(n)}`,
