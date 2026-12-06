@@ -655,6 +655,9 @@ test.describe("a change on the stage, and the wide shot", () => {
       .locator("[data-suggest]")
       .getByRole("button", { name: "A doctor signs each letter." })
       .click();
+    // The first script's end shot is wide too, so first wait for the new
+    // script's change to show, then for its own wide shot.
+    await expect(stage(page).locator("[data-caption]")).toContainText("Added");
     await expect.poll(() => isWide(page), { timeout: 8000 }).toBe(true);
     // Every name is at least 14 pixels tall, the least any word in a
     // scene may be.
@@ -1239,15 +1242,19 @@ test.describe("a talk under way", () => {
       const dock = await boxOf(page.locator("[data-dock]"));
       return box.y - (dock.y + dock.height);
     };
+    // Measured once the page has settled: its fonts, and the line that
+    // says the replies are recorded.
+    await expect(page.getByText(RECORDED, { exact: true })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
     const before = await slot(chips);
     await page.getByRole("button", { name: CHIPS[0].text }).click();
     await expect(chips).toBeHidden();
     const over = page.getByRole("button", { name: "Start over" });
     await expect(over).toBeVisible();
+    await expect(stage(page).locator("[data-place]")).toHaveCount(4);
     // Where the chips were: right under the box. The talk grows to fill
     // the column once the chips go, so the box itself moves down.
     expect(Math.abs((await slot(over)) - before)).toBeLessThan(4);
-    await expect(stage(page).locator("[data-place]")).toHaveCount(4);
     await say(page, "A doctor signs each letter.");
     await expect(stage(page).locator('[data-place="out"]')).toHaveCount(1);
 
