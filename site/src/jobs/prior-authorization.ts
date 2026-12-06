@@ -1,157 +1,149 @@
-// The prior authorization job, as a scene on the stage. The drawing is in
-// components/PriorAuthScene.astro. The owner's yes, on 6 December 2026,
-// to bigger changes: one job the eye can follow, a camera, real values
-// that move, and a machine that is the control.
+// The prior authorization job, as a scene on the stage: the second pass,
+// from the storyboard of 6 December 2026 (direction/01). The drawing is
+// in components/PriorAuthScene.astro. This file says where each part is at
+// each beat, and how it gets there.
 //
-// The stations sit on one line, left to right, on a screen 1,600 units
-// wide and 900 tall, 16 by 9. One sheet of paper, the job, starts at the desk and travels the
-// whole line. It changes form as it goes: a request slip, the patient
-// record, the record with its fields marked, the letter, and an
-// envelope. Its offset at a station is that station's x less the desk's.
+// The cast stands on one floor line at y 600, left to right: the front
+// desk, the EHR, the agent, the writing desk, and the way out. One sheet,
+// the job, is born at the desk and is in sight until it is sent. Every
+// beat winds up, moves, gets a reaction, and settles. Things travel on an
+// arc. A beat moves for about 2.5 to 3 seconds and holds for at most 0.7.
+//
+// The camera's pose is a shot: dx and dy are the middle of a box of the
+// drawing, and s and sx are its width and height. The player fits the box
+// to the screen, so one shot works on a wide screen and a tall phone.
 
-import type { Change, Frame, Scene } from "../lib/stage";
+import { arc, type Change, type Frame, type Scene } from "../lib/stage";
 
+/** Where each station stands, as the x of its middle on the floor. */
 export const STATIONS = {
-  desk: 190,
-  ehr: 500,
-  agent: 810,
-  letter: 1100,
-  out: 1300,
+  desk: 220,
+  ehr: 560,
+  agent: 900,
+  letter: 1440,
+  out: 1830,
 } as const;
 
-/**
- * The way out is three machines side by side. The mailbox is the station
- * itself: a job that plays through ends there.
- */
-export const OUTS = {
-  mailbox: STATIONS.out,
-  fax: 1420,
-  inbox: 1535,
-} as const;
+/** The three ways out, side by side. */
+export const OUTS = { mailbox: 1700, fax: 1830, inbox: 1960 } as const;
 
-/**
- * The stage's screen: the part of the drawing in view when the camera is
- * wide, in the drawing's units. Its size and shape live here alone. The
- * drawing's viewBox and the camera's aim both come from it, so a wider
- * screen, such as 16 by 9, is one change.
- */
-export const SCREEN = { x: 0, y: 110, width: 1600, height: 900 } as const;
+/** The floor line. Everything stands on it. */
+export const FLOOR = 600;
 
-/** The middle of the screen, in the drawing's units. */
+/** The drawing's own box, for its viewBox. The camera moves inside it. */
+export const SCREEN = { x: 0, y: 0, width: 1600, height: 760 } as const;
+
+/** The middle of the drawing's box. */
 export const VIEW = {
   x: SCREEN.x + SCREEN.width / 2,
   y: SCREEN.y + SCREEN.height / 2,
 } as const;
 
-/** The forms the job takes, in order. Each is a part inside the job. */
-export const FORMS = [
-  "slip",
-  "record",
-  "marks",
-  "letterform",
-  "envelope",
+/** Where the job is drawn: inside the desk's monitor. Its moves are from here. */
+export const JOB = { x: 155, y: 370 } as const;
+
+/** Where the record stands on the robot's table, and the letter on the desk. */
+const RECORD = { x: 805, y: 375 } as const;
+const LETTER = { x: 1450, y: 360 } as const;
+
+/** The chips, in a column beside the robot, with the record line each lifts from. */
+export const CHIPS = [
+  { text: "Pat Example", line: 0 },
+  { text: "SAMPLE-0001", line: 1 },
+  { text: "Medication A", line: 2 },
+  { text: "Tried first: B and C", line: 3 },
 ] as const;
+export const CHIP = { x: 1150, y: 250, gap: 46 } as const;
+/** The record's lines, and the letter's blanks, from the top. */
+export const RECORD_LINE = { y: 320, gap: 28 } as const;
+export const BLANK = { y: 300, gap: 36 } as const;
 
-/**
- * The record's real values. Each starts on its row of the record, at the
- * agent, and ends in its blank in the letter. The y values are the row's
- * middle and the blank's middle.
- */
-export const VALUES = [
-  { part: "value1", text: "Pat Example", row: 468, blank: 436 },
-  { part: "value2", text: "SAMPLE-0001", row: 500, blank: 464 },
-  { part: "value3", text: "Medication A", row: 532, blank: 492 },
-] as const;
+/** The alert, the same on each device. It names the stuck step and no number. */
+export const ALERT = ["Stuck: Ask the EHR.", "Trying again."] as const;
 
-const LINES = [
-  "line1",
-  "line2",
-  "line3",
-  "line4",
-  "line5",
-  "line6",
-  "line7",
-] as const;
-
-/**
- * The camera, moved in on a point of the drawing. It aims a little above
- * the tiles, so the job riding over them stays in the frame, and so do
- * the stations' names under them.
- */
-const focus = (x: number, s = 1.6, y = 520): Change => ({
-  dx: VIEW.x - s * x,
-  dy: VIEW.y - s * y,
-  s,
-});
-const WIDE: Change = { dx: 0, dy: 0, s: 1 };
-/**
- * From the letter on, a wide screen splits: the letter on the left, the
- * scene on the right, about as wide as it is tall. So the camera frames
- * these two steps for that. At the letter, the agent and the writing
- * desk. At the end, the writing desk and the three ways out.
- */
-const AT_LETTER = focus(STATIONS.letter, 1.35);
-const AT_END = focus(1270, 1.25);
-const from = (station: keyof typeof STATIONS) =>
-  STATIONS[station] - STATIONS.desk;
-
-/**
- * How high the job rides at each station, from where it is drawn. It
- * lies on the desk, pops out of the top of the records cabinet, lands on
- * the agent's table, stands on the writing desk, and drops to the
- * mailbox's slot. So its path arcs as it moves.
- */
-const RIDE = {
-  desk: 50,
-  ehr: -190,
-  agent: 30,
-  letter: 0,
-  out: 85,
+/** What the tape prints for each way out. */
+export const SEND_TAPE = {
+  mail: "Sent by mail.",
+  fax: "Sent by fax.",
+  email: "Sent by email.",
 } as const;
 
+// The camera's shots. Wide shows every station. Close puts one station
+// in the middle, with its neighbours at the edges.
+const CLOSE = { width: 640, height: 430, y: 425 };
+const close = (x: number): Change => ({
+  dx: x,
+  dy: CLOSE.y,
+  s: CLOSE.width,
+  sx: CLOSE.height,
+});
+const WIDE: Change = { dx: 1000, dy: 430, s: 2080, sx: 480 };
+const OUT_SHOT: Change = { dx: 1700, dy: 425, s: 700, sx: 430 };
+
+/** The job's offsets at each place it stops. */
+const AT = {
+  born: { dx: 0, dy: 0 },
+  risen: { dx: 0, dy: -120 },
+  overDrawer: { dx: STATIONS.ehr + 70 - JOB.x, dy: -120 },
+  inDrawer: { dx: STATIONS.ehr + 70 - JOB.x, dy: -20 },
+  outOfDrawer: { dx: STATIONS.ehr + 70 - JOB.x, dy: -70 },
+  onTable: { dx: RECORD.x - JOB.x, dy: RECORD.y - JOB.y },
+  onDesk: { dx: LETTER.x - JOB.x, dy: LETTER.y - JOB.y },
+  inSlot: { dx: OUTS.mailbox - JOB.x, dy: 435 - JOB.y },
+  inTray: { dx: 1100 - JOB.x, dy: 500 - JOB.y },
+} as const;
+
+const f = (
+  pose: Record<string, Change>,
+  duration = 300,
+  ease?: Frame["ease"],
+): Frame =>
+  ease === undefined ? { pose, duration } : { pose, duration, ease };
+const wait = (duration: number): Frame => ({ pose: {}, duration });
 const each = <T>(names: readonly string[], change: (at: number) => T) =>
   Object.fromEntries(names.map((name, at) => [name, change(at)]));
-const values = <T>(change: (at: number) => T) =>
-  each(
-    VALUES.map((value) => value.part),
-    change,
-  );
 
-/**
- * The watcher's lights, one per step. Each lights as the job reaches its
- * step, so the watcher shows each step passing.
- */
-const WATCH = ["watch1", "watch2", "watch3", "watch4", "watch5", "watch6"];
-const light = (step: number) => ({ [WATCH[step] ?? ""]: { o: 1 } });
+const CHIP_NAMES = CHIPS.map((_, at) => `chip${String(at + 1)}`);
+const BLANK_NAMES = CHIPS.map((_, at) => `blank${String(at + 1)}`);
+const LINES = ["line1", "line2", "line3"];
+const DEVICES = ["dev-slack", "dev-email", "dev-text"];
+const BOLTS = ["bolt1", "bolt2", "bolt3"];
 
-/** The three channels an alert goes out on. */
-const ALERTS = ["alert-slack", "alert-email", "alert-text"] as const;
+/** A chip's offset from its place in the column to where it lifts from. */
+const onRecord = (at: number) => ({
+  dx: RECORD.x - CHIP.x,
+  dy: RECORD_LINE.y + at * RECORD_LINE.gap - (CHIP.y + at * CHIP.gap),
+});
+/** A chip's offset from the column to its blank in the letter. */
+const inBlank = (at: number) => ({
+  dx: LETTER.x - CHIP.x,
+  dy: BLANK.y + at * BLANK.gap - (CHIP.y + at * CHIP.gap),
+});
 
-/**
- * The alert, the same on each channel, one line at a time. It names the
- * stuck step by its title, and says no number.
- */
-export const ALERT = [
-  "Stuck: Ask the EHR.",
-  "No answer from the EHR.",
-  "Trying again.",
-] as const;
+// The hand that presses the button comes in from the lower left.
+const HAND_AWAY: Change = { dx: -260, dy: 170, o: 0 };
 
-/** Back to the letter, whole and unsent, before a way out plays. */
-const reset: Frame = {
-  pose: {
-    job: { dx: from("letter"), dy: 0, o: 1, s: 1 },
-    letterform: { o: 1, s: 1 },
-    envelope: { o: 0, s: 1, dy: 0 },
-    atsign: { o: 0 },
-    flag: { r: 0 },
-    page: { o: 0, dx: 0, s: 1 },
-    printout: { o: 0, dy: 0 },
-    wire: { o: 0 },
-    camera: AT_LETTER,
-  },
-  duration: 0,
-};
+/** The opening press, shared by the main run and by a run sent twice. */
+const pressFrames: Frame[] = [
+  f({ hand: { dx: 0, dy: 0, o: 1 } }, 600, "out"),
+  f({ hand: { dy: 8 }, button: { s: 0.8 } }, 150, "in"),
+  f({ hand: { dy: 0 }, button: { s: 1 }, ring: { o: 1, s: 1.8 } }, 300),
+  f({ ring: { o: 0, s: 2.4 }, card: { o: 1 } }, 300),
+  f({ job: { o: 1, s: 1, ...AT.risen }, slip: { o: 1 } }, 600, "out"),
+  f({ hand: HAND_AWAY }, 450),
+];
+
+/** The slip to the cabinet, into the top drawer, and the lights blink. */
+const askFrames: Frame[] = [
+  ...arc("job", AT.risen, AT.overDrawer, 70, 900),
+  f({ drawer1: { dx: 70 } }, 300, "out"),
+  f({ job: { ...AT.inDrawer, o: 0 } }, 300, "in"),
+  f({ drawer1: { dx: 0 } }, 300),
+  f({ light1: { o: 1 } }, 150),
+  f({ light1: { o: 0.3 }, light2: { o: 1 } }, 150),
+  f({ light2: { o: 0.3 }, light3: { o: 1 } }, 150),
+  f({ light3: { o: 0.3 } }, 150),
+];
 
 export const scene: Scene & {
   sends: Record<"mail" | "fax" | "email", Frame[]>;
@@ -160,29 +152,72 @@ export const scene: Scene & {
     { id: "desk", label: "Front desk" },
     { id: "ehr", label: "The EHR" },
     { id: "agent", label: "The agent" },
-    { id: "letter", label: "The letter" },
+    { id: "letter", label: "The writing desk" },
     { id: "out", label: "Mail, fax, or email" },
   ],
   parts: {
-    camera: {},
-    job: {},
-    ...each(FORMS, () => ({ o: 0 })),
-    ...each(LINES, () => ({ d: 0 })),
-    ...values(() => ({ o: 0 })),
-    atsign: { o: 0 },
-    flag: { r: 0 },
-    page: { o: 0 },
-    printout: { o: 0 },
-    wire: { o: 0 },
-    // The watcher. Its lights are dim until the job reaches their step.
-    ...each(WATCH, () => ({ o: 0.25 })),
-    "watch-ok": { o: 1 },
-    "watch-stuck": { o: 0 },
-    alarm: { o: 0 },
-    // The failing run's parts. None shows on a normal run.
+    camera: WIDE,
+    // The front desk.
+    hand: HAND_AWAY,
+    button: {},
+    ring: { o: 0, s: 0.4 },
+    card: { o: 0 },
+    guest: { o: 0 },
+    barrier: { o: 0 },
+    lock: {},
+    // The job, and its forms.
+    job: { o: 0, s: 0.6 },
+    slip: { o: 0 },
+    record: { o: 0 },
+    letterform: { o: 0 },
+    envelope: { o: 0 },
+    star: { o: 0 },
     stuck: { o: 0 },
-    scrim: { o: 0 },
-    ...each(ALERTS, () => ({ o: 0, dy: -30 })),
+    missing: { o: 0 },
+    "retry-arrow": { o: 0 },
+    slip2: { o: 0, s: 0.6 },
+    seen: { o: 0 },
+    stamp: { r: -50 },
+    // The EHR.
+    drawer1: {},
+    drawer2: {},
+    drawer3: {},
+    light1: { o: 0.3 },
+    light2: { o: 0.3 },
+    light3: { o: 0.3 },
+    "ring-fill": { d: 0, o: 0 },
+    "ring-red": { o: 0 },
+    // The agent.
+    pupils: {},
+    "eyes-shut": { o: 0 },
+    arm: {},
+    "record-rest": { o: 0 },
+    ...each(CHIP_NAMES, (at) => ({ ...onRecord(at), o: 0 })),
+    ...each(["mark1", "mark2", "mark3", "mark4"], () => ({ o: 0 })),
+    "needs-person": { o: 0, dy: 30 },
+    // The writing desk.
+    "lamp-light": { o: 0 },
+    ...each(BLANK_NAMES, () => ({ o: 1 })),
+    ...each(LINES, () => ({ d: 0 })),
+    "tag-waiting": { o: 0 },
+    "tag-signed": { o: 0 },
+    hand2: { dx: 420, o: 0 },
+    signature: { d: 0 },
+    // The way out.
+    flag: { r: 0 },
+    tick: { o: 0 },
+    wave: { o: 0 },
+    plane: { o: 0 },
+    "inbox-line": { o: 0 },
+    "inbox-dot": { o: 0 },
+    "note-mail": { o: 0 },
+    "note-fax": { o: 0 },
+    "note-email": { o: 0 },
+    "cable-lit": { o: 0 },
+    // The beacon, and the alert.
+    "beacon-red": { o: 0 },
+    ...each(BOLTS, () => ({ d: 0, o: 0 })),
+    ...each(DEVICES, () => ({ dx: 520, o: 0 })),
   },
   // Before the first Play, the whole machine is in view.
   opening: { camera: WIDE },
@@ -190,212 +225,457 @@ export const scene: Scene & {
     {
       id: "press",
       station: "desk",
-      pose: {
-        ...light(0),
-        job: { dy: RIDE.desk },
-        slip: { o: 1 },
-        camera: focus(STATIONS.desk),
-      },
+      pose: { camera: close(STATIONS.desk) },
+      frames: pressFrames,
+      tape: ["Request made."],
     },
     {
       id: "request",
       station: "ehr",
-      pose: {
-        ...light(1),
-        job: { dx: from("ehr"), dy: RIDE.ehr },
-        camera: focus(STATIONS.ehr, 1.6, 420),
-      },
+      frames: [f({ camera: close(STATIONS.ehr) }, 600), ...askFrames],
+      tape: ["Asked the EHR."],
     },
     {
       id: "answer",
       station: "agent",
-      pose: {
-        ...light(2),
-        job: { dx: from("agent"), dy: RIDE.agent },
-        slip: { o: 0 },
-        record: { o: 1 },
-        camera: focus(STATIONS.agent),
-      },
-      delays: { slip: 500, record: 500 },
+      frames: [
+        f({ drawer2: { dx: 70 } }, 300, "out"),
+        f(
+          {
+            job: { ...AT.outOfDrawer, o: 1 },
+            slip: { o: 0 },
+            record: { o: 1 },
+          },
+          450,
+          "out",
+        ),
+        f({ drawer2: { dx: 0 } }, 300),
+        f({ camera: close(STATIONS.agent), pupils: { dx: -14, dy: -8 } }, 500),
+        ...arc("job", AT.outOfDrawer, AT.onTable, 60, 900, {
+          pupils: { dx: -18, dy: 6 },
+        }),
+        f({ pupils: { dx: -10, dy: 2 } }, 250),
+      ],
+      tape: ["Got the record."],
     },
     {
-      // The marked fields lift out of the record, one after another.
+      // The robot reads the record line by line, points, and the four
+      // values lift off it into a column.
       id: "pick",
       station: "agent",
-      pose: {
-        ...light(3),
-        marks: { o: 1 },
-        ...values(() => ({ o: 1, dx: 175, dy: -12 })),
-        camera: focus(STATIONS.agent, 1.85, 480),
-      },
-      delays: values((at) => 300 + at * 160),
+      frames: [
+        f({ camera: close(1000), pupils: { dx: -22, dy: -6 } }, 400),
+        f({ pupils: { dx: -6, dy: -6 } }, 250),
+        f({ pupils: { dx: -22, dy: 4 } }, 250),
+        f({ arm: { r: -35 } }, 300, "out"),
+        ...CHIP_NAMES.map((name, at) =>
+          f(
+            {
+              [`mark${String(at + 1)}`]: { o: 1 },
+              [name]: { dx: 0, dy: 0, o: 1 },
+            },
+            350,
+            "out",
+          ),
+        ),
+        f({ arm: { r: 0 }, pupils: { dx: 16, dy: -4 } }, 300),
+      ],
+      tape: ["Picked 4 fields."],
     },
     {
-      // The job carries on to the letter. The values drop into its
-      // blanks, and the rest is written in, line by line.
+      // The lamp comes on. The job becomes the letter, a clean sheet with
+      // blanks, and slides onto the desk. The record stays on the table.
+      // The chips drop into the blanks, and the rest is written in.
       id: "letter",
       station: "letter",
-      pose: {
-        ...light(4),
-        job: { dx: from("letter"), dy: RIDE.letter },
-        record: { o: 0 },
-        marks: { o: 0 },
-        letterform: { o: 1 },
-        ...each(LINES, () => ({ d: 1 })),
-        ...Object.fromEntries(
-          VALUES.map((value) => [
-            value.part,
-            {
-              dx: STATIONS.letter - STATIONS.agent,
-              dy: value.blank - value.row,
-              s: 0.78,
-            },
-          ]),
+      frames: [
+        f(
+          {
+            camera: close(STATIONS.letter),
+            "lamp-light": { o: 1 },
+            "record-rest": { o: 1 },
+            record: { o: 0 },
+            letterform: { o: 1 },
+            ...each(["mark1", "mark2", "mark3", "mark4"], () => ({ o: 0 })),
+          },
+          500,
         ),
-        camera: AT_LETTER,
-      },
-      delays: {
-        ...values((at) => 250 + at * 140),
-        ...each(LINES, (at) => 700 + at * 150),
-      },
+        ...arc("job", AT.onTable, AT.onDesk, 50, 600),
+        ...CHIP_NAMES.map((name, at) =>
+          f(
+            {
+              [name]: { ...inBlank(at), s: 0.6 },
+              [`blank${String(at + 1)}`]: { o: 0 },
+            },
+            260,
+            "inOut",
+          ),
+        ),
+        ...LINES.map((name) => f({ [name]: { d: 1 } }, 150)),
+        f({ "tag-waiting": { o: 1 } }, 250),
+      ],
+      tape: ["Drafted the letter."],
     },
     {
-      // It folds into an envelope and goes out. The camera pulls back on
-      // the writing desk and the three ways out.
+      // A person reads it and signs. The robot only watches.
+      id: "sign",
+      station: "letter",
+      frames: [
+        f({ pupils: { dx: 22, dy: 0 } }, 300),
+        f({ hand2: { dx: 0, o: 1 } }, 700, "out"),
+        f({ signature: { d: 1 }, hand2: { dx: -40 } }, 700, "inOut"),
+        f({ "tag-waiting": { o: 0 }, "tag-signed": { o: 1 } }, 300),
+        f({ hand2: { dx: 420, o: 0 } }, 600, "in"),
+      ],
+      tape: ["Signed by a person."],
+    },
+    {
+      // The letter folds into an envelope, and on its own the run mails
+      // it: into the slot, and the flag goes up.
       id: "send",
       station: "out",
-      pose: {
-        ...light(5),
-        job: { dx: from("out"), dy: RIDE.out },
-        letterform: { o: 0, s: 0.4 },
-        envelope: { o: 1 },
-        ...values(() => ({ o: 0 })),
-        flag: { r: 60 },
-        camera: AT_END,
-      },
-      delays: { envelope: 150, job: 450, flag: 1200 },
+      frames: [
+        f({ camera: OUT_SHOT }, 600),
+        f({ letterform: { o: 0, s: 0.4 }, envelope: { o: 1 } }, 400),
+        ...arc(
+          "job",
+          AT.onDesk,
+          { dx: AT.inSlot.dx, dy: AT.inSlot.dy - 40 },
+          70,
+          900,
+        ),
+        f({ job: { ...AT.inSlot, o: 0, s: 0.5 } }, 300, "in"),
+        f({ flag: { r: -90 }, "note-mail": { o: 1 } }, 400, "out"),
+      ],
+      tape: [SEND_TAPE.mail],
     },
   ],
-  // From his word on 6 December 2026: monitoring, with alerts on
-  // different channels. The EHR gives no answer. The watcher catches it,
-  // one alert lands on Slack, email, and text, and the step is tried
-  // again and works.
-  failure: {
-    at: "request",
-    beats: [
-      {
-        caption: "The EHR gives no answer.",
-        code: "request",
-        pose: { stuck: { o: 1 }, job: { r: -6 } },
-      },
-      {
-        caption: "The watcher sees the step is stuck.",
-        code: "watch",
-        pose: {
-          alarm: { o: 1 },
-          "watch-ok": { o: 0 },
-          "watch-stuck": { o: 1 },
+  // The end card: the camera pulls back, and the cable is lit.
+  end: [f({ camera: WIDE, "cable-lit": { o: 1 } }, 900, "inOut")],
+  troubles: [
+    {
+      id: "ehr-down",
+      label: "The EHR is down",
+      from: "request",
+      goOn: "answer",
+      beats: [
+        {
+          caption: "The EHR gives no answer.",
+          code: "ehr-down",
+          frames: [
+            f({ camera: close(STATIONS.ehr) }, 400),
+            ...arc("job", AT.risen, AT.overDrawer, 70, 700),
+            f({ drawer1: { dx: 8 }, "ring-fill": { o: 1 } }, 100),
+            f({ drawer1: { dx: -6 } }, 100),
+            f({ drawer1: { dx: 6 } }, 100),
+            f({ drawer1: { dx: 0 }, "ring-fill": { d: 1 } }, 600, "linear"),
+            f(
+              { "ring-red": { o: 1 }, stuck: { o: 1 }, job: { dy: -110 } },
+              200,
+            ),
+            f({ job: { dy: -126 } }, 200),
+          ],
+          tape: ["No answer."],
         },
-      },
-      {
-        caption: "An alert goes out on Slack, email, and text.",
-        code: "alert",
-        pose: {
-          scrim: { o: 0.72 },
-          ...each(ALERTS, () => ({ o: 1, dy: 0 })),
+        {
+          caption: "The watcher sees it and sends the alert.",
+          code: "alert",
+          frames: [
+            f({ "beacon-red": { o: 1 }, job: { dy: -112 } }, 300),
+            ...BOLTS.map((bolt, at) =>
+              f(
+                {
+                  [bolt]: { d: 1, o: 1 },
+                  [DEVICES[at] ?? ""]: { dx: 0, o: 1 },
+                },
+                300,
+                "out",
+              ),
+            ),
+            ...DEVICES.map((device) => f({ [device]: { r: 6 } }, 100)),
+            f(
+              {
+                ...each(DEVICES, () => ({ r: 0 })),
+                ...each(BOLTS, () => ({ o: 0 })),
+                job: { dy: -124 },
+              },
+              300,
+            ),
+            wait(300),
+          ],
+          tape: ["Alert sent: Slack, email, text."],
         },
-        delays: each(ALERTS, (at) => 150 + at * 220),
-      },
-      {
-        caption: "The step is tried again, and the EHR answers.",
-        code: "retry",
-        pose: {
-          scrim: { o: 0 },
-          ...each(ALERTS, () => ({ o: 0, dy: -30 })),
-          stuck: { o: 0 },
-          alarm: { o: 0 },
-          "watch-ok": { o: 1 },
-          "watch-stuck": { o: 0 },
-          job: { r: 0 },
+        {
+          caption: "It tries again, and the EHR answers.",
+          code: "retry",
+          frames: [
+            f({ "retry-arrow": { o: 1 }, job: { dy: -120 } }, 200),
+            f({ "retry-arrow": { r: 360 } }, 500, "inOut"),
+            f(
+              {
+                "retry-arrow": { o: 0, r: 0 },
+                stuck: { o: 0 },
+                "ring-red": { o: 0 },
+                "ring-fill": { o: 0, d: 0 },
+                drawer1: { dx: 70 },
+              },
+              300,
+            ),
+            f({ job: { ...AT.inDrawer, o: 0 } }, 300, "in"),
+            f(
+              {
+                drawer1: { dx: 0 },
+                ...each(DEVICES, () => ({ dx: 520, o: 0 })),
+                ...each(BOLTS, () => ({ d: 0 })),
+                "beacon-red": { o: 0 },
+              },
+              500,
+            ),
+            f({ light1: { o: 1 } }, 150),
+            f({ light1: { o: 0.3 } }, 150),
+          ],
+          tape: ["Tried again."],
         },
-      },
-    ],
-  },
+      ],
+    },
+    {
+      id: "sent-twice",
+      label: "Sent twice",
+      from: "press",
+      goOn: "answer",
+      beats: [
+        {
+          caption: "The same request arrives twice.",
+          code: "sent-twice",
+          pose: { camera: close(STATIONS.desk), star: { o: 1 } },
+          frames: [
+            f({ hand: { dx: 0, dy: 0, o: 1 } }, 500, "out"),
+            f({ hand: { dy: 8 }, button: { s: 0.8 } }, 120, "in"),
+            f({ hand: { dy: 0 }, button: { s: 1 }, card: { o: 1 } }, 150),
+            f({ hand: { dy: 8 }, button: { s: 0.8 } }, 120, "in"),
+            f(
+              { hand: { dy: 0 }, button: { s: 1 }, ring: { o: 1, s: 1.8 } },
+              200,
+            ),
+            f(
+              {
+                ring: { o: 0, s: 2.4 },
+                job: { o: 1, s: 1, ...AT.risen },
+                slip: { o: 1 },
+              },
+              500,
+              "out",
+            ),
+            f({ slip2: { o: 1, s: 1, dy: -60 }, hand: HAND_AWAY }, 500, "out"),
+          ],
+          tape: ["Request made."],
+        },
+        {
+          caption: "It is answered once.",
+          code: "sent-twice",
+          frames: [
+            f(
+              { camera: close(STATIONS.ehr), slip2: { dx: 150, dy: -110 } },
+              500,
+            ),
+            ...arc("job", AT.risen, AT.overDrawer, 70, 700, {
+              slip2: { dx: AT.overDrawer.dx - 150, dy: -110 },
+            }),
+            f({ drawer1: { dx: 70 } }, 250, "out"),
+            f({ job: { ...AT.inDrawer, o: 0 } }, 250, "in"),
+            f(
+              { drawer1: { dx: 0 }, slip2: { dx: AT.overDrawer.dx - 40 } },
+              300,
+            ),
+            f({ stamp: { r: 0 } }, 150, "in"),
+            f({ seen: { o: 1 }, stamp: { r: -50 } }, 250),
+            f({ slip2: { o: 0, dy: -150 }, light1: { o: 1 } }, 400),
+            f(
+              {
+                light1: { o: 0.3 },
+                star: { o: 0 },
+                seen: { o: 0 },
+                slip2: { o: 0, dx: 0, dy: 0, s: 0.6 },
+              },
+              150,
+            ),
+          ],
+          tape: ["Same request again. Not run twice."],
+        },
+      ],
+    },
+    {
+      id: "wrong-person",
+      label: "The wrong person",
+      from: "press",
+      beats: [
+        {
+          caption: "This person may not send letters.",
+          code: "wrong-person",
+          pose: {
+            camera: close(STATIONS.desk),
+            "eyes-shut": { o: 1 },
+            pupils: { o: 0 },
+            guest: { o: 1 },
+            barrier: { o: 1 },
+          },
+          frames: [
+            f({ hand: { dx: 0, dy: 0, o: 1 } }, 700, "out"),
+            f({ hand: { dy: 8 }, button: { s: 0.8 } }, 150, "in"),
+            f({ hand: { dy: 0 }, button: { s: 1 } }, 300),
+            f({ lock: { r: -12 } }, 120),
+            f({ lock: { r: 12 } }, 120),
+            f({ lock: { r: -8 } }, 120),
+            f({ lock: { r: 0 } }, 120),
+            wait(500),
+          ],
+          tape: ["Refused: not allowed."],
+        },
+        {
+          caption: "The platform says no. The agent is never asked.",
+          code: "wrong-person",
+          frames: [
+            f({ camera: close(STATIONS.agent) }, 900, "inOut"),
+            wait(900),
+            f({ hand: HAND_AWAY }, 400),
+          ],
+        },
+      ],
+    },
+    {
+      id: "missing-field",
+      label: "A field is missing",
+      from: "pick",
+      beats: [
+        {
+          caption: "A field is missing.",
+          code: "missing-field",
+          pose: { missing: { o: 1 } },
+          frames: [
+            f({ camera: close(1000), pupils: { dx: -22, dy: -6 } }, 400),
+            f({ pupils: { dx: -6, dy: -6 } }, 250),
+            f({ arm: { r: -35 } }, 300, "out"),
+            ...CHIP_NAMES.slice(0, 3).map((name, at) =>
+              f(
+                {
+                  [`mark${String(at + 1)}`]: { o: 1 },
+                  [name]: { dx: 0, dy: 0, o: 1 },
+                },
+                350,
+                "out",
+              ),
+            ),
+            f({ pupils: { dx: -22, dy: 6 } }, 300),
+          ],
+          tape: ["Missing: what was tried first."],
+        },
+        {
+          caption: "It stops and asks a person. It does not guess.",
+          code: "missing-field",
+          frames: [
+            f({ arm: { r: 0 }, "needs-person": { o: 1, dy: 0 } }, 500, "out"),
+            ...arc("job", AT.onTable, AT.inTray, 50, 900, {
+              job: { ...AT.inTray, s: 0.7 },
+            }),
+            wait(400),
+          ],
+          tape: ["Sent to a person."],
+        },
+      ],
+    },
+  ],
   sends: {
-    // The letter folds into an envelope, the envelope rides to the
-    // mailbox and drops in, and the flag goes up.
     mail: [
-      reset,
-      {
-        pose: {
+      f(
+        {
+          camera: OUT_SHOT,
+          job: { ...AT.onDesk, o: 1, s: 1 },
           letterform: { o: 0, s: 0.4 },
           envelope: { o: 1 },
-          camera: focus(1200),
+          flag: { r: 0 },
+          "note-mail": { o: 0 },
+          "note-fax": { o: 0 },
+          "note-email": { o: 0 },
+          tick: { o: 0 },
+          "inbox-dot": { o: 0 },
+          "inbox-line": { o: 0 },
         },
-        duration: 600,
-      },
-      {
-        pose: {
-          job: { dx: from("out"), dy: RIDE.out },
-          camera: focus(STATIONS.out),
-        },
-        duration: 900,
-      },
-      {
-        pose: {
-          job: { dx: OUTS.mailbox - STATIONS.desk, dy: RIDE.out },
-          envelope: { o: 0, s: 0.5, dy: 30 },
-          flag: { r: 60 },
-        },
-        duration: 700,
-      },
+        400,
+      ),
+      ...arc(
+        "job",
+        AT.onDesk,
+        { dx: AT.inSlot.dx, dy: AT.inSlot.dy - 40 },
+        70,
+        900,
+      ),
+      f({ job: { ...AT.inSlot, o: 0, s: 0.5 } }, 300, "in"),
+      f({ flag: { r: -90 }, "note-mail": { o: 1 } }, 400, "out"),
     ],
-    // The page runs down the line into the fax machine, and prints out
-    // of its top.
     fax: [
-      reset,
-      {
-        pose: { letterform: { o: 0.3 }, page: { o: 1 } },
-        duration: 450,
-      },
-      {
-        pose: {
-          wire: { o: 1 },
-          page: { dx: OUTS.fax - STATIONS.letter, s: 0.7 },
-          camera: focus(1260),
+      f(
+        {
+          camera: OUT_SHOT,
+          job: { ...AT.onDesk, o: 1, s: 1 },
+          letterform: { o: 1, s: 1 },
+          envelope: { o: 0 },
+          flag: { r: 0 },
+          "note-mail": { o: 0 },
+          "note-fax": { o: 0 },
+          "note-email": { o: 0 },
+          tick: { o: 0 },
+          "inbox-dot": { o: 0 },
+          "inbox-line": { o: 0 },
         },
-        duration: 1000,
-      },
-      {
-        pose: {
-          page: { dx: OUTS.fax - STATIONS.letter, s: 0.7, o: 0 },
-          printout: { o: 1, dy: -96 },
-          wire: { o: 0 },
-          camera: focus(STATIONS.out),
-        },
-        duration: 900,
-      },
+        400,
+      ),
+      ...arc(
+        "job",
+        AT.onDesk,
+        { dx: OUTS.fax - JOB.x, dy: 440 - JOB.y },
+        80,
+        900,
+      ),
+      f({ job: { dy: 480 - JOB.y, o: 0, s: 0.6 } }, 400, "in"),
+      f({ wave: { o: 1, dx: 0 } }, 100),
+      f({ wave: { dx: 240 } }, 600, "linear"),
+      f({ wave: { o: 0 }, tick: { o: 1 }, "note-fax": { o: 1 } }, 300, "out"),
     ],
-    // The letter folds into an envelope with an @, and it flies off to
-    // the inbox.
     email: [
-      reset,
-      {
-        pose: {
+      f(
+        {
+          camera: OUT_SHOT,
+          job: { ...AT.onDesk, o: 1, s: 1 },
           letterform: { o: 0, s: 0.4 },
-          envelope: { o: 1 },
-          atsign: { o: 1 },
-          camera: focus(1200),
+          envelope: { o: 0 },
+          plane: { o: 1 },
+          flag: { r: 0 },
+          "note-mail": { o: 0 },
+          "note-fax": { o: 0 },
+          "note-email": { o: 0 },
+          tick: { o: 0 },
+          "inbox-dot": { o: 0 },
+          "inbox-line": { o: 0 },
         },
-        duration: 600,
-      },
-      {
-        pose: {
-          job: { dx: OUTS.inbox - STATIONS.desk, dy: -70, s: 0.6, o: 0 },
-          camera: focus(STATIONS.out),
+        400,
+      ),
+      ...arc(
+        "job",
+        AT.onDesk,
+        { dx: OUTS.inbox - JOB.x, dy: 425 - JOB.y },
+        120,
+        1100,
+      ),
+      f({ job: { o: 0, s: 0.4 }, plane: { o: 0 } }, 250, "in"),
+      f(
+        {
+          "inbox-line": { o: 1 },
+          "inbox-dot": { o: 1 },
+          "note-email": { o: 1 },
         },
-        duration: 1100,
-      },
+        350,
+        "out",
+      ),
     ],
   },
 };

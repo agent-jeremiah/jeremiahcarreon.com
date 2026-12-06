@@ -92,11 +92,18 @@ export const demo = {
       caption: "It drafts the letter to the health plan.",
     },
     {
+      id: "sign",
+      title: "A person signs",
+      caption: "A person reads it and signs.",
+    },
+    {
       id: "send",
       title: "Send it",
       caption: "The letter goes out by mail, fax, or email.",
     },
   ] satisfies Step[],
+  /** What the caption says once the run is done. */
+  end: "Done. This is a demo, so nothing was sent.",
   letter: {
     to: "Sample Health Plan, prior authorization review",
     re: "Pat Example, member SAMPLE-0001",

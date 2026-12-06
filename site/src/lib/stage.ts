@@ -98,6 +98,8 @@ export interface Scene {
   opening?: Record<string, Change>;
   /** The ways the run can go wrong, if the job has any. */
   troubles?: Trouble[];
+  /** What plays once the last step is done: the end card's move. */
+  end?: Frame[];
 }
 
 const REST: Pose = { dx: 0, dy: 0, s: 1, sx: 1, r: 0, o: 1, d: 1 };
