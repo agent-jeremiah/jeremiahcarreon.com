@@ -1,0 +1,87 @@
+/* RMA photo review's own look: the classes only its drawings use, in
+   the one palette, with no outlines. Scoped by [data-shots], like the
+   kit's. Its objects are the phone, the glass, the rule book, the
+   chutes, and the photos. */
+
+[data-shots] .flash-ring {
+  fill: #ffffff;
+  opacity: 0.35;
+}
+
+[data-shots] .tick-mark {
+  fill: none;
+  stroke: #0b1020;
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+[data-shots] .tick-mark.small {
+  stroke-width: 6;
+}
+
+[data-shots] .reply .tick-mark,
+[data-shots] [data-part="reply"] .tick-mark {
+  stroke: #ffffff;
+}
+
+[data-shots] .lens {
+  fill: #ffffff;
+  opacity: 0.22;
+}
+
+[data-shots] .glass-rim {
+  fill: none;
+  stroke: #aeb6cc;
+  stroke-width: 9;
+}
+
+[data-shots] .glass-handle {
+  fill: none;
+  stroke: #ff6b4a;
+  stroke-width: 12;
+  stroke-linecap: round;
+}
+
+[data-shots] .glass-shine {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 4;
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+
+[data-shots] .ring-draw {
+  fill: none;
+  stroke: #ffc83d;
+  stroke-width: 5;
+  stroke-dasharray: 1;
+}
+
+[data-shots] .scratch {
+  fill: none;
+  stroke: #ff6b4a;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+/* Words in the scene, at least 14 pixels tall on a phone. */
+[data-shots] .doubt-mark {
+  fill: #0b1020;
+  font: 800 30px var(--head);
+}
+
+[data-shots] .chute-text {
+  fill: #0b1020;
+  font: 800 30px var(--head);
+}
+
+[data-shots] .ask-text {
+  fill: #0b1020;
+  font: 700 29px var(--sans);
+}
+
+[data-shots] .mouth-glow {
+  fill: #ffc83d;
+  opacity: 0.22;
+}
