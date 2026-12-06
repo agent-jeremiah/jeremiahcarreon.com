@@ -78,7 +78,14 @@ test("Logs: in a trouble, its own rows show, and the lit row follows the beat", 
   await expect(
     shown.filter({ hasText: "The EHR gave no answer in time." }),
   ).toHaveCount(1);
-  await expect(shown.filter({ hasText: "Staff were alerted" })).toHaveCount(1);
+  // Slice 1e: the sample tells the role the plan names, by the ways it
+  // names, and tries three times. So two alerts come before the stop.
+  await expect(
+    shown.filter({
+      hasText:
+        "The manager was told by email and text. The job is trying again.",
+    }),
+  ).toHaveCount(2);
   await expect(
     panel(page, "logs").locator("[data-log-line].lit:visible"),
   ).toContainText(["The EHR gave no answer in time."]);
