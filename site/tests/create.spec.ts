@@ -1609,10 +1609,14 @@ test.describe("a talk under way", () => {
       .getByRole("button", { name: "A doctor signs each letter." })
       .click();
     await expect(stage(page)).toHaveClass(/changing/);
+    // Direction/20, fix C: Break it opens Your failure plan. A trouble the
+    // script holds of its own, outside the plan, is listed there too.
     await stage(page).locator('.player-bar [data-action="break"]').click();
-    await stage(page)
-      .locator("[data-tray] [data-trouble]")
-      .filter({ hasText: "No reason given" })
+    await expect(sheet(page).getByRole("heading", { level: 3 })).toHaveText([
+      "From the talk",
+    ]);
+    await rowOf(page, "No reason given")
+      .getByRole("button", { name: "Play" })
       .click();
     // The run has started, so the change on show ends at once.
     await expect(stage(page)).not.toHaveClass(/changing/, { timeout: 1000 });
