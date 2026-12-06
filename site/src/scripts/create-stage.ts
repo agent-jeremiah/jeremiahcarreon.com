@@ -438,7 +438,20 @@ export async function drawScript(
       ? { ...frame, pose: { ...frame.pose, [CAMERA]: ends } }
       : frame,
   );
+  // Direction/20, fix D: a trouble starts one step before it goes wrong,
+  // and when it stops the run, the camera pulls back over all it touched.
+  const stopShot = (id: string): Change | undefined => {
+    const chosen = (visitor.troubles ?? []).find((one) => one.id === id);
+    if (chosen === undefined) return undefined;
+    const touched = new Set(chosen.beats.flatMap((one) => [one.at, one.from]));
+    const those = places
+      .filter((one) => touched.has(one.id))
+      .sort((a, b) => a.left - b.left);
+    return those.length === 0 ? ends : troubleShot(those);
+  };
   const handle = startStage(fresh, { ...scene, end }, steps, {
+    troubleLead: 1,
+    stopShot,
     end: visitor.end ?? "Done. This is a preview with made-up data.",
     ...(visitor.ways === undefined ? {} : { sendTape: visitor.ways }),
   });
@@ -507,6 +520,24 @@ function endShot(places: readonly Place[]): Change {
     dx: (cast.left + cast.right) / 2,
     dy: 505,
     s: cast.right - cast.left,
+    sx: 300,
+  };
+}
+
+/** At least this wide, a trouble's last shot is no tighter than a close one. */
+const TROUBLE_WIDTH = 900;
+
+/**
+ * A trouble's last shot: the stations it touched, names and all, over the
+ * caption bar, framed as the end's wide shot frames the whole cast.
+ */
+function troubleShot(places: readonly Place[]): Change {
+  const span = castSpan(places);
+  const width = Math.max(span.right - span.left, TROUBLE_WIDTH);
+  return {
+    dx: (span.left + span.right) / 2,
+    dy: 505,
+    s: width,
     sx: 300,
   };
 }

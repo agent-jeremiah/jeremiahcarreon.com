@@ -25,6 +25,7 @@ import {
   poseInTrouble,
   shot,
   transformOf,
+  type Change,
   type Frame,
   type MoveFrame,
   type Pose,
@@ -46,6 +47,16 @@ export interface StageHooks {
   sendTape?: Record<string, string>;
   /** What the caption says once the run is done. */
   end?: string;
+  /**
+   * How many steps of the normal run play before a trouble's first beat.
+   * Left out, a trouble plays the whole run from the first step.
+   */
+  troubleLead?: number;
+  /**
+   * Where the camera pulls back to when a trouble stops the run, so all it
+   * touched is in frame. Left out, the last close shot holds.
+   */
+  stopShot?: (trouble: string) => Change | undefined;
 }
 
 /** How long it takes to settle after a jump. */
@@ -521,9 +532,20 @@ export function startStage(
   };
 
   /** The run is done: the camera pulls back, and the end card shows. */
-  const finish = (stopped: boolean) => {
+  const finish = (stopped: boolean, stoppedBy?: string) => {
     clearTimer();
     playing = false;
+    // A trouble stopped the run: the camera pulls back so all it touched
+    // is in frame, when the page says where.
+    const stopPose =
+      stopped && stoppedBy !== undefined
+        ? hooks.stopShot?.(stoppedBy)
+        : undefined;
+    if (stopPose !== undefined) {
+      playFrames([
+        { pose: { [CAMERA]: stopPose }, duration: 900, ease: "inOut" },
+      ]);
+    }
     if (!stopped) {
       // On a tall phone screen a wide shot can't be read, so the end keeps
       // the last close shot, dimmed, with the buttons under the picture.
@@ -564,8 +586,9 @@ export function startStage(
       wipeBrow(root);
       const goOn = trouble.goOn;
       if (goOn === undefined) {
+        const stoppedBy = trouble.id;
         leaveTrouble();
-        finish(true);
+        finish(true, stoppedBy);
         return;
       }
       leaveTrouble();
@@ -748,7 +771,12 @@ export function startStage(
       const chosen = scene.troubles?.find(
         (one) => one.id === button.dataset.trouble,
       );
-      if (chosen !== undefined) runFrom(0, chosen);
+      if (chosen === undefined) return;
+      // The run starts a step or so before it goes wrong, when the page
+      // asks, not from the very first step.
+      const from = steps.findIndex((one) => one.id === chosen.from);
+      const lead = hooks.troubleLead;
+      runFrom(lead === undefined ? 0 : Math.max(0, from - lead), chosen);
     });
   }
   root
