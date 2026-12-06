@@ -59,7 +59,7 @@ const worldOf = (poses: Record<string, Pose>) => ({
 });
 /** The middle of a dial, on the wall, along the floor. */
 const hubOf = (at: number) => {
-  const gauge = WALL.gauges.lines[at];
+  const gauge = WALL.gauges.lines.at(at);
   if (gauge === undefined) throw new Error(`No dial ${String(at)}.`);
   return { x: placeOf("wall").x + gauge.x, y: gauge.y };
 };
@@ -122,10 +122,14 @@ describe("the job", () => {
         /[0-9]|%|ms\b|datadog|grafana|pagerduty|prometheus|opsgenie|new relic|splunk|aws|cloudwatch/i,
       );
     }
-    // "Slack" is a word in the storyboard's caption, and the name under
-    // its alert device. It is never a logo.
+    // "Slack" is a word in the storyboard's caption, in the tape's line for
+    // the alert, as in prior authorization, and the name under its alert
+    // device. It is never a logo.
     const slack = words.filter((one) => /slack/i.test(one));
-    expect(slack).toEqual(["The alert goes out on Slack, email, and text."]);
+    expect(slack).toEqual([
+      "The alert goes out on Slack, email, and text.",
+      "Alert sent: Slack, email, text.",
+    ]);
   });
 
   test("has no robot: there is no AI in this job", () => {
@@ -291,8 +295,9 @@ describe("the main run", () => {
     expect(part(pose("report"), "pulse").o).toBe(1);
     expect(worldOf(pose("report"))).toEqual(hubOf(B));
     // The other two services send their own pulses, which cross to the wall.
-    for (const line of RACK.wires.lines) {
-      if (line.pulse === "job") continue;
+    for (const [at, line] of RACK.wires.lines.entries()) {
+      // Service B's wire is run by the job itself.
+      if (at === B) continue;
       const shown = frames.some(
         (one) =>
           Object.hasOwn(one.pose, line.pulse) && one.pose[line.pulse].o === 1,
@@ -440,7 +445,7 @@ describe("the main run", () => {
     expect(part(end, WALL.log.face).o).toBe(1);
     expect(part(end, WALL.log.strip).o).toBe(0);
     // The job runs back down B's wire, home to its box.
-    const light = RACK.wires.lines[B];
+    const light = RACK.wires.lines.at(B);
     const services = placeOf("services");
     expect(
       framesOf("clear").some(
