@@ -19,17 +19,23 @@ import { demo, picked, request } from "./prior-auth-demo";
 // progression for this patient's care".
 
 describe("the prior authorization demo", () => {
-  test("has seven steps, in the order of the flow, and ends with a letter", () => {
+  test("has six steps on the stage, in the order of the flow, and ends by sending a letter", () => {
     expect(demo.steps.map((step) => step.id)).toEqual([
       "press",
       "request",
-      "process",
       "answer",
       "pick",
-      "pass",
       "letter",
+      "send",
     ]);
-    expect(demo.steps.at(-1)?.title).toBe("A new letter");
+    expect(demo.steps.map((step) => step.title)).toEqual([
+      "Press the button",
+      "Ask the EHR",
+      "The record comes back",
+      "Pick the fields",
+      "Draft the letter",
+      "Send it",
+    ]);
   });
 
   test("says on screen that it is scripted, with sample data, and not any real system", () => {
