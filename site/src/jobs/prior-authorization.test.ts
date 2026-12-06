@@ -5,6 +5,7 @@ import {
   FORMS,
   OUTS,
   scene,
+  SCREEN,
   STATIONS,
   VALUES,
   VIEW,
@@ -159,8 +160,19 @@ describe("the camera", () => {
     }
   });
 
-  test("pulls back at the end, on the whole path", () => {
-    expect(part(pose("send"), "camera")).toMatchObject({ dx: 0, dy: 0, s: 1 });
+  test("pulls back at the end, on the writing desk and the three ways out", () => {
+    const end = part(pose("send"), "camera");
+    for (const step of scene.steps.slice(0, -1)) {
+      const camera = part(poseAt(scene, at(step.id)), "camera");
+      expect(end.s, step.id).toBeLessThan(camera.s);
+    }
+    // From the letter on, a wide screen shows the scene beside the
+    // letter, about as wide as it is tall. So the end is framed for a
+    // view as wide as the screen is tall.
+    const half = SCREEN.height / 2 / end.s;
+    for (const x of [STATIONS.letter, OUTS.mailbox, OUTS.fax, OUTS.inbox]) {
+      expect(Math.abs(x - aimOf(end)), String(x)).toBeLessThan(half);
+    }
   });
 });
 

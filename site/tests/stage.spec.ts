@@ -676,9 +676,11 @@ test.describe("the camera, the job, and the machine as the control", () => {
     const { context, page } = await still(browser);
     expect(await zoom(page)).toBe(1);
     await button(page, "Play").click();
-    expect(await zoom(page)).toBeGreaterThan(1.3);
+    const inside = await zoom(page);
+    expect(inside).toBeGreaterThan(1.3);
+    // At the end it pulls back, on the writing desk and the ways out.
     await dots(page).nth(5).click();
-    expect(await zoom(page)).toBe(1);
+    expect(await zoom(page)).toBeLessThan(inside);
     await context.close();
   });
 
