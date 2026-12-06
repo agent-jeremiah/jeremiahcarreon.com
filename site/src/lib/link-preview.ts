@@ -16,6 +16,10 @@ import {
   JOB_ID as EBAY,
   script as ebay,
 } from "../jobs/ebay-store-agent.script.ts";
+import {
+  JOB_ID as RMA,
+  script as rma,
+} from "../jobs/rma-photo-review.script.ts";
 
 /** The size of every picture, in pixels. LinkedIn asks for at least this. */
 export const SIZE = { width: 1200, height: 627 } as const;
@@ -45,6 +49,8 @@ export const SHOTS: readonly Shot[] = [
   { job: "prior-authorization", step: "letter", steps: demo.steps },
   // The shelf step: the robot takes a box off the shelf.
   { job: EBAY, step: "shelf", steps: ebay.beats },
+  // The look step: the robot passes its glass over the three photos.
+  { job: RMA, step: "look", steps: rma.beats },
 ];
 
 /** One picture, and how it is made. */
