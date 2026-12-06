@@ -32,7 +32,8 @@ const outside = (href: string) => href.startsWith("http");
       tested code, build it step by step, deploy it, and operate it.
     </p>
     <p class="key" aria-hidden="true">
-      A mark is a part that is ready. Where it does not fit, the table scrolls
+      A yellow mark is a part that is ready, and a link to it. A hollow dot is a
+      part that is not ready yet. Where it does not fit, the table scrolls
       sideways.
     </p>
     <div
@@ -65,7 +66,7 @@ const outside = (href: string) => href.startsWith("http");
               {row.cells.map((cell) => (
                 <td>
                   {cell.href === undefined ? (
-                    <span class="coming">Coming</span>
+                    <span class="dot" role="img" aria-label="Not ready yet" />
                   ) : (
                     <a
                       class="ready"
@@ -185,9 +186,14 @@ const outside = (href: string) => href.startsWith("http");
     font: 600 12px var(--head);
   }
 
-  .coming {
-    color: var(--dim);
-    font-size: 13px;
+  /* A part that is not ready: a small hollow dot, and no word. */
+  .dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--dim);
+    border-radius: 50%;
+    vertical-align: middle;
   }
 
   .ready {
