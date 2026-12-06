@@ -248,6 +248,12 @@ describe("next_question", () => {
     for (const one of texts) expect(one).not.toMatch(/\{|\}/);
   });
 
+  test("asks the start's questions about where the work comes from, when the first step names it", async () => {
+    const store = clone(sketchOf("store-orders"));
+    const got = await next(store);
+    expect(got.question?.text).toContain("Your web store");
+  });
+
   test("says the plan is complete once every question is answered, and the model's part says so too", async () => {
     const done = await rest(clinic());
     const got = await call("next_question", {
