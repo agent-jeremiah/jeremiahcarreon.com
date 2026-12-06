@@ -16,13 +16,6 @@ mock_provider "aws" {
     }
   }
 
-  mock_resource "aws_sqs_queue" {
-    defaults = {
-      arn = "arn:aws:sqs:us-west-2:000000000000:mocked"
-      url = "https://sqs.us-west-2.amazonaws.com/000000000000/mocked"
-    }
-  }
-
   mock_resource "aws_secretsmanager_secret" {
     defaults = {
       arn = "arn:aws:secretsmanager:us-west-2:000000000000:secret:mocked"
@@ -82,9 +75,35 @@ run "small" {
     error_message = "One worker runs all the time."
   }
 
+  # The sample's run is a queued job on Laravel's database queue, with its
+  # own tries and backoff. The worker works that queue, prints one JSON
+  # line per job, and leaves the tries to the job.
   assert {
-    condition     = jsondecode(aws_sqs_queue.jobs.redrive_policy).maxReceiveCount == 3
-    error_message = "A job is tried three times, then kept in the failed queue."
+    condition     = jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].command == ["php", "artisan", "queue:work", "database", "--json"]
+    error_message = "The worker works the database queue, in JSON, with the job's own tries."
+  }
+
+  assert {
+    condition     = contains(jsondecode(aws_ecs_task_definition.worker.container_definitions)[0].environment, { name = "QUEUE_CONNECTION", value = "database" })
+    error_message = "The app uses the database queue, as the sample does."
+  }
+
+  # The migrations run as their own task, before a new version starts.
+  assert {
+    condition     = jsondecode(aws_ecs_task_definition.migrate.container_definitions)[0].command == ["php", "artisan", "migrate", "--force"]
+    error_message = "A task runs the sample's migrations."
+  }
+
+  # A job that failed on every try prints one JSON line with status
+  # "failed". The alarm counts those lines and goes to the alerts topic.
+  assert {
+    condition     = aws_cloudwatch_log_metric_filter.failed_jobs.pattern == "{ $.status = \"failed\" }"
+    error_message = "The filter counts jobs that failed on their last try."
+  }
+
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.failed_jobs.metric_name == aws_cloudwatch_log_metric_filter.failed_jobs.metric_transformation[0].name
+    error_message = "The alarm watches the filter's count."
   }
 
   assert {
