@@ -1,6 +1,6 @@
-# 42. The MCP server hands out blueprints, and the files CI ran
+# 43. The MCP server hands out blueprints, and the files CI ran
 
-Status: proposed with the pull request that adds it. It is a suggestion, and I have not seen it yet. If another pull request takes number 42 first, this one moves to the next free number.
+Status: proposed with the pull request that adds it. It is a suggestion, and I have not seen it yet. Its number is 43 because 42 is in pull request 80.
 
 ## Context
 
