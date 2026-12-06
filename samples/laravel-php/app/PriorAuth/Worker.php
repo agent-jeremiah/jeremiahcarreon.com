@@ -33,8 +33,12 @@ final class Worker
         // When no job is ready yet, the worker waits this many seconds and
         // looks again. The job's own $tries and $backoff decide the rest.
         $options = new WorkerOptions(sleep: 1);
+        $queue = Queue::connection('database');
 
-        while (Queue::connection('database')->size() > 0) {
+        // Work each job that is ready now or waiting out a backoff. A job
+        // another worker holds is that worker's to finish, so this one does
+        // not wait on it.
+        while ($queue->pendingSize() + $queue->delayedSize() > 0) {
             $worker->runNextJob('database', 'default', $options);
         }
     }
