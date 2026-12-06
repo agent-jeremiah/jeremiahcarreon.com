@@ -65,8 +65,6 @@ const stepTime = (index: number) =>
 const beatTime = (id: string, index: number) =>
   durationOf(troubleOf(scene, id).beats[index]?.frames ?? []) + HOLD;
 
-const channels = (page: Page) =>
-  page.getByRole("navigation", { name: "Jobs" }).getByRole("link");
 const stage = (page: Page) => page.locator("[data-stage]");
 const caption = (page: Page) => page.locator("[data-caption]");
 const status = (page: Page) => page.getByRole("status");
@@ -85,41 +83,17 @@ test.describe("the home page", () => {
       "I build software that takes the busywork off your team.",
     );
     await expect(
-      page.getByText("Pick a job. Press play. Watch it run.", { exact: true }),
+      page.getByText("Pick a folder. Press play. Watch it run.", {
+        exact: true,
+      }),
     ).toBeVisible();
-    await expect(stage(page).getByRole("heading", { level: 2 })).toHaveText(
-      "Prior authorization letters",
-    );
-  });
-
-  test("lists the nine jobs as channels, in two groups, in his order, with the picked one marked", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    const nav = page.getByRole("navigation", { name: "Jobs" });
-    await expect(nav.getByRole("heading")).toHaveText([
-      "AI agents",
-      "Systems and data",
-    ]);
-    await expect(channels(page)).toHaveText(
-      ITEMS.map(
-        (item, at) =>
-          new RegExp(`${String(at + 1).padStart(2, "0")}\\s*${item.title}`),
-      ),
-    );
-    for (const [at, item] of ITEMS.entries()) {
-      await expect(channels(page).nth(at)).toHaveAttribute(
-        "href",
-        at === 0 ? "/" : `/job/${item.id}`,
-      );
-    }
-    await expect(channels(page).first()).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    await expect(page.locator('[data-jobs] [aria-current="page"]')).toHaveCount(
-      1,
-    );
+    // Nothing is picked yet, so the monitor's title bar holds no job.
+    await expect(
+      stage(page).getByRole("heading", {
+        level: 2,
+        name: "Prior authorization letters",
+      }),
+    ).toBeHidden();
   });
 
   test("keeps my name, resume, and contact in view, small", async ({
@@ -176,7 +150,7 @@ test.describe("the home page", () => {
 
 test.describe("each job's own page", () => {
   for (const item of ITEMS.slice(1)) {
-    test(`/job/${item.id} shows ${item.title}, marked as the picked channel`, async ({
+    test(`/job/${item.id} shows ${item.title}, with its folder lifted out of the drawer`, async ({
       page,
     }) => {
       await page.goto(`/job/${item.id}`);
@@ -186,6 +160,7 @@ test.describe("each job's own page", () => {
       const picked = page.locator('[data-jobs] [aria-current="page"]');
       await expect(picked).toHaveCount(1);
       await expect(picked).toContainText(item.title);
+      await expect(picked).toHaveAttribute("data-state", "on-screen");
       await expect(
         stage(page).getByText("In production", { exact: true }),
       ).toHaveCount(item.live ? 1 : 0);
@@ -194,12 +169,12 @@ test.describe("each job's own page", () => {
       if (DRAWN.has(item.id)) {
         // Its scene is drawn: the stage plays it, and tests/<job>.spec.ts
         // checks the scene itself.
-        await expect(stage(page)).not.toContainText("Scene coming");
+        await expect(stage(page)).not.toContainText("being drawn");
         await expect(button(page, "Play")).toHaveCount(1);
         return;
       }
-      // No empty stage: its scene is coming, and it says so.
-      await expect(stage(page)).toContainText("Scene coming");
+      // No empty stage: its scene is being drawn, and it says so.
+      await expect(stage(page)).toContainText("This scene is being drawn.");
       await expect(button(page, "Play")).toHaveCount(0);
     });
   }
@@ -211,7 +186,7 @@ test.describe("each job's own page", () => {
     await expect(stage(page)).not.toContainText(/production|shipped|deployed/i);
   });
 
-  test("/job/prior-authorization and /demo/prior-authorization both play the prior authorization job", async ({
+  test("/job/prior-authorization shows the job's first frame with Play, and its folder lifted", async ({
     page,
   }) => {
     for (const path of [
@@ -220,11 +195,421 @@ test.describe("each job's own page", () => {
     ]) {
       await page.goto(path);
       await expect(
-        stage(page).getByRole("heading", { level: 2 }),
+        stage(page).getByRole("heading", { level: 1 }),
         path,
       ).toHaveText("Prior authorization letters");
-      await expect(button(page, "Play"), path).toBeVisible();
+      await expect(
+        stage(page)
+          .locator("[data-title-card]")
+          .getByRole("button", { name: "Play" }),
+        path,
+      ).toBeVisible();
     }
+    await expect(
+      page.locator('[data-jobs] [aria-current="page"]'),
+    ).toContainText("Prior authorization letters");
+  });
+});
+
+// The file cabinet, from direction/03. The page opens on a choice: the
+// monitor with its title card, and under it an open drawer of folders.
+test.describe("the drawer", () => {
+  const drawer = (page: Page) => page.getByRole("navigation", { name: "Jobs" });
+  const folders = (page: Page) => drawer(page).locator("[data-folder]");
+
+  test("holds ten folders: the nine jobs in two groups, and Your workflow here", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect(drawer(page).locator("[data-divider]")).toHaveText([
+      "AI agents",
+      "Systems and data",
+    ]);
+    await expect(folders(page)).toHaveCount(10);
+    for (const [at, item] of ITEMS.entries()) {
+      const folder = folders(page).nth(at);
+      await expect(folder, item.id).toContainText(
+        String(at + 1).padStart(2, "0"),
+      );
+      await expect(folder, item.id).toContainText(item.title);
+      await expect(folder, item.id).toHaveAttribute("href", `/job/${item.id}`);
+      await expect(folder, item.id).toHaveAttribute(
+        "data-group",
+        at < 4 ? "agents" : "systems",
+      );
+      await expect(
+        folder.getByText("In production", { exact: true }),
+        item.id,
+      ).toHaveCount(item.live ? 1 : 0);
+    }
+    const yours = folders(page).last();
+    await expect(yours).toContainText("Your workflow here");
+    const href = (await yours.getAttribute("href")) ?? "";
+    expect(href.startsWith("mailto:me@jeremiahcarreon.com?")).toBe(true);
+    const query = new URLSearchParams(href.split("?")[1]);
+    expect(query.get("subject")).toBe("A workflow I'd like built");
+    expect(query.get("body")).toBe(
+      "What is the work today?\nWhich systems does it touch?\nWhat would done look like?\n",
+    );
+  });
+
+  test("a job with no scene yet has a pale folder that says Scene coming soon, apart from its In production mark", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const sql = folders(page).nth(7);
+    await expect(sql).toHaveAttribute("data-state", "coming");
+    // Two marks, each its own: one about the scene, one about the job.
+    await expect(
+      sql.getByText("Scene coming soon", { exact: true }),
+    ).toHaveCount(1);
+    await expect(sql.getByText("In production", { exact: true })).toHaveCount(
+      1,
+    );
+    await expect(sql).not.toContainText("Coming soon");
+    const first = folders(page).first();
+    await expect(first).not.toContainText(/coming soon/i);
+  });
+
+  test("nothing is picked on the home page, and the title card offers the first one", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser, undefined, "/");
+    await expect(page.locator('[data-jobs] [aria-current="page"]')).toHaveCount(
+      0,
+    );
+    const card = stage(page).locator("[data-title-card]");
+    await expect(card).toContainText(
+      "Pick a folder. Press play. Watch it run.",
+    );
+    await card.getByRole("button", { name: "Play the first one" }).click();
+    await expect(caption(page)).toHaveText(CAPTIONS[0] ?? "");
+    await expect(
+      stage(page).getByRole("heading", {
+        level: 2,
+        name: "Prior authorization letters",
+      }),
+    ).toBeVisible();
+    await expect(folders(page).first()).toHaveAttribute(
+      "data-state",
+      "on-screen",
+    );
+    await context.close();
+  });
+
+  test("a folder lifts under the pointer and with the arrow keys", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const lift = (at: number) =>
+      folders(page)
+        .nth(at)
+        .evaluate((one) => new DOMMatrix(getComputedStyle(one).transform).f);
+    await folders(page).nth(2).hover();
+    await expect.poll(() => lift(2)).toBeLessThan(-2);
+    await folders(page).nth(2).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(folders(page).nth(3)).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(folders(page).nth(2)).toBeFocused();
+  });
+
+  test("picking a folder opens its job's own page, with its folder lifted out", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await folders(page).nth(4).click();
+    await expect(page).toHaveURL(/\/job\/rest-apis$/);
+    await expect(
+      page.locator('[data-jobs] [aria-current="page"]'),
+    ).toHaveAttribute("data-state", "on-screen");
+  });
+
+  test("on a phone, each drawer is a row of tabs that scrolls sideways and snaps, with its middle one lifted", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser, PHONE, "/");
+    const rows = drawer(page).locator("[data-row]");
+    await expect(rows).toHaveCount(2);
+    for (const at of [0, 1]) {
+      const row = rows.nth(at);
+      expect(
+        await row.evaluate((one) => getComputedStyle(one).scrollSnapType),
+      ).toContain("x");
+      expect(
+        await row.evaluate((one) => one.scrollWidth > one.clientWidth),
+      ).toBe(true);
+      await expect(row.locator("[data-folder].centred")).toHaveCount(1);
+    }
+    await context.close();
+  });
+
+  // Fix 1 of 6 December: a visitor sees the folders without scrolling.
+  for (const size of [
+    { width: 1440, height: 800 },
+    { width: 390, height: 800 },
+  ]) {
+    test(`at rest on the home page at ${String(size.width)} by ${String(size.height)}, the monitor is only its title card, and the folder tabs are in view`, async ({
+      browser,
+    }) => {
+      const { context, page } = await still(browser, size, "/");
+      await expect(stage(page).locator("[data-player-bar]")).toBeHidden();
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      const tab = await boxOf(page, "[data-jobs] [data-folder] .tab");
+      expect(tab.y + tab.height).toBeLessThanOrEqual(size.height);
+      // A pick gives the monitor its full size, and its bar.
+      await stage(page)
+        .getByRole("button", { name: "Play the first one" })
+        .click();
+      await expect(stage(page).locator("[data-player-bar]")).toBeVisible();
+      const picture = await boxOf(page, "[data-screen] .picture");
+      expect(picture.width / picture.height).toBeCloseTo(
+        size.width > 860 ? 16 / 9 : 4 / 5,
+        1,
+      );
+      await context.close();
+    });
+  }
+
+  // Fix 2: a cabinet with two drawers, one above the other, both open.
+  test("on a wide screen, two drawers hold all ten folders in view at once, with no scrolling", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(
+      browser,
+      { width: 1440, height: 800 },
+      "/",
+    );
+    const drawers = drawer(page).locator("[data-drawer]");
+    await expect(drawers).toHaveCount(2);
+    await expect(drawers.nth(0).locator("[data-divider]")).toHaveText(
+      "AI agents",
+    );
+    await expect(drawers.nth(0).locator("[data-folder]")).toHaveCount(4);
+    await expect(drawers.nth(1).locator("[data-divider]")).toHaveText(
+      "Systems and data",
+    );
+    await expect(drawers.nth(1).locator("[data-folder]")).toHaveCount(6);
+    await expect(drawers.nth(1).locator("[data-folder]").last()).toContainText(
+      "Your workflow here",
+    );
+    const top = await boxOf(page, "[data-drawer]");
+    const under = await drawers.nth(1).boundingBox();
+    expect(under?.y ?? 0).toBeGreaterThan(top.y + top.height - 1);
+    for (const at of [0, 1]) {
+      const row = drawers.nth(at).locator("[data-row]");
+      expect(
+        await row.evaluate((one) => one.scrollWidth <= one.clientWidth),
+      ).toBe(true);
+    }
+    await drawer(page).scrollIntoViewIfNeeded();
+    const nav = await boxOf(page, "[data-jobs]");
+    expect(nav.height).toBeLessThanOrEqual(800);
+    await drawer(page).evaluate((one) => {
+      one.scrollIntoView({ block: "start" });
+    });
+    for (const at of Array.from({ length: 10 }, (_, k) => k)) {
+      const box = await folders(page).nth(at).boundingBox();
+      if (box === null) throw new Error(`Folder ${String(at)} has no box.`);
+      expect(box.x, String(at)).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, String(at)).toBeLessThanOrEqual(1440);
+      expect(box.y, String(at)).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height, String(at)).toBeLessThanOrEqual(800);
+    }
+    await context.close();
+  });
+
+  // Fix 3: folders drawn as folders.
+  test("each folder is a tab on a manila body, the tabs step left to right, and a job with a scene shows a still of it", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser, undefined, "/");
+    const manila = await folders(page)
+      .nth(0)
+      .locator(".face")
+      .evaluate((one) => getComputedStyle(one).backgroundColor);
+    expect(manila).toBe("rgb(233, 211, 162)");
+    // Within a drawer, the first three tabs sit further and further right.
+    const offset = async (at: number) => {
+      const folder = await folders(page).nth(at).boundingBox();
+      const tab = await folders(page).nth(at).locator(".tab").boundingBox();
+      return (tab?.x ?? 0) - (folder?.x ?? 0);
+    };
+    for (const start of [0, 4]) {
+      const steps = [
+        await offset(start),
+        await offset(start + 1),
+        await offset(start + 2),
+      ];
+      expect(steps[1] ?? 0, String(start)).toBeGreaterThan((steps[0] ?? 0) + 4);
+      expect(steps[2] ?? 0, String(start)).toBeGreaterThan((steps[1] ?? 0) + 4);
+    }
+    // The job with a scene shows a still of it. The others show none.
+    const shown = folders(page).first().locator("img[data-still]");
+    await expect(shown).toHaveAttribute("alt", "");
+    expect(
+      await shown.evaluate(
+        (one) => one instanceof HTMLImageElement && one.naturalWidth > 0,
+      ),
+    ).toBe(true);
+    await expect(folders(page).nth(7).locator("img")).toHaveCount(0);
+    // Every job with a scene has its still, the eBay store agent's too.
+    for (const at of [0, 1]) {
+      const one = folders(page).nth(at).locator("img[data-still]");
+      await one.scrollIntoViewIfNeeded();
+      expect(
+        await one.evaluate(
+          (image) =>
+            image instanceof HTMLImageElement && image.naturalWidth > 0,
+        ),
+        String(at),
+      ).toBe(true);
+    }
+    await context.close();
+  });
+
+  // Fix 5: a pick lifts the folder toward the monitor for about a quarter
+  // of a second, then its page opens. With reduced motion it opens at once.
+  for (const reduce of [false, true]) {
+    test(`a pick ${reduce ? "with reduced motion opens the page at once" : "lifts the folder toward the monitor first"}`, async ({
+      browser,
+    }) => {
+      const context = await browser.newContext({
+        viewport: { width: 1440, height: 800 },
+        reducedMotion: reduce ? "reduce" : "no-preference",
+      });
+      const page = await context.newPage();
+      await page.goto("/");
+      const folder = folders(page).nth(4);
+      await folder.scrollIntoViewIfNeeded();
+      // The page leaves, so what happened is kept in the tab's session.
+      await page.evaluate(() => {
+        const keep = (key: string, value: number) => {
+          sessionStorage.setItem(key, String(value));
+        };
+        document.addEventListener(
+          "click",
+          () => {
+            keep("clicked", performance.now());
+          },
+          { capture: true },
+        );
+        window.addEventListener("pagehide", () => {
+          keep("left", performance.now());
+        });
+        const start = document
+          .querySelectorAll("[data-folder]")
+          .item(4)
+          .getBoundingClientRect().top;
+        new MutationObserver(() => {
+          for (const flight of document.querySelectorAll("[data-flight]")) {
+            keep("flew", 1);
+            for (const one of flight.getAnimations()) one.currentTime = 200;
+            keep("rose", start - flight.getBoundingClientRect().top);
+            for (const one of flight.getAnimations()) one.currentTime = 0;
+          }
+        }).observe(document.body, { childList: true });
+      });
+      await folder.click();
+      await expect(page).toHaveURL(/\/job\/rest-apis$/);
+      const kept = await page.evaluate(() => ({
+        flew: sessionStorage.getItem("flew"),
+        rose: Number(sessionStorage.getItem("rose")),
+        took:
+          Number(sessionStorage.getItem("left")) -
+          Number(sessionStorage.getItem("clicked")),
+      }));
+      if (reduce) {
+        expect(kept.flew).toBeNull();
+        expect(kept.took).toBeLessThan(150);
+      } else {
+        expect(kept.flew).toBe("1");
+        expect(kept.rose).toBeGreaterThan(40);
+        expect(kept.took).toBeGreaterThanOrEqual(200);
+        expect(kept.took).toBeLessThan(700);
+      }
+      await context.close();
+    });
+  }
+
+  // Fix 6: no large empty space above his name on a phone.
+  test("on a phone, the title card has no large empty space above my name", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(
+      browser,
+      { width: 390, height: 800 },
+      "/",
+    );
+    const monitor = await boxOf(page, "[data-monitor]");
+    const name = await stage(page)
+      .locator("[data-title-card]")
+      .getByText("Jeremiah Carreon", { exact: true })
+      .boundingBox();
+    expect((name?.y ?? Infinity) - monitor.y).toBeLessThanOrEqual(56);
+    await context.close();
+  });
+});
+
+// The About card, from direction/03: a staff badge, drawn large.
+test.describe("the badge", () => {
+  test("hangs beside the drawer on a wide screen, and under it on a phone", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser, undefined, "/");
+    const badge = await page
+      .getByRole("region", { name: "About" })
+      .boundingBox();
+    const drawer = await page
+      .getByRole("navigation", { name: "Jobs" })
+      .boundingBox();
+    expect(badge?.x ?? 0).toBeGreaterThan(
+      (drawer?.x ?? 0) + (drawer?.width ?? 0) - 1,
+    );
+    await context.close();
+    const phone = await still(browser, PHONE, "/");
+    const small = await phone.page
+      .getByRole("region", { name: "About" })
+      .boundingBox();
+    const row = await phone.page
+      .getByRole("navigation", { name: "Jobs" })
+      .boundingBox();
+    expect(small?.y ?? 0).toBeGreaterThan(
+      (row?.y ?? 0) + (row?.height ?? 0) - 1,
+    );
+    await phone.context.close();
+  });
+
+  test("shows the robot waving, his name, and swings a little, but not with reduced motion", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto("/");
+    const badge = page.getByRole("region", { name: "About" });
+    await expect(badge.locator("[data-robot]")).toBeVisible();
+    await expect(
+      badge.getByRole("heading", { name: "Jeremiah Carreon" }),
+    ).toBeVisible();
+    const swinging = await badge.evaluate((one) =>
+      one
+        .getAnimations({ subtree: true })
+        .some((a) => a instanceof CSSAnimation),
+    );
+    expect(swinging).toBe(true);
+    await context.close();
+    const still2 = await browser.newContext({ reducedMotion: "reduce" });
+    const quiet = await still2.newPage();
+    await quiet.goto("/");
+    const moving = await quiet
+      .getByRole("region", { name: "About" })
+      .evaluate((one) =>
+        one
+          .getAnimations({ subtree: true })
+          .some((a) => a instanceof CSSAnimation && a.playState === "running"),
+      );
+    expect(moving).toBe(false);
+    await still2.close();
   });
 });
 
@@ -233,9 +618,15 @@ test.describe("each job's own page", () => {
 // the page's clock stands in for time, so a test can step through the
 // run beat by beat and read where everything lands.
 
+/**
+ * A page with reduced motion and a stopped clock. It opens the prior
+ * authorization job's own page unless told otherwise, because on the home
+ * page at rest the monitor is only a title card, with no player bar.
+ */
 async function still(
   browser: Browser,
   size = { width: 1280, height: 900 },
+  path = "/job/prior-authorization",
 ): Promise<{ context: import("@playwright/test").BrowserContext; page: Page }> {
   const context = await browser.newContext({
     viewport: size,
@@ -243,7 +634,7 @@ async function still(
   });
   const page = await context.newPage();
   await page.clock.install();
-  await page.goto("/");
+  await page.goto(path);
   return { context, page };
 }
 const PHONE = { width: 390, height: 844 };
@@ -302,8 +693,10 @@ test.describe("the stage's controls", () => {
   test("Play runs the seven beats in turn, then the end card says nothing was sent", async ({
     browser,
   }) => {
-    const { context, page } = await still(browser);
-    await stage(page).getByRole("button", { name: "Play the demo" }).click();
+    const { context, page } = await still(browser, undefined, "/");
+    await stage(page)
+      .getByRole("button", { name: "Play the first one" })
+      .click();
     for (const [index, line] of CAPTIONS.entries()) {
       await expect(caption(page), String(index)).toHaveText(line);
       await page.clock.runFor(stepTime(index));
@@ -827,7 +1220,7 @@ test.describe("the screen", () => {
   test("shows a title card before Play: my name, the page's one heading, and one big Play", async ({
     browser,
   }) => {
-    const { context, page } = await still(browser);
+    const { context, page } = await still(browser, undefined, "/");
     const card = stage(page).locator("[data-title-card]");
     await expect(card).toBeVisible();
     await expect(card.getByRole("heading", { level: 1 })).toHaveText(
@@ -835,7 +1228,7 @@ test.describe("the screen", () => {
     );
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     await expect(card).toContainText("Jeremiah Carreon");
-    await card.getByRole("button", { name: "Play the demo" }).click();
+    await card.getByRole("button", { name: "Play the first one" }).click();
     await expect(card).toHaveCSS("opacity", "0");
     await expect(barButton(page, "Pause")).toBeVisible();
     await context.close();
@@ -845,15 +1238,19 @@ test.describe("the screen", () => {
     test(`on a phone ${String(width)} wide, the title card fits with room to spare`, async ({
       browser,
     }) => {
-      const { context, page } = await still(browser, { width, height: 800 });
+      const { context, page } = await still(
+        browser,
+        { width, height: 800 },
+        "/",
+      );
       const card = stage(page).locator("[data-title-card]");
       const parts = [
         card.getByText("Jeremiah Carreon", { exact: true }),
         card.getByRole("heading", { level: 1 }),
-        card.getByText("Pick a job. Press play. Watch it run.", {
+        card.getByText("Pick a folder. Press play. Watch it run.", {
           exact: true,
         }),
-        card.getByRole("button", { name: "Play the demo" }),
+        card.getByRole("button", { name: "Play the first one" }),
       ];
       const room = await boxOf(page, "[data-title-card]");
       let above = room.y + 12;
@@ -878,7 +1275,10 @@ test.describe("the screen", () => {
       "background-color",
       "rgba(0, 0, 0, 0)",
     );
-    await stage(page).getByRole("button", { name: "Play the demo" }).click();
+    await stage(page)
+      .locator("[data-title-card]")
+      .getByRole("button", { name: "Play" })
+      .click();
     await expect(caption(page)).toBeVisible();
     await expect(barButton(page, "Pause")).not.toHaveCSS(
       "background-color",
@@ -1013,7 +1413,8 @@ test.describe("for every visitor", () => {
     });
     const page = await context.newPage();
     await page.goto("/");
-    const row = page.locator("[data-jobs]");
+    // The drawer's row of folders is what scrolls.
+    const row = page.locator("[data-jobs] [data-row]").first();
     const fits = await row.evaluate((one) => one.scrollWidth > one.clientWidth);
     expect(fits).toBe(true);
     const rowBox = await row.boundingBox();

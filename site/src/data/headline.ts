@@ -3,4 +3,4 @@
 // not confirmed it.
 export const HEADLINE =
   "I build software that takes the busywork off your team.";
-export const LEAD = "Pick a job. Press play. Watch it run.";
+export const LEAD = "Pick a folder. Press play. Watch it run.";

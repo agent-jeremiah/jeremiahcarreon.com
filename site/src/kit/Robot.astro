@@ -1,15 +1,18 @@
 ---
 // The agent: the site's robot at its table, with its review tray and
 // its flag. A kit object.
+import Plate from "./Plate.astro";
 import { A, FLOOR, RECORD_LINE, shift } from "./draw";
 import RobotBody from "./RobotBody.astro";
 
 interface Props {
   /** The x of its station's middle. */
   x: number;
+  /** Its name, on a plate on the floor under it, from the script. */
+  label?: string;
 }
 
-const { x } = Astro.props;
+const { x, label } = Astro.props;
 const lines = [100, 84, 92, 70, 60];
 ---
 
@@ -70,6 +73,7 @@ const lines = [100, 84, 92, 70, 60];
         ))}
       </g>
     </g>
+    {label !== undefined && <Plate label={label} x={A} />}
   </g>
 
   <g class="follow-agent">

@@ -7,7 +7,11 @@ import Base from "../layouts/Base.astro";
 const name = `${profile.firstName} ${profile.lastName}`;
 ---
 
-<Base tight title={`${name}, short version`} description={profile.description}>
+<Base
+  tight
+  title={`${name}, short version`}
+  description="The short version, on one screen: my three roles, where I work, my terms, and my top skills."
+>
   <main class="wrap">
     <section class="label short" aria-labelledby="name">
       <div class="zone who">

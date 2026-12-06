@@ -1,79 +1,36 @@
 ---
-// The page the link preview picture is a photo of. `pnpm run print` takes
-// the photo after the build. The page is exactly the picture's size and
-// holds nothing else, so anyone can open it and compare the two.
+// The page the home page's link preview picture is a photo of. Its
+// monitor shows the robot with its four chips, step 4 of the home page's
+// scene. My name is beside it, so the title card would say it twice.
 //
-// Every word on it comes from the same file as the home page's label.
+// Every word on it comes from the same file as the home page.
+import PreviewCard from "../components/PreviewCard.astro";
 import { profile } from "../data/profile";
-import Base from "../layouts/Base.astro";
+import { pictureFor } from "../lib/link-preview";
 
-const host = new URL("/", Astro.site).host;
+const home = pictureFor();
 ---
 
-<Base
-  title="Link preview picture"
-  description={`The picture other apps show for a link to ${host}.`}
-  noindex
-  bare
+<PreviewCard
+  picture={home}
+  screenAlt={`The home page's screen, at step ${String(home.step?.number)}: ${home.step?.caption ?? ""}`}
 >
-  <main>
-    <section class="label" aria-labelledby="name">
-      <div class="zone from">
-        <p class="fl">From</p>
-        <h1 id="name">
-          <span>{profile.firstName}</span> <span>{profile.lastName}</span>
-        </h1>
-        <p class="sub">{profile.location}</p>
-      </div>
-      <div class="zone roles">
-        <p class="fl" id="roles">
-          Roles
-        </p>
-        <ul aria-labelledby="roles">
-          {profile.roles.map((role) => (
-            <li>{role}</li>
-          ))}
-        </ul>
-        <p class="sub">{profile.terms}</p>
-      </div>
-      <p class="address">{host}</p>
-    </section>
-  </main>
-</Base>
+  <h1 id="name">
+    <span>{profile.firstName}</span> <span>{profile.lastName}</span>
+  </h1>
+  <ul class="roles" aria-label="Roles">
+    {profile.roles.map((role) => (
+      <li>{role}</li>
+    ))}
+  </ul>
+  <p class="sub">{profile.location}</p>
+  <p class="sub">{profile.terms}</p>
+</PreviewCard>
 
 <style>
-  /* The sizes are fixed in pixels, because the picture's size is fixed.
-     They are large, because an app shows the picture at about a third of
-     its size. */
-  main {
-    width: 1200px;
-    height: 630px;
-    padding: 48px;
-  }
-
-  .label {
-    height: 100%;
-    grid-template-columns: 1.2fr 1fr;
-    grid-template-rows: 1fr auto;
-    border-radius: 28px;
-  }
-
-  /* What is in a zone starts at the top. Its last line sits at the foot,
-     so the two zones end on one line. */
-  .zone {
-    display: flex;
-    flex-direction: column;
-    padding: 30px 36px;
-  }
-
-  .fl {
-    font-size: 18px;
-    margin-bottom: 16px;
-  }
-
   h1 {
-    margin: 0;
-    font: 800 104px/0.98 var(--head);
+    margin: 0 0 22px;
+    font: 800 72px/0.98 var(--head);
     letter-spacing: -0.04em;
   }
 
@@ -81,37 +38,22 @@ const host = new URL("/", Astro.site).host;
     display: block;
   }
 
-  .sub {
-    margin-top: auto;
-    font-size: 26px;
-    line-height: 1.3;
-    text-wrap: balance;
-  }
-
-  ul {
-    margin: 0;
+  .roles {
+    margin: 0 0 18px;
     padding: 0;
     list-style: none;
   }
 
   /* A role stays on one line. One that is too long fails a test. */
   .roles li {
-    padding: 13px 0;
-    border-bottom: 1px solid var(--line);
-    font: 600 30px/1.2 var(--sans);
+    padding: 7px 0;
+    font: 600 23px/1.2 var(--sans);
     white-space: nowrap;
   }
 
-  .roles li:first-child {
-    border-top: 1px solid var(--line);
-  }
-
-  /* The strip at the foot is the accent, with the site's address. */
-  .address {
-    grid-column: 1 / -1;
-    padding: 22px 36px;
-    background: var(--accent);
-    color: var(--ground);
-    font: 800 32px/1 var(--head);
+  .sub {
+    color: var(--quiet);
+    font-size: 19px;
+    line-height: 1.4;
   }
 </style>

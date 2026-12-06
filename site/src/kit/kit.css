@@ -279,14 +279,38 @@
   opacity: 0.6;
 }
 
+/* Every name plate, in every job, at one size: about two thirds of the
+   first plates, shrunk from the top of the plate. On a phone two thirds
+   would draw the words under 14 pixels, the least any word in a scene may
+   be, so there they keep their first size. */
+@media (min-width: 861px) {
+  [data-shots] .nameplate {
+    transform: scale(0.667);
+    transform-box: fill-box;
+    transform-origin: 50% 0;
+  }
+}
+
 [data-shots] .way .plate,
 [data-shots] .way .name {
   transition: opacity 0.5s ease;
 }
 
-.started:not(.ended) [data-shots] .station:not(.working) .plate,
-.started:not(.ended) [data-shots] .station:not(.working) .name {
+/* A station's plate shows while it works, and at the end. That holds
+   whether the step was reached by Play or picked by its dot. */
+[data-stage]:not(.ended) [data-shots] .station:not(.working) .plate,
+[data-stage]:not(.ended) [data-shots] .station:not(.working) .name {
   opacity: 0;
+}
+
+/* On a phone the end keeps the last close shot, not the wide one, so the
+   idle stations' plates stay hidden there too. Half of one would show at
+   the edge. */
+@media (max-width: 860px) {
+  [data-stage].ended [data-shots] .station:not(.working) .plate,
+  [data-stage].ended [data-shots] .station:not(.working) .name {
+    opacity: 0;
+  }
 }
 
 /* The desk's card dims with its desk, and the agent's flag and tray

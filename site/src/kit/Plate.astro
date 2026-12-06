@@ -1,26 +1,38 @@
 ---
 // A station's name, on a small plate on the floor under it. It shows while
 // its station works, and at the end. A kit object's label, given by the
-// script.
+// script. Every job's plates are this one plate, so they match: kit.css
+// sets their size, about two thirds of the first plates on a wide screen,
+// and never under 14 pixels on a phone.
 import { FLOOR, n } from "./draw";
 
 interface Props {
   label: string;
+  /** The middle of the station, in its own drawing. */
+  x?: number;
 }
 
-const { label } = Astro.props;
+const { label, x = 0 } = Astro.props;
 // About how wide the words are, at this size.
 const width = label.length * 19 + 36;
 ---
 
-<rect
-  class="plate"
-  x={n(-width / 2)}
-  y={FLOOR + 10}
-  width={width}
-  height="44"
-  rx="10"
-></rect>
-<text aria-hidden="true" class="name" x="0" y={FLOOR + 43} text-anchor="middle">
-  {label}
-</text>
+<g class="nameplate">
+  <rect
+    class="plate"
+    x={n(x - width / 2)}
+    y={FLOOR + 4}
+    width={width}
+    height="44"
+    rx="10"
+  ></rect>
+  <text
+    aria-hidden="true"
+    class="name"
+    x={n(x)}
+    y={FLOOR + 37}
+    text-anchor="middle"
+  >
+    {label}
+  </text>
+</g>

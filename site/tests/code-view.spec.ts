@@ -43,7 +43,8 @@ async function still(
   });
   const page = await context.newPage();
   await page.clock.install();
-  await page.goto("/");
+  // The job's own page: it is picked, so its view tabs are in the title bar.
+  await page.goto("/job/prior-authorization");
   return { context, page };
 }
 
@@ -246,7 +247,7 @@ test("See the code on the end card opens the code view", async ({
 test("with scripts off, there is no code view to open", async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
-  await page.goto("/");
+  await page.goto("/job/prior-authorization");
   await expect(stage(page).getByRole("tab", { name: "Code" })).toHaveCount(0);
   await context.close();
 });

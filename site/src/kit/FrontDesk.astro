@@ -1,14 +1,17 @@
 ---
 // The front desk: a monitor, and one big yellow button. A kit object.
 // Its words sit outside its button, so the button's name is its own.
+import Plate from "./Plate.astro";
 import { D, FLOOR, shift } from "./draw";
 
 interface Props {
   /** The x of its station's middle. */
   x: number;
+  /** Its name, on a plate on the floor under it, from the script. */
+  label?: string;
 }
 
-const { x } = Astro.props;
+const { x, label } = Astro.props;
 ---
 
 <g transform={shift(x, D)}>
@@ -78,6 +81,7 @@ const { x } = Astro.props;
         ></rect>
       </g>
     </g>
+    {label !== undefined && <Plate label={label} x={D} />}
   </g>
 
   <g class="follow-desk">

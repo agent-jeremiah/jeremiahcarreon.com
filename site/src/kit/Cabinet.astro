@@ -1,14 +1,17 @@
 ---
 // The records cabinet: three drawers, three lights, a clock ring, and a
 // stamp arm for a request that comes twice. A kit object.
+import Plate from "./Plate.astro";
 import { E, FLOOR, n, shift } from "./draw";
 
 interface Props {
   /** The x of its station's middle. */
   x: number;
+  /** Its name, on a plate on the floor under it, from the script. */
+  label?: string;
 }
 
-const { x } = Astro.props;
+const { x, label } = Astro.props;
 const drawers = [305, 405, 505].map((top) => ({ top, middle: top + 45 }));
 ---
 
@@ -114,5 +117,6 @@ const drawers = [305, 405, 505].map((top) => ({ top, middle: top + 45 }));
         rx="4"
       ></rect>
     </g>
+    {label !== undefined && <Plate label={label} x={E} />}
   </g>
 </g>
