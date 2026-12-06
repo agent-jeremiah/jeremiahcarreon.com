@@ -127,6 +127,9 @@ test.describe("the Content Security Policy", () => {
     expect(directives.get("style-src")).toEqual(["'self'"]);
     expect(directives.get("font-src")).toEqual(["'self'"]);
     expect(directives.get("img-src")).toEqual(["'self'"]);
+    // The demo's player is a file of this site's. No script may come from
+    // anywhere else, or be written into a page.
+    expect(directives.get("script-src")).toEqual(["'self'"]);
   });
 
   test("locks the page's base address, its forms, and who may frame it", () => {

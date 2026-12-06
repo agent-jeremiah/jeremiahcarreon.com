@@ -1,12 +1,18 @@
 // The prior authorization demo: its steps and its sample data. The flow
 // is the owner's description, given on 5 December 2026. It is scripted.
 // Every value is invented, and it is not the flow of any real system.
+//
+// A prior authorization is a letter to the health plan. In his words, it
+// "states why this drug needs to be prescribed", here for an off-label
+// use, with what was tried before and how it "hadn't worked". The names
+// are made up: Medication A, B, and C, and Condition X. Nothing here is
+// medical advice.
 
 export interface Field {
   key: string;
   label: string;
   value: string;
-  /** True when the flow keeps it for the draft. */
+  /** True when the flow keeps it for the letter. */
   keep: boolean;
 }
 
@@ -14,6 +20,12 @@ export interface Step {
   id: string;
   title: string;
   caption: string;
+}
+
+export interface LetterPart {
+  /** The field this part of the letter rests on. */
+  field: string;
+  text: string;
 }
 
 export const demo = {
@@ -35,8 +47,19 @@ export const demo = {
       value: "Sample Health Plan",
       keep: true,
     },
-    { key: "diagnosis", label: "Diagnosis code", value: "M54.50", keep: true },
-    { key: "procedure", label: "Procedure code", value: "72148", keep: true },
+    { key: "diagnosis", label: "Diagnosis", value: "Condition X", keep: true },
+    {
+      key: "medication",
+      label: "Asked for",
+      value: "Medication A, off-label",
+      keep: true,
+    },
+    {
+      key: "history",
+      label: "Tried first",
+      value: "Medication B, Medication C",
+      keep: true,
+    },
     { key: "address", label: "Address", value: "On file", keep: false },
     { key: "phone", label: "Phone", value: "On file", keep: false },
     { key: "lastVisit", label: "Last visit", value: "2026-11-02", keep: false },
@@ -66,20 +89,43 @@ export const demo = {
       id: "pick",
       title: "Pick the fields",
       caption:
-        "The flow keeps the fields a prior authorization needs, and leaves the rest.",
+        "The flow keeps the patient's details and what was tried first, and leaves the rest.",
     },
     {
       id: "pass",
       title: "Pass them on",
-      caption: "The fields go to the next step, which writes the draft.",
+      caption: "The fields go to the next step, which writes the letter.",
     },
     {
-      id: "draft",
-      title: "A new draft",
-      caption: "A prior authorization draft, filled in, for a person to check.",
+      id: "letter",
+      title: "A new letter",
+      caption:
+        "A letter to the health plan, drafted for a person to check and sign.",
     },
   ] satisfies Step[],
-  actions: ["Print", "Fax", "Retry"],
+  letter: {
+    to: "Sample Health Plan, prior authorization review",
+    re: "Pat Example, member SAMPLE-0001",
+    parts: [
+      {
+        field: "medication",
+        text: "We ask you to cover Medication A for Pat Example, for an off-label use.",
+      },
+      {
+        field: "history",
+        text: "Medication B and Medication C were tried first. Neither worked.",
+      },
+      {
+        field: "diagnosis",
+        text: "Medication A is the next step in the care of Condition X.",
+      },
+    ] satisfies LetterPart[],
+  },
+  sends: [
+    { id: "mail", label: "Mail", done: "Mailed" },
+    { id: "fax", label: "Fax", done: "Faxed" },
+    { id: "email", label: "Email", done: "Emailed" },
+  ],
 };
 
 /** The request the flow sends to the EHR. */
@@ -87,9 +133,3 @@ export const request = `GET /Patient/${demo.patient.id}`;
 
 /** The fields the flow keeps, in the record's order. */
 export const picked = demo.record.filter((field) => field.keep);
-
-/** The lines of the draft: each kept field, with its value. */
-export const draftLines = picked.map((field) => ({
-  label: field.label,
-  value: field.value,
-}));
