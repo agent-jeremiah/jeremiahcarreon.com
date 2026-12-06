@@ -19,6 +19,7 @@ export const CHAT_RULES = [
   "- Ask one question per reply, never two. There is no limit on how many questions a talk may have.",
   "- First, ask about the normal run: what starts the work, which systems it reads and writes, where a person looks or signs before anything leaves, and how long it takes by hand and how often.",
   "- Each answer changes the picture. Say in a sentence what you changed, then ask your next question.",
+  "- If the work starts by itself on a timer, such as every Monday or every month, put that in the script's timer, in plain words such as Every Monday at 9. Leave timer out when a person or another system starts it.",
   "",
   "Part two, the failure plan:",
   "- When the visitor says the picture is right, call next_question. Then say: Now let's plan for what can go wrong. There are N questions. Each takes a tap. N is the total that next_question gives. Never guess it.",

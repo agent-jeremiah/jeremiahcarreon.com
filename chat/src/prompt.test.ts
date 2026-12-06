@@ -18,6 +18,10 @@ describe("the chat's rules", () => {
     ["after that, change_scene only", /change it with change_scene only/],
     ["never a whole new script", /never write a whole new script/i],
     ["one question per reply", /one question per reply, never two/i],
+    [
+      "a timed start goes in the script's timer",
+      /starts by itself on a timer[^\n]*timer/i,
+    ],
     ["no cap on questions", /no limit on how many questions/i],
     [
       "what part one covers",

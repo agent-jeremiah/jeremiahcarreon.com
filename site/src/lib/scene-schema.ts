@@ -306,6 +306,10 @@ export const SCRIPT_SCHEMA = {
       items: words(60, "One line of the alert."),
     },
     end: words(120, "What the caption says once the run is done."),
+    timer: words(
+      60,
+      "When the work starts by itself, on a timer, in plain words, such as Every Monday at 9. Leave it out when a person or another system starts it.",
+    ),
     lightEachBeat: {
       type: "boolean",
       description:
