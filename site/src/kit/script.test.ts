@@ -14,7 +14,9 @@ import { compile, layout, VERBS, type Script } from "./script";
 // The test that matters most: prior authorization plays the same before
 // and after. Its scene was frozen from the second pass, with its fixes,
 // before the kit was taken out of it. Compiled from its script through
-// the kit, it must be that scene, value for value.
+// the kit, it must be that scene, value for value. When a change to the
+// scene is meant, the frozen copy is made again in the same commit, and
+// the commit says exactly what changed.
 
 const BEFORE = JSON.parse(
   readFileSync(
