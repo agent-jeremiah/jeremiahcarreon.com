@@ -16,11 +16,15 @@ import Alert from "./Alert.astro";
 import Beacon from "./Beacon.astro";
 import Cable from "./Cable.astro";
 import Conveyor from "./Conveyor.astro";
+import DashboardWall from "./DashboardWall.astro";
 import Floor from "./Floor.astro";
 import LabelPrinter from "./LabelPrinter.astro";
+import OnCallPhone from "./OnCallPhone.astro";
 import OrderJob from "./OrderJob.astro";
 import PersonDesk from "./PersonDesk.astro";
+import PulseJob from "./PulseJob.astro";
 import RobotCounter from "./RobotCounter.astro";
+import ServiceRack from "./ServiceRack.astro";
 import Shelf from "./Shelf.astro";
 import Storefront from "./Storefront.astro";
 import { KIT, SCREEN } from "./kit";
@@ -48,6 +52,9 @@ const DRAWINGS = {
   "label-printer": LabelPrinter,
   conveyor: Conveyor,
   "person-desk": PersonDesk,
+  "service-rack": ServiceRack,
+  "dashboard-wall": DashboardWall,
+  "on-call-phone": OnCallPhone,
 } as const;
 const drawingOf = (object: string) => {
   if (!Object.hasOwn(DRAWINGS, object)) {
@@ -78,6 +85,14 @@ const steps = script.beats.map((beat) => ({
   title: beat.title,
   caption: beat.caption,
 }));
+// The job's drawing, by its kind: an order ticket, or a heartbeat.
+const JobDrawing = script.job === "pulse" ? PulseJob : OrderJob;
+// A job with no trouble has no "Break it": the player shows none.
+const troubles =
+  script.troubles === undefined || script.troubles.length === 0
+    ? undefined
+    : script.troubles.map((one) => ({ id: one.id, label: one.label }));
+const big = script.beacon === "big";
 const names = script.cast.map((one) => one.label.toLowerCase()).join(", ");
 ---
 
@@ -85,10 +100,7 @@ const names = script.cast.map((one) => one.label.toLowerCase()).join(", ");
   steps={steps}
   notice={script.notice ?? "Scripted demo with sample data."}
   end={script.end ?? "Done. This is a demo."}
-  troubles={(script.troubles ?? []).map((one) => ({
-    id: one.id,
-    label: one.label,
-  }))}
+  troubles={troubles}
 >
   <div slot="head" class="now">
     <h2 id="stage-title">{job.title}</h2>
@@ -148,7 +160,7 @@ const names = script.cast.map((one) => one.label.toLowerCase()).join(", ");
           slots={script.words}
         />
       ))}
-      <OrderJob x={born.x} y={born.y} words={script.words} />
+      <JobDrawing x={born.x} y={born.y} words={script.words} />
       {cast.map(({ Drawing, ...one }) => (
         <Drawing
           x={one.x}
@@ -160,8 +172,8 @@ const names = script.cast.map((one) => one.label.toLowerCase()).join(", ");
       ))}
     </g>
 
-    <Beacon />
-    {script.alert && <Alert message={script.alert} />}
+    <Beacon big={big} />
+    {script.alert && <Alert message={script.alert} big={big} />}
   </svg>
 </Stage>
 

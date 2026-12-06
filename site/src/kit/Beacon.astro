@@ -1,12 +1,30 @@
 ---
-// The beacon: the watcher, pinned to the top left of the screen.
+// The beacon: the watcher, pinned to the top left of the screen. A job
+// whose trouble is the job itself, such as monitoring, has the big one.
+// The big one also has an amber light, for when someone has taken the
+// alert. Without "big", it draws just as it always has.
+import { BEACON } from "./draw";
+
+interface Props {
+  /** The big beacon, with its amber light. */
+  big?: boolean;
+}
+
+const { big = false } = Astro.props;
+const at = big ? BEACON.big : BEACON.usual;
 ---
 
 {/* The beacon: the watcher, at the top left, always there. */}
-<g data-at="tl:24,12" data-at-tall="tl:20,12,1.4">
+<g data-at={at.wide} data-at-tall={at.tall}>
   <rect class="steel" x="28" y="40" width="7" height="80" rx="3"></rect>
   <rect class="steel" x="12" y="116" width="38" height="8" rx="4"></rect>
   <circle class="beacon-green" cx="31" cy="34" r="18"></circle>
+  {big && (
+    <g data-part="beacon-amber">
+      <circle class="amber-halo" cx="31" cy="34" r="28"></circle>
+      <circle class="beacon-amber" cx="31" cy="34" r="18"></circle>
+    </g>
+  )}
   <g data-part="beacon-red">
     <circle class="bad" cx="31" cy="34" r="18"></circle>
     <g class="beam">

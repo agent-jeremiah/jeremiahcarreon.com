@@ -2,12 +2,17 @@
 // The alert: three devices, pinned to the top right of the screen, and
 // a bolt from the beacon to each. The player draws the bolts' paths.
 
+import { BEACON } from "./draw";
+
 interface Props {
   /** The alert's two lines, the same on each device. */
   message: readonly string[];
+  /** The bolts start at the big beacon's lamp, for a job that has it. */
+  big?: boolean;
 }
 
-const { message } = Astro.props;
+const { message, big = false } = Astro.props;
+const lamp = big ? BEACON.big.lamp : BEACON.usual.lamp;
 const ALERT = message;
 const devices = [
   {
@@ -37,8 +42,8 @@ const devices = [
     class="bolt"
     data-part={`bolt${String(at + 1)}`}
     pathLength="1"
-    data-bolt={`tl:55,46>${device.wide}`}
-    data-bolt-tall={`tl:64,58>${device.tall}`}
+    data-bolt={`${lamp.wide}>${device.wide}`}
+    data-bolt-tall={`${lamp.tall}>${device.tall}`}
     d="M0 0"
   />
 ))}
