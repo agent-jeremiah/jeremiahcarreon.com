@@ -402,17 +402,28 @@ describe("the machine these tests run on", () => {
   });
 });
 
+// Each of these runs all six commands in a real shell, one after another.
+// That takes about a second on the agent's machine. On GitHub's runner it
+// took 3.0 seconds in sh on #109, and 5.8 on #110, where the server's
+// tests also build the scene format at the same time. The time is the
+// runner's, not the commands', so these three get 20 seconds.
+const SHELL_TIME = 20_000;
+
 describe("when everything is as it should be", () => {
   for (const shell of shells) {
-    test(`each command prints exactly the lines the page says to expect, and ends well, in ${shell}`, () => {
-      const at = scene();
-      for (const id of IDS) {
-        const ran = run(at, id, shell);
-        expect(ran.out, id).toEqual(checkOf(at, id).expect);
-        expect(ran.err, id).toBe("");
-        expect(ran.code, id).toBe(0);
-      }
-    });
+    test(
+      `each command prints exactly the lines the page says to expect, and ends well, in ${shell}`,
+      { timeout: SHELL_TIME },
+      () => {
+        const at = scene();
+        for (const id of IDS) {
+          const ran = run(at, id, shell);
+          expect(ran.out, id).toEqual(checkOf(at, id).expect);
+          expect(ran.err, id).toBe("");
+          expect(ran.code, id).toBe(0);
+        }
+      },
+    );
   }
 
   test("the six commands ask only for what they need, and only from this site and GitHub", () => {

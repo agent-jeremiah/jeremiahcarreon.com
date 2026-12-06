@@ -556,7 +556,6 @@ const REFUSED_WORDS: RegExp[] = [
   /\bgh[pousr]_[A-Za-z0-9]{10,}/,
   /\bBearer\s+\S{8,}/i,
   /\beyJ[A-Za-z0-9_-]{10,}/,
-  /(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{24,}/,
   /\b(password|passwd|secret|token|api[-_ ]?key|private key)\b/i,
   /@[A-Za-z0-9-]+\./,
   /\d{3}[-. )]\s?\d{3}[-. ]\d{4}/,
@@ -566,6 +565,24 @@ const REFUSED_WORDS: RegExp[] = [
   /\b(MRN|DOB|SSN|date of birth|medical record|social security)\b/i,
   /\b\d{1,3}(\.\d{1,3}){3}\b/,
 ];
+
+/**
+ * A run of 24 or more letters, digits, dashes, and underscores, with both
+ * a letter and a digit in it, such as a raw key. Each run is found once and
+ * then looked inside, so a long word costs a single read. A pattern that
+ * looked ahead from every place in a run cost the square of its length.
+ */
+const LONG_RUN = /[A-Za-z0-9_-]{24,}/g;
+const hasLongMixedRun = (text: string): boolean => {
+  for (const [run] of text.matchAll(LONG_RUN)) {
+    if (/\d/.test(run) && /[A-Za-z]/.test(run)) return true;
+  }
+  return false;
+};
+
+/** True if a word looks like a key, a patient's details, or an address. */
+const refusedWord = (one: string): boolean =>
+  REFUSED_WORDS.some((rule) => rule.test(one)) || hasLongMixedRun(one);
 
 /** Every name and every piece of text in a value. */
 function wordsIn(value: unknown, out: string[] = []): string[] {
@@ -787,7 +804,7 @@ function finite(value: unknown): boolean {
 
 /** True if any word in a value looks like a key, a patient's details, or an address. */
 export const holdsRefusedWords = (value: unknown): boolean =>
-  wordsIn(value).some((one) => REFUSED_WORDS.some((rule) => rule.test(one)));
+  wordsIn(value).some(refusedWord);
 
 /** A script checked: fine, or every problem with it, by where it is. */
 export function checkScript(
