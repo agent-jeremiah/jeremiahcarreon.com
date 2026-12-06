@@ -1,0 +1,116 @@
+---
+// Three chutes side by side, each with a sign: the ways a decision goes.
+// A kit object, drawn about its anchor. Each chute's mouth is open at the
+// top. Its front is drawn over the job, so a job that drops in goes down
+// behind it. Its signs are its words, so it has no plate.
+import { FLOOR, n } from "./draw";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+  /** Its words: the sign on each chute. */
+  slots?: Record<string, string>;
+  layer?: "base" | "over";
+}
+
+const { x, station, label, slots = {}, layer = "base" } = Astro.props;
+const CHUTES = [
+  { name: "approve", x: -215, sign: "good" },
+  { name: "deny", x: 0, sign: "bad" },
+  { name: "person", x: 215, sign: "violet" },
+] as const;
+/** A chute's outline: a funnel at the top, then a tube to the floor. */
+const outline = (cx: number) =>
+  `M${n(cx - 84)} 330 H${n(cx + 84)} L${n(cx + 48)} 386 V${n(FLOOR - 6)} H${n(cx - 48)} V386 Z`;
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="0" cy="380" rx="360" ry="230" />
+      <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="320" ry="12" />
+      <g class="lift" data-object="chutes">
+        <g data-part="chutes-glow">
+          {CHUTES.map((one) => (
+            <ellipse class="mouth-glow" cx={one.x} cy="322" rx="104" ry="34" />
+          ))}
+        </g>
+        {CHUTES.map((one) => (
+          <g data-part={`chute-${one.name}`}>
+            <path class="blue" d={outline(one.x)} />
+            <ellipse class="violet" cx={one.x} cy="330" rx="86" ry="17" />
+            <ellipse class="ground" cx={one.x} cy="331" rx="74" ry="11" />
+          </g>
+        ))}
+        <rect
+          class="bad"
+          data-part="chutes-red"
+          x="-300"
+          y="588"
+          width="600"
+          height="12"
+          rx="5"
+        />
+      </g>
+    </g>
+  </g>
+)}
+{layer === "over" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g class="station" data-station={station} aria-hidden="true">
+      <g class="lift">
+        {CHUTES.map((one) => (
+          <g data-part={`front-${one.name}`}>
+            <path class="blue" d={outline(one.x)} />
+            <path
+              class="sheen"
+              d={`M${n(one.x - 84)} 330 H${n(one.x + 84)} L${n(one.x + 74)} 346 H${n(one.x - 74)} Z`}
+            />
+            {/* Where the job comes out, at the foot, with its light. */}
+            <rect
+              class="ground"
+              x={one.x - 34}
+              y="530"
+              width="68"
+              height="52"
+              rx="8"
+            />
+            <rect
+              class="yellow chute-light"
+              data-part={`light-${one.name}`}
+              x={one.x - 34}
+              y="530"
+              width="68"
+              height="52"
+              rx="8"
+            />
+            <rect
+              class={one.sign}
+              x={one.x - 103}
+              y="420"
+              width="206"
+              height="62"
+              rx="12"
+            />
+            <text
+              aria-hidden="true"
+              class="chute-text"
+              x={one.x}
+              y="462"
+              text-anchor="middle"
+            >
+              {slots[one.name] ?? ""}
+            </text>
+          </g>
+        ))}
+      </g>
+    </g>
+  </g>
+)}

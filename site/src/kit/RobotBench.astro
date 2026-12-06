@@ -1,0 +1,71 @@
+---
+// The agent behind a wide table, with a magnifying glass: the same robot
+// as every job's, standing to the right, so the left of the table is free
+// for what it looks at. A kit object, drawn about its anchor. The glass is
+// drawn over the job, so it passes over the photos on the table.
+import { A, FLOOR, n } from "./draw";
+import Plate from "./Plate.astro";
+import RobotBody from "./RobotBody.astro";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+  slots?: Record<string, string>;
+  layer?: "base" | "over";
+}
+
+const { x, station, label, layer = "base" } = Astro.props;
+// The robot's body is drawn where its middle is A + 40. Here it stands at 165.
+const body = `translate(${n(165 - (A + 40))} 0)`;
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="40" cy="330" rx="320" ry="260" />
+      <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="260" ry="12" />
+      <g class="lift" data-object="robot-bench">
+        <g data-part="bot">
+          <g transform={body}>
+            <RobotBody />
+          </g>
+        </g>
+        <rect class="blue" x="-266" y="462" width="532" height="18" rx="6" />
+        <rect class="violet" x="-252" y="480" width="504" height="120" />
+        <rect
+          class="ground soft"
+          x="-222"
+          y="502"
+          width="444"
+          height="74"
+          rx="8"
+        />
+        <circle class="steel dim" cx="214" cy="539" r="9" />
+        <circle class="bad" data-part="bench-red" cx="214" cy="539" r="9" />
+      </g>
+      <Plate label={label} />
+    </g>
+  </g>
+)}
+{layer === "over" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g class="station" data-station={station} aria-hidden="true">
+      {/* The glass, in the robot's hand. Its lens is at 238, 398. */}
+      <g class="lift">
+        <g data-part="glass">
+          <path class="glass-handle" d="M252 418 L274 454" />
+          <circle class="lens" cx="238" cy="398" r="25" />
+          <circle class="glass-rim" cx="238" cy="398" r="25" />
+          <path class="glass-shine" d="M225 388 a14 14 0 0 1 10 -7" />
+        </g>
+      </g>
+    </g>
+  </g>
+)}

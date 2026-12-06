@@ -1,0 +1,78 @@
+---
+// A customer's phone on a small stand. A kit object, drawn about its
+// anchor. It flashes as it takes photos, lights as it sends them, and
+// shows a tick on its screen when word comes back.
+import { FLOOR, n } from "./draw";
+import Plate from "./Plate.astro";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+  slots?: Record<string, string>;
+  layer?: "base" | "over";
+}
+
+const { x, station, label, layer = "base" } = Astro.props;
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="0" cy="380" rx="200" ry="230" />
+      <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="110" ry="12" />
+      <g class="lift" data-object="customer-phone">
+        {/* The stand. */}
+        <rect class="steel dim" x="-34" y="548" width="68" height="44" rx="6" />
+        <rect class="steel" x="-74" y="588" width="148" height="12" rx="5" />
+        {/* The phone. */}
+        <rect class="violet" x="-72" y="312" width="144" height="250" rx="26" />
+        <rect class="ground" x="-60" y="338" width="120" height="196" rx="14" />
+        <g data-part="phone-screen">
+          {/* A camera on the screen: the phone takes photos. */}
+          <rect class="steel" x="-12" y="414" width="24" height="10" rx="3" />
+          <rect class="steel" x="-30" y="420" width="60" height="42" rx="9" />
+          <circle class="ground" cx="0" cy="441" r="13" />
+          <circle class="steel" cx="0" cy="441" r="6" />
+        </g>
+        <rect
+          class="window-glow"
+          data-part="phone-glow"
+          x="-60"
+          y="338"
+          width="120"
+          height="196"
+          rx="14"
+        />
+        <rect class="steel dim" x="-20" y="544" width="40" height="6" rx="3" />
+        <circle class="ground" cx="0" cy="325" r="5" />
+        {/* The flash, at the top of the phone. */}
+        <g data-part="phone-flash">
+          <circle class="flash-ring" cx="0" cy="325" r="40" />
+          <circle class="paper" cx="0" cy="325" r="18" />
+        </g>
+        {/* A tick, when word comes back. */}
+        <g data-part="phone-tick">
+          <circle class="good" cx="0" cy="441" r="40" />
+          <path class="tick-mark" d="M-17 441 l11 12 l23 -25" />
+        </g>
+        <rect
+          class="bad"
+          data-part="phone-red"
+          x="-60"
+          y="512"
+          width="120"
+          height="22"
+          rx="8"
+        />
+      </g>
+      <Plate label={label} />
+    </g>
+  </g>
+)}
