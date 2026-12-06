@@ -7,6 +7,12 @@
 // script is prior authorization, and it compiles to the very scene the
 // second pass had, value for value. So the verbs below are that scene's
 // choreography, said once, in terms any job can use.
+//
+// Each job drawn from the kit lives in its own folder, src/jobs/<id>/.
+// Its job.ts can give compile() verbs of its own, objects of its own, and
+// a job kind of its own. A job's verb gets ctx: the helpers inside
+// compile(), and base, the shared verb, so it can wrap one. So a job adds
+// to the engine without a change to this file. Decision record 48.
 
 import {
   arc,
@@ -26,15 +32,15 @@ import {
   JOB_PARTS,
   JOBS,
   KIT,
-  TICKET_PARTS,
   WATCH_PARTS,
   WAYS,
-  type JobKind,
-  type KitId,
+  type JobKindSpec,
   type KitObject,
   type State,
+  type StockItem,
 } from "./kit";
 
+/** The verbs every job may use. A job's folder may add its own. */
 export const VERBS = [
   "press",
   "deliver",
@@ -66,7 +72,8 @@ export interface ScriptBeat {
   /** A step's id. A trouble's beats need none. */
   id?: string;
   caption: string;
-  verb: Verb;
+  /** A shared verb, or one of the job's own. */
+  verb: string;
   /** The station it happens at. */
   at?: string;
   /** For produce and fill: the station the job comes from. */
@@ -100,18 +107,26 @@ export interface ScriptStep extends ScriptBeat {
   at: string;
 }
 
-export interface ScriptTrouble {
+/**
+ * A trouble. Its beats are the job's own kind of beat: a job whose verbs
+ * read fields of their own says so in its own type, which extends
+ * ScriptBeat.
+ */
+export interface ScriptTrouble<Beat extends ScriptBeat = ScriptBeat> {
   id: string;
   label: string;
   from: string;
   goOn?: string;
-  beats: ScriptBeat[];
+  beats: Beat[];
 }
 
-export interface Script {
+export interface Script<Beat extends ScriptBeat = ScriptBeat> {
   cast: CastMember[];
-  /** What the job is, and so its forms. A sheet if it says nothing. */
-  job?: JobKind;
+  /**
+   * What the job is, and so its forms: a kind the kit has, or the job's
+   * own. A sheet if it says nothing.
+   */
+  job?: string;
   /** The line that says the demo is scripted. */
   notice?: string;
   /** What the caption says once the run is done. */
@@ -127,8 +142,8 @@ export interface Script {
   lightEachBeat?: boolean;
   /** The values the agent picks, in order. */
   values?: readonly string[];
-  beats: ScriptStep[];
-  troubles?: ScriptTrouble[];
+  beats: (ScriptStep & Beat)[];
+  troubles?: ScriptTrouble<Beat>[];
   /** What the tape prints for each way out. */
   ways?: Record<string, string>;
 }
@@ -136,25 +151,23 @@ export interface Script {
 /** Where each of the cast stands: its left edge, and its middle. */
 export interface Place {
   id: string;
-  object: KitId;
+  object: string;
   left: number;
   x: number;
   width: number;
 }
 
-const isKit = (id: string): id is KitId => Object.hasOwn(KIT, id);
-
 /** Where a part sits when nothing has moved it. The same as the engine's. */
 const REST: Pose = { dx: 0, dy: 0, s: 1, sx: 1, r: 0, o: 1, d: 1 };
 
 /** A move of the job, from where it is drawn. */
-interface Offset {
+export interface Offset {
   dx: number;
   dy: number;
 }
 
 /** Where everything is so far, as the beats are compiled in turn. */
-interface Now {
+export interface Now {
   poses: Record<string, Pose>;
   /** The station the last beat happened at. */
   station: string;
@@ -175,14 +188,21 @@ function played(
   return next;
 }
 
-/** Stands the cast along the floor, left to right, from each object's width. */
-export function layout(cast: CastMember[]): Place[] {
+/**
+ * Stands the cast along the floor, left to right, from each object's
+ * width. The kit is the shared one, or a job's full kit: the shared one
+ * and its own objects.
+ */
+export function layout(
+  cast: CastMember[],
+  kit: Record<string, KitObject> = KIT,
+): Place[] {
   let left = 0;
   return cast.map((member) => {
-    if (!isKit(member.object)) {
+    if (!Object.hasOwn(kit, member.object)) {
       throw new Error(`The kit has no ${member.object}.`);
     }
-    const object = KIT[member.object];
+    const object = kit[member.object];
     const place = {
       id: member.id,
       object: member.object,
@@ -206,19 +226,164 @@ const close = (x: number): Change => ({
   sx: CLOSE.height,
 });
 
-export function compile(
-  script: Script,
-  options: { visitor?: boolean } = {},
+/** Where the camera goes as a part crosses, and what else moves. */
+export interface Crossing {
+  camera?: Change;
+  with?: Record<string, Change>;
+}
+
+/**
+ * What a job's own verb is given: the helpers inside compile(), and base,
+ * the shared verb. Each is the one the shared verbs use.
+ */
+export interface VerbContext {
+  /** The script being compiled. */
+  script: Script;
+  /** Its full kit: the shared kit, and the job's own objects. */
+  kit: Record<string, KitObject>;
+  /** Where each of the cast stands, left to right. */
+  places: readonly Place[];
+  /** The first station. The job is drawn at its way in. */
+  first: Place;
+  /** Where the job is drawn. Its moves are offsets from here. */
+  born: { x: number; y: number };
+  /** The job's kind, and its forms in order. */
+  kind: string;
+  forms: readonly string[];
+  /** Where a part sits when nothing has moved it. */
+  REST: Pose;
+  /** The usual close shot: its width, its height, and its middle's height. */
+  CLOSE: { width: number; height: number; y: number };
+  /** The wide shot, with every station in it. */
+  WIDE: Change;
+  /** Where a second job waits, from the first: up and to the right. */
+  TWIN: Offset;
+  /** A station of the cast, by its id. */
+  placeOf: (id: string | undefined) => Place;
+  /** The kit object a station is. */
+  kitOf: (place: Place) => KitObject;
+  /** A point of the drawing, as a move of the job. */
+  to: (x: number, y: number) => Offset;
+  /** A station's way in or way out, as a move of the job. */
+  point: (place: Place, which: "in" | "out") => Offset;
+  /** Where a part of the job is now. The job itself if no part is named. */
+  jobOf: (now: Now, part?: string) => Offset;
+  /** The form the job has now. */
+  formOf: (now: Now) => string;
+  /** The changes that put a station's parts back from a state to rest. */
+  restFrom: (place: Place, state: State) => Record<string, Change>;
+  /** A station's stock that is left. */
+  remaining: (now: Now, place: Place) => readonly StockItem[];
+  /** How long a crossing takes: longer the further it goes. */
+  span: (a: Offset, b: Offset) => number;
+  /** A crossing on an arc: the part lifts, crosses, and drops. */
+  travel: (
+    now: Now,
+    part: string,
+    from: Offset,
+    dest: Offset,
+    lift: number,
+    duration: number,
+    more?: Crossing,
+  ) => Frame[];
+  /** A station's close shot: its own, from its contract, or the usual one. */
+  shotAt: (place: Place) => Change;
+  /** Two stations whole in one close shot, with their names under them. */
+  pairShot: (a: Place, b: Place) => Change;
+  /** Two stations whole in one shot, the first's left edge to the second. */
+  twoShot: (a: Place, b: Place) => Change;
+  /** The usual close shot, about a point along the floor. */
+  close: (x: number) => Change;
+  /** The job takes a new form at a station's way out, as the station sends it. */
+  sendFrom: (now: Now, place: Place, form: string) => Frame;
+  /** Where everything was before a step of the main run. */
+  before: (step: string) => Now;
+  f: typeof f;
+  hold: typeof hold;
+  each: typeof each;
+  arc: typeof arc;
+  /** The shared verb, for the beat's verb. A job wraps it to change it. */
+  base: (beat: ScriptBeat, now: Now) => Frame[];
+  /** What the shared verb changes at once, before its frames. */
+  basePose: (beat: ScriptBeat) => Record<string, Change> | undefined;
+  /** The stations the shared verb lights besides the beat's own. */
+  baseAlso: (beat: ScriptBeat) => string[];
+}
+
+/** A job's own verb: the frames a beat plays. */
+export type VerbFrames<Beat extends ScriptBeat = ScriptBeat> = (
+  beat: Beat,
+  now: Now,
+  ctx: VerbContext,
+) => Frame[];
+
+/**
+ * A job's own verb, with what it changes at once and the stations it also
+ * lights. Without those, it keeps the shared verb's, if there is one.
+ */
+export interface VerbHooks<Beat extends ScriptBeat = ScriptBeat> {
+  frames: VerbFrames<Beat>;
+  pose?: (beat: Beat, ctx: VerbContext) => Record<string, Change> | undefined;
+  also?: (beat: Beat, ctx: VerbContext) => string[];
+}
+
+export type JobVerb<Beat extends ScriptBeat = ScriptBeat> =
+  VerbFrames<Beat> | VerbHooks<Beat>;
+
+export interface CompileOptions<Beat extends ScriptBeat = ScriptBeat> {
+  /** A visitor's script may not carry poses. */
+  visitor?: boolean;
+  /** The job's own verbs, and its changes to shared ones, by name. */
+  verbs?: Record<string, JobVerb<Beat>>;
+  /** The kit objects only this job uses. */
+  objects?: Record<string, KitObject>;
+  /** The job kinds only this job uses. */
+  kinds?: Record<string, JobKindSpec>;
+}
+
+/**
+ * A job drawn from the kit: the default export of its folder's job.ts.
+ * It is safe for the browser. The folder's drawings.ts holds its drawings.
+ */
+export interface KitJob<
+  Beat extends ScriptBeat = ScriptBeat,
+> extends CompileOptions<Beat> {
+  /** The end of the job's own address, /job/<id>. Its folder's name. */
+  id: string;
+  /** Its switch. Off, and its page says its scene is coming. */
+  on: boolean;
+  script: Script<Beat>;
+  /** The id of the step its link preview picture stops at. */
+  preview: string;
+}
+
+/** A job's full kit: the shared kit, and its own objects. */
+export const kitFor = (job: {
+  objects?: Record<string, KitObject>;
+}): Record<string, KitObject> => ({ ...KIT, ...job.objects });
+
+/** A job's scene, from its folder alone. */
+export const compileJob = <Beat extends ScriptBeat>(job: KitJob<Beat>) =>
+  compile(job.script, job);
+
+export function compile<Beat extends ScriptBeat = ScriptBeat>(
+  script: Script<NoInfer<Beat>>,
+  options: CompileOptions<Beat> = {},
 ): Scene & { sends: Record<string, Frame[]> } {
-  const places = layout(script.cast);
+  const kit = kitFor(options);
+  const places = layout(script.cast, kit);
   const placeOf = (id: string | undefined): Place => {
     const place = places.find((one) => one.id === id);
     if (place === undefined) throw new Error(`No station ${String(id)}.`);
     return place;
   };
-  const kitOf = (place: Place): KitObject => KIT[place.object];
-  const kind: JobKind = script.job ?? "sheet";
-  const forms: readonly string[] = JOBS[kind].forms;
+  const kitOf = (place: Place): KitObject => kit[place.object];
+  const kind = script.job ?? "sheet";
+  const kinds: Record<string, JobKindSpec> = { ...JOBS, ...options.kinds };
+  if (!Object.hasOwn(kinds, kind)) {
+    throw new Error(`The kit has no job kind ${kind}.`);
+  }
+  const forms: readonly string[] = kinds[kind].forms;
   const left = places[0]?.left ?? 0;
   const last = places.at(-1);
   const right = last === undefined ? 0 : last.left + last.width;
@@ -267,7 +432,7 @@ export function compile(
   };
   const to = (x: number, y: number) => ({ dx: x - born.x, dy: y - born.y });
   const point = (place: Place, which: "in" | "out") => {
-    const one = KIT[place.object].points[which];
+    const one = kitOf(place).points[which];
     return to(place.x + one.x, one.y);
   };
   const risen = point(desk, "out");
@@ -885,14 +1050,8 @@ export function compile(
     ];
   };
 
-  /** The frames a beat plays, from its verb. */
-  const framesOf = (beat: ScriptBeat, now: Now): Frame[] => {
-    if (beat.poses !== undefined) {
-      if (options.visitor === true) {
-        throw new Error("A visitor's script may not carry poses.");
-      }
-      return beat.poses;
-    }
+  /** The frames a beat plays, from its shared verb. */
+  const base = (beat: ScriptBeat, now: Now): Frame[] => {
     const at = beat.at === undefined ? undefined : placeOf(beat.at);
     switch (beat.verb) {
       case "press":
@@ -1158,8 +1317,8 @@ export function compile(
     }
   };
 
-  /** What a beat changes at once, before its frames. */
-  const poseOf = (beat: ScriptBeat): Record<string, Change> | undefined => {
+  /** What a beat's shared verb changes at once, before its frames. */
+  const basePose = (beat: ScriptBeat): Record<string, Change> | undefined => {
     const at = beat.at === undefined ? undefined : placeOf(beat.at);
     if (beat.verb === "press" && beat.twice === true) {
       return { camera: close(at?.x ?? 0), star: { o: 1 } };
@@ -1186,42 +1345,24 @@ export function compile(
     return undefined;
   };
 
+  // The job's own verbs, and its changes to shared ones.
+  const own: Record<string, JobVerb<Beat>> = options.verbs ?? {};
+  const ownOf = (beat: Beat): VerbHooks<Beat> | undefined => {
+    if (!Object.hasOwn(own, beat.verb)) return undefined;
+    const verb = own[beat.verb];
+    return typeof verb === "function" ? { frames: verb } : verb;
+  };
   const check = (beat: ScriptBeat) => {
-    if (!(VERBS as readonly string[]).includes(beat.verb)) {
+    if (
+      !(VERBS as readonly string[]).includes(beat.verb) &&
+      !Object.hasOwn(own, beat.verb)
+    ) {
       throw new Error(`No verb ${beat.verb}.`);
     }
   };
 
-  // Each part where it sits before the first step: the cast's, and the
-  // job's, by its kind.
-  const jobParts: Record<string, Change> =
-    kind === "ticket"
-      ? TICKET_PARTS
-      : {
-          ...JOB_PARTS,
-          plane: { o: 0 },
-          ...each(chipNames, (at) => ({ ...onRecord(at), o: 0 })),
-          ...each(markNames, () => ({ o: 0 })),
-          ...each(blankNames, () => ({ o: 1 })),
-          ...each(LINES, () => ({ d: 0 })),
-          "tag-waiting": { o: 0 },
-          "tag-signed": { o: 0 },
-          signature: { d: 0 },
-        };
-  const parts: Record<string, Change> = {
-    camera: WIDE,
-    ...places.reduce<Record<string, Change>>(
-      (all, one) => ({ ...all, ...KIT[one.object].parts }),
-      {},
-    ),
-    ...jobParts,
-    ...WATCH_PARTS,
-  };
-
-  // The beats are compiled in turn, each from where the ones before left
-  // everything. A trouble starts from where the run is before its step.
-  /** The stations a beat works besides its own, for the verbs that use two. */
-  const alsoOf = (beat: ScriptBeat): string[] => {
+  /** The stations a shared verb works besides its own, for those that use two. */
+  const baseAlso = (beat: ScriptBeat): string[] => {
     if (beat.verb === "pick" && beat.from !== undefined) return [beat.from];
     if (beat.verb === "send" && places.some((one) => one.id === beat.way)) {
       return [beat.way ?? ""];
@@ -1233,7 +1374,107 @@ export function compile(
     }
     return [];
   };
-  const compileBeat = (beat: ScriptBeat, now: Now) => {
+  // Where everything is before each step of the main run, as it is
+  // compiled.
+  const before: Now[] = [];
+  const startOf = (step: string): Now => {
+    const at = script.beats.findIndex((beat) => beat.id === step);
+    const found = at < 0 ? undefined : before.at(at);
+    if (found === undefined) throw new Error(`No step ${step} yet.`);
+    return found;
+  };
+
+  // What a job's own verb is given.
+  const ctx: VerbContext = {
+    script,
+    kit,
+    places,
+    first,
+    born,
+    kind,
+    forms,
+    REST,
+    CLOSE,
+    WIDE,
+    TWIN,
+    placeOf,
+    kitOf,
+    to,
+    point,
+    jobOf,
+    formOf,
+    restFrom,
+    remaining,
+    span,
+    travel,
+    shotAt,
+    pairShot,
+    twoShot,
+    close,
+    sendFrom,
+    before: startOf,
+    f,
+    hold,
+    each,
+    arc,
+    base,
+    basePose,
+    baseAlso,
+  };
+
+  // Each part where it sits before the first step: the cast's, and the
+  // job's, by its kind. A kind that names no parts starts as the sheet.
+  const ownParts = kinds[kind].parts;
+  const jobParts: Record<string, Change> =
+    ownParts === undefined
+      ? {
+          ...JOB_PARTS,
+          plane: { o: 0 },
+          ...each(chipNames, (at) => ({ ...onRecord(at), o: 0 })),
+          ...each(markNames, () => ({ o: 0 })),
+          ...each(blankNames, () => ({ o: 1 })),
+          ...each(LINES, () => ({ d: 0 })),
+          "tag-waiting": { o: 0 },
+          "tag-signed": { o: 0 },
+          signature: { d: 0 },
+        }
+      : typeof ownParts === "function"
+        ? ownParts(ctx)
+        : ownParts;
+  const parts: Record<string, Change> = {
+    camera: WIDE,
+    ...places.reduce<Record<string, Change>>(
+      (all, one) => ({ ...all, ...kitOf(one).parts }),
+      {},
+    ),
+    ...jobParts,
+    ...WATCH_PARTS,
+  };
+
+  // The beats are compiled in turn, each from where the ones before left
+  // everything. A trouble starts from where the run is before its step.
+  /** The frames a beat plays: its own poses, the job's verb, or the shared one. */
+  const framesOf = (beat: Beat, now: Now): Frame[] => {
+    if (beat.poses !== undefined) {
+      if (options.visitor === true) {
+        throw new Error("A visitor's script may not carry poses.");
+      }
+      return beat.poses;
+    }
+    const mine = ownOf(beat);
+    return mine === undefined ? base(beat, now) : mine.frames(beat, now, ctx);
+  };
+  /** What a beat changes at once, before its frames. */
+  const poseOf = (beat: Beat): Record<string, Change> | undefined => {
+    const mine = ownOf(beat)?.pose;
+    return mine === undefined ? basePose(beat) : mine(beat, ctx);
+  };
+  /** The stations a beat works besides its own. */
+  const alsoOf = (beat: Beat): string[] => {
+    const mine = ownOf(beat)?.also;
+    return mine === undefined ? baseAlso(beat) : mine(beat, ctx);
+  };
+  const compileBeat = (beat: Beat, now: Now) => {
     check(beat);
     const pose = poseOf(beat);
     const posed: Now = { ...now, poses: played(now.poses, pose, []) };
@@ -1253,7 +1494,6 @@ export function compile(
     ),
     station: first.id,
   };
-  const before: Now[] = [];
   const steps = script.beats.map((beat) => {
     before.push(now);
     const { pose, frames, next } = compileBeat(beat, now);

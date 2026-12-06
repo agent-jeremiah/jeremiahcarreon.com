@@ -15,6 +15,7 @@
 // parts named here are the parts those drawings carry.
 
 import type { Change, Frame } from "../lib/stage";
+import type { VerbContext } from "./script";
 
 export const STATES = [
   "rest",
@@ -486,6 +487,18 @@ export const TICKET_PARTS: Record<string, Change> = {
   "sold-out": { o: 0, s: 0.4 },
 };
 
+/**
+ * A kind of job: a line on what it is, its forms in order, and where its
+ * parts sit before the first step. A kind that names no parts starts as
+ * the sheet does. A job's folder may add a kind of its own.
+ */
+export interface JobKindSpec {
+  line: string;
+  forms: readonly string[];
+  parts?:
+    Record<string, Change> | ((ctx: VerbContext) => Record<string, Change>);
+}
+
 /** The job's kinds: each with its forms. A script names its kind. */
 export const JOBS = {
   sheet: {
@@ -495,8 +508,9 @@ export const JOBS = {
   ticket: {
     line: "An order ticket: a ticket, a parcel with its label, a pulse of light, a question, a reply, or a refund with a coin on it.",
     forms: ["ticket", "parcel", "pulse", "bubble", "reply", "refund"],
+    parts: TICKET_PARTS,
   },
-} as const;
+} as const satisfies Record<string, JobKindSpec>;
 export type JobKind = keyof typeof JOBS;
 
 /** The beacon, the bolts, the devices, and the cable. */
