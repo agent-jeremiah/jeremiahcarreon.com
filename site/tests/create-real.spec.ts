@@ -116,7 +116,7 @@ test.describe("/create with the real chat Worker", () => {
       await expect(lines.filter({ hasText: "answer_rest" })).toHaveCount(1);
 
       // Direction/20, fix C: one sheet, every trouble once, each planned.
-      await progress.getByRole("button").click();
+      // The rest opens Your failure plan by itself (direction/20, fix B).
       const sheet = page.getByRole("dialog", { name: "Your failure plan" });
       await expect(sheet).toBeVisible();
       const rows = sheet.getByRole("listitem");

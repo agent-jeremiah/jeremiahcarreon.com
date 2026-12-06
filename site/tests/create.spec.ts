@@ -1221,7 +1221,8 @@ test.describe("the failure plan", () => {
     // The rest: every row has its answer, and the new ones play too.
     await taps(page).getByRole("button", { name: REST }).click();
     await expect(progress(page)).toHaveText("Failure plan: 3 of 3");
-    await progress(page).getByRole("button").click();
+    // The rest opens Your failure plan by itself.
+    await expect(sheet(page)).toBeVisible();
     await expect(sheet(page).getByText("Not planned yet")).toHaveCount(0);
     await rowOf(page, "No one signs the letter")
       .getByRole("button", { name: "Play" })
@@ -1239,6 +1240,120 @@ test.describe("the failure plan", () => {
   // Direction/20, fix D: "It could go out twice" ran sixteen seconds of
   // the normal run before anything happened, and the last frame was too
   // close, with two "Play again" buttons.
+  // Direction/20, fix B: after an answer the caption said "Changed:
+  // Doctor's note" and nothing on the stage moved.
+  test("after a tap, the stage plays that trouble with the answer, from a step before, then the wide shot, in 4 to 6 seconds", async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await toFirstQuestion(page, ["plan-tap"]);
+    // What the stage shows from here on: each step, each trouble, and when.
+    await page.evaluate(() => {
+      const seen: { at: number; step: string; trouble: string }[] = [];
+      Object.assign(window, { seen });
+      new MutationObserver((changes) => {
+        for (const change of changes) {
+          const one = change.target;
+          if (!(one instanceof HTMLElement)) continue;
+          if (!one.matches("[data-create-stage]")) continue;
+          const now = {
+            at: performance.now(),
+            step: one.dataset.step ?? "",
+            trouble: one.dataset.trouble ?? "",
+          };
+          const last = seen.at(-1);
+          if (last?.step !== now.step || last.trouble !== now.trouble) {
+            seen.push(now);
+          }
+        }
+      }).observe(document.body, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["data-step", "data-trouble"],
+      });
+    });
+    await taps(page).getByRole("button", { name: OTHER?.label }).click();
+    const summary =
+      "Patient records does not answer. It stops at once and tells a person.";
+    await expect(stage(page).locator("[data-caption]")).toHaveText(summary, {
+      timeout: 20_000,
+    });
+    const done = await page.evaluate(() => performance.now());
+    const seen = await page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            seen: { at: number; step: string; trouble: string }[];
+          }
+        ).seen,
+    );
+    // From the step before it goes wrong, into the trouble, and out.
+    expect(seen.map((one) => one.step).filter((one) => one !== "")).toEqual(
+      expect.arrayContaining(["start", "find"]),
+    );
+    const first = seen.findIndex((one) => one.step === "start");
+    expect(seen.slice(first).map((one) => one.step)).not.toContain("pick");
+    expect(seen.some((one) => one.trouble === "fp-read-down-2")).toBe(true);
+    const took = done - (seen[first]?.at ?? done);
+    expect(took).toBeGreaterThanOrEqual(4000);
+    expect(took).toBeLessThanOrEqual(6000);
+    // Then the wide shot: no trouble on, the run not ended, and every
+    // station in the picture.
+    await expect(stage(page)).not.toHaveAttribute("data-trouble", /.+/);
+    await expect(stage(page)).not.toHaveClass(/ended|stopped/);
+    await expect(
+      stage(page).locator(".player-bar").getByRole("button", { name: "Play" }),
+    ).toBeVisible();
+    const picture = await boxOf(scene(page));
+    await expect
+      .poll(async () => {
+        const all = await stage(page)
+          .locator("[data-place]")
+          .evaluateAll((places) =>
+            places.map((one) => {
+              const box = one.getBoundingClientRect();
+              return box.x + box.width / 2;
+            }),
+          );
+        return all.every(
+          (middle) => middle > picture.x && middle < picture.x + picture.width,
+        );
+      })
+      .toBe(true);
+  });
+
+  test("Use the recommended answer for the rest plays nothing, and opens Your failure plan", async ({
+    page,
+  }) => {
+    await toFirstQuestion(page, ["plan-rest"]);
+    await page.evaluate(() => {
+      const played: string[] = [];
+      Object.assign(window, { played });
+      new MutationObserver(() => {
+        const one = document.querySelector<HTMLElement>("[data-create-stage]");
+        if (one?.dataset.trouble !== undefined)
+          played.push(one.dataset.trouble);
+      }).observe(document.body, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["data-trouble"],
+      });
+    });
+    await taps(page).getByRole("button", { name: REST }).click();
+    await expect(progress(page)).toHaveText("Failure plan: 3 of 3");
+    await expect(sheet(page)).toBeVisible();
+    await expect(
+      sheet(page).getByRole("heading", { name: "Your failure plan" }),
+    ).toBeInViewport();
+    await page.waitForTimeout(1500);
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { played: string[] }).played,
+      ),
+    ).toEqual([]);
+  });
+
   test("a trouble starts one beat before it goes wrong", async ({ page }) => {
     test.setTimeout(90_000);
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -1264,7 +1379,8 @@ test.describe("the failure plan", () => {
         attributeFilter: ["data-step"],
       });
     });
-    await progress(page).getByRole("button").click();
+    // The rest opens Your failure plan by itself.
+    await expect(sheet(page)).toBeVisible();
     // No one signs the letter: it goes wrong at "sign", the sixth step.
     await rowOf(page, "No one signs the letter")
       .getByRole("button", { name: "Play" })
@@ -1290,7 +1406,7 @@ test.describe("the failure plan", () => {
     await taps(page).getByRole("button", { name: REST }).click();
     await expect(progress(page)).toHaveText("Failure plan: 3 of 3");
     await expect(stage(page).locator("[data-trouble]")).toHaveCount(3);
-    await progress(page).getByRole("button").click();
+    await expect(sheet(page)).toBeVisible();
     await rowOf(page, "No one signs the letter")
       .getByRole("button", { name: "Play" })
       .click();
