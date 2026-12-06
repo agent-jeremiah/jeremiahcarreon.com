@@ -664,7 +664,11 @@ function showChange(
       root.classList.contains("at-start") &&
       root.classList.contains("redrawn") &&
       wideNow;
-    if (root.classList.contains("ended") && !phone) grow(show.end);
+    // A trouble that stopped the run ends on its own, closer shot, so its
+    // names are not grown for the end's wide shot (direction/20, fix D).
+    const ended =
+      root.classList.contains("ended") && !root.classList.contains("stopped");
+    if (ended && !phone) grow(show.end);
     else if (resting && !phone) grow(wide);
     else shrink();
     if (!resting) strip = undefined;
