@@ -8,6 +8,11 @@ output "cluster" {
   value       = aws_ecs_cluster.main.name
 }
 
+output "migrate_task_definition" {
+  description = "Run this once before each new version starts."
+  value       = aws_ecs_task_definition.migrate.family
+}
+
 output "run_task_definition" {
   description = "The task definition that starts one run."
   value       = aws_ecs_task_definition.run.family

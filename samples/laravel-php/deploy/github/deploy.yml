@@ -58,3 +58,6 @@ jobs:
       #     cd deploy/aws
       #     terraform init
       #     terraform apply -auto-approve -var "image_tag=$TAG"
+      #     # Then run the migrate task once, before the worker takes jobs
+      #     # on the new version: aws ecs run-task, with the migrate task
+      #     # definition and the network the worker uses.

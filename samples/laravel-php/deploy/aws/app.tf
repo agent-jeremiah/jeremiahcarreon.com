@@ -1,5 +1,6 @@
-# The app: its image repository, its logs, its roles, and two task
-# definitions. The worker runs all the time and works the queue. A run
+# The app: its image repository, its logs, its roles, and three task
+# definitions. The worker runs all the time and works the queue. The
+# migrations run as a one-off task before a new version starts. A run
 # is started as a one-off task, the way the sample's command starts one.
 
 resource "aws_ecr_repository" "app" {
@@ -57,8 +58,9 @@ resource "aws_iam_role_policy" "execution_secrets" {
   })
 }
 
-# The role the app itself runs as. It may use the jobs queue and nothing
-# else. The platform holds that line, not the app's code.
+# The role the app itself runs as. It may do nothing in AWS: the queue is
+# in the database, and the secrets come in when the container starts.
+# The platform holds that line, not the app's code.
 resource "aws_iam_role" "task" {
   name = "${var.name}-task"
   assume_role_policy = jsonencode({
@@ -67,26 +69,6 @@ resource "aws_iam_role" "task" {
       Effect    = "Allow"
       Principal = { Service = "ecs-tasks.amazonaws.com" }
       Action    = "sts:AssumeRole"
-    }]
-  })
-}
-
-resource "aws_iam_role_policy" "task_queue" {
-  name = "use-the-jobs-queue"
-  role = aws_iam_role.task.id
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect = "Allow"
-      Action = [
-        "sqs:SendMessage",
-        "sqs:ReceiveMessage",
-        "sqs:DeleteMessage",
-        "sqs:ChangeMessageVisibility",
-        "sqs:GetQueueAttributes",
-        "sqs:GetQueueUrl",
-      ]
-      Resource = aws_sqs_queue.jobs.arn
     }]
   })
 }
@@ -101,10 +83,13 @@ resource "aws_ecs_task_definition" "worker" {
   task_role_arn            = aws_iam_role.task.arn
 
   container_definitions = jsonencode([{
-    name        = "worker"
-    image       = local.image
-    essential   = true
-    command     = ["php", "artisan", "queue:work", "sqs", "--tries=3", "--backoff=5"]
+    name      = "worker"
+    image     = local.image
+    essential = true
+    # The job's own $tries and $backoff decide the retries, so the
+    # worker sets none. --json prints one JSON line per job, which the
+    # alarm reads.
+    command     = ["php", "artisan", "queue:work", "database", "--json"]
     environment = local.environment
     secrets     = local.secrets
     logConfiguration = {
@@ -113,6 +98,35 @@ resource "aws_ecs_task_definition" "worker" {
         awslogs-group         = aws_cloudwatch_log_group.app.name
         awslogs-region        = var.region
         awslogs-stream-prefix = "worker"
+      }
+    }
+  }])
+}
+
+# Run it once before each new version starts, as the approved defaults
+# say. It makes the tables, the ledger and its guard included.
+resource "aws_ecs_task_definition" "migrate" {
+  family                   = "${var.name}-migrate"
+  requires_compatibilities = ["FARGATE"]
+  network_mode             = "awsvpc"
+  cpu                      = local.size.cpu
+  memory                   = local.size.memory
+  execution_role_arn       = aws_iam_role.execution.arn
+  task_role_arn            = aws_iam_role.task.arn
+
+  container_definitions = jsonencode([{
+    name        = "migrate"
+    image       = local.image
+    essential   = true
+    command     = ["php", "artisan", "migrate", "--force"]
+    environment = local.environment
+    secrets     = local.secrets
+    logConfiguration = {
+      logDriver = "awslogs"
+      options = {
+        awslogs-group         = aws_cloudwatch_log_group.app.name
+        awslogs-region        = var.region
+        awslogs-stream-prefix = "migrate"
       }
     }
   }])

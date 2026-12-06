@@ -6,7 +6,6 @@
     "aws/locals.tf",
     "aws/network.tf",
     "aws/database.tf",
-    "aws/queue.tf",
     "aws/secrets.tf",
     "aws/app.tf",
     "aws/alerts.tf",

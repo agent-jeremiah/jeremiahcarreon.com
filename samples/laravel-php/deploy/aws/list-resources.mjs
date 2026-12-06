@@ -28,7 +28,6 @@ const WORDS = {
   aws_vpc_security_group_ingress_rule: ["network", "A firewall rule, in"],
   aws_db_subnet_group: ["database", "Where the database may run"],
   aws_db_instance: ["database", "One small Postgres database"],
-  aws_sqs_queue: ["queue", "A queue"],
   aws_secretsmanager_secret: ["secrets", "A secret, filled in by hand"],
   aws_ecr_repository: ["image", "A repository for the app's image"],
   aws_cloudwatch_log_group: ["logs", "The app's logs"],
@@ -43,6 +42,10 @@ const WORDS = {
   aws_iam_role_policy: ["access", "What a role may do"],
   aws_iam_role_policy_attachment: ["access", "What a role may do"],
   aws_sns_topic: ["alerts", "A topic for alerts"],
+  aws_cloudwatch_log_metric_filter: [
+    "alerts",
+    "A count of failed jobs, from the logs",
+  ],
   aws_cloudwatch_metric_alarm: ["alerts", "An alarm"],
 };
 

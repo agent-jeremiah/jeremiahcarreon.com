@@ -10,6 +10,14 @@
       "file": "alerts.tf"
     },
     {
+      "address": "aws_cloudwatch_log_metric_filter.failed_jobs",
+      "group": "alerts",
+      "words": "A count of failed jobs, from the logs",
+      "count": 1,
+      "when": "always",
+      "file": "alerts.tf"
+    },
+    {
       "address": "aws_cloudwatch_metric_alarm.failed_jobs",
       "group": "alerts",
       "words": "An alarm",
@@ -74,15 +82,15 @@
       "file": "app.tf"
     },
     {
-      "address": "aws_iam_role_policy.task_queue",
-      "group": "access",
-      "words": "What a role may do",
+      "address": "aws_ecs_task_definition.worker",
+      "group": "compute",
+      "words": "A container's settings",
       "count": 1,
       "when": "always",
       "file": "app.tf"
     },
     {
-      "address": "aws_ecs_task_definition.worker",
+      "address": "aws_ecs_task_definition.migrate",
       "group": "compute",
       "words": "A container's settings",
       "count": 1,
@@ -200,22 +208,6 @@
       "count": 1,
       "when": "always",
       "file": "network.tf"
-    },
-    {
-      "address": "aws_sqs_queue.failed",
-      "group": "queue",
-      "words": "A queue",
-      "count": 1,
-      "when": "always",
-      "file": "queue.tf"
-    },
-    {
-      "address": "aws_sqs_queue.jobs",
-      "group": "queue",
-      "words": "A queue",
-      "count": 1,
-      "when": "always",
-      "file": "queue.tf"
     },
     {
       "address": "aws_secretsmanager_secret.app_key",

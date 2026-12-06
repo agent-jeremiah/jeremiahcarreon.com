@@ -17,9 +17,9 @@ locals {
     { name = "DB_PORT", value = tostring(aws_db_instance.main.port) },
     { name = "DB_DATABASE", value = aws_db_instance.main.db_name },
     { name = "DB_USERNAME", value = aws_db_instance.main.username },
-    { name = "QUEUE_CONNECTION", value = "sqs" },
-    { name = "SQS_QUEUE", value = aws_sqs_queue.jobs.url },
-    { name = "AWS_DEFAULT_REGION", value = var.region },
+    # The sample's queue is Laravel's database queue: the jobs table, and
+    # failed_jobs for a job that failed on every try. Both are in Postgres.
+    { name = "QUEUE_CONNECTION", value = "database" },
   ]
 
   # What every container reads from the secret store when it starts. The
