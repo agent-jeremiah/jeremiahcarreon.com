@@ -75,12 +75,13 @@ class SiteFilesTest extends TestCase
     {
         $site = $this->site();
 
-        $this->assertSame(['language', 'framework', 'beta', 'job', 'flow', 'files', 'runs', 'run', 'test'], array_keys($site));
+        $this->assertSame(['job', 'language', 'framework', 'beta', 'flow', 'files', 'runs', 'run', 'test'], array_keys($site));
         // The EHR is slow plays the run with --fail-at=request. The site
         // finds that run's trace under the trouble's name.
         $this->assertSame(['ehr-slow' => 'fail'], $site['runs']);
         $this->assertFileExists(base_path('trace-fail.json'));
-        // The MCP server's blueprints read the job to tie the sample to it.
+        // The job on the site this sample is for, as the blueprints page
+        // and the MCP server read it.
         $this->assertSame('prior-authorization', $site['job']);
         $this->assertSame('PHP', $site['language']);
         $this->assertSame('Laravel', $site['framework']);

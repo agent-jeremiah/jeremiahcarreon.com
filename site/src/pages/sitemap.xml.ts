@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { buildItems } from "../data/build-items";
+import { isOn } from "../switches";
 
 // Every page file in this folder, found at build time. A new page joins
 // the sitemap without anyone having to remember to add it.
@@ -29,6 +30,14 @@ export const GET: APIRoute = ({ site }) => {
   const urls = pageFiles
     .map(toPath)
     .flatMap((path) => (path === "/job/[id]" ? jobs : [path]))
+    // The blueprints page is built only while its switch is on.
+    .flatMap((path) =>
+      path === "/[blueprints]"
+        ? isOn("blueprintsPage")
+          ? ["/blueprints"]
+          : []
+        : [path],
+    )
     .filter((path) => !LEFT_OUT.has(path))
     .sort()
     .map((path) => new URL(path, site).href);
