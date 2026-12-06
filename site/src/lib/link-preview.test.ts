@@ -47,12 +47,14 @@ describe("the size of a picture", () => {
 describe("the picture for a page", () => {
   test("is the home page's when the page shows no job, stopped at the robot's step", () => {
     // Its screen shows the robot with its four chips: step 4 of the
-    // home page's scene, whatever jobs have pictures of their own.
+    // home page's scene, whatever jobs have pictures of their own. The
+    // home page at rest has no player bar, so the screen is photographed
+    // on the prior authorization page, which plays the same scene.
     expect(pictureFor(undefined, shots)).toEqual({
       path: "/link-preview.png",
       page: "/link-preview",
       screen: "/link-preview/screen/home.png",
-      from: "/",
+      from: "/job/prior-authorization",
       step: {
         number: 4,
         caption: "The agent picks the fields the letter needs.",
