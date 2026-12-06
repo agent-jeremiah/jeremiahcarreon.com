@@ -1,0 +1,31 @@
+---
+// The job as a heartbeat: a small pulse of light that runs along a wire.
+// Its forms: the pulse, in yellow, the brightest thing on screen, and the
+// alarm, the same pulse in red when its service is over its limit. Each
+// form is a part inside the job, drawn about its middle.
+import { n } from "../../kit/draw";
+
+interface Props {
+  /** Where it is born: the first station's way in. */
+  x: number;
+  y: number;
+  words?: Record<string, string>;
+}
+
+const { x, y } = Astro.props;
+---
+
+<g transform={`translate(${n(x)} ${n(y)})`} aria-hidden="true">
+  <g class="job" data-part="job">
+    <g data-part="pulse">
+      <circle class="pulse-halo" cx="0" cy="0" r="30"></circle>
+      <circle class="yellow" cx="0" cy="0" r="17"></circle>
+      <circle class="paper" cx="0" cy="0" r="8"></circle>
+    </g>
+    <g data-part="alarm">
+      <circle class="alarm-halo" cx="0" cy="0" r="30"></circle>
+      <circle class="bad" cx="0" cy="0" r="17"></circle>
+      <circle class="paper" cx="0" cy="0" r="7"></circle>
+    </g>
+  </g>
+</g>
