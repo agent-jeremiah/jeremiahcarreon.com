@@ -1704,6 +1704,88 @@ test.describe("the failure plan", () => {
     await expect(log(page)).toContainText(`Got it. ${Q2.text}`);
   });
 
+  // Direction/23, fix 1: on a phone the stage was a sliver in part two,
+  // so a trouble played where nobody could see it.
+  test("phone: during a talk the site's header and the title go, and Start over stays at the top", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await toFirstQuestion(page);
+    await expect(page.getByRole("banner")).toBeHidden();
+    await expect(
+      page.getByRole("heading", { level: 1, name: /Create your own/ }),
+    ).toBeHidden();
+    const over = page.getByRole("button", { name: "Start over" });
+    await expect(over).toBeInViewport();
+    expect((await boxOf(over)).y).toBeLessThan(80);
+    // At rest, before a talk, both are there.
+    await over.click();
+    await expect(page.getByRole("banner")).toBeVisible();
+  });
+
+  test("phone: after a tap the stage shows at least 200 pixels while the trouble plays, the answers fold away, and the bubble says the caption", async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await toFirstQuestion(page, ["plan-tap"]);
+    await taps(page).getByRole("button", { name: OTHER?.label }).click();
+    await expect(stage(page)).toHaveAttribute(
+      "data-trouble",
+      "fp-read-down-2",
+      { timeout: 20_000 },
+    );
+    // The picture in view: from its top, or the screen's, to the dock.
+    const picture = await boxOf(scene(page));
+    const dock = await boxOf(page.locator("[data-dock]"));
+    const shown =
+      Math.min(picture.y + picture.height, dock.y) - Math.max(picture.y, 0);
+    expect(shown).toBeGreaterThanOrEqual(200);
+    await expect(taps(page)).toBeHidden();
+    const bubble = page.locator("[data-latest]");
+    await expect(bubble).toHaveText(
+      (await stage(page).locator("[data-caption]").textContent()) ?? "",
+    );
+    // When it ends, the next question comes up, with its answers.
+    await expect(stage(page)).not.toHaveAttribute("data-trouble", /.+/, {
+      timeout: 15_000,
+    });
+    await expect(taps(page)).toBeVisible();
+    await expect(
+      taps(page).getByRole("button", { name: Q2.answers[0]?.label }),
+    ).toBeVisible();
+    await expect(bubble).toHaveText(Q2.text);
+  });
+
+  // Direction/23, fix 3: no Play, Back, Next, or Break it in any phone frame.
+  test("phone: Play is whole on the screen at a question, above the dock", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await toFirstQuestion(page);
+    const play = stage(page)
+      .locator(".player-bar")
+      .getByRole("button", { name: /^Play/ });
+    await expect(play).toBeInViewport({ ratio: 1 });
+    const dock = await boxOf(page.locator("[data-dock]"));
+    const button = await boxOf(play);
+    expect(button.y + button.height).toBeLessThanOrEqual(dock.y);
+  });
+
+  test("phone: the stage's note is one line", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await toFirstQuestion(page);
+    const note = stage(page).getByText("A preview with made-up data.", {
+      exact: true,
+    });
+    await expect(note).toBeVisible();
+    const { height, line } = await note.evaluate((one) => ({
+      height: one.getBoundingClientRect().height,
+      line: Number.parseFloat(getComputedStyle(one).lineHeight),
+    }));
+    expect(height).toBeLessThan(line * 1.5);
+  });
+
   test("phone: the taps sit between the chat's latest words and the box", async ({
     page,
   }) => {
