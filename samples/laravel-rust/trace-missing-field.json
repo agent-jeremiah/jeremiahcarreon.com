@@ -1,0 +1,4 @@
+{"step":"press","data":{"member":"SAMPLE-0001","by":"staff"}}
+{"step":"request","data":{"ehr":"Sample EHR","member":"SAMPLE-0001","result":"answered"}}
+{"step":"answer","data":{"patient":"Pat Example","member":"SAMPLE-0001","plan":"Sample Health Plan","plan_takes":"fax","requested":"Medication A","tried":"Medication B and Medication C","allergies":"None listed","clinic":"Sample Clinic"}}
+{"step":"pick","data":{"source":"recorded model reply","fields":"patient, member, plan, condition, requested, tried","missing":"condition","state":"needs review"}}
