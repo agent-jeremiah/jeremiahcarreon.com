@@ -1,0 +1,1581 @@
+{
+  "stations": [
+    {
+      "id": "shelf",
+      "label": "The shelf"
+    },
+    {
+      "id": "hub",
+      "label": "The hub"
+    },
+    {
+      "id": "a",
+      "label": "Marketplace A"
+    },
+    {
+      "id": "b",
+      "label": "Marketplace B"
+    },
+    {
+      "id": "c",
+      "label": "Marketplace C"
+    },
+    {
+      "id": "tray",
+      "label": "Waiting tray"
+    }
+  ],
+  "parts": {
+    "camera": {
+      "dx": 890,
+      "dy": 430,
+      "s": 1860,
+      "sx": 480
+    },
+    "sbox1": {},
+    "sbox2": {},
+    "sbox3": {},
+    "sbox4": {},
+    "sbox5": {},
+    "sbox1-glow": {
+      "o": 0
+    },
+    "sbox2-glow": {
+      "o": 0
+    },
+    "sbox3-glow": {
+      "o": 0
+    },
+    "sbox4-glow": {
+      "o": 0
+    },
+    "sbox5-glow": {
+      "o": 0
+    },
+    "count-lamp": {
+      "o": 0.35
+    },
+    "count-red": {
+      "o": 0
+    },
+    "gear1": {},
+    "gear2": {},
+    "gear3": {},
+    "hub-glow": {
+      "o": 0
+    },
+    "hub-light": {
+      "o": 0.3
+    },
+    "hub-red": {
+      "o": 0
+    },
+    "a-bell": {},
+    "a-door": {},
+    "a-glow": {
+      "o": 0
+    },
+    "a-lamp": {},
+    "a-shutter": {
+      "dy": -310
+    },
+    "a-red": {
+      "o": 0
+    },
+    "a-sold-out": {
+      "o": 0
+    },
+    "a-hand": {
+      "dy": 170,
+      "o": 0
+    },
+    "a-win1": {},
+    "a-win2": {},
+    "a-win3": {},
+    "a-win4": {},
+    "a-win5": {},
+    "b-bell": {},
+    "b-door": {},
+    "b-glow": {
+      "o": 0
+    },
+    "b-lamp": {},
+    "b-shutter": {
+      "dy": -310
+    },
+    "b-red": {
+      "o": 0
+    },
+    "b-sold-out": {
+      "o": 0
+    },
+    "b-hand": {
+      "dy": 170,
+      "o": 0
+    },
+    "b-win1": {},
+    "b-win2": {},
+    "b-win3": {},
+    "b-win4": {},
+    "b-win5": {},
+    "c-bell": {},
+    "c-door": {},
+    "c-glow": {
+      "o": 0
+    },
+    "c-lamp": {},
+    "c-shutter": {
+      "dy": -310
+    },
+    "c-red": {
+      "o": 0
+    },
+    "c-sold-out": {
+      "o": 0
+    },
+    "c-hand": {
+      "dy": 170,
+      "o": 0
+    },
+    "c-win1": {},
+    "c-win2": {},
+    "c-win3": {},
+    "c-win4": {},
+    "c-win5": {},
+    "tray-fill": {
+      "o": 0,
+      "d": 0
+    },
+    "tray-hand": {},
+    "tray-arrow": {
+      "o": 0
+    },
+    "tray-light": {
+      "o": 0.3
+    },
+    "tray-red": {
+      "o": 0
+    },
+    "job": {
+      "o": 0,
+      "s": 0.5
+    },
+    "ticket": {
+      "o": 0
+    },
+    "pulse": {
+      "o": 0
+    },
+    "pulse2": {
+      "o": 0,
+      "s": 0.5
+    },
+    "pulse3": {
+      "o": 0,
+      "s": 0.5
+    },
+    "beacon-red": {
+      "o": 0
+    },
+    "bolt1": {
+      "d": 0,
+      "o": 0
+    },
+    "bolt2": {
+      "d": 0,
+      "o": 0
+    },
+    "bolt3": {
+      "d": 0,
+      "o": 0
+    },
+    "dev-slack": {
+      "dx": 520,
+      "o": 0
+    },
+    "dev-email": {
+      "dx": 520,
+      "o": 0
+    },
+    "dev-text": {
+      "dx": 520,
+      "o": 0
+    },
+    "cable-lit": {
+      "o": 0
+    }
+  },
+  "opening": {
+    "camera": {
+      "dx": 890,
+      "dy": 430,
+      "s": 1860,
+      "sx": 480
+    }
+  },
+  "steps": [
+    {
+      "id": "sale",
+      "station": "hub",
+      "also": ["a"],
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 600,
+              "dy": 415,
+              "s": 670,
+              "sx": 500
+            }
+          },
+          "duration": 400,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "a-bell": {
+              "s": 1.15
+            }
+          },
+          "duration": 150,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "a-bell": {
+              "r": 16
+            }
+          },
+          "duration": 100
+        },
+        {
+          "pose": {
+            "a-bell": {
+              "r": -14
+            }
+          },
+          "duration": 100
+        },
+        {
+          "pose": {
+            "a-bell": {
+              "r": 10
+            }
+          },
+          "duration": 100
+        },
+        {
+          "pose": {
+            "a-bell": {
+              "r": -6
+            }
+          },
+          "duration": 100
+        },
+        {
+          "pose": {
+            "a-bell": {
+              "r": 0,
+              "s": 1
+            }
+          },
+          "duration": 100
+        },
+        {
+          "pose": {
+            "a-door": {
+              "o": 0.15
+            }
+          },
+          "duration": 200,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 667,
+              "dy": 97,
+              "o": 1,
+              "s": 0.4
+            },
+            "ticket": {
+              "o": 1
+            }
+          },
+          "duration": 0
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 667,
+              "dy": 37,
+              "s": 1
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 463.5,
+              "dy": -151
+            }
+          },
+          "duration": 350,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "a-door": {
+              "o": 1
+            },
+            "job": {
+              "dx": 260,
+              "dy": -111
+            }
+          },
+          "duration": 350,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "hub-glow": {
+              "o": 1
+            },
+            "job": {
+              "s": 0.9
+            }
+          },
+          "duration": 250,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 260,
+              "dy": -77,
+              "o": 0,
+              "s": 0.5
+            }
+          },
+          "duration": 250,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "hub-glow": {
+              "o": 0
+            }
+          },
+          "duration": 200
+        }
+      ],
+      "tape": ["Sold on Marketplace A."]
+    },
+    {
+      "id": "count",
+      "station": "hub",
+      "also": ["shelf"],
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 300,
+              "dy": 415,
+              "s": 630,
+              "sx": 500
+            },
+            "hub-light": {
+              "o": 1
+            }
+          },
+          "duration": 600,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "gear1": {
+              "r": 34.5
+            },
+            "gear2": {
+              "r": -55.2
+            },
+            "gear3": {
+              "r": -62.1
+            }
+          },
+          "duration": 400,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "gear1": {
+              "r": 30
+            },
+            "gear2": {
+              "r": -48
+            },
+            "gear3": {
+              "r": -54
+            }
+          },
+          "duration": 200,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "count-lamp": {
+              "o": 1
+            },
+            "sbox2-glow": {
+              "o": 1
+            },
+            "sbox2": {
+              "s": 1.08
+            }
+          },
+          "duration": 250,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "sbox2": {
+              "dx": 24,
+              "dy": -70,
+              "s": 1.1
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "sbox2": {
+              "dx": 90,
+              "dy": -130,
+              "o": 0,
+              "s": 0.6
+            }
+          },
+          "duration": 300,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "hub-light": {
+              "o": 0.3
+            },
+            "count-lamp": {
+              "o": 0.35
+            },
+            "sbox2-glow": {
+              "o": 0
+            }
+          },
+          "duration": 400
+        }
+      ],
+      "tape": ["Count dropped on the shelf."]
+    },
+    {
+      "id": "sync",
+      "station": "c",
+      "also": ["hub", "b"],
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 600,
+              "dy": 415,
+              "s": 670,
+              "sx": 500
+            },
+            "hub-light": {
+              "o": 1
+            },
+            "hub-glow": {
+              "o": 1
+            }
+          },
+          "duration": 350,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 260,
+              "dy": -111,
+              "o": 1,
+              "s": 0.4
+            },
+            "ticket": {
+              "o": 0
+            },
+            "pulse": {
+              "o": 1
+            },
+            "pulse2": {
+              "dx": 260,
+              "dy": -111,
+              "o": 1,
+              "s": 0.4
+            },
+            "pulse3": {
+              "dx": 260,
+              "dy": -111,
+              "o": 1,
+              "s": 0.4
+            }
+          },
+          "duration": 0
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 260,
+              "dy": -131,
+              "s": 1
+            },
+            "pulse2": {
+              "dx": 260,
+              "dy": -131,
+              "s": 1
+            },
+            "pulse3": {
+              "dx": 260,
+              "dy": -131,
+              "s": 1
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "pulse2": {
+              "dx": 394,
+              "dy": -167
+            }
+          },
+          "duration": 250,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "pulse2": {
+              "dx": 528,
+              "dy": 57
+            }
+          },
+          "duration": 250,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "a-glow": {
+              "o": 1
+            },
+            "a-win5": {
+              "s": 1.25
+            },
+            "pulse2": {
+              "o": 0,
+              "s": 1.6
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "a-win5": {
+              "o": 0,
+              "s": 0.4
+            },
+            "pulse3": {
+              "dx": 554,
+              "dy": -167
+            },
+            "job": {
+              "dx": 714,
+              "dy": -167
+            }
+          },
+          "duration": 250,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "pulse3": {
+              "dx": 848,
+              "dy": 57
+            },
+            "job": {
+              "dx": 1168,
+              "dy": -33
+            },
+            "camera": {
+              "dx": 1240,
+              "dy": 415,
+              "s": 670,
+              "sx": 500
+            }
+          },
+          "duration": 500,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "b-glow": {
+              "o": 1
+            },
+            "b-win5": {
+              "s": 1.25
+            },
+            "pulse3": {
+              "o": 0,
+              "s": 1.6
+            },
+            "a-glow": {
+              "o": 0
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "b-win5": {
+              "o": 0,
+              "s": 0.4
+            }
+          },
+          "duration": 250,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "b-glow": {
+              "o": 0
+            },
+            "hub-light": {
+              "o": 0.3
+            },
+            "hub-glow": {
+              "o": 0
+            },
+            "job": {
+              "dy": -27
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "job": {
+              "dy": -33
+            }
+          },
+          "duration": 150
+        }
+      ],
+      "tape": ["New count sent to A, B, and C."]
+    },
+    {
+      "id": "down",
+      "station": "tray",
+      "also": ["c"],
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 1530,
+              "dy": 415,
+              "s": 610,
+              "sx": 500
+            }
+          },
+          "duration": 400,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "c-shutter": {
+              "dy": 0
+            },
+            "c-red": {
+              "o": 1
+            }
+          },
+          "duration": 300,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 1168,
+              "dy": 57,
+              "s": 0.9
+            }
+          },
+          "duration": 250,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 1208,
+              "dy": 27,
+              "s": 1.1
+            }
+          },
+          "duration": 150,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 1359,
+              "dy": -53
+            }
+          },
+          "duration": 350,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 1510,
+              "dy": 89
+            }
+          },
+          "duration": 350,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "tray-light": {
+              "o": 1
+            },
+            "job": {
+              "s": 0.85
+            }
+          },
+          "duration": 250,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "tray-fill": {
+              "o": 1,
+              "d": 0.6
+            },
+            "tray-hand": {
+              "r": 216
+            }
+          },
+          "duration": 600,
+          "ease": "linear"
+        }
+      ],
+      "tape": ["C is down. Its update waits."]
+    },
+    {
+      "id": "retry",
+      "station": "c",
+      "also": ["tray"],
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 1530,
+              "dy": 415,
+              "s": 610,
+              "sx": 500
+            },
+            "tray-arrow": {
+              "o": 1
+            }
+          },
+          "duration": 400,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "tray-arrow": {
+              "r": 360
+            }
+          },
+          "duration": 500,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "c-shutter": {
+              "dy": -310
+            },
+            "c-red": {
+              "o": 0
+            },
+            "tray-fill": {
+              "o": 0,
+              "d": 0
+            },
+            "tray-hand": {
+              "r": 0
+            },
+            "tray-light": {
+              "o": 0.3
+            },
+            "tray-arrow": {
+              "o": 0
+            }
+          },
+          "duration": 400,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 1339,
+              "dy": -13
+            }
+          },
+          "duration": 350,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "tray-arrow": {
+              "r": 0
+            },
+            "job": {
+              "dx": 1168,
+              "dy": 57
+            }
+          },
+          "duration": 350,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "c-glow": {
+              "o": 1
+            },
+            "c-win5": {
+              "s": 1.25
+            },
+            "job": {
+              "o": 0,
+              "s": 1.6
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "c-win5": {
+              "o": 0,
+              "s": 0.4
+            }
+          },
+          "duration": 250,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "c-glow": {
+              "o": 0
+            }
+          },
+          "duration": 300
+        }
+      ],
+      "tape": ["Tried again. C is up to date."]
+    },
+    {
+      "id": "last",
+      "station": "a",
+      "also": ["b"],
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 920,
+              "dy": 415,
+              "s": 670,
+              "sx": 500
+            }
+          },
+          "duration": 500,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "sbox1": {
+              "o": 0,
+              "s": 0.4
+            },
+            "sbox5": {
+              "o": 0,
+              "s": 0.4
+            },
+            "sbox4": {
+              "o": 0,
+              "s": 0.4
+            },
+            "a-win4": {
+              "o": 0,
+              "s": 0.4
+            },
+            "a-win3": {
+              "o": 0,
+              "s": 0.4
+            },
+            "a-win2": {
+              "o": 0,
+              "s": 0.4
+            },
+            "b-win4": {
+              "o": 0,
+              "s": 0.4
+            },
+            "b-win3": {
+              "o": 0,
+              "s": 0.4
+            },
+            "b-win2": {
+              "o": 0,
+              "s": 0.4
+            },
+            "c-win4": {
+              "o": 0,
+              "s": 0.4
+            },
+            "c-win3": {
+              "o": 0,
+              "s": 0.4
+            },
+            "c-win2": {
+              "o": 0,
+              "s": 0.4
+            }
+          },
+          "duration": 300,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "a-hand": {
+              "dy": 0,
+              "o": 1
+            },
+            "b-hand": {
+              "dy": 50,
+              "o": 1
+            }
+          },
+          "duration": 400,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "b-hand": {
+              "dy": 0,
+              "o": 1
+            },
+            "a-win1": {
+              "s": 1.2
+            },
+            "a-glow": {
+              "o": 1
+            }
+          },
+          "duration": 200,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "a-hand": {
+              "dy": 170,
+              "o": 0
+            },
+            "a-win1": {
+              "dy": 140,
+              "o": 0,
+              "s": 0.7
+            },
+            "gear1": {
+              "r": 60
+            },
+            "gear2": {
+              "r": -96
+            },
+            "gear3": {
+              "r": -108
+            },
+            "sbox3": {
+              "s": 1.25
+            },
+            "b-win1": {
+              "s": 1.25
+            },
+            "c-win1": {
+              "s": 1.25
+            }
+          },
+          "duration": 350,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "sbox3": {
+              "o": 0,
+              "s": 0.4
+            },
+            "b-win1": {
+              "o": 0,
+              "s": 0.4
+            },
+            "c-win1": {
+              "o": 0,
+              "s": 0.4
+            },
+            "a-glow": {
+              "o": 0
+            }
+          },
+          "duration": 250,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "b-sold-out": {
+              "o": 1
+            },
+            "b-hand": {
+              "r": -10
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "b-hand": {
+              "r": 8
+            }
+          },
+          "duration": 100
+        },
+        {
+          "pose": {
+            "b-hand": {
+              "r": 0
+            }
+          },
+          "duration": 100
+        },
+        {
+          "pose": {
+            "b-hand": {
+              "dy": 170,
+              "o": 0
+            }
+          },
+          "duration": 350,
+          "ease": "in"
+        }
+      ],
+      "tape": ["Last box sold once. B shows sold out."]
+    }
+  ],
+  "end": [
+    {
+      "pose": {
+        "camera": {
+          "dx": 890,
+          "dy": 505,
+          "s": 1860,
+          "sx": 300
+        },
+        "cable-lit": {
+          "o": 1
+        }
+      },
+      "duration": 900,
+      "ease": "inOut"
+    }
+  ],
+  "troubles": [
+    {
+      "id": "channel-down",
+      "label": "One channel is down",
+      "from": "sale",
+      "beats": [
+        {
+          "caption": "One channel is down.",
+          "station": "tray",
+          "also": ["c"],
+          "pose": {
+            "camera": {
+              "dx": 1240,
+              "dy": 415,
+              "s": 670,
+              "sx": 500
+            },
+            "sbox2": {
+              "dx": 90,
+              "dy": -130,
+              "s": 0.6,
+              "o": 0
+            },
+            "gear1": {
+              "r": 30
+            },
+            "gear2": {
+              "r": -48
+            },
+            "gear3": {
+              "r": -54
+            },
+            "a-win5": {
+              "s": 0.4,
+              "o": 0
+            },
+            "b-win5": {
+              "s": 0.4,
+              "o": 0
+            },
+            "job": {
+              "dx": 1168,
+              "dy": -33,
+              "s": 1,
+              "o": 1
+            },
+            "pulse": {
+              "o": 1
+            },
+            "pulse2": {
+              "dx": 528,
+              "dy": 57,
+              "s": 1.6
+            },
+            "pulse3": {
+              "dx": 848,
+              "dy": 57,
+              "s": 1.6
+            }
+          },
+          "frames": [
+            {
+              "pose": {
+                "camera": {
+                  "dx": 1530,
+                  "dy": 415,
+                  "s": 610,
+                  "sx": 500
+                }
+              },
+              "duration": 400,
+              "ease": "inOut"
+            },
+            {
+              "pose": {
+                "c-shutter": {
+                  "dy": 0
+                },
+                "c-red": {
+                  "o": 1
+                }
+              },
+              "duration": 300,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 1168,
+                  "dy": 57,
+                  "s": 0.9
+                }
+              },
+              "duration": 250,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 1208,
+                  "dy": 27,
+                  "s": 1.1
+                }
+              },
+              "duration": 150,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 1359,
+                  "dy": -53
+                }
+              },
+              "duration": 350,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 1510,
+                  "dy": 89
+                }
+              },
+              "duration": 350,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "tray-light": {
+                  "o": 1
+                },
+                "job": {
+                  "s": 0.85
+                }
+              },
+              "duration": 250,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "tray-fill": {
+                  "o": 1,
+                  "d": 0.6
+                },
+                "tray-hand": {
+                  "r": 216
+                }
+              },
+              "duration": 600,
+              "ease": "linear"
+            }
+          ],
+          "tape": ["C is down. Its update waits."]
+        },
+        {
+          "caption": "Its update waits and is tried again.",
+          "station": "c",
+          "also": ["tray"],
+          "frames": [
+            {
+              "pose": {
+                "camera": {
+                  "dx": 1530,
+                  "dy": 415,
+                  "s": 610,
+                  "sx": 500
+                },
+                "tray-arrow": {
+                  "o": 1
+                }
+              },
+              "duration": 400,
+              "ease": "inOut"
+            },
+            {
+              "pose": {
+                "tray-arrow": {
+                  "r": 360
+                }
+              },
+              "duration": 500,
+              "ease": "inOut"
+            },
+            {
+              "pose": {
+                "c-shutter": {
+                  "dy": -310
+                },
+                "c-red": {
+                  "o": 0
+                },
+                "tray-fill": {
+                  "o": 0,
+                  "d": 0
+                },
+                "tray-hand": {
+                  "r": 0
+                },
+                "tray-light": {
+                  "o": 0.3
+                },
+                "tray-arrow": {
+                  "o": 0
+                }
+              },
+              "duration": 400,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 1339,
+                  "dy": -13
+                }
+              },
+              "duration": 350,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "tray-arrow": {
+                  "r": 0
+                },
+                "job": {
+                  "dx": 1168,
+                  "dy": 57
+                }
+              },
+              "duration": 350,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "c-glow": {
+                  "o": 1
+                },
+                "c-win5": {
+                  "s": 1.25
+                },
+                "job": {
+                  "o": 0,
+                  "s": 1.6
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "c-win5": {
+                  "o": 0,
+                  "s": 0.4
+                }
+              },
+              "duration": 250,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "c-glow": {
+                  "o": 0
+                }
+              },
+              "duration": 300
+            }
+          ],
+          "tape": ["Tried again. C is up to date."]
+        },
+        {
+          "caption": "Nothing sells twice.",
+          "station": "a",
+          "also": ["b"],
+          "frames": [
+            {
+              "pose": {
+                "camera": {
+                  "dx": 920,
+                  "dy": 415,
+                  "s": 670,
+                  "sx": 500
+                }
+              },
+              "duration": 500,
+              "ease": "inOut"
+            },
+            {
+              "pose": {
+                "sbox1": {
+                  "o": 0,
+                  "s": 0.4
+                },
+                "sbox5": {
+                  "o": 0,
+                  "s": 0.4
+                },
+                "sbox4": {
+                  "o": 0,
+                  "s": 0.4
+                },
+                "a-win4": {
+                  "o": 0,
+                  "s": 0.4
+                },
+                "a-win3": {
+                  "o": 0,
+                  "s": 0.4
+                },
+                "a-win2": {
+                  "o": 0,
+                  "s": 0.4
+                },
+                "b-win4": {
+                  "o": 0,
+                  "s": 0.4
+                },
+                "b-win3": {
+                  "o": 0,
+                  "s": 0.4
+                },
+                "b-win2": {
+                  "o": 0,
+                  "s": 0.4
+                },
+                "c-win4": {
+                  "o": 0,
+                  "s": 0.4
+                },
+                "c-win3": {
+                  "o": 0,
+                  "s": 0.4
+                },
+                "c-win2": {
+                  "o": 0,
+                  "s": 0.4
+                }
+              },
+              "duration": 300,
+              "ease": "inOut"
+            },
+            {
+              "pose": {
+                "a-hand": {
+                  "dy": 0,
+                  "o": 1
+                },
+                "b-hand": {
+                  "dy": 50,
+                  "o": 1
+                }
+              },
+              "duration": 400,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "b-hand": {
+                  "dy": 0,
+                  "o": 1
+                },
+                "a-win1": {
+                  "s": 1.2
+                },
+                "a-glow": {
+                  "o": 1
+                }
+              },
+              "duration": 200,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "a-hand": {
+                  "dy": 170,
+                  "o": 0
+                },
+                "a-win1": {
+                  "dy": 140,
+                  "o": 0,
+                  "s": 0.7
+                },
+                "gear1": {
+                  "r": 60
+                },
+                "gear2": {
+                  "r": -96
+                },
+                "gear3": {
+                  "r": -108
+                },
+                "sbox3": {
+                  "s": 1.25
+                },
+                "b-win1": {
+                  "s": 1.25
+                },
+                "c-win1": {
+                  "s": 1.25
+                }
+              },
+              "duration": 350,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "sbox3": {
+                  "o": 0,
+                  "s": 0.4
+                },
+                "b-win1": {
+                  "o": 0,
+                  "s": 0.4
+                },
+                "c-win1": {
+                  "o": 0,
+                  "s": 0.4
+                },
+                "a-glow": {
+                  "o": 0
+                }
+              },
+              "duration": 250,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "b-sold-out": {
+                  "o": 1
+                },
+                "b-hand": {
+                  "r": -10
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "b-hand": {
+                  "r": 8
+                }
+              },
+              "duration": 100
+            },
+            {
+              "pose": {
+                "b-hand": {
+                  "r": 0
+                }
+              },
+              "duration": 100
+            },
+            {
+              "pose": {
+                "b-hand": {
+                  "dy": 170,
+                  "o": 0
+                }
+              },
+              "duration": 350,
+              "ease": "in"
+            }
+          ],
+          "tape": ["Last box sold once. B shows sold out."]
+        }
+      ]
+    }
+  ],
+  "sends": {}
+}

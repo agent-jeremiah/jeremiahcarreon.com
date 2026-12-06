@@ -1,0 +1,102 @@
+---
+// A waiting tray with a clock: where an update that could not get
+// through waits. A kit object, drawn about its anchor. The clock's ring
+// fills and its hand turns while the job waits. Then a round arrow turns
+// once around the clock, and the job is tried again.
+import { FLOOR, n } from "../../kit/draw";
+import Plate from "../../kit/Plate.astro";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+  slots?: Record<string, string>;
+  layer?: "base" | "over";
+}
+
+const { x, station, label, layer = "base" } = Astro.props;
+// The clock's middle, and its ring.
+const C = { x: 0, y: 366, ring: 48 };
+// The clock's four marks, at twelve, three, six, and nine. Each is placed
+// by its own numbers: a turn would fight the kit's turn about the middle.
+const ticks = [
+  { x: C.x - 3, y: C.y - 34, w: 6, h: 10 },
+  { x: C.x + 24, y: C.y - 3, w: 10, h: 6 },
+  { x: C.x - 3, y: C.y + 24, w: 6, h: 10 },
+  { x: C.x - 34, y: C.y - 3, w: 10, h: 6 },
+];
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="0" cy="400" rx="190" ry="210" />
+      <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="120" ry="12" />
+      <g class="lift" data-object="waiting-tray">
+        {/* The stand, and the tray on it. */}
+        <rect class="steel dim" x="-90" y="500" width="10" height="100" />
+        <rect class="steel dim" x="80" y="500" width="10" height="100" />
+        <rect class="steel" x="-100" y="488" width="200" height="12" rx="4" />
+        <rect class="steel" x="-5" y="410" width="10" height="40" />
+        <rect class="violet" x="-84" y="448" width="168" height="40" rx="6" />
+        <rect
+          class="ground soft"
+          x="-72"
+          y="456"
+          width="144"
+          height="26"
+          rx="4"
+        />
+        <circle class="good" data-part="tray-light" cx="68" cy="468" r="7" />
+        <circle class="bad" data-part="tray-red" cx="68" cy="468" r="7" />
+        {/* The clock: a ring that fills, and a hand that turns. */}
+        <circle class="ring-track" cx={C.x} cy={C.y} r={C.ring} />
+        <path
+          class="ring-fill"
+          data-part="tray-fill"
+          pathLength="1"
+          d={`M${n(C.x)} ${n(C.y - C.ring)} a${n(C.ring)} ${n(C.ring)} 0 1 1 -0.01 0`}
+        />
+        <circle class="paper" cx={C.x} cy={C.y} r="38" />
+        {ticks.map((one) => (
+          <rect
+            class="ink"
+            x={one.x}
+            y={one.y}
+            width={one.w}
+            height={one.h}
+            rx="3"
+          />
+        ))}
+        <g data-part="tray-hand">
+          <circle class="pivot" cx={C.x} cy={C.y} r="38" />
+          <rect
+            class="ink"
+            x={C.x - 3}
+            y={C.y - 30}
+            width="6"
+            height="32"
+            rx="3"
+          />
+        </g>
+        <circle class="ink" cx={C.x} cy={C.y} r="6" />
+        {/* The round arrow, for when it is tried again. */}
+        <g data-part="tray-arrow">
+          <circle class="pivot" cx={C.x} cy={C.y} r="62" />
+          <path class="retry" d="M10.1 308.9 A58 58 0 1 1 -44.4 328.7" />
+          <path
+            class="retry-head"
+            d="M-33.4 315.6 L-52.3 322.1 L-36.5 335.3 Z"
+          />
+        </g>
+      </g>
+      <Plate label={label} />
+    </g>
+  </g>
+)}
