@@ -16,6 +16,10 @@ import {
   JOB_ID as EBAY,
   script as ebay,
 } from "../jobs/ebay-store-agent.script.ts";
+import {
+  JOB_ID as WAREHOUSE,
+  script as warehouse,
+} from "../jobs/data-warehouse-chat-bot.script.ts";
 
 /** The size of every picture, in pixels. LinkedIn asks for at least this. */
 export const SIZE = { width: 1200, height: 627 } as const;
@@ -45,6 +49,9 @@ export const SHOTS: readonly Shot[] = [
   { job: "prior-authorization", step: "letter", steps: demo.steps },
   // The shelf step: the robot takes a box off the shelf.
   { job: EBAY, step: "shelf", steps: ebay.beats },
+  // The answer step: the chat window shows the question, and the answer
+  // with a tag for each source.
+  { job: WAREHOUSE, step: "answer", steps: warehouse.beats },
 ];
 
 /** One picture, and how it is made. */
