@@ -72,16 +72,12 @@ test.describe("/create with the real chat Worker", () => {
       await expect(lines.first()).toContainText("The script is good.");
       await expect(stage.locator("[data-place]").first()).toBeVisible();
 
-      // Then each recorded reply, until the end: by its suggested chip, or
-      // in the failure plan, by its tap.
+      // Then each recorded reply, by its suggested chip, to "the picture is right".
       for (const turn of recording.turns.slice(1)) {
-        const suggested = page
+        await page
           .locator("[data-suggest]")
-          .getByRole("button", { name: turn.visitor });
-        const tapped = page
-          .getByRole("group", { name: "Answers to tap" })
-          .getByRole("button", { name: turn.visitor.replace(/\.$/, "") });
-        await suggested.or(tapped).first().click();
+          .getByRole("button", { name: turn.visitor })
+          .click();
         const changes = turn.replies.some((reply) =>
           reply.content.some(
             (block) =>
@@ -94,17 +90,25 @@ test.describe("/create with the real chat Worker", () => {
         }
       }
 
-      // The failure plan, part two of the talk, ends complete, at the
-      // server's own count.
-      const count = recording.turns
-        .flatMap((turn) => turn.replies)
-        .flatMap((reply) => reply.content)
-        .map((block) => (block.type === "text" ? block.text : ""))
-        .map((text) => /There are (\d+) questions/.exec(text)?.[1])
-        .find((one) => one !== undefined);
-      expect(count).toBeDefined();
-      await expect(page.locator("[data-plan]")).toHaveText(
-        `Failure plan: ${String(count)} of ${String(count)}`,
+      // Part two goes by taps, written by code (direction/20, fix A): the
+      // recommended answer to the first question, then the rest.
+      const progress = page.locator("[data-plan]");
+      await expect(progress).toHaveText(/^Failure plan: 0 of \d+$/);
+      const total = /of (\d+)$/.exec((await progress.textContent()) ?? "")?.[1];
+      expect(total).toBeDefined();
+      const taps = page.getByRole("group", { name: "Answers to tap" });
+      await taps
+        .getByRole("button")
+        .filter({ has: page.locator("[data-recommended]") })
+        .click();
+      await expect(progress).toHaveText(`Failure plan: 1 of ${String(total)}`);
+      await taps
+        .getByRole("button", {
+          name: "Use the recommended answer for the rest",
+        })
+        .click();
+      await expect(progress).toHaveText(
+        `Failure plan: ${String(total)} of ${String(total)}`,
       );
       await expect(page.getByRole("log")).toContainText(
         "Your failure plan is complete.",
@@ -114,7 +118,8 @@ test.describe("/create with the real chat Worker", () => {
       // Every reply the chat gave asks at most one question. The opening
       // line is the chat's too.
       const said = page.getByRole("log").locator(".msg.from-chat");
-      await expect(said).toHaveCount(recording.turns.length + 1);
+      // The opening line, a reply to each recorded line, and one to each tap.
+      await expect(said).toHaveCount(recording.turns.length + 1 + 2);
       await expect(page.getByRole("log")).toHaveAttribute("aria-busy", "false");
       const replies = await said.allTextContents();
       for (const reply of replies) {
@@ -146,7 +151,7 @@ test.describe("/create with the real chat Worker", () => {
     const box = page.getByRole("textbox", { name: "Your message" });
     await expect(box).toBeFocused();
     await box.fill("Only the office manager may start one.");
-    await page.getByRole("button", { name: "Send" }).click();
+    await page.getByRole("button", { name: "Send", exact: true }).click();
     await expect(page.getByRole("log")).toContainText(
       "This preview can't read a typed answer. Tap one, or use the recommended answer.",
     );
