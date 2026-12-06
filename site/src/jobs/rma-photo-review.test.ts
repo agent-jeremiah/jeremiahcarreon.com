@@ -330,9 +330,15 @@ describe("the main run", () => {
     const tool = KIT["robot-bench"].tool;
     const start = before("look");
     const job = worldX(start);
-    const stops = walk(start, framesOf("look")).map(
-      (one) => agent.x + tool.x + part(one, tool.part).dx,
-    );
+    // Where the glass lands: the end of each of its moves, not the top of
+    // an arc on the way.
+    const frames = framesOf("look");
+    const stops = walk(start, frames)
+      .filter((_, at) => {
+        const frame = frames[at];
+        return Object.hasOwn(frame.pose, tool.part) && frame.ease !== "out";
+      })
+      .map((one) => agent.x + tool.x + part(one, tool.part).dx);
     for (const card of CARDS) {
       const x = job + part(start, card).dx;
       expect(
@@ -387,9 +393,7 @@ describe("the main run", () => {
     expect(leaves).toBeGreaterThan(0);
     const squared = states[leaves - 1];
     for (const card of CARDS) {
-      expect(part(squared ?? {}, card).dx, card).toBe(
-        PHOTO_PARTS[card].dx ?? 0,
-      );
+      expect(part(squared, card).dx, card).toBe(PHOTO_PARTS[card].dx ?? 0);
     }
     // Down the Approve chute, and out of sight.
     const chutes = placeOf("chutes");
@@ -655,10 +659,10 @@ describe("Break it", () => {
     ).toEqual(["One rule is unclear.", "Sent to a person."]);
     const first = poseInTrouble(scene, "not-sure", 0);
     const [one, two, three] = KIT["rule-book"].ticks;
-    expect(part(first, one?.tick ?? "").o).toBe(1);
-    expect(part(first, two?.tick ?? "").o).toBe(1);
-    expect(part(first, three?.tick ?? "").o).toBe(0);
-    expect(part(first, three?.doubt ?? "").o).toBe(1);
+    expect(part(first, one.tick).o).toBe(1);
+    expect(part(first, two.tick).o).toBe(1);
+    expect(part(first, three.tick).o).toBe(0);
+    expect(part(first, three.doubt).o).toBe(1);
     const end = poseInTrouble(scene, "not-sure", 1);
     const chutes = placeOf("chutes");
     expect(worldX(end)).toBe(chutes.x + KIT.chutes.exits.person.x);

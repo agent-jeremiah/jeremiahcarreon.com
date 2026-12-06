@@ -31,6 +31,15 @@ const stepTime = (index: number) =>
   durationOf(scene.steps[index]?.frames ?? []) + HOLD;
 const beatTime = (trouble: keyof typeof TROUBLES, index: number) =>
   durationOf(troubleOf(scene, trouble).beats[index]?.frames ?? []) + HOLD;
+/** A trouble plays the run's beats before the one it starts at, first. */
+const leadTime = (trouble: keyof typeof TROUBLES) => {
+  const from = scene.steps.findIndex(
+    (step) => step.id === troubleOf(scene, trouble).from,
+  );
+  return scene.steps
+    .slice(0, from)
+    .reduce((sum, _, index) => sum + stepTime(index), 0);
+};
 
 const stage = (page: Page) => page.locator("[data-stage]");
 const caption = (page: Page) => page.locator("[data-caption]");
@@ -69,6 +78,7 @@ async function breakIt(
     .locator("[data-tray]")
     .getByRole("button", { name: TROUBLES[trouble], exact: true })
     .click();
+  await page.clock.runFor(leadTime(trouble));
 }
 
 /** The drawn object each station is, by its station's id. */
@@ -241,9 +251,9 @@ test.describe("the RMA photo review page", () => {
     );
     expect(await opacity(page, "card2-blur")).toBe(1);
     expect(await opacity(page, "ask")).toBe(1);
-    await expect(
-      stage(page).locator("[data-scene]").getByText(script.words.ask),
-    ).toHaveCount(1);
+    // The ask's words, in the bubble, over two lines.
+    const asked = await stage(page).locator('[data-part="ask"]').textContent();
+    expect(asked?.replaceAll(/\s+/g, " ").trim()).toBe(script.words.ask);
     expect(await opacity(page, "phone-tick")).toBe(0);
     await expect(
       stage(page).locator("[data-end-card]").getByRole("button", {
