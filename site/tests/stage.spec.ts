@@ -1175,7 +1175,8 @@ test.describe("for every visitor", () => {
     });
     const page = await context.newPage();
     await page.goto("/");
-    const row = page.locator("[data-jobs]");
+    // The drawer's row of folders is what scrolls.
+    const row = page.locator("[data-jobs] [data-row]");
     const fits = await row.evaluate((one) => one.scrollWidth > one.clientWidth);
     expect(fits).toBe(true);
     const rowBox = await row.boundingBox();
