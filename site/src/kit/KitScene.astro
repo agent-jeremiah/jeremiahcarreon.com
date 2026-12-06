@@ -29,12 +29,11 @@ import "./kit.css";
 import "./kit-objects.css";
 
 interface Props {
+  /** The job. Its name is the page's one top heading, on the title card. */
   job: BuildItem;
-  /** The page's one top heading, on the title card. */
-  headline: string;
 }
 
-const { job, headline } = Astro.props;
+const { job } = Astro.props;
 const folder = folderOf(job.id);
 if (folder === undefined) throw new Error(`No job folder for ${job.id}.`);
 const script = folder.script;
@@ -123,8 +122,8 @@ const names = script.cast.map((one) => one.label.toLowerCase()).join(", ");
     <p class="who">
       {profile.firstName} {profile.lastName}
     </p>
-    <h1 id="headline">{headline}</h1>
-    {job.text && <p class="lead">{job.text}</p>}
+    <h1 id="headline">{job.title}</h1>
+    <p class="lead">{job.text ?? "Press play and watch it run."}</p>
     <p class="go">
       <button
         type="button"
