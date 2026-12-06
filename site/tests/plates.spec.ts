@@ -32,6 +32,7 @@ const shownNames = (page: Page) =>
 const CLOSE = [
   { path: "/job/prior-authorization", step: 0, name: "Front desk" },
   { path: "/job/ebay-store-agent", step: 0, name: "The store" },
+  { path: "/job/sql-reporting", step: 0, name: "A person" },
 ];
 
 for (const { path, step, name } of CLOSE) {

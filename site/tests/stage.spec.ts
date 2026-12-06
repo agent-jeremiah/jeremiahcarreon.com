@@ -45,7 +45,7 @@ const ITEMS = [
 ];
 
 /** The jobs, past prior authorization, whose scenes are drawn and switched on. */
-const DRAWN = new Set(["ebay-store-agent"]);
+const DRAWN = new Set(["ebay-store-agent", "sql-reporting"]);
 
 const CAPTIONS = [
   "Staff clicks one button.",
@@ -253,20 +253,22 @@ test.describe("the drawer", () => {
     );
   });
 
-  test("a job with no scene yet has a pale folder that says Scene coming soon, apart from its In production mark", async ({
+  test("a job with no scene yet has a pale folder that says Scene coming soon, and only an In production mark if it ran in production", async ({
     page,
   }) => {
     await page.goto("/");
-    const sql = folders(page).nth(7);
-    await expect(sql).toHaveAttribute("data-state", "coming");
-    // Two marks, each its own: one about the scene, one about the job.
+    // Folder 09. SQL reporting, folder 08, was the example here until its
+    // scene was drawn. Job 09 never ran in production, so it has no such
+    // mark: only the one about the scene.
+    const warehouse = folders(page).nth(8);
+    await expect(warehouse).toHaveAttribute("data-state", "coming");
     await expect(
-      sql.getByText("Scene coming soon", { exact: true }),
+      warehouse.getByText("Scene coming soon", { exact: true }),
     ).toHaveCount(1);
-    await expect(sql.getByText("In production", { exact: true })).toHaveCount(
-      1,
-    );
-    await expect(sql).not.toContainText("Coming soon");
+    await expect(
+      warehouse.getByText("In production", { exact: true }),
+    ).toHaveCount(0);
+    await expect(warehouse).not.toContainText("Coming soon");
     const first = folders(page).first();
     await expect(first).not.toContainText(/coming soon/i);
   });
@@ -452,9 +454,12 @@ test.describe("the drawer", () => {
         (one) => one instanceof HTMLImageElement && one.naturalWidth > 0,
       ),
     ).toBe(true);
-    await expect(folders(page).nth(7).locator("img")).toHaveCount(0);
-    // Every job with a scene has its still, the eBay store agent's too.
-    for (const at of [0, 1]) {
+    // Folder 09 has no scene yet. SQL reporting, folder 08, was the
+    // example here until its scene was drawn.
+    await expect(folders(page).nth(8).locator("img")).toHaveCount(0);
+    // Every job with a scene has its still: the eBay store agent's, and
+    // SQL reporting's, too.
+    for (const at of [0, 1, 7]) {
       const one = folders(page).nth(at).locator("img[data-still]");
       await one.scrollIntoViewIfNeeded();
       expect(
@@ -1434,7 +1439,9 @@ test.describe("for every visitor", () => {
       viewport: { width: 320, height: 640 },
     });
     const page = await context.newPage();
-    for (const path of ["/", "/job/sql-reporting"]) {
+    // A job with no scene yet. SQL reporting was the example here until
+    // its scene was drawn.
+    for (const path of ["/", "/job/data-warehouse-chat-bot"]) {
       await page.goto(path);
       const overflow = await page.evaluate(
         () =>
@@ -1446,7 +1453,9 @@ test.describe("for every visitor", () => {
     await context.close();
   });
 
-  for (const path of ["/", "/job/sql-reporting"]) {
+  // A job with no scene yet. SQL reporting was the example here until its
+  // scene was drawn.
+  for (const path of ["/", "/job/data-warehouse-chat-bot"]) {
     test(`${path} passes the accessibility rules for WCAG 2.2 AA`, async ({
       page,
     }) => {
