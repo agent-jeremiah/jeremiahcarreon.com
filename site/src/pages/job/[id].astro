@@ -28,6 +28,7 @@ const fromKit = folderOf(item.id)?.on ?? false;
   title={`${item.title}, ${name}`}
   description={jobDescription(item, name, hasScene(item.id))}
   job={item}
+  copy
 >
   <StagePage picked={item} fromKit={fromKit}>
     {fromKit && <KitScene slot="scene" job={item} />}

@@ -2,6 +2,8 @@
 import "../styles/global.css";
 import { profile } from "../data/profile";
 import { homeAlt, jobAlt, pictureFor, SIZE } from "../lib/link-preview";
+import { isOn } from "../switches";
+import CopyAddress from "../components/CopyAddress.astro";
 
 interface Props {
   title: string;
@@ -16,6 +18,11 @@ interface Props {
   tight?: boolean;
   /** The job this page shows, so a link to it shows that job's picture. */
   job?: { id: string; title: string };
+  /**
+   * Offer "Copy address" in the bar. It needs a script, so only the pages
+   * that already run one offer it. The rest ship no JavaScript.
+   */
+  copy?: boolean;
 }
 
 const {
@@ -26,6 +33,7 @@ const {
   bare = false,
   tight = false,
   job,
+  copy = false,
 } = Astro.props;
 
 // The address search engines should file this page under. A page that
@@ -122,6 +130,7 @@ const dataBlock =
             <a class="pill fill" href={`mailto:${profile.email}`}>
               Email me
             </a>
+            {copy && isOn("copyAddress") && <CopyAddress />}
           </nav>
         </div>
       </header>

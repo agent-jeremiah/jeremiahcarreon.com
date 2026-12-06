@@ -31,6 +31,19 @@ export const SWITCHES: Record<string, boolean> = {
   // A second prompt in Build your own, to start from any job's blueprint
   // on the MCP server. Pull request on top of #70.
   blueprintPrompt: true,
+  // "Copy address" next to "Email me", on the pages that run a script.
+  copyAddress: true,
+  // Lines in About: the work I want and where I work from, in the words
+  // of the site's data. When I am free shows once data states it.
+  aboutFacts: true,
+  // The blueprints page: each job, its five parts, and a mark where a
+  // part is ready.
+  blueprintsPage: true,
+  // The robot as the face of the site: its eyes follow the pointer on the
+  // title card and the badge, the 404 page shows it with an empty folder,
+  // the tab icon is its head, and it nods at the end of a run and wipes
+  // its brow after a trouble.
+  robotFace: true,
 };
 
 /** Whether a new thing is on. A switch that is not in the file is off. */
