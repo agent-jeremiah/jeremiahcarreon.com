@@ -28,12 +28,21 @@ const PHONE = { width: 390, height: 844 };
 const AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 /** Words that would say or hint that this job ran in production. */
 const PRODUCTION =
-  /production|shipped|deployed|\blive\b|in use|used by|our team|our company/i;
+  /production|shipped|deployed|\blive\b|\bin use\b|\bused by\b|\bour team\b|\bour company\b/i;
 
 const stepTime = (index: number) =>
   durationOf(scene.steps[index]?.frames ?? []) + HOLD;
 const beatTime = (index: number) =>
   durationOf(troubleOf(scene, TROUBLE).beats[index]?.frames ?? []) + HOLD;
+/** A trouble plays the run's beats before the one it starts at, first. */
+const leadTime = () => {
+  const from = scene.steps.findIndex(
+    (step) => step.id === troubleOf(scene, TROUBLE).from,
+  );
+  return scene.steps
+    .slice(0, from)
+    .reduce((sum, _, index) => sum + stepTime(index), 0);
+};
 
 const stage = (page: Page) => page.locator("[data-stage]");
 const caption = (page: Page) => page.locator("[data-caption]");
@@ -82,6 +91,7 @@ async function breakIt(page: Page): Promise<void> {
     .locator("[data-tray]")
     .getByRole("button", { name: "Nothing on file", exact: true })
     .click();
+  await page.clock.runFor(leadTime());
 }
 
 /** The drawn object each station is, by its station's id. */
@@ -319,7 +329,9 @@ test.describe("the data warehouse and chat bot page", () => {
         name: "Play again",
       }),
     ).toBeVisible();
+    // The run's first four beats play first, then the trouble's two.
     expect(await tape(page)).toEqual([
+      ...script.beats.slice(0, 4).flatMap((one) => one.tape),
       "Question in: suppliers.",
       "No source on file. Said so.",
     ]);

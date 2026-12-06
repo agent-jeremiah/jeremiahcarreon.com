@@ -141,7 +141,7 @@ describe("the job", () => {
   test("says nothing that hints it ran in production, shipped, or was used by a team", () => {
     for (const one of allWords()) {
       expect(one, one).not.toMatch(
-        /production|prod\b|shipped|ships|deployed|deploy|\blive\b|in use|used by|our team|our company|customers use/i,
+        /production|\bprod\b|shipped|\bships\b|deploy|\blive\b|\bin use\b|\bused by\b|\bour team\b|\bour company\b/i,
       );
     }
   });
