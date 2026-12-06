@@ -1,0 +1,18 @@
+{
+  "name": "chat",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bundle": "pnpm --filter mcp run bundle",
+    "check": "tsc --noEmit",
+    "test": "pnpm --filter mcp run bundle && vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "mcp": "workspace:*",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2",
+    "wrangler": "4.166.0"
+  }
+}

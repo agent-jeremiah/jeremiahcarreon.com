@@ -1,0 +1,39 @@
+// The chat's own Worker, apart from the site and the MCP server. It takes
+// /api/chat on the site's origin by route, so the site stays static and a
+// fault here can't take the site down. Nothing here is deployed yet.
+{
+  "name": "jeremiahcarreon-chat",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-19",
+  "routes": [
+    {
+      "pattern": "jeremiahcarreon.com/api/chat",
+      "zone_name": "jeremiahcarreon.com",
+    },
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+  // Nothing a visitor sends is kept in logs at Cloudflare.
+  "observability": { "enabled": false },
+  "dependencies_instrumentation": { "enabled": false },
+  // recorded replays saved talks, and no model answers. live is the
+  // Claude API, from slice 2.
+  "vars": { "CHAT_MODE": "recorded" },
+  // The live driver's key, when there is one, is a secret set by hand at
+  // Cloudflare with wrangler secret put. It is never in this file, never
+  // in the repo, and never on the agent's machine.
+  //
+  // The chat reaches the MCP server's Worker directly, with no trip over
+  // the public internet, and speaks the same protocol any agent does.
+  "services": [{ "binding": "MCP", "service": "jeremiahcarreon-mcp" }],
+  // The counts: turns from one caller in an hour, and the day's dollars.
+  // A caller is kept only as a mark, never as an address. An alarm deletes
+  // old hours and days.
+  "durable_objects": {
+    "bindings": [{ "name": "COUNTER", "class_name": "ChatCounter" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatCounter"] }],
+  // Before each deploy, build the scene format into the MCP server's
+  // src/generated/scene.js. The chat reads a drawn script's link with it.
+  "build": { "command": "pnpm run bundle" },
+}

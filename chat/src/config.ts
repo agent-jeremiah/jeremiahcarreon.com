@@ -1,0 +1,99 @@
+// Every cap the chat holds, and the price table its day's total is counted
+// with. From direction/14 and 17, and the slice 1 contract. Each one is a
+// value here, and each one is tested over and under its limit.
+
+export type Mode = "recorded" | "live";
+
+export interface ChatConfig {
+  /** recorded replays saved talks. live is the Claude API, in slice 2. */
+  mode: Mode;
+  /** The model a live talk uses. It names a row of PRICES. */
+  model: string;
+  /** The most characters in the visitor's newest message. */
+  messageChars: number;
+  /** The most visitor messages in one talk. */
+  talkTurns: number;
+  /** The most tokens in one reply, sent as max_tokens. */
+  replyTokens: number;
+  /** The most tool calls in one turn. Past it, the model is asked for words. */
+  toolCallsPerTurn: number;
+  /** The most turns one caller may start in an hour. */
+  requestsPerHour: number;
+  /** The most the chat may spend in a day, in US dollars. */
+  dayDollars: number;
+  /** The largest body a turn may send, in bytes. */
+  bodyBytes: number;
+  /** The server's tools the model is handed, in this order. */
+  tools: readonly string[];
+  /** For each tool, the arguments the Worker fills and the model never sees. */
+  filled: Readonly<Record<string, readonly string[]>>;
+  /** Where the MCP server answers. On Cloudflare, the service binding takes it. */
+  mcpEndpoint: string;
+}
+
+export const CONFIG: ChatConfig = {
+  mode: "recorded",
+  model: "claude-sonnet-5-5",
+  messageChars: 2000,
+  talkTurns: 60,
+  replyTokens: 1500,
+  toolCallsPerTurn: 6,
+  requestsPerHour: 60,
+  dayDollars: 2,
+  bodyBytes: 64 * 1024,
+  tools: ["check_scene", "change_scene"],
+  // Rule 1 of direction/17: the model writes a whole script once. After
+  // that it sends only changes, and the Worker adds the script it carries.
+  filled: { change_scene: ["script"] },
+  mcpEndpoint: "https://mcp.jeremiahcarreon.com/mcp",
+};
+
+/** The config for a Worker, from its vars. recorded unless set to live. */
+export function configFrom(env: {
+  CHAT_MODE?: string | undefined;
+}): ChatConfig {
+  return { ...CONFIG, mode: env.CHAT_MODE === "live" ? "live" : "recorded" };
+}
+
+/** Dollars per million tokens, in each class the API's usage counts. */
+export interface Rates {
+  input: number;
+  /** A cache write that lasts 5 minutes, the default. */
+  cacheWrite5m: number;
+  /** A cache write that lasts an hour. */
+  cacheWrite1h: number;
+  cacheRead: number;
+  output: number;
+}
+
+export interface Price {
+  rates: Rates;
+  /** A second tier, for a prompt of more than this many tokens. */
+  over?: { tokens: number; rates: Rates };
+}
+
+const rates = (
+  input: number,
+  cacheWrite5m: number,
+  cacheWrite1h: number,
+  cacheRead: number,
+  output: number,
+): Rates => ({ input, cacheWrite5m, cacheWrite1h, cacheRead, output });
+
+/**
+ * The price table, read from the pricing page on the date below. For a
+ * Haiku prompt over 100,000 tokens, the whole prompt counts, cache reads
+ * and writes included, and every class takes the second tier.
+ */
+export const PRICES = {
+  readOn: "2026-12-06",
+  source: "https://platform.claude.com/docs/en/about-claude/pricing",
+  models: {
+    "claude-haiku-5-5": {
+      rates: rates(0.1, 0.125, 0.2, 0.01, 0.5),
+      over: { tokens: 100_000, rates: rates(0.5, 0.625, 1, 0.05, 2.5) },
+    },
+    "claude-sonnet-5-5": { rates: rates(2, 2.5, 4, 0.1, 10) },
+    "claude-opus-5-5": { rates: rates(4, 5, 8, 0.2, 20) },
+  } as Readonly<Record<string, Price>>,
+};
