@@ -1,0 +1,36 @@
+---
+// The prior authorization demo: a scripted animation with sample data.
+import PriorAuthDemo from "../../components/PriorAuthDemo.astro";
+import Base from "../../layouts/Base.astro";
+import { demo } from "../../lib/prior-auth-demo";
+---
+
+<Base
+  title="Prior authorization, from one button"
+  description="A scripted walk through a prior authorization flow: one button, a request to the EHR, the fields it needs, and a new draft."
+>
+  <main class="wrap demo-page">
+    <p>
+      <a href="/">Back to the home page</a>
+    </p>
+    <h1>Prior authorization, from one button</h1>
+    <p class="notice">{demo.notice}</p>
+    <PriorAuthDemo />
+  </main>
+</Base>
+
+<style>
+  .demo-page h1 {
+    margin: 8px 0;
+    font-size: clamp(28px, 6vw, 44px);
+    line-height: 1.1;
+  }
+
+  .notice {
+    display: inline-block;
+    margin: 8px 0 0;
+    padding: 4px 8px;
+    border: var(--mid) solid var(--ink);
+    font-weight: 600;
+  }
+</style>

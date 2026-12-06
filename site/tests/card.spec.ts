@@ -93,8 +93,7 @@ test.describe("the plain text card", () => {
     ]);
   });
 
-  test("names each zone the way the home page's label does", async ({
-    page,
+  test("names each zone in capital letters, in this order", async ({
     request,
   }) => {
     const card = await (await request.get("/card.txt")).text();
@@ -109,11 +108,5 @@ test.describe("the plain text card", () => {
       "DOCUMENTS AND CONTACT",
       "ORIGIN",
     ]);
-    // The home page shows the same names, in its own letter case.
-    await page.goto("/");
-    for (const label of labels) {
-      const shown = label.charAt(0) + label.slice(1).toLowerCase();
-      await expect(page.getByText(shown, { exact: true })).toBeVisible();
-    }
   });
 });

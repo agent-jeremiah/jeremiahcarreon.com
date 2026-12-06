@@ -11,23 +11,103 @@ for (const { name, width, height } of widths) {
   test.describe(`home on a ${name}, ${String(width)} pixels wide`, () => {
     test.use({ viewport: { width, height } });
 
-    test("shows who I am, the roles, and how to reach me", async ({ page }) => {
+    test("shows who I am, a summary, and how to reach me", async ({ page }) => {
       await page.goto("/");
       await expect(page).toHaveTitle("Jeremiah Carreon");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(
         "Jeremiah Carreon",
       );
-      await expect(page.getByRole("list", { name: "Roles" })).toHaveText(
-        /Senior full-stack engineer.*Forward deployed engineer.*AI or solutions engineer/s,
-      );
-      await expect(
-        page.getByRole("link", { name: "me@jeremiahcarreon.com" }),
-      ).toHaveAttribute("href", "mailto:me@jeremiahcarreon.com");
       await expect(
         page.getByText(
           "I specialize in systems where mistakes cost real money.",
         ),
       ).toBeVisible();
+      const main = page.getByRole("main");
+      await expect(
+        main.getByRole("link", { name: "me@jeremiahcarreon.com" }),
+      ).toHaveAttribute("href", "mailto:me@jeremiahcarreon.com");
+      await expect(
+        main.getByRole("link", { name: "LinkedIn" }),
+      ).toHaveAttribute("href", "https://www.linkedin.com/in/jeremiah-carreon");
+      await expect(main.getByRole("link", { name: "GitHub" })).toHaveAttribute(
+        "href",
+        "https://github.com/jeremiahcarreon",
+      );
+      await expect(
+        main.getByRole("link", { name: "See the resume" }),
+      ).toHaveAttribute("href", "/resume");
+    });
+
+    test("lists what I build in two groups, in my order, and only prior authorization has a demo for now", async ({
+      page,
+    }) => {
+      await page.goto("/");
+      const section = page.getByRole("region", { name: "What I build" });
+      await expect(section.getByRole("heading", { level: 3 })).toHaveText([
+        "AI agents",
+        "Systems and data",
+      ]);
+      const group = (name: string) =>
+        section.getByRole("region", { name }).getByRole("listitem");
+      await expect(group("AI agents").getByRole("heading")).toHaveText([
+        "Prior authorization drafts",
+        "eBay agent to manage entire store operations",
+        "RMA image reviewer",
+        "Sales call analyzer",
+      ]);
+      await expect(group("Systems and data").getByRole("heading")).toHaveText([
+        "REST API for ERP and OMS",
+        "Monitoring and observability added to systems",
+        "Automation without AI, real time inventory updates across all marketplace channels",
+        "Custom SQL queries for reporting",
+        "Large data warehouse ETLs for Databricks or Snowflake, and then using that as the context or data for an internal company chat bot with RAG or LangChain",
+      ]);
+      const first = group("AI agents").first();
+      await expect(
+        first.getByRole("link", { name: "Watch the demo" }),
+      ).toHaveAttribute("href", "/demo/prior-authorization");
+      // Every other item is a name only: no words of mine, and no link.
+      const items = section.getByRole("listitem");
+      await expect(items).toHaveCount(9);
+      for (let at = 1; at < 9; at += 1) {
+        await expect(items.nth(at).getByRole("link")).toHaveCount(0);
+        await expect(items.nth(at).locator("p")).toHaveCount(0);
+      }
+    });
+
+    test("marks the eight I have shipped as in production, and not the ninth", async ({
+      page,
+    }) => {
+      await page.goto("/");
+      const items = page
+        .getByRole("region", { name: "What I build" })
+        .getByRole("listitem");
+      for (let at = 0; at < 8; at += 1) {
+        await expect(
+          items.nth(at).getByText("In production", { exact: true }),
+        ).toBeVisible();
+      }
+      // The data warehouse ETLs with the chat bot are in my capacity, and
+      // not shipped. Nothing on the page may say they ran in production.
+      const ninth = items.nth(8);
+      await expect(ninth).toContainText("Databricks or Snowflake");
+      await expect(ninth).not.toContainText(
+        /production|shipped|built|deployed/i,
+      );
+      await expect(
+        page.getByText("In production", { exact: true }),
+      ).toHaveCount(8);
+    });
+
+    test("does not talk about the AI agent that builds the site", async ({
+      page,
+    }) => {
+      await page.goto("/");
+      // An item of mine may be an agent. The words here are about the
+      // agent that writes this site's code, and how it is reviewed.
+      await expect(page.getByRole("main")).not.toContainText(
+        /coding agent|AI session|agent-jeremiah|how this was built/i,
+      );
     });
 
     test("does not scroll sideways", async ({ page }) => {
@@ -129,14 +209,16 @@ for (const { width, height } of [
   { width: 1366, height: 630 },
   { width: 1280, height: 600 },
 ]) {
-  test(`the whole hero label fits on a ${String(width)} by ${String(height)} laptop screen`, async ({
+  test(`my name, the summary, my contact, and the resume link fit on a ${String(width)} by ${String(height)} laptop screen`, async ({
     browser,
   }) => {
     const context = await browser.newContext({ viewport: { width, height } });
     const page = await context.newPage();
     await page.goto("/");
     await page.evaluate(() => document.fonts.ready);
-    const box = await page.locator(".hero").boundingBox();
+    const box = await page
+      .getByRole("region", { name: "Jeremiah Carreon" })
+      .boundingBox();
     expect(box).not.toBeNull();
     expect((box?.y ?? 0) + (box?.height ?? Infinity)).toBeLessThanOrEqual(
       height,
@@ -145,35 +227,23 @@ for (const { width, height } of [
   });
 }
 
-test("links to the short version, right after the email address", async ({
-  page,
-}) => {
-  await page.goto("/");
-  // The label's own link. The build receipt at the foot has one too.
-  const main = page.getByRole("main");
-  await expect(
-    main.getByRole("link", { name: "Short version", exact: true }),
-  ).toHaveAttribute("href", "/short");
-  const links = await main.getByRole("link").allTextContents();
-  expect(links.indexOf("Short version")).toBe(
-    links.indexOf("me@jeremiahcarreon.com") + 1,
-  );
-});
-
 test("the keyboard reaches every link in page order, and focus is visible", async ({
   page,
 }) => {
   await page.goto("/");
   const links = await page.getByRole("link").allTextContents();
   // The site's name comes first. The top bar's own links follow it, and
-  // top-bar.spec.ts holds which those are. Then the label's three.
+  // top-bar.spec.ts holds which those are. Then the page's own six.
   expect(links[0]).toBe("jeremiahcarreon.com");
-  const first = links.indexOf("Resume (PDF)");
+  const first = links.indexOf("me@jeremiahcarreon.com");
   expect(first).toBeGreaterThan(0);
-  expect(links.slice(first, first + 3)).toEqual([
-    "Resume (PDF)",
+  expect(links.slice(first, first + 6)).toEqual([
     "me@jeremiahcarreon.com",
-    "Short version",
+    "LinkedIn",
+    "GitHub",
+    "See the resume",
+    "Resume (PDF)",
+    "Watch the demo",
   ]);
   // The page ends with the build receipt's own links.
   expect(links.slice(-6)).toEqual([
