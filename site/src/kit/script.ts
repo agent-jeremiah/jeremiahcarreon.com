@@ -462,12 +462,13 @@ export function compile(
         ];
       case "alert":
         // The beacon turns, and a bolt flies to each device, which shakes.
-        // The camera pulls back a little, so the stuck job sits below the
-        // devices, which land in the top third.
+        // The camera pulls back a little, and aims right of the station, so
+        // the stuck job sits below the devices on a wide screen, and to the
+        // left of them on a phone.
         return [
           f(
             {
-              camera: { dx: at?.x ?? 0, dy: 350, s: 900, sx: 700 },
+              camera: { dx: (at?.x ?? 0) + 250, dy: 350, s: 900, sx: 700 },
               "beacon-red": { o: 1 },
               job: { dy: -112 },
             },
