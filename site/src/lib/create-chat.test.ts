@@ -1,6 +1,256 @@
 import { describe, expect, test } from "vitest";
-import { ERROR_TEXT, parseEvent, prepareSend, settleTalk } from "./create-chat";
+import {
+  ERROR_TEXT,
+  offerable,
+  parseEvent,
+  planLine,
+  prepareSend,
+  REST_LINE,
+  settleTalk,
+  tapLine,
+  type Question,
+} from "./create-chat";
 import { KEY_REFUSAL } from "./key-shapes";
+import { lineReader } from "./ndjson";
+
+// A question as the contract for slice 1b shows it.
+const QUESTION: Question = {
+  id: "read-down-2",
+  step: "ask",
+  text: "Patient records doesn't answer at all. What should happen?",
+  answers: [
+    {
+      id: "retry-then-person",
+      label: "Try again a little later, then stop and tell a person.",
+      recommended: true,
+      reason: "Most outages are short. If it stays down, a person finishes it.",
+    },
+    { id: "person-now", label: "Stop at once and tell a person." },
+  ],
+};
+const ANSWERS = {
+  "read-down-2": { choice: "retry-then-person", by: "visitor" },
+  "send-twice-6": { choice: "once", by: "recommended" },
+  "read-slow-2": {
+    choice: "wait-then-retry",
+    by: "visitor",
+    note: "the visitor's own words, at most 200 characters",
+  },
+};
+
+describe("reading the failure plan's lines", () => {
+  test("reads a question, with its answers, the recommended one, and its reason", () => {
+    expect(
+      parseEvent(
+        JSON.stringify({
+          type: "question",
+          question: QUESTION,
+          answered: 4,
+          total: 11,
+        }),
+      ),
+    ).toEqual({ type: "question", question: QUESTION, answered: 4, total: 11 });
+  });
+
+  test("reads the plan's progress, and the answers so far", () => {
+    expect(
+      parseEvent('{"type":"plan","answered":5,"total":11,"complete":false}'),
+    ).toEqual({ type: "plan", answered: 5, total: 11, complete: false });
+    expect(
+      parseEvent('{"type":"plan","answered":11,"total":11,"complete":true}'),
+    ).toEqual({ type: "plan", answered: 11, total: 11, complete: true });
+    expect(
+      parseEvent(JSON.stringify({ type: "answers", answers: ANSWERS })),
+    ).toEqual({ type: "answers", answers: ANSWERS });
+    expect(parseEvent('{"type":"answers","answers":{}}')).toEqual({
+      type: "answers",
+      answers: {},
+    });
+  });
+
+  test("keeps only the fields the contract names, in a question and its answers", () => {
+    const event = parseEvent(
+      JSON.stringify({
+        type: "question",
+        question: {
+          ...QUESTION,
+          html: "<b>x</b>",
+          answers: [
+            { ...QUESTION.answers[0], onclick: "x" },
+            QUESTION.answers[1],
+          ],
+        },
+        answered: 4,
+        total: 11,
+        extra: true,
+      }),
+    );
+    expect(event).toEqual({
+      type: "question",
+      question: QUESTION,
+      answered: 4,
+      total: 11,
+    });
+    expect(
+      parseEvent(
+        JSON.stringify({
+          type: "answers",
+          answers: {
+            "read-down-2": { choice: "person-now", by: "visitor", x: 1 },
+          },
+        }),
+      ),
+    ).toEqual({
+      type: "answers",
+      answers: { "read-down-2": { choice: "person-now", by: "visitor" } },
+    });
+  });
+
+  test("gives nothing for a failure plan line that is not one", () => {
+    const question = (change: Record<string, unknown>) =>
+      JSON.stringify({
+        type: "question",
+        question: { ...QUESTION, ...change },
+        answered: 4,
+        total: 11,
+      });
+    for (const line of [
+      '{"type":"question","answered":4,"total":11}',
+      question({ id: 3 }),
+      question({ text: null }),
+      question({ answers: [] }),
+      question({ answers: "Stop." }),
+      question({ answers: [{ id: "a" }] }),
+      question({ answers: [{ id: "a", label: "A", recommended: "yes" }] }),
+      question({ answers: [{ id: "a", label: "A", reason: 2 }] }),
+      question({ step: 7 }),
+      JSON.stringify({ type: "question", question: QUESTION, total: 11 }),
+      JSON.stringify({
+        type: "question",
+        question: QUESTION,
+        answered: -1,
+        total: 11,
+      }),
+      '{"type":"plan","answered":5,"total":11}',
+      '{"type":"plan","answered":"5","total":11,"complete":false}',
+      '{"type":"plan","answered":5,"total":2.5,"complete":false}',
+      '{"type":"plan","answered":12,"total":11,"complete":false}',
+      '{"type":"answers"}',
+      '{"type":"answers","answers":[]}',
+      '{"type":"answers","answers":{"q":"yes"}}',
+      '{"type":"answers","answers":{"q":{"choice":"a","by":"someone"}}}',
+      '{"type":"answers","answers":{"q":{"by":"visitor"}}}',
+      '{"type":"answers","answers":{"q":{"choice":"a","by":"visitor","note":3}}}',
+    ]) {
+      expect(parseEvent(line), line).toBeUndefined();
+    }
+  });
+
+  test("a question line cut anywhere in the stream reads whole", () => {
+    const line = `${JSON.stringify({
+      type: "question",
+      question: { ...QUESTION, text: "Le dossier n'a pas répondu. Et après ?" },
+      answered: 4,
+      total: 11,
+    })}\n`;
+    const bytes = new TextEncoder().encode(line);
+    // Cut in the middle of the "é", which takes two bytes.
+    const cut = bytes.indexOf(0xc3) + 1;
+    const lines = lineReader();
+    const read = [
+      ...lines.push(bytes.slice(0, cut)),
+      ...lines.push(bytes.slice(cut)),
+      ...lines.end(),
+    ];
+    expect(read).toHaveLength(1);
+    const event = parseEvent(read[0]);
+    expect(event?.type === "question" && event.question.text).toBe(
+      "Le dossier n'a pas répondu. Et après ?",
+    );
+  });
+});
+
+describe("the failure plan's words", () => {
+  test("the progress line", () => {
+    expect(planLine(4, 11)).toBe("Failure plan: 4 of 11");
+    expect(planLine(0, 3)).toBe("Failure plan: 0 of 3");
+  });
+
+  test("a tap's line in the talk is the answer's label, or the line for the rest", () => {
+    expect(
+      tapLine(QUESTION, { question: "read-down-2", choice: "person-now" }),
+    ).toBe("Stop at once and tell a person.");
+    expect(tapLine(QUESTION, { rest: true })).toBe(REST_LINE);
+    expect(REST_LINE).toBe("Use the recommended answer for the rest.");
+  });
+
+  test("a suggested reply the taps already hold is not offered twice", () => {
+    expect(
+      offerable(
+        [
+          "Stop at once and tell a person.",
+          "Use the recommended answer for the rest.",
+          "Our records system is old.",
+        ],
+        QUESTION,
+      ),
+    ).toEqual(["Our records system is old."]);
+    expect(offerable(["Stop at once and tell a person."], undefined)).toEqual(
+      ["Stop at once and tell a person."],
+    );
+  });
+});
+
+describe("a tap, and the answers, sent with the talk", () => {
+  const talk = [
+    { role: "visitor" as const, text: "We fax referral letters by hand." },
+    { role: "chat" as const, text: "What should happen?" },
+  ];
+  const script = { cast: [{ id: "a", object: "robot", label: "The agent" }] };
+
+  test("a tap sends the talk with its label added, the script, the answers, and the tap", () => {
+    const ready = prepareSend(
+      "Stop at once and tell a person.",
+      talk,
+      script,
+      ANSWERS,
+      { question: "read-down-2", choice: "person-now" },
+    );
+    expect(ready.send && JSON.parse(ready.body)).toEqual({
+      talk: [
+        ...talk,
+        { role: "visitor", text: "Stop at once and tell a person." },
+      ],
+      script,
+      answers: ANSWERS,
+      tap: { question: "read-down-2", choice: "person-now" },
+    });
+  });
+
+  test("the rest sends { rest: true }. With no answers yet, the body leaves them out", () => {
+    // The slice 1 Worker takes only talk and script, so a body with no
+    // answers keeps that shape. The slice 1b Worker reads none as null.
+    const ready = prepareSend(REST_LINE, talk, script, null, { rest: true });
+    expect(ready.send).toBe(true);
+    if (!ready.send) return;
+    const body = JSON.parse(ready.body) as Record<string, unknown>;
+    expect(body).toEqual({
+      talk: [...talk, { role: "visitor", text: REST_LINE }],
+      script,
+      tap: { rest: true },
+    });
+    expect(Object.keys(body)).toEqual(["talk", "script", "tap"]);
+  });
+
+  test("a typed message carries the answers, and no tap", () => {
+    const ready = prepareSend("Call the office first.", talk, script, ANSWERS);
+    expect(ready.send && JSON.parse(ready.body)).toEqual({
+      talk: [...talk, { role: "visitor", text: "Call the office first." }],
+      script,
+      answers: ANSWERS,
+    });
+  });
+});
 
 describe("reading one line of the stream", () => {
   test("reads each kind of line the contract names", () => {
@@ -134,6 +384,11 @@ describe("a message, checked before it is sent", () => {
       talk: [{ role: "visitor", text: "We count stock by hand." }],
       script: null,
     });
+    // Nothing else: no answers yet, and no tap.
+    expect(ready.send && Object.keys(JSON.parse(ready.body))).toEqual([
+      "talk",
+      "script",
+    ]);
   });
 
   test("a number or a tracking code is not taken for a key", () => {

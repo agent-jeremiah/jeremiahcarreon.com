@@ -1,0 +1,9 @@
+{"type":"start","mode":"recorded"}
+{"type":"text","text":"Now let's plan for what can go wrong. There are 3 questions. Each takes a tap. "}
+{"type":"tool","phase":"start","call":"c1","tool":"next_question"}
+{"type":"tool","phase":"end","call":"c1","tool":"next_question","ok":true,"note":"Question 1 of 3:"}
+{"type":"question","question":{"id":"read-down-2","step":"find","text":"Patient records doesn't answer at all. What should happen?","answers":[{"id":"retry-then-person","label":"Try again a little later, then stop and tell a person.","recommended":true,"reason":"Most outages are short. If it stays down, a person finishes it."},{"id":"person-now","label":"Stop at once and tell a person."}]},"answered":0,"total":3}
+{"type":"plan","answered":0,"total":3,"complete":false}
+{"type":"text","text":"Patient records doesn't answer at all. What should happen?"}
+{"type":"suggest","replies":["Stop at once and tell a person."]}
+{"type":"done"}
