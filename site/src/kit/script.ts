@@ -18,6 +18,7 @@ import {
 } from "../lib/stage";
 import {
   BOLTS,
+  CALL_PARTS,
   DEVICES,
   each,
   f,
@@ -29,6 +30,7 @@ import {
   TICKET_PARTS,
   WATCH_PARTS,
   WAYS,
+  WRITES,
   type JobKind,
   type KitId,
   type KitObject,
@@ -52,6 +54,9 @@ export const VERBS = [
   "ask",
   "look",
   "reply",
+  "convert",
+  "check",
+  "write",
 ] as const;
 export type Verb = (typeof VERBS)[number];
 
@@ -83,7 +88,7 @@ export interface ScriptBeat {
   take?: number;
   /** For produce: how many of each stock are left at the start. */
   left?: number;
-  /** For press and produce: twice. For pick: a value missing. */
+  /** For press and produce: twice. For pick: a value missing. For convert: gaps in what comes out. */
   twice?: boolean;
   missing?: number;
   /** The marked part of the sample's code this beat runs. */
@@ -885,6 +890,140 @@ export function compile(
     ];
   };
 
+  /**
+   * convert: the job crosses on an arc to the station's way in, goes down
+   * into it and out of sight, and the station works. Then it rises out of
+   * the same place in a new form, to where the station holds it. With
+   * missing, what comes out has gaps.
+   */
+  const convert = (beat: ScriptBeat, now: Now): Frame[] => {
+    const at = placeOf(beat.at);
+    const kit = kitOf(at);
+    const start = jobOf(now);
+    const above = point(at, "in");
+    const inside =
+      kit.takes === undefined ? above : to(at.x + kit.takes.x, kit.takes.y);
+    const held =
+      kit.holds === undefined
+        ? point(at, "out")
+        : to(at.x + kit.holds.x, kit.holds.y);
+    return [
+      ...travel(now, "job", start, above, 70, span(start, above), {
+        camera: shotAt(at),
+        with: kit.states.receiving,
+      }),
+      f({ job: { ...inside, o: 0 } }, 300, "in"),
+      f(kit.states.working, 300, "out"),
+      ...(kit.motion?.working ?? []),
+      f(
+        {
+          job: { ...inside, o: 1 },
+          [formOf(now)]: { o: 0 },
+          [beat.form ?? ""]: { o: 1 },
+          ...(beat.missing === undefined ? {} : { missing: { o: 1 } }),
+        },
+        0,
+      ),
+      f({ job: held }, 900, "out"),
+      f({ ...restFrom(at, "working"), ...restFrom(at, "receiving") }, 300),
+    ];
+  };
+
+  /**
+   * check: the station reads the job against its checklist. For each item
+   * in turn, it looks at the matching line, the line lights, it looks
+   * down, and the item gets its mark.
+   */
+  const checkList = (beat: ScriptBeat): Frame[] => {
+    const at = placeOf(beat.at);
+    const kit = kitOf(at);
+    return [
+      f(
+        { camera: shotAt(at), ...kit.states.working, ...kit.looks?.left },
+        300,
+        "out",
+      ),
+      ...(kit.checklist ?? []).flatMap((item) => [
+        f({ ...item.look, [item.line]: { o: 1 } }, 300, "out"),
+        f({ ...kit.looks?.down, [item.mark]: { o: 1, s: 1.3 } }, 200, "out"),
+        f({ [item.mark]: { s: 1 }, [item.line]: { o: 0 } }, 150),
+      ]),
+      f({ ...restFrom(at, "working"), ...kit.looks?.right }, 300),
+    ];
+  };
+
+  /**
+   * write: the job folds up where it is, hops low to the station's way
+   * out, and opens in a new form. Its parts build in turn. If the work
+   * under it had something missing, it is tagged unsure.
+   */
+  const write = (beat: ScriptBeat, now: Now): Frame[] => {
+    const at = placeOf(beat.at);
+    const kit = kitOf(at);
+    const form = beat.form ?? "";
+    const start = jobOf(now);
+    const dest = point(at, "out");
+    // It folds down onto the desk, and hops along it, under the robot's face.
+    const low = Math.max(start.dy, dest.dy) + 60;
+    const folded = { dx: start.dx, dy: low };
+    const writes = Object.hasOwn(WRITES, form) ? WRITES[form] : undefined;
+    const unsure =
+      writes?.unsure !== undefined &&
+      Object.hasOwn(now.poses, "missing") &&
+      now.poses.missing.o === 1
+        ? writes.unsure
+        : undefined;
+    return [
+      f(
+        { camera: shotAt(at), ...kit.looks?.left, job: { s: 1.05 } },
+        300,
+        "out",
+      ),
+      f({ job: { ...folded, s: 0.45 } }, 300, "in"),
+      f({ [formOf(now)]: { o: 0 }, [form]: { o: 1 } }, 0),
+      ...travel(now, "job", folded, { dx: dest.dx, dy: low }, 30, 600, {
+        with: kit.looks?.right,
+      }),
+      f({ job: { ...dest, s: 1 } }, 300, "out"),
+      ...(writes?.builds ?? []).map((name) =>
+        f({ [name]: { sx: 1, s: 1, o: 1 } }, 220, "out"),
+      ),
+      ...(unsure === undefined
+        ? []
+        : [
+            f(
+              { ...kit.states.failed, [unsure]: { o: 1, s: 1.15 } },
+              250,
+              "out",
+            ),
+            f({ [unsure]: { s: 1 } }, 150),
+          ]),
+      f({ job: { s: 1.04 } }, 150, "out"),
+      f({ job: { s: 1 } }, 150),
+    ];
+  };
+
+  /**
+   * ask, with a hand: the station stops, the thing it keeps pops up, and a
+   * person's hand comes for it and lifts it away.
+   */
+  const askHand = (beat: ScriptBeat): Frame[] => {
+    const at = placeOf(beat.at);
+    const kit = kitOf(at);
+    const hand = kit.hand;
+    if (hand === undefined) return [];
+    return [
+      f({ camera: shotAt(at), ...kit.states.failed }, 300, "out"),
+      f({ [hand.item]: { dy: -14, o: 1 } }, 300, "out"),
+      f({ [hand.item]: { dy: 0 } }, 200, "in"),
+      f({ [hand.part]: { dx: 0, dy: 0, o: 1 } }, 600, "out"),
+      f({ [hand.part]: { s: 0.96 }, [hand.item]: { s: 0.96 } }, 150, "in"),
+      f({ [hand.part]: { s: 1 }, [hand.item]: { s: 1 } }, 100),
+      f({ [hand.part]: hand.lift, [hand.item]: hand.lift }, 600, "inOut"),
+      f({ ...kit.looks?.right, pupils: { dx: 10, dy: -10 } }, 300),
+    ];
+  };
+
   /** The frames a beat plays, from its verb. */
   const framesOf = (beat: ScriptBeat, now: Now): Frame[] => {
     if (beat.poses !== undefined) {
@@ -903,6 +1042,12 @@ export function compile(
         return produce(beat, now);
       case "reply":
         return reply(beat, now);
+      case "convert":
+        return convert(beat, now);
+      case "check":
+        return checkList(beat);
+      case "write":
+        return write(beat, now);
       case "pick":
         if (beat.from !== undefined) return pickFrom(beat, now);
         return pick(
@@ -1135,6 +1280,10 @@ export function compile(
         ];
       }
       case "ask":
+        // At a station with a person's hand: the hand takes what it keeps.
+        if (at !== undefined && kitOf(at).hand !== undefined) {
+          return askHand(beat);
+        }
         // To a person's own station: the job goes there, by way of the agent.
         if (beat.from !== undefined || beat.via !== undefined) {
           return askPerson(beat, now);
@@ -1197,17 +1346,19 @@ export function compile(
   const jobParts: Record<string, Change> =
     kind === "ticket"
       ? TICKET_PARTS
-      : {
-          ...JOB_PARTS,
-          plane: { o: 0 },
-          ...each(chipNames, (at) => ({ ...onRecord(at), o: 0 })),
-          ...each(markNames, () => ({ o: 0 })),
-          ...each(blankNames, () => ({ o: 1 })),
-          ...each(LINES, () => ({ d: 0 })),
-          "tag-waiting": { o: 0 },
-          "tag-signed": { o: 0 },
-          signature: { d: 0 },
-        };
+      : kind === "call"
+        ? CALL_PARTS
+        : {
+            ...JOB_PARTS,
+            plane: { o: 0 },
+            ...each(chipNames, (at) => ({ ...onRecord(at), o: 0 })),
+            ...each(markNames, () => ({ o: 0 })),
+            ...each(blankNames, () => ({ o: 1 })),
+            ...each(LINES, () => ({ d: 0 })),
+            "tag-waiting": { o: 0 },
+            "tag-signed": { o: 0 },
+            signature: { d: 0 },
+          };
   const parts: Record<string, Change> = {
     camera: WIDE,
     ...places.reduce<Record<string, Change>>(
@@ -1228,6 +1379,7 @@ export function compile(
     }
     if (beat.verb === "ask" && beat.via !== undefined) return [beat.via];
     if (beat.verb === "reply" && beat.from !== undefined) return [beat.from];
+    if (beat.verb === "convert" && beat.from !== undefined) return [beat.from];
     if (beat.verb === "deliver" && beat.form !== undefined) {
       return beat.from === undefined ? [] : [beat.from];
     }
