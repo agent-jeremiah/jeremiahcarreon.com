@@ -1,0 +1,158 @@
+---
+// A team board on a stand, where work that is done is pinned, and a
+// manager's phone beside it with a bell. A kit object, drawn about its
+// anchor. The board has three cards pinned and one place free. The pin
+// for the free place is drawn over the job, so it pins the card that
+// comes.
+import { OBJECTS } from "./objects";
+import { FLOOR, n } from "../../kit/draw";
+import Plate from "../../kit/Plate.astro";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+  slots?: Record<string, string>;
+  layer?: "base" | "over";
+}
+
+const { x, station, label, layer = "base" } = Astro.props;
+// A card's size on the board, the same as the job's card.
+const CARD = { width: 150, height: 116 };
+const free = OBJECTS["team-board"].points.in;
+const pinned = [
+  { x: -103, y: 292 },
+  { x: 59, y: 292 },
+  { x: -103, y: 420 },
+];
+const pinAt = (card: { y: number }) => card.y - CARD.height / 2 + 10;
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="20" cy="340" rx="260" ry="250" />
+      <ellipse class="shadow" cx="20" cy={FLOOR + 3} rx="220" ry="12" />
+      <g class="lift" data-object="team-board">
+        {/* The board on its stand. */}
+        <rect class="steel dim" x="-170" y="488" width="12" height="112" />
+        <rect class="steel dim" x="122" y="488" width="12" height="112" />
+        <rect class="blue" x="-190" y="222" width="336" height="268" rx="10" />
+        <rect
+          class="shelf-back"
+          x="-180"
+          y="232"
+          width="316"
+          height="248"
+          rx="6"
+        />
+        {pinned.map((card) => (
+          <g class="pinned">
+            <rect
+              class="paper"
+              x={card.x - CARD.width / 2}
+              y={card.y - CARD.height / 2}
+              width={CARD.width}
+              height={CARD.height}
+              rx="10"
+            />
+            <rect
+              class="yellow"
+              x={card.x - CARD.width / 2}
+              y={card.y - CARD.height / 2}
+              width={CARD.width}
+              height="20"
+              rx="10"
+            />
+            <rect
+              class="ink soft"
+              x={card.x - 60}
+              y={card.y - 22}
+              width="110"
+              height="8"
+              rx="4"
+            />
+            <rect
+              class="ink soft"
+              x={card.x - 60}
+              y={card.y - 6}
+              width="84"
+              height="8"
+              rx="4"
+            />
+            <circle class="coral" cx={card.x} cy={pinAt(card)} r="8" />
+          </g>
+        ))}
+        {/* The free place, and its glow as a card comes. */}
+        <rect
+          class="blank"
+          x={free.x - CARD.width / 2}
+          y={free.y - CARD.height / 2}
+          width={CARD.width}
+          height={CARD.height}
+          rx="10"
+        />
+        <rect
+          class="window-glow"
+          data-part="board-glow"
+          x={free.x - CARD.width / 2 - 6}
+          y={free.y - CARD.height / 2 - 6}
+          width={CARD.width + 12}
+          height={CARD.height + 12}
+          rx="12"
+        />
+
+        {/* The manager's phone on a small stand, and its bell. */}
+        <rect class="steel" x="170" y="500" width="82" height="10" rx="3" />
+        <rect class="steel dim" x="205" y="510" width="12" height="90" />
+        <rect class="steel" x="190" y="432" width="42" height="68" rx="9" />
+        <rect class="ground" x="196" y="440" width="30" height="50" rx="5" />
+        <rect
+          class="good"
+          data-part="phone-screen"
+          x="196"
+          y="440"
+          width="30"
+          height="50"
+          rx="5"
+        />
+        <rect
+          class="bad"
+          data-part="phone-red"
+          x="196"
+          y="440"
+          width="30"
+          height="50"
+          rx="5"
+        />
+        <g data-part="board-bell">
+          <rect class="pivot" x="181" y="364" width="60" height="60" />
+          <path class="yellow" d="M196 418 q0 -24 15 -24 q15 0 15 24 Z" />
+          <circle class="yellow" cx="211" cy="421" r="4" />
+        </g>
+      </g>
+      <Plate label={label} />
+    </g>
+  </g>
+)}
+{layer === "over" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g class="station" data-station={station} aria-hidden="true">
+      <g class="lift">
+        <circle
+          class="coral"
+          data-part="pin"
+          cx={free.x}
+          cy={pinAt(free)}
+          r="9"
+        />
+      </g>
+    </g>
+  </g>
+)}

@@ -1,0 +1,149 @@
+---
+// The job as a call, in all its forms: a cassette with the recording, a
+// transcript with a line for each turn in two colors, one for each
+// speaker, and a card with a summary and two coaching note chips. Each
+// form is a part inside the job, drawn about its middle. The transcript
+// has its gaps, for bad audio, and the card its "unsure" tag.
+import { n } from "../../kit/draw";
+
+interface Props {
+  /** Where it is born: the first station's way in. */
+  x: number;
+  y: number;
+  /** Its words, by slot. */
+  words?: Record<string, string>;
+}
+
+const { x, y, words = {} } = Astro.props;
+const at = `translate(${n(x)} ${n(y)})`;
+// The transcript's lines: one speaker in blue from the left, the other in
+// violet, set in.
+const lines = [70, 56, 64, 44, 72, 50, 60].map((width, index) => ({
+  part: `tline${String(index + 1)}`,
+  y: -66 + index * 21,
+  x: index % 2 === 0 ? -40 : -24,
+  width,
+  speaker: index % 2 === 0 ? "blue" : "violet",
+}));
+// Where the audio was bad: gaps across three lines.
+const gaps = [1, 3, 4].map((index) => -66 + index * 21);
+const cardLines = [
+  { part: "cline1", y: -24, width: 120 },
+  { part: "cline2", y: -8, width: 96 },
+  { part: "cline3", y: 8, width: 108 },
+];
+---
+
+<g transform={at} aria-hidden="true">
+  <g class="job" data-part="job">
+    <g data-part="cassette">
+      <rect class="yellow" x="-46" y="-29" width="92" height="58" rx="8"></rect>
+      <rect class="paper" x="-36" y="-22" width="72" height="14" rx="3"></rect>
+      <rect class="ground" x="-28" y="-2" width="56" height="20" rx="8"></rect>
+      <circle class="paper" cx="-14" cy="8" r="6"></circle>
+      <circle class="paper" cx="14" cy="8" r="6"></circle>
+    </g>
+    <g data-part="transcript">
+      <rect
+        class="paper"
+        x="-50"
+        y="-85"
+        width="100"
+        height="170"
+        rx="4"
+      ></rect>
+      {lines.map((line) => (
+        <>
+          <rect
+            class="mark"
+            data-part={line.part}
+            x="-46"
+            y={line.y - 7}
+            width="92"
+            height="22"
+            rx="5"
+          />
+          <rect
+            class={line.speaker}
+            x={line.x}
+            y={line.y}
+            width={line.width}
+            height="8"
+            rx="4"
+          />
+        </>
+      ))}
+      <g data-part="missing">
+        {gaps.map((gap) => (
+          <>
+            <rect class="paper" x="-14" y={gap - 4} width="58" height="16" />
+            {[-2, 14, 30].map((dot) => (
+              <circle class="ink soft" cx={dot} cy={gap + 4} r="3" />
+            ))}
+          </>
+        ))}
+      </g>
+    </g>
+    <g data-part="card">
+      <rect
+        class="paper"
+        x="-75"
+        y="-58"
+        width="150"
+        height="116"
+        rx="10"
+      ></rect>
+      <rect
+        class="yellow"
+        x="-75"
+        y="-58"
+        width="150"
+        height="22"
+        rx="10"
+      ></rect>
+      <rect class="yellow" x="-75" y="-46" width="150" height="10"></rect>
+      {cardLines.map((line) => (
+        <rect
+          class="ink"
+          data-part={line.part}
+          x="-60"
+          y={line.y}
+          width={line.width}
+          height="8"
+          rx="4"
+        />
+      ))}
+      <rect
+        class="good"
+        data-part="note1"
+        x="-62"
+        y="26"
+        width="56"
+        height="22"
+        rx="11"
+      ></rect>
+      <rect
+        class="violet"
+        data-part="note2"
+        x="4"
+        y="26"
+        width="56"
+        height="22"
+        rx="11"
+      ></rect>
+      <g data-part="unsure">
+        <rect
+          class="bad"
+          x="-118"
+          y="-88"
+          width="236"
+          height="46"
+          rx="14"
+        ></rect>
+        <text class="bubble-word" x="0" y="-55" text-anchor="middle">
+          {words.unsure ?? ""}
+        </text>
+      </g>
+    </g>
+  </g>
+</g>
