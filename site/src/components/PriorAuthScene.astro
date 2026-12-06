@@ -35,7 +35,7 @@ import Robot from "../kit/Robot.astro";
 import WayOut from "../kit/WayOut.astro";
 import WritingDesk from "../kit/WritingDesk.astro";
 import "../kit/kit.css";
-import { buildItems } from "../data/build-items";
+import { buildItems, type BuildItem } from "../data/build-items";
 import { profile } from "../data/profile";
 import { sampleIds } from "../lib/code-build";
 import { demo } from "../lib/prior-auth-demo";
@@ -45,12 +45,14 @@ import CodeView from "./CodeView.astro";
 import Stage from "./Stage.astro";
 
 interface Props {
-  /** The page's one top heading, on the title card. */
+  /** The page's one top heading on the home page, on the title card. */
   headline: string;
   lead: string;
+  /** On a job's own page, the job. Its name is then the top heading. */
+  picked?: BuildItem;
 }
 
-const { headline, lead } = Astro.props;
+const { headline, lead, picked } = Astro.props;
 const payer =
   demo.record.find((field) => field.key === "payer")?.value ?? "the plan";
 const job = buildItems.find((item) => item.id === "prior-authorization");
@@ -93,21 +95,20 @@ const n = (value: number) => String(value);
     <p class="who">
       {profile.firstName} {profile.lastName}
     </p>
-    <h1 id="headline">{headline}</h1>
-    <p class="lead">{lead}</p>
+    <h1 id="headline">{picked === undefined ? headline : picked.title}</h1>
+    <p class="lead">{picked === undefined ? lead : picked.text}</p>
     <p class="go">
       <button
         type="button"
         class="big-play"
         data-action="start"
-        aria-label="Play the demo"
         data-live-only
         hidden
       >
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d="M8 5v14l11-7z"></path>
         </svg>
-        <span>Play</span>
+        <span>{picked === undefined ? "Play the first one" : "Play"}</span>
       </button>
     </p>
   </div>
@@ -161,10 +162,6 @@ const n = (value: number) => String(value);
     <p class="aside" data-note hidden></p>
   </section>
 </Stage>
-
-<script>
-  import "../scripts/prior-auth-stage";
-</script>
 
 <style>
   /* The job's name and mark, on the bezel. */

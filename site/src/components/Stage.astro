@@ -384,6 +384,13 @@ const {
     text-overflow: ellipsis;
   }
 
+  /* On the home page nothing is picked, so the title bar holds no job
+     until one is. */
+  :global([data-home]:not(.started)) .head,
+  :global([data-home]:not(.started)) .tabs {
+    visibility: hidden;
+  }
+
   /* Watch and Code, as tabs in the monitor's title bar, next to the
      job's name. Logs, Deploy, and Build join them later. They keep their
      room before the script shows them. */
