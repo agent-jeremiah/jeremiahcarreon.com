@@ -1,0 +1,302 @@
+// The failure plan for one script, from direction/16. The server decides
+// what must be asked: each step of the visitor's workflow is read for what
+// it is, and the catalog gives the questions that apply to it. The model
+// only puts them in the visitor's words.
+//
+// It keeps nothing. The script and the answers ride with each call, and
+// the plan is worked out from them every time. A question's id is its
+// entry and the index of its step, so an answer stays with its step. If
+// the step is gone, so is the answer, and the trouble it added.
+//
+// The plan's troubles have ids that start with fp-. The visitor's own
+// troubles, from the sketch, are left as they are.
+
+import {
+  CATALOG,
+  ROLES,
+  type Answer,
+  type Entry,
+  type Role,
+  type TroubleBeat,
+  type Where,
+} from "./catalog.ts";
+
+export interface Given {
+  choice: string;
+  by: "visitor" | "recommended";
+  note?: string;
+}
+export type Answers = Record<string, Given>;
+
+export interface Question {
+  id: string;
+  entry: Entry;
+  /** The index of its step in the script's beats. */
+  index: number;
+  stepId: string;
+  /** The station it is about, for {station}: the system it reads, or the step's own. */
+  station: string;
+  label: string;
+}
+
+interface Beat {
+  id?: string;
+  verb?: string;
+  at?: string;
+  from?: string;
+}
+interface Member {
+  id: string;
+  object: string;
+  label: string;
+}
+interface Trouble {
+  id: string;
+  label: string;
+  from: string;
+  goOn?: string;
+  beats: Record<string, unknown>[];
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const records = <T>(value: unknown): T[] =>
+  Array.isArray(value)
+    ? (value.filter((one) => isRecord(one)) as unknown as T[])
+    : [];
+
+/** A label as it reads inside a sentence: at most 40 characters, cut at a word. */
+function short(label: string): string {
+  if (label.length <= 40) return label;
+  const room = label.slice(0, 40);
+  const cut = room.lastIndexOf(" ");
+  return cut > 0 ? room.slice(0, cut) : room;
+}
+
+const fill = (text: string, station: string) =>
+  text.replaceAll("{station}", short(station));
+
+/** Every question the catalog asks of this script, in the order they are asked. */
+export function questionsFor(script: Record<string, unknown>): Question[] {
+  const cast = records<Member>(script.cast);
+  const beats = records<Beat>(script.beats);
+  const roleOf = (station: string | undefined): Role | undefined => {
+    const member = cast.find((one) => one.id === station);
+    return member === undefined ? undefined : ROLES[member.object];
+  };
+  const labelOf = (station: string) =>
+    cast.find((one) => one.id === station)?.label ?? station;
+  const found: Question[] = [];
+  const ask = (applies: Entry["applies"], index: number, station: string) => {
+    const beat = beats[index];
+    if (beat?.id === undefined) return;
+    for (const entry of CATALOG.filter((one) => one.applies === applies)) {
+      found.push({
+        id: `${entry.id}-${String(index)}`,
+        entry,
+        index,
+        stepId: beat.id,
+        station,
+        label: labelOf(station),
+      });
+    }
+  };
+
+  const first = beats[0];
+  if (first?.at !== undefined) ask("start", 0, first.at);
+  const readFrom = new Set<string>();
+  const agents = new Set<string>();
+  let signed = false;
+  let firstRead: number | undefined;
+  for (const [index, beat] of beats.entries()) {
+    if (index === 0 || beat.at === undefined) continue;
+    // A step reads a system when the job comes from one, or a system gives it back.
+    const system =
+      roleOf(beat.from) === "system"
+        ? beat.from
+        : beat.verb === "produce" && roleOf(beat.at) === "system"
+          ? beat.at
+          : undefined;
+    if (system !== undefined && !readFrom.has(system)) {
+      readFrom.add(system);
+      firstRead ??= index;
+      ask("read", index, system);
+    }
+    if (roleOf(beat.at) === "agent" && !agents.has(beat.at)) {
+      agents.add(beat.at);
+      ask("agent", index, beat.at);
+    }
+    if (beat.verb === "sign") {
+      ask("sign", index, beat.at);
+      signed = true;
+    }
+    // A step sends something out, or writes to a system no later step reads.
+    const readLater = beats
+      .slice(index + 1)
+      .some((later) => later.from === beat.at);
+    const out =
+      beat.verb === "send" ||
+      beat.verb === "broadcast" ||
+      roleOf(beat.at) === "out" ||
+      (beat.verb === "deliver" && roleOf(beat.at) === "system" && !readLater);
+    if (out) {
+      if (signed) ask("out-signed", index, beat.at);
+      ask("out", index, beat.at);
+    }
+  }
+  const stuck = firstRead ?? (beats.length > 1 ? 1 : 0);
+  const stuckAt = beats[stuck]?.at;
+  if (stuckAt !== undefined) ask("run-stuck", stuck, stuckAt);
+  const last = beats.length - 1;
+  const lastAt = beats[last]?.at;
+  if (lastAt !== undefined) ask("run-record", last, lastAt);
+
+  // Step by step, each step's questions in the catalog's order, and the
+  // two about the whole run last.
+  const order = (one: Question) =>
+    one.entry.applies.startsWith("run-")
+      ? 1_000 + CATALOG.indexOf(one.entry)
+      : one.index;
+  return found
+    .map((one, at) => ({ one, at }))
+    .sort(
+      (a, b) =>
+        order(a.one) - order(b.one) ||
+        CATALOG.indexOf(a.one.entry) - CATALOG.indexOf(b.one.entry) ||
+        a.at - b.at,
+    )
+    .map(({ one }) => one);
+}
+
+/** The answers that still fit the plan: a known question and one of its answers. */
+export function keptAnswers(
+  questions: readonly Question[],
+  answers: Answers,
+): Answers {
+  return Object.fromEntries(
+    questions.flatMap((question) => {
+      const given = answers[question.id];
+      if (given === undefined) return [];
+      return question.entry.answers.some((one) => one.id === given.choice)
+        ? [[question.id, given]]
+        : [];
+    }),
+  );
+}
+
+/** The trouble one answer adds, for its question in this script. */
+function troubleFor(
+  question: Question,
+  answer: Answer,
+  script: Record<string, unknown>,
+): Trouble {
+  const cast = records<Member>(script.cast);
+  const beats = records<Beat>(script.beats);
+  const step = beats[question.index];
+  const agent =
+    cast.find((one) => ROLES[one.object] === "agent")?.id ??
+    step?.at ??
+    question.station;
+  const where = (one: Where): string => {
+    switch (one) {
+      case "step":
+        return step?.at ?? question.station;
+      case "system":
+        return question.station;
+      case "agent":
+        return agent;
+      case "first":
+        return cast[0]?.id ?? question.station;
+    }
+  };
+  const beatOf = (one: TroubleBeat): Record<string, unknown> => ({
+    caption: fill(one.caption, question.label),
+    verb: one.verb,
+    at: where(one.at),
+    ...(one.from === undefined ? {} : { from: where(one.from) }),
+    ...(one.again === undefined ? {} : { again: true }),
+    ...(one.twice === undefined ? {} : { twice: true }),
+    ...(one.tape === undefined ? {} : { tape: [...one.tape] }),
+  });
+  const next = beats[question.index + 1]?.id;
+  const goOn =
+    answer.ends === "same"
+      ? question.stepId
+      : answer.ends === "next"
+        ? next
+        : undefined;
+  return {
+    id: `fp-${question.id}`,
+    label: fill(question.entry.label, question.label).slice(0, 60),
+    from: question.stepId,
+    ...(goOn === undefined ? {} : { goOn }),
+    beats: answer.trouble.map(beatOf),
+  };
+}
+
+/**
+ * The script with the plan's troubles made from the answers: the visitor's
+ * own troubles first, then one for each answer, in the plan's order.
+ */
+export function withPlan(
+  script: Record<string, unknown>,
+  questions: readonly Question[],
+  answers: Answers,
+): Record<string, unknown> {
+  const own = records<Trouble>(script.troubles).filter(
+    (one) => typeof one.id !== "string" || !one.id.startsWith("fp-"),
+  );
+  const planned = questions.flatMap((question) => {
+    const given = answers[question.id];
+    const answer = question.entry.answers.find(
+      (one) => one.id === given?.choice,
+    );
+    return answer === undefined ? [] : [troubleFor(question, answer, script)];
+  });
+  const troubles = [...own, ...planned];
+  const changed: Record<string, unknown> = { ...script };
+  if (troubles.length === 0) delete changed.troubles;
+  else changed.troubles = troubles;
+  return changed;
+}
+
+/**
+ * The script less any of the plan's troubles that name a step it no longer
+ * has. A change may take out a step that a plan's trouble starts from. The
+ * plan's own troubles go with it. The visitor's own troubles are never
+ * touched here.
+ */
+export function pruned(script: Record<string, unknown>): Record<string, unknown> {
+  if (!Array.isArray(script.troubles)) return script;
+  const steps = new Set(records<Beat>(script.beats).map((one) => one.id));
+  const troubles = (script.troubles as unknown[]).filter((one) => {
+    if (!isRecord(one) || typeof one.id !== "string" || !one.id.startsWith("fp-")) {
+      return true;
+    }
+    const goOn = one.goOn;
+    return steps.has(one.from as string) && (goOn === undefined || steps.has(goOn as string));
+  });
+  const changed: Record<string, unknown> = { ...script };
+  if (troubles.length === 0) delete changed.troubles;
+  else changed.troubles = troubles;
+  return changed;
+}
+
+/** The question as the model and the page read it, with {station} filled. */
+export function asked(question: Question) {
+  return {
+    id: question.id,
+    step: question.stepId,
+    text: fill(question.entry.question, question.label),
+    answers: question.entry.answers.map((one) => ({
+      id: one.id,
+      label: one.label,
+      ...(one.recommended === true ? { recommended: true } : {}),
+      ...(one.reason === undefined ? {} : { reason: one.reason }),
+    })),
+  };
+}
+
+/** The recommended answer of a question. */
+export const recommendedOf = (question: Question): Answer | undefined =>
+  question.entry.answers.find((one) => one.recommended === true);

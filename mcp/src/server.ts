@@ -25,6 +25,15 @@ import {
 import { checkAnswers, stepText } from "./flow.ts";
 import * as scene from "./generated/scene.js";
 import { planAWorkflow, QUESTIONS } from "./plan-a-workflow.ts";
+import {
+  asked,
+  keptAnswers,
+  pruned,
+  questionsFor,
+  recommendedOf,
+  withPlan,
+  type Answers,
+} from "./failure-plan.ts";
 import { applyChanges, MAX_CHANGES, OPS } from "./patch.ts";
 import {
   CHAT_CLIENT,
@@ -291,6 +300,123 @@ const TOOLS = [
     },
   },
   {
+    name: "next_question",
+    title: "Get the next question of the failure plan",
+    description:
+      "The failure plan for a scene's script: what can go wrong at each step, from Jeremiah's catalog, each question with its answers and the recommended one. Gives the next open question, how many are answered, and the real total, or says the plan is complete. Ask each question in the visitor's own words, one at a time, and never skip one. It keeps nothing: the script and the answers ride with each call.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        script: {
+          type: "object",
+          description:
+            "The script as it is now, in the format get_scene_format gives.",
+        },
+        answers: {
+          type: "object",
+          description:
+            "The plan's answers so far, by question id: each with choice, by (visitor or recommended), and the visitor's own words in note, if they typed them.",
+          maxProperties: 40,
+          additionalProperties: {
+            type: "object",
+            required: ["choice", "by"],
+            properties: {
+              choice: { type: "string", maxLength: 40 },
+              by: { type: "string", enum: ["visitor", "recommended"] },
+              note: { type: "string", maxLength: 200 },
+            },
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["script", "answers"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "answer_question",
+    title: "Answer a question of the failure plan",
+    description:
+      "Records one answer, adds its trouble to the script, and checks the script. For an answer the visitor typed, give the closest choice and their own words in note. Gives back the changed script, all the answers, and the count.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        script: {
+          type: "object",
+          description:
+            "The script as it is now, in the format get_scene_format gives.",
+        },
+        answers: {
+          type: "object",
+          description:
+            "The plan's answers so far, by question id: each with choice, by (visitor or recommended), and the visitor's own words in note, if they typed them.",
+          maxProperties: 40,
+          additionalProperties: {
+            type: "object",
+            required: ["choice", "by"],
+            properties: {
+              choice: { type: "string", maxLength: 40 },
+              by: { type: "string", enum: ["visitor", "recommended"] },
+              note: { type: "string", maxLength: 200 },
+            },
+            additionalProperties: false,
+          },
+        },
+        question: {
+          type: "string",
+          maxLength: 60,
+          description: "The question's id, from next_question.",
+        },
+        choice: {
+          type: "string",
+          maxLength: 40,
+          description: "The id of one of its answers.",
+        },
+        note: {
+          type: "string",
+          maxLength: 200,
+          description: "The visitor's own words, when they typed their answer.",
+        },
+      },
+      required: ["script", "answers", "question", "choice"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "answer_rest",
+    title: "Take the recommended answer for the rest of the failure plan",
+    description:
+      "Every open question of the failure plan takes its recommended answer. Gives back the changed script, all the answers, and the count. Use it only when the visitor asks for it.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        script: {
+          type: "object",
+          description:
+            "The script as it is now, in the format get_scene_format gives.",
+        },
+        answers: {
+          type: "object",
+          description:
+            "The plan's answers so far, by question id: each with choice, by (visitor or recommended), and the visitor's own words in note, if they typed them.",
+          maxProperties: 40,
+          additionalProperties: {
+            type: "object",
+            required: ["choice", "by"],
+            properties: {
+              choice: { type: "string", maxLength: 40 },
+              by: { type: "string", enum: ["visitor", "recommended"] },
+              note: { type: "string", maxLength: 200 },
+            },
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["script", "answers"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "about_this_server",
     title: "About this server",
     description:
@@ -395,6 +521,73 @@ const NOTHING_REFUSED = "This tool takes no arguments.";
 const SCENE_REFUSED =
   "This tool takes script, one object in the format get_scene_format gives.";
 const CHANGE_REFUSED = `This tool takes script and changes: the script, as get_scene_format gives it, and a list of 1 to ${String(MAX_CHANGES)} JSON Patch operations, each add, remove, replace, or move.`;
+const PLAN_REFUSED =
+  "This tool takes script and answers: the script, as get_scene_format gives it, and the plan's answers so far, by question id.";
+const ANSWER_REFUSED =
+  "This tool takes script and answers, the question's id, the choice's id, and an optional note of at most 200 characters.";
+const NOTE_REFUSED =
+  "That holds words that look like a key, a patient's details, or an address. Nothing in it is said back. Use sample data only.";
+
+/** The plan's answers, if they have the right shape. */
+function answersOf(value: unknown): Answers | null {
+  if (!isRecord(value) || Object.keys(value).length > 40) return null;
+  const out: Answers = {};
+  for (const [key, given] of Object.entries(value)) {
+    if (!isRecord(given) || !onlyKeys(given, ["choice", "by", "note"]))
+      return null;
+    const { choice, by, note } = given;
+    if (
+      typeof choice !== "string" ||
+      (by !== "visitor" && by !== "recommended")
+    ) {
+      return null;
+    }
+    if (note !== undefined && (typeof note !== "string" || note.length > 200)) {
+      return null;
+    }
+    out[key] = note === undefined ? { choice, by } : { choice, by, note };
+  }
+  return out;
+}
+
+/** What answering gives back: the changed script, checked, and the count. */
+function planned(
+  id: Id,
+  script: Record<string, unknown>,
+  answers: Answers,
+  said: string,
+): Response {
+  const questions = questionsFor(script);
+  const kept = keptAnswers(questions, answers);
+  const changed = withPlan(script, questions, kept);
+  const checked = scene.checkScript(changed, { forLink: true });
+  if (!checked.ok) {
+    return texts(
+      id,
+      [
+        [
+          "The script is unchanged. With this plan it has these problems:",
+          ...checked.problems.map((one) => `- ${one}`),
+        ].join("\n"),
+      ],
+      true,
+    );
+  }
+  const answered = Object.keys(kept).length;
+  const total = questions.length;
+  return texts(id, [
+    `${said} The failure plan is ${String(answered)} of ${String(total)}.`,
+    JSON.stringify({
+      script: changed,
+      answers: kept,
+      answered,
+      total,
+      complete: answered === total,
+      link: scene.playerLink(changed),
+    }),
+  ]);
+}
+
 const SCENE_FORMAT = [
   "The script format for a scene as a JSON Schema, then the kits, then a worked example, each as JSON.",
   "A script says who is on stage and what happens. The cast is a list of stations, left to right, each played by a kit object. Each beat has a caption, the station it happens at, and one verb. The stage turns each verb into motion. Troubles are runs where something goes wrong. A script has no poses and no pixels.",
@@ -529,7 +722,8 @@ function callTool(
           true,
         );
       }
-      const checked = scene.checkScript(applied.script, { forLink: true });
+      const after = pruned(applied.script);
+      const checked = scene.checkScript(after, { forLink: true });
       if (!checked.ok) {
         return texts(
           id,
@@ -546,9 +740,152 @@ function callTool(
       }
       const count = args.changes.length;
       return texts(id, [
-        `The script is good, with ${String(count)} ${count === 1 ? "change" : "changes"}. Play it here: ${scene.playerLink(applied.script)}`,
-        JSON.stringify(applied.script),
+        `The script is good, with ${String(count)} ${count === 1 ? "change" : "changes"}. Play it here: ${scene.playerLink(after)}`,
+        JSON.stringify(after),
       ]);
+    }
+    case "next_question":
+    case "answer_rest": {
+      if (
+        !isRecord(args) ||
+        !onlyKeys(args, ["script", "answers"]) ||
+        !isRecord(args.script)
+      ) {
+        return texts(id, [PLAN_REFUSED], true);
+      }
+      const answers = answersOf(args.answers);
+      if (answers === null) return texts(id, [PLAN_REFUSED], true);
+      if (scene.holdsRefusedWords(answers)) {
+        return texts(id, [NOTE_REFUSED], true);
+      }
+      const script = pruned(args.script);
+      const checked = scene.checkScript(script);
+      if (!checked.ok) {
+        return texts(
+          id,
+          [
+            checked.refused === true
+              ? checked.problems.join("\n")
+              : [
+                  "The script has these problems:",
+                  ...checked.problems.map((one) => `- ${one}`),
+                ].join("\n"),
+          ],
+          true,
+        );
+      }
+      const questions = questionsFor(script);
+      const kept = keptAnswers(questions, answers);
+      if (name === "answer_rest") {
+        const open = questions.filter((one) => !(one.id in kept));
+        const filled: Answers = { ...kept };
+        for (const question of open) {
+          const recommended = recommendedOf(question);
+          if (recommended !== undefined) {
+            filled[question.id] = { choice: recommended.id, by: "recommended" };
+          }
+        }
+        return planned(
+          id,
+          script,
+          filled,
+          `Recorded the recommended answer for ${String(open.length)} open ${open.length === 1 ? "question" : "questions"}.`,
+        );
+      }
+      const answered = questions.filter((one) => one.id in kept).length;
+      const total = questions.length;
+      const open = questions.find((one) => !(one.id in kept));
+      if (open === undefined) {
+        return texts(id, [
+          `The failure plan is complete: ${String(answered)} of ${String(total)}. Every answer is a trouble in the script, under Break it.`,
+          JSON.stringify({ complete: true, answered, total }),
+        ]);
+      }
+      const question = asked(open);
+      return texts(id, [
+        [
+          `Question ${String(answered + 1)} of ${String(total)}: ${question.text}`,
+          "Answers:",
+          ...question.answers.map(
+            (one) =>
+              `- ${one.label}${one.reason === undefined ? "" : ` Recommended: ${one.reason}`}`,
+          ),
+          "- Something else, in the visitor's own words.",
+          "Ask it in the visitor's words, naming their systems. The page shows these answers as taps.",
+        ].join("\n"),
+        JSON.stringify({ complete: false, answered, total, question }),
+      ]);
+    }
+    case "answer_question": {
+      if (
+        !isRecord(args) ||
+        !onlyKeys(args, ["script", "answers", "question", "choice", "note"]) ||
+        !isRecord(args.script) ||
+        typeof args.question !== "string" ||
+        typeof args.choice !== "string" ||
+        (args.note !== undefined &&
+          (typeof args.note !== "string" || args.note.length > 200))
+      ) {
+        return texts(id, [ANSWER_REFUSED], true);
+      }
+      const answers = answersOf(args.answers);
+      if (answers === null) return texts(id, [ANSWER_REFUSED], true);
+      if (scene.holdsRefusedWords([answers, args.note ?? ""])) {
+        return texts(id, [NOTE_REFUSED], true);
+      }
+      const script = pruned(args.script);
+      const checked = scene.checkScript(script);
+      if (!checked.ok) {
+        return texts(
+          id,
+          [
+            checked.refused === true
+              ? checked.problems.join("\n")
+              : [
+                  "The script has these problems:",
+                  ...checked.problems.map((one) => `- ${one}`),
+                ].join("\n"),
+          ],
+          true,
+        );
+      }
+      const questions = questionsFor(script);
+      const question = questions.find((one) => one.id === args.question);
+      if (question === undefined) {
+        return texts(
+          id,
+          [
+            "That question isn't in the plan for this script. Call next_question for the open one.",
+          ],
+          true,
+        );
+      }
+      const choice = question.entry.answers.find(
+        (one) => one.id === args.choice,
+      );
+      if (choice === undefined) {
+        return texts(
+          id,
+          [
+            `That answer isn't one of the question's answers: ${question.entry.answers.map((one) => one.id).join(", ")}.`,
+          ],
+          true,
+        );
+      }
+      const given =
+        typeof args.note === "string" && args.note.trim() !== ""
+          ? {
+              choice: choice.id,
+              by: "visitor" as const,
+              note: args.note.trim(),
+            }
+          : { choice: choice.id, by: "visitor" as const };
+      return planned(
+        id,
+        script,
+        { ...keptAnswers(questions, answers), [question.id]: given },
+        `Recorded: ${choice.label.replace(/\.$/, "")}.`,
+      );
     }
     case "about_this_server":
       if (!isRecord(args) || !onlyKeys(args, [])) {
