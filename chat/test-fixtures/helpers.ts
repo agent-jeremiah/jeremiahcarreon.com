@@ -88,6 +88,65 @@ export async function formatParts(): Promise<string[]> {
   return body.result.content.map((part) => part.text);
 }
 
+/**
+ * One tool, asked of the real server directly, with no chat between. The
+ * tests use it to know what the server says, so they never guess it.
+ */
+export async function serverCall(
+  name: string,
+  args: Record<string, unknown>,
+): Promise<{ ok: boolean; parts: string[] }> {
+  const response = await handle(
+    new Request("https://mcp.jeremiahcarreon.com/mcp", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name, arguments: args },
+      }),
+    }),
+  );
+  const body = (await response.json()) as {
+    result?: { content: { text: string }[]; isError?: boolean };
+  };
+  if (body.result === undefined) {
+    throw new Error(`The server has no answer to ${name}.`);
+  }
+  return {
+    ok: body.result.isError !== true,
+    parts: body.result.content.map((part) => part.text),
+  };
+}
+
+/** A failure plan's part 2, as the server's tools give it. */
+export interface PlanPart {
+  complete: boolean;
+  answered: number;
+  total: number;
+  question?: {
+    id: string;
+    text: string;
+    answers: { id: string; label: string; recommended?: boolean }[];
+  };
+  script?: Record<string, unknown>;
+  answers?: Record<string, { choice: string; by: string; note?: string }>;
+  link?: string;
+}
+
+/** A tool's part 2, read as the failure plan. */
+export async function planCall(
+  name: string,
+  args: Record<string, unknown>,
+): Promise<{ parts: string[]; plan: PlanPart }> {
+  const answer = await serverCall(name, args);
+  if (!answer.ok || answer.parts[1] === undefined) {
+    throw new Error(`The server refused ${name}: ${answer.parts.join(" ")}`);
+  }
+  return { parts: answer.parts, plan: JSON.parse(answer.parts[1]) as PlanPart };
+}
+
 export const text = (words: string): Block => ({ type: "text", text: words });
 
 let uses = 0;

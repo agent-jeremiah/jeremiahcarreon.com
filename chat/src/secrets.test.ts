@@ -16,6 +16,7 @@ import {
   KEY,
   makeDeps,
   MARK,
+  planCall,
   runChat,
   says,
   talk,
@@ -101,6 +102,51 @@ describe("a key in a message", () => {
     expect(server.sent).toHaveLength(0);
   });
 
+  test("in the answers the page sends is refused the same way", async () => {
+    const driver = fakeDriver([says("Hello.")]);
+    const { deps, server } = makeDeps({ driver });
+    const { lines, raw } = await runChat(
+      {
+        talk: talk("We fax letters."),
+        script: example(),
+        answers: {
+          "read-down-2": {
+            choice: "person-now",
+            by: "visitor",
+            note: `Our key is ${KEY}.`,
+          },
+        },
+      },
+      deps,
+    );
+    expect(lines.at(-1)).toEqual({
+      type: "stop",
+      reason: "secret",
+      text: KEY_REFUSAL,
+    });
+    expect(raw).not.toContain(KEY);
+    expect(driver.sent).toHaveLength(0);
+    expect(server.sent).toHaveLength(0);
+  });
+
+  test("in a tap is refused the same way, and the tap is never applied", async () => {
+    const driver = fakeDriver([says("Hello.")]);
+    const { deps, server } = makeDeps({ driver });
+    const { lines, raw } = await runChat(
+      {
+        talk: talk("We fax letters."),
+        script: example(),
+        answers: {},
+        tap: { question: "read-down-2", choice: KEY },
+      },
+      deps,
+    );
+    expect(lines.at(-1)).toMatchObject({ type: "stop", reason: "secret" });
+    expect(raw).not.toContain(KEY);
+    expect(driver.sent).toHaveLength(0);
+    expect(server.sent).toHaveLength(0);
+  });
+
   test("is checked before any other cap, so even a long message is not counted", async () => {
     const { deps, counter } = makeDeps();
     const { lines } = await runChat(
@@ -169,6 +215,59 @@ describe("a marked string", () => {
     );
     const tape = lines.filter((line) => line.type === "tool");
     expect(tape).toHaveLength(2);
+    expect(JSON.stringify(tape)).not.toContain(MARK);
+    expect(JSON.stringify(events)).not.toContain(MARK);
+    expect(JSON.stringify(server.events)).not.toContain(MARK);
+    expect(printed()).not.toContain(MARK);
+  });
+
+  test("in the failure plan's answers, a tap's line, and a typed note is in no event and no console line", async () => {
+    const script = example();
+    const { plan } = await planCall("next_question", { script, answers: {} });
+    const question = plan.question;
+    const choice = question?.answers[0];
+    if (question === undefined || choice === undefined) {
+      throw new Error("The plan has no question.");
+    }
+    const answers = {
+      [question.id]: {
+        choice: choice.id,
+        by: "visitor",
+        note: `${MARK} here.`,
+      },
+    };
+    const { plan: next } = await planCall("next_question", { script, answers });
+    const open = next.question;
+    const tapped = open?.answers[0];
+    const driver = fakeDriver([
+      calls([
+        use("answer_question", {
+          question: question.id,
+          choice: choice.id,
+          note: `We ${MARK} first.`,
+        }),
+      ]),
+      says(`Noted ${MARK}.`),
+    ]);
+    const { deps, server, events } = makeDeps({ driver });
+    const { lines } = await runChat(
+      {
+        talk: talk("We fax letters.", "A question.", `Tapped ${MARK}.`),
+        script,
+        answers,
+        ...(open === undefined || tapped === undefined
+          ? {}
+          : { tap: { question: open.id, choice: tapped.id } }),
+      },
+      deps,
+    );
+    // It did go through: the model and the server saw it.
+    expect(JSON.stringify(driver.sent[0]?.messages)).toContain(MARK);
+    expect(server.calls("answer_question").length).toBeGreaterThan(0);
+    expect(JSON.stringify(server.calls("answer_question"))).toContain(MARK);
+    // And it was kept nowhere, and never put on the tape.
+    const tape = lines.filter((line) => line.type === "tool");
+    expect(tape.length).toBeGreaterThan(0);
     expect(JSON.stringify(tape)).not.toContain(MARK);
     expect(JSON.stringify(events)).not.toContain(MARK);
     expect(JSON.stringify(server.events)).not.toContain(MARK);

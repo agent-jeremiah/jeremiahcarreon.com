@@ -239,7 +239,7 @@ describe("the model sends only changes", () => {
     const { deps } = makeDeps({ driver });
     await runChat({ talk: talk(FIRST), script: null }, deps);
     const tools = driver.sent[0]?.tools ?? [];
-    expect(tools.map((tool) => tool.name)).toEqual([
+    expect(tools.map((tool) => tool.name).slice(0, 2)).toEqual([
       "check_scene",
       "change_scene",
     ]);
@@ -398,6 +398,9 @@ describe("what the model is sent", () => {
       { type: "ephemeral" },
     ]);
     expect(sent?.tools.map((tool) => tool.cache_control)).toEqual([
+      undefined,
+      undefined,
+      undefined,
       undefined,
       { type: "ephemeral" },
     ]);

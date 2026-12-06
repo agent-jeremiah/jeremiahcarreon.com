@@ -51,7 +51,21 @@ describe("the config", () => {
       requestsPerHour: 60,
       dayDollars: 2,
       bodyBytes: 65536,
-      tools: ["check_scene", "change_scene"],
+      tools: [
+        "check_scene",
+        "change_scene",
+        "next_question",
+        "answer_question",
+        "answer_rest",
+      ],
+      filled: {
+        change_scene: ["script"],
+        next_question: ["script", "answers"],
+        answer_question: ["script", "answers"],
+        answer_rest: ["script", "answers"],
+      },
+      planAnswers: 40,
+      noteChars: 200,
     });
   });
 
