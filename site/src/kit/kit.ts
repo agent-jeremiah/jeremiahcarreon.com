@@ -550,7 +550,8 @@ export const KIT = {
       },
     },
     slots: [],
-    shot: { dx: 0, dy: 430, s: 640, sx: 480 },
+    // A little taller than most, so the ledger on top clears the edge.
+    shot: { dx: 0, dy: 412, s: 664, sx: 500 },
     // The order goes into the slot, and out of sight.
     takes: { x: 0, y: 306 },
     motion: {

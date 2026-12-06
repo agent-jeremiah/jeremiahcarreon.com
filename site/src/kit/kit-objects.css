@@ -92,7 +92,9 @@
   opacity: 0;
 }
 
-/* The REST APIs job's objects. A part that turns about a pivot is drawn
+/* The REST APIs job's objects. Its words are shown in a shot of two
+   stations, so they are drawn a little larger, to stay 14 pixels tall on
+   a phone. A part that turns about a pivot is drawn
    in a group moved to that pivot, and turns about its own origin. */
 [data-shots] .at-pivot {
   transform-box: view-box;
@@ -127,10 +129,10 @@
 
 [data-shots] .reason-word {
   fill: #0b1020;
-  font: 700 28px var(--sans);
+  font: 700 32px var(--sans);
 }
 
 [data-shots] .stamp-word {
   fill: #ffffff;
-  font: 800 28px var(--head);
+  font: 800 32px var(--head);
 }

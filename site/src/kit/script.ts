@@ -523,7 +523,14 @@ export function compile(
     const near = Math.abs(places.indexOf(at) - places.indexOf(from)) <= 1;
     if (near) {
       frames.push(
-        f({ camera: shotAt(at), ...kitOf(from).states.sending }, 600),
+        // A job sent in a new form lights both stations, so both stay in view.
+        f(
+          {
+            camera: beat.form === undefined ? shotAt(at) : pairShot(from, at),
+            ...kitOf(from).states.sending,
+          },
+          600,
+        ),
         // A station that sent the job in a new form settles as it lands.
         ...arc(
           "job",
@@ -1110,9 +1117,9 @@ export function compile(
       f(along(ends), 350, "in"),
       f(
         {
-          ...Object.assign(
+          ...targets.reduce<Record<string, Change>>(
+            (all, one) => ({ ...all, ...kitOf(one).states.receiving }),
             {},
-            ...targets.map((one) => kitOf(one).states.receiving),
           ),
           job: { o: 0, s: 0.6 },
           pulse2: { o: 0, s: 0.6 },

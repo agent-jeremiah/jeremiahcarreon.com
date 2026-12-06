@@ -98,20 +98,30 @@ const clock = { x: 75, y: 506 };
         <g data-part="tray-clock">
           <circle class="paper" cx={clock.x} cy={clock.y} r="28" />
           <circle class="ring-track" cx={clock.x} cy={clock.y} r="20" />
-          <g transform={`rotate(-90 ${n(clock.x)} ${n(clock.y)})`}>
-            <circle
-              class="ring-fill"
-              data-part="clock-fill"
-              cx={clock.x}
-              cy={clock.y}
-              r="20"
-              pathLength="1"
+          {/* The ring fills from the top, clockwise. */}
+          <path
+            class="ring-fill"
+            data-part="clock-fill"
+            d={`M${n(clock.x)} ${n(clock.y - 20)} a20 20 0 1 1 0 40 a20 20 0 1 1 0 -40`}
+            pathLength="1"
+          />
+          {/* The hand turns about the clock's middle: its pivot box is centered there. */}
+          <g data-part="clock-hand">
+            <rect
+              class="pivot"
+              x={clock.x - 18}
+              y={clock.y - 18}
+              width="36"
+              height="36"
             />
-          </g>
-          <g transform={`translate(${n(clock.x)} ${n(clock.y)})`}>
-            <g data-part="clock-hand" class="at-pivot">
-              <rect class="ink" x="-2" y="-17" width="4" height="17" rx="2" />
-            </g>
+            <rect
+              class="ink"
+              x={clock.x - 2}
+              y={clock.y - 17}
+              width="4"
+              height="17"
+              rx="2"
+            />
           </g>
           <circle class="ink" cx={clock.x} cy={clock.y} r="4" />
         </g>
