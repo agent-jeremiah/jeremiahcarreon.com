@@ -56,6 +56,27 @@ describe("plain talk about a chore gets through", () => {
   });
 });
 
+// A check that a caller can make slow is a fault. The chat checks every
+// message, and the whole talk, before anything else. One shape once took
+// seconds on a long run of letters, so a 64 KB message could tie up the
+// chat. Each long message must cost no more than a read.
+describe("a long message", () => {
+  test.each([
+    ["one letter, again and again", "x".repeat(65_536)],
+    ["letters and digits, again and again", "a1".repeat(32_768)],
+    ["words with spaces", "word ".repeat(13_000)],
+  ])("of %s is checked in a fraction of a second", (_, long) => {
+    const started = performance.now();
+    looksLikeKey(long);
+    expect(performance.now() - started).toBeLessThan(250);
+  });
+
+  test("a long run of letters and digits mixed is still caught", () => {
+    expect(looksLikeKey(`Here: ${"a1".repeat(40)}`)).toBe(true);
+    expect(looksLikeKey(`Here: ${"x".repeat(40)}`)).toBe(false);
+  });
+});
+
 describe("what the page and the chat say when they hold a message back", () => {
   test("says why, and where a key belongs, in plain words", () => {
     expect(KEY_REFUSAL).toMatch(/key or a password/);
