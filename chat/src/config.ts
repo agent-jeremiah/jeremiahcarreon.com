@@ -23,7 +23,7 @@ export interface ChatConfig {
   dayDollars: number;
   /** The largest body a turn may send, in bytes. */
   bodyBytes: number;
-  /** The most answers a failure plan the page sends may hold. */
+  /** The most answers a failure plan the page sends may hold. The server holds the same. */
   planAnswers: number;
   /** The most characters in an answer's note, the visitor's own words. */
   noteChars: number;
@@ -45,7 +45,7 @@ export const CONFIG: ChatConfig = {
   requestsPerHour: 60,
   dayDollars: 2,
   bodyBytes: 64 * 1024,
-  planAnswers: 200,
+  planAnswers: 40,
   noteChars: 200,
   tools: [
     "check_scene",
