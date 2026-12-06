@@ -125,11 +125,30 @@ function sketchOf(talk: string): Record<string, unknown> {
   throw new Error(`No first sketch in ${talk}.`);
 }
 const clinic = () => clone(sketchOf("clinic-referrals"));
+
+/** Every question's id, in order, answering each with its first answer. */
+const ids = async (script: unknown) => {
+  const found: string[] = [];
+  let answers: Answers = {};
+  for (;;) {
+    const got = await next(script, answers);
+    if (got.question === undefined) return found;
+    found.push(got.question.id);
+    const pick = got.question.answers[0];
+    if (pick === undefined) throw new Error("No answer.");
+    answers = {
+      ...answers,
+      [got.question.id]: { choice: pick.id, by: "visitor" },
+    };
+  }
+};
+
 // The clinic's first sketch: its start, its patient records, its agent,
 // its signature, and its way out, each with the entries that apply, and
 // the two about the whole run. Slice 1c added six entries: three at each
-// system it reads, and three where someone signs.
-const CLINIC = 17;
+// system it reads, and three where someone signs. Slice 1d added eight
+// here: one at the system, four at the agent, and three at the way out.
+const CLINIC = 25;
 
 describe("the catalog", () => {
   test("each entry asks one plain question, with two or three answers, one of them recommended and why", () => {
@@ -221,7 +240,7 @@ describe("the catalog", () => {
 });
 
 describe("next_question", () => {
-  test("gives the clinic's first sketch seventeen questions, the first about its first step", async () => {
+  test("gives the clinic's first sketch twenty-five questions, the first about its first step", async () => {
     const got = await next(clinic());
     expect(got.total).toBe(CLINIC);
     expect(got.answered).toBe(0);
@@ -261,21 +280,6 @@ describe("next_question", () => {
 
   // Direction/19: "The question is asked only where it applies."
   test("asks slice 1c's questions only where they apply: at a system read, or where someone signs", async () => {
-    const ids = async (script: unknown) => {
-      const found: string[] = [];
-      let answers: Answers = {};
-      for (;;) {
-        const got = await next(script, answers);
-        if (got.question === undefined) return found;
-        found.push(got.question.id);
-        const pick = got.question.answers[0];
-        if (pick === undefined) throw new Error("No answer.");
-        answers = {
-          ...answers,
-          [got.question.id]: { choice: pick.id, by: "visitor" },
-        };
-      }
-    };
     const all = await ids(clinic());
     for (const entry of [
       "read-pass",
@@ -302,6 +306,50 @@ describe("next_question", () => {
         one.startsWith("read-"),
       ),
     ).toBe(false);
+  });
+
+  // Direction/19: slice 1d's questions, each only where it applies.
+  test("asks about timed runs only when the work starts on a timer", async () => {
+    const plain = await ids(clinic());
+    expect(plain.some((one) => one.startsWith("timer-"))).toBe(false);
+    const timed = await ids({ ...clinic(), timer: "Every Monday at 9" });
+    expect(timed.filter((one) => one.startsWith("timer-"))).toEqual([
+      "timer-overlap-0",
+      "timer-missed-0",
+    ]);
+  });
+
+  test("asks about half done only where the work goes out to a second place", async () => {
+    expect(
+      (await ids(clinic())).some((one) => one.startsWith("send-half-")),
+    ).toBe(false);
+    const twice = clinic() as { beats: Record<string, unknown>[] };
+    twice.beats.push({
+      id: "file",
+      title: "File a copy",
+      caption: "A copy goes back to the patient records.",
+      verb: "deliver",
+      at: "records",
+    });
+    const found = await ids(twice);
+    expect(found.filter((one) => one.startsWith("send-half-"))).toEqual([
+      `send-half-${String(twice.beats.length - 1)}`,
+    ]);
+  });
+
+  test("asks the model's questions once at each agent", async () => {
+    const found = await ids(clinic());
+    for (const entry of [
+      "agent-down",
+      "agent-refuses",
+      "agent-cost",
+      "agent-sees",
+    ]) {
+      expect(
+        found.filter((one) => one.startsWith(`${entry}-`)),
+        entry,
+      ).toHaveLength(1);
+    }
   });
 
   test("says the plan is complete once every question is answered, and the model's part says so too", async () => {

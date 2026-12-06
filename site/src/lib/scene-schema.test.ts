@@ -211,8 +211,10 @@ describe("the format is the script's", () => {
     expect(problemsOf(empty)).toContain("/timer: must not be empty");
   });
 
-  test("a failure plan has room: up to 24 troubles", () => {
-    expect(SCRIPT_SCHEMA.properties.troubles.maxItems).toBe(24);
+  // Raised from 24 in slice 1d: with no cap on questions (direction/16),
+  // prior authorization's own workflow already needs 30.
+  test("a failure plan has room: up to 64 troubles", () => {
+    expect(SCRIPT_SCHEMA.properties.troubles.maxItems).toBe(64);
   });
 });
 
@@ -771,7 +773,8 @@ describe("the link that carries a script", () => {
     }
   });
 
-  test("the size limit is still 12 KB", () => {
-    expect(MAX_SCRIPT_BYTES).toBe(12 * 1024);
+  // Raised from 12 KB in slice 1d, for a whole failure plan of 64 troubles.
+  test("the size limit is 32 KB", () => {
+    expect(MAX_SCRIPT_BYTES).toBe(32 * 1024);
   });
 });
