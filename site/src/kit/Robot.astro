@@ -1,0 +1,172 @@
+---
+// The agent: the site's robot at its table, with its review tray and
+// its flag. A kit object.
+import { A, FLOOR, n, RECORD_LINE, shift } from "./draw";
+
+interface Props {
+  /** The x of its station's middle. */
+  x: number;
+}
+
+const { x } = Astro.props;
+const lines = [100, 84, 92, 70, 60];
+---
+
+<g transform={shift(x, A)}>
+  {/* The agent: the robot at its table. */}
+  <g
+    class="station"
+    data-station="agent"
+    role="button"
+    tabindex="0"
+    aria-label="The agent: go to its step"
+  >
+    <ellipse class="spot" cx={A + 20} cy="300" rx="260" ry="250"></ellipse>
+    <ellipse
+      class="shadow"
+      cx={A - 30}
+      cy={FLOOR + 3}
+      rx="180"
+      ry="12"
+    ></ellipse>
+    <g class="lift" data-object="worker">
+      <rect class="steel" x={A + 38} y="222" width="5" height="40"></rect>
+      <circle class="bulb" cx={A + 40} cy="216" r="11"></circle>
+      <rect
+        class="yellow"
+        x={A - 20}
+        y="258"
+        width="120"
+        height="88"
+        rx="26"
+      ></rect>
+      <rect
+        class="ground"
+        x={A - 7}
+        y="280"
+        width="94"
+        height="46"
+        rx="20"
+      ></rect>
+      <g data-part="pupils">
+        <g class="blink">
+          <circle class="paper" cx={A + 18} cy="303" r="11"></circle>
+          <circle class="paper" cx={A + 62} cy="303" r="11"></circle>
+        </g>
+      </g>
+      <g data-part="eyes-shut">
+        <rect
+          class="paper"
+          x={A + 6}
+          y="300"
+          width="24"
+          height="6"
+          rx="3"
+        ></rect>
+        <rect
+          class="paper"
+          x={A + 50}
+          y="300"
+          width="24"
+          height="6"
+          rx="3"
+        ></rect>
+      </g>
+      <rect class="steel" x={A + 30} y="345" width="20" height="12"></rect>
+      <rect
+        class="yellow"
+        x={A - 15}
+        y="354"
+        width="110"
+        height="116"
+        rx="22"
+      ></rect>
+      <circle class="chest" cx={A + 40} cy="398" r="7"></circle>
+      <path class="limb" d={`M${n(A + 92)} 380 L${n(A + 110)} 440`}></path>
+      <g data-part="arm">
+        <rect class="pivot" x={A - 72} y="320" width="120" height="120"></rect>
+        <path class="limb" d={`M${n(A - 12)} 380 L${n(A - 52)} 436`}></path>
+      </g>
+      <rect
+        class="steel"
+        x={A - 180}
+        y="470"
+        width="300"
+        height="16"
+        rx="6"
+      ></rect>
+      <rect
+        class="steel dim"
+        x={A - 165}
+        y="486"
+        width="12"
+        height="114"
+      ></rect>
+      <rect class="steel dim" x={A + 93} y="486" width="12" height="114"></rect>
+      {/* The record stays here once the letter is drafted. */}
+      <g data-part="record-rest">
+        <rect
+          class="paper"
+          x={A - 160}
+          y="290"
+          width="130"
+          height="170"
+          rx="8"
+        ></rect>
+        {lines.map((width, at) => (
+          <rect
+            class="ink soft"
+            x={A - 145}
+            y={RECORD_LINE.y + at * RECORD_LINE.gap - 7}
+            width={width}
+            height="12"
+            rx="6"
+          />
+        ))}
+      </g>
+    </g>
+  </g>
+
+  <g class="follow-agent">
+    <g data-part="needs-person">
+      <rect class="steel" x={A + 108} y="190" width="6" height="110"></rect>
+      <rect
+        class="bad"
+        x={A + 114}
+        y="190"
+        width="206"
+        height="44"
+        rx="6"
+      ></rect>
+      <text
+        aria-hidden="true"
+        class="flag-text"
+        x={A + 217}
+        y="220"
+        text-anchor="middle"
+      >
+        Needs a person
+      </text>
+    </g>
+    <g data-object="tray" data-part="tray">
+      <rect class="steel dim" x="1096" y="550" width="10" height="50"></rect>
+      <rect
+        class="steel"
+        x="1036"
+        y="515"
+        width="130"
+        height="36"
+        rx="6"
+      ></rect>
+      <text
+        aria-hidden="true"
+        class="tray-text"
+        x="1101"
+        y="541"
+        text-anchor="middle"
+      >
+        Review
+      </text>
+    </g>
+  </g>
+</g>

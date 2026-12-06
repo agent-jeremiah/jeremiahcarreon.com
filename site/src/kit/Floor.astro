@@ -1,0 +1,14 @@
+---
+// The wall and the floor, far wider than any cast.
+import { FLOOR } from "./draw";
+---
+
+<rect
+  class="wall"
+  x="-1400"
+  y="-1200"
+  width="4800"
+  height={1200 + FLOOR}
+></rect>
+<rect class="floor" x="-1400" y={FLOOR} width="4800" height="1400"></rect>
+<rect class="floor-line" x="-1400" y={FLOOR - 2} width="4800" height="4"></rect>
