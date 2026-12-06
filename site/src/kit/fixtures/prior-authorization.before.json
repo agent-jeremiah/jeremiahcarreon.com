@@ -1,2287 +1,2257 @@
 {
- "stations": [
-  {
-   "id": "desk",
-   "label": "Front desk"
-  },
-  {
-   "id": "ehr",
-   "label": "The EHR"
-  },
-  {
-   "id": "agent",
-   "label": "The agent"
-  },
-  {
-   "id": "letter",
-   "label": "The writing desk"
-  },
-  {
-   "id": "out",
-   "label": "Mail, fax, or email"
-  }
- ],
- "parts": {
-  "camera": {
-   "dx": 1000,
-   "dy": 430,
-   "s": 2080,
-   "sx": 480
-  },
-  "hand": {
-   "dx": -260,
-   "dy": 170,
-   "o": 0
-  },
-  "button": {},
-  "ring": {
-   "o": 0,
-   "s": 0.4
-  },
-  "card": {
-   "o": 0
-  },
-  "guest": {
-   "o": 0
-  },
-  "barrier": {
-   "o": 0
-  },
-  "lock": {},
-  "job": {
-   "o": 0,
-   "s": 0.6
-  },
-  "slip": {
-   "o": 0
-  },
-  "record": {
-   "o": 0
-  },
-  "letterform": {
-   "o": 0
-  },
-  "envelope": {
-   "o": 0
-  },
-  "star": {
-   "o": 0
-  },
-  "stuck": {
-   "o": 0
-  },
-  "missing": {
-   "o": 0
-  },
-  "retry-arrow": {
-   "o": 0
-  },
-  "slip2": {
-   "o": 0,
-   "s": 0.6
-  },
-  "seen": {
-   "o": 0
-  },
-  "stamp": {
-   "r": -50,
-   "o": 0
-  },
-  "drawer1": {},
-  "drawer2": {},
-  "drawer3": {},
-  "light1": {
-   "o": 0.3
-  },
-  "light2": {
-   "o": 0.3
-  },
-  "light3": {
-   "o": 0.3
-  },
-  "ring-track": {
-   "o": 0
-  },
-  "ring-fill": {
-   "d": 0,
-   "o": 0
-  },
-  "ring-red": {
-   "o": 0
-  },
-  "pupils": {},
-  "eyes-shut": {
-   "o": 0
-  },
-  "arm": {},
-  "record-rest": {
-   "o": 0
-  },
-  "chip1": {
-   "dx": -345,
-   "dy": 70,
-   "o": 0
-  },
-  "chip2": {
-   "dx": -345,
-   "dy": 52,
-   "o": 0
-  },
-  "chip3": {
-   "dx": -345,
-   "dy": 34,
-   "o": 0
-  },
-  "chip4": {
-   "dx": -345,
-   "dy": 16,
-   "o": 0
-  },
-  "mark1": {
-   "o": 0
-  },
-  "mark2": {
-   "o": 0
-  },
-  "mark3": {
-   "o": 0
-  },
-  "mark4": {
-   "o": 0
-  },
-  "needs-person": {
-   "o": 0,
-   "dy": 30
-  },
-  "tray": {
-   "o": 0
-  },
-  "lamp-light": {
-   "o": 0
-  },
-  "blank1": {
-   "o": 1
-  },
-  "blank2": {
-   "o": 1
-  },
-  "blank3": {
-   "o": 1
-  },
-  "blank4": {
-   "o": 1
-  },
-  "line1": {
-   "d": 0
-  },
-  "line2": {
-   "d": 0
-  },
-  "line3": {
-   "d": 0
-  },
-  "tag-waiting": {
-   "o": 0
-  },
-  "tag-signed": {
-   "o": 0
-  },
-  "hand2": {
-   "dx": 420,
-   "o": 0
-  },
-  "signature": {
-   "d": 0
-  },
-  "flag": {
-   "r": 0
-  },
-  "tick": {
-   "o": 0
-  },
-  "wave": {
-   "o": 0
-  },
-  "plane": {
-   "o": 0
-  },
-  "inbox-line": {
-   "o": 0
-  },
-  "inbox-dot": {
-   "o": 0
-  },
-  "note-mail": {
-   "o": 0
-  },
-  "note-fax": {
-   "o": 0
-  },
-  "note-email": {
-   "o": 0
-  },
-  "cable-lit": {
-   "o": 0
-  },
-  "beacon-red": {
-   "o": 0
-  },
-  "bolt1": {
-   "d": 0,
-   "o": 0
-  },
-  "bolt2": {
-   "d": 0,
-   "o": 0
-  },
-  "bolt3": {
-   "d": 0,
-   "o": 0
-  },
-  "dev-slack": {
-   "dx": 520,
-   "o": 0
-  },
-  "dev-email": {
-   "dx": 520,
-   "o": 0
-  },
-  "dev-text": {
-   "dx": 520,
-   "o": 0
-  }
- },
- "opening": {
-  "camera": {
-   "dx": 1000,
-   "dy": 430,
-   "s": 2080,
-   "sx": 480
-  }
- },
- "steps": [
-  {
-   "id": "press",
-   "station": "desk",
-   "pose": {
+  "stations": [
+    {
+      "id": "desk",
+      "label": "Front desk"
+    },
+    {
+      "id": "ehr",
+      "label": "The EHR"
+    },
+    {
+      "id": "agent",
+      "label": "The agent"
+    },
+    {
+      "id": "letter",
+      "label": "The writing desk"
+    },
+    {
+      "id": "out",
+      "label": "Mail, fax, or email"
+    }
+  ],
+  "parts": {
     "camera": {
-     "dx": 220,
-     "dy": 405,
-     "s": 640,
-     "sx": 460
-    }
-   },
-   "frames": [
-    {
-     "pose": {
-      "hand": {
-       "dx": 0,
-       "dy": 0,
-       "o": 1
-      }
-     },
-     "duration": 600,
-     "ease": "out"
+      "dx": 1000,
+      "dy": 430,
+      "s": 2080,
+      "sx": 480
     },
-    {
-     "pose": {
-      "hand": {
-       "dy": 8
-      },
-      "button": {
-       "s": 0.8
-      }
-     },
-     "duration": 150,
-     "ease": "in"
+    "hand": {
+      "dx": -260,
+      "dy": 170,
+      "o": 0
     },
-    {
-     "pose": {
-      "hand": {
-       "dy": 0
-      },
-      "button": {
-       "s": 1
-      },
-      "ring": {
-       "o": 1,
-       "s": 1.8
-      }
-     },
-     "duration": 300
-    },
-    {
-     "pose": {
-      "ring": {
-       "o": 0,
-       "s": 2.4
-      },
-      "card": {
-       "o": 1
-      }
-     },
-     "duration": 300
-    },
-    {
-     "pose": {
-      "job": {
-       "o": 1,
-       "s": 1,
-       "dx": 0,
-       "dy": -120
-      },
-      "slip": {
-       "o": 1
-      }
-     },
-     "duration": 600,
-     "ease": "out"
-    },
-    {
-     "pose": {
-      "hand": {
-       "dx": -260,
-       "dy": 170,
-       "o": 0
-      }
-     },
-     "duration": 450
-    }
-   ],
-   "tape": [
-    "Request made."
-   ]
-  },
-  {
-   "id": "request",
-   "station": "ehr",
-   "frames": [
-    {
-     "pose": {
-      "camera": {
-       "dx": 560,
-       "dy": 405,
-       "s": 640,
-       "sx": 460
-      },
-      "card": {
-       "o": 0
-      }
-     },
-     "duration": 600
-    },
-    {
-     "pose": {
-      "job": {
-       "dx": 237.5,
-       "dy": -190
-      }
-     },
-     "duration": 450,
-     "ease": "out"
-    },
-    {
-     "pose": {
-      "job": {
-       "dx": 475,
-       "dy": -120
-      }
-     },
-     "duration": 450,
-     "ease": "in"
-    },
-    {
-     "pose": {
-      "drawer1": {
-       "dx": 70
-      }
-     },
-     "duration": 300,
-     "ease": "out"
-    },
-    {
-     "pose": {
-      "job": {
-       "dx": 475,
-       "dy": -20,
-       "o": 0
-      }
-     },
-     "duration": 300,
-     "ease": "in"
-    },
-    {
-     "pose": {
-      "drawer1": {
-       "dx": 0
-      }
-     },
-     "duration": 300
-    },
-    {
-     "pose": {
-      "light1": {
-       "o": 1
-      }
-     },
-     "duration": 150
-    },
-    {
-     "pose": {
-      "light1": {
-       "o": 0.3
-      },
-      "light2": {
-       "o": 1
-      }
-     },
-     "duration": 150
-    },
-    {
-     "pose": {
-      "light2": {
-       "o": 0.3
-      },
-      "light3": {
-       "o": 1
-      }
-     },
-     "duration": 150
-    },
-    {
-     "pose": {
-      "light3": {
-       "o": 0.3
-      }
-     },
-     "duration": 150
-    }
-   ],
-   "tape": [
-    "Asked the EHR."
-   ]
-  },
-  {
-   "id": "answer",
-   "station": "agent",
-   "frames": [
-    {
-     "pose": {
-      "drawer2": {
-       "dx": 70
-      }
-     },
-     "duration": 300,
-     "ease": "out"
-    },
-    {
-     "pose": {
-      "job": {
-       "dx": 475,
-       "dy": -70,
-       "o": 1
-      },
-      "slip": {
-       "o": 0
-      },
-      "record": {
-       "o": 1
-      }
-     },
-     "duration": 450,
-     "ease": "out"
-    },
-    {
-     "pose": {
-      "drawer2": {
-       "dx": 0
-      }
-     },
-     "duration": 300
-    },
-    {
-     "pose": {
-      "camera": {
-       "dx": 900,
-       "dy": 405,
-       "s": 640,
-       "sx": 460
-      },
-      "pupils": {
-       "dx": -14,
-       "dy": -8
-      }
-     },
-     "duration": 500
-    },
-    {
-     "pose": {
-      "job": {
-       "dx": 562.5,
-       "dy": -130
-      }
-     },
-     "duration": 450,
-     "ease": "out"
-    },
-    {
-     "pose": {
-      "pupils": {
-       "dx": -18,
-       "dy": 6
-      },
-      "job": {
-       "dx": 650,
-       "dy": 5
-      }
-     },
-     "duration": 450,
-     "ease": "in"
-    },
-    {
-     "pose": {
-      "pupils": {
-       "dx": -10,
-       "dy": 2
-      }
-     },
-     "duration": 250
-    }
-   ],
-   "tape": [
-    "Got the record."
-   ]
-  },
-  {
-   "id": "pick",
-   "station": "agent",
-   "frames": [
-    {
-     "pose": {
-      "camera": {
-       "dx": 1000,
-       "dy": 405,
-       "s": 640,
-       "sx": 460
-      },
-      "pupils": {
-       "dx": -22,
-       "dy": -6
-      }
-     },
-     "duration": 400
-    },
-    {
-     "pose": {
-      "pupils": {
-       "dx": -6,
-       "dy": -6
-      }
-     },
-     "duration": 250
-    },
-    {
-     "pose": {
-      "pupils": {
-       "dx": -22,
-       "dy": 4
-      }
-     },
-     "duration": 250
-    },
-    {
-     "pose": {
-      "arm": {
-       "r": -35
-      }
-     },
-     "duration": 300,
-     "ease": "out"
-    },
-    {
-     "pose": {
-      "mark1": {
-       "o": 1
-      },
-      "chip1": {
-       "dx": 0,
-       "dy": 0,
-       "o": 1
-      }
-     },
-     "duration": 350,
-     "ease": "out"
-    },
-    {
-     "pose": {
-      "mark2": {
-       "o": 1
-      },
-      "chip2": {
-       "dx": 0,
-       "dy": 0,
-       "o": 1
-      }
-     },
-     "duration": 350,
-     "ease": "out"
-    },
-    {
-     "pose": {
-      "mark3": {
-       "o": 1
-      },
-      "chip3": {
-       "dx": 0,
-       "dy": 0,
-       "o": 1
-      }
-     },
-     "duration": 350,
-     "ease": "out"
-    },
-    {
-     "pose": {
-      "mark4": {
-       "o": 1
-      },
-      "chip4": {
-       "dx": 0,
-       "dy": 0,
-       "o": 1
-      }
-     },
-     "duration": 350,
-     "ease": "out"
-    },
-    {
-     "pose": {
-      "arm": {
-       "r": 0
-      },
-      "pupils": {
-       "dx": 16,
-       "dy": -4
-      }
-     },
-     "duration": 300
-    }
-   ],
-   "tape": [
-    "Picked 4 fields."
-   ]
-  },
-  {
-   "id": "letter",
-   "station": "letter",
-   "frames": [
-    {
-     "pose": {
-      "camera": {
-       "dx": 1340,
-       "dy": 405,
-       "s": 760,
-       "sx": 460
-      },
-      "lamp-light": {
-       "o": 1
-      },
-      "record-rest": {
-       "o": 1
-      },
-      "record": {
-       "o": 0
-      },
-      "letterform": {
-       "o": 1
-      },
-      "mark1": {
-       "o": 0
-      },
-      "mark2": {
-       "o": 0
-      },
-      "mark3": {
-       "o": 0
-      },
-      "mark4": {
-       "o": 0
-      }
-     },
-     "duration": 500
-    },
-    {
-     "pose": {
-      "job": {
-       "dx": 972.5,
-       "dy": -60
-      }
-     },
-     "duration": 300,
-     "ease": "out"
-    },
-    {
-     "pose": {
-      "job": {
-       "dx": 1295,
-       "dy": -10
-      }
-     },
-     "duration": 300,
-     "ease": "in"
-    },
-    {
-     "pose": {
-      "chip1": {
-       "dx": 300,
-       "dy": 50,
-       "s": 0.6
-      },
-      "blank1": {
-       "o": 0
-      }
-     },
-     "duration": 260,
-     "ease": "inOut"
-    },
-    {
-     "pose": {
-      "chip2": {
-       "dx": 300,
-       "dy": 40,
-       "s": 0.6
-      },
-      "blank2": {
-       "o": 0
-      }
-     },
-     "duration": 260,
-     "ease": "inOut"
-    },
-    {
-     "pose": {
-      "chip3": {
-       "dx": 300,
-       "dy": 30,
-       "s": 0.6
-      },
-      "blank3": {
-       "o": 0
-      }
-     },
-     "duration": 260,
-     "ease": "inOut"
-    },
-    {
-     "pose": {
-      "chip4": {
-       "dx": 300,
-       "dy": 20,
-       "s": 0.6
-      },
-      "blank4": {
-       "o": 0
-      }
-     },
-     "duration": 260,
-     "ease": "inOut"
-    },
-    {
-     "pose": {
-      "line1": {
-       "d": 1
-      }
-     },
-     "duration": 150
-    },
-    {
-     "pose": {
-      "line2": {
-       "d": 1
-      }
-     },
-     "duration": 150
-    },
-    {
-     "pose": {
-      "line3": {
-       "d": 1
-      }
-     },
-     "duration": 150
-    },
-    {
-     "pose": {
-      "tag-waiting": {
-       "o": 1
-      }
-     },
-     "duration": 250
-    }
-   ],
-   "tape": [
-    "Drafted the letter."
-   ]
-  },
-  {
-   "id": "sign",
-   "station": "letter",
-   "frames": [
-    {
-     "pose": {
-      "pupils": {
-       "dx": 22,
-       "dy": 0
-      }
-     },
-     "duration": 300
-    },
-    {
-     "pose": {
-      "hand2": {
-       "dx": 0,
-       "o": 1
-      }
-     },
-     "duration": 700,
-     "ease": "out"
-    },
-    {
-     "pose": {
-      "signature": {
-       "d": 1
-      },
-      "hand2": {
-       "dx": 90
-      }
-     },
-     "duration": 700,
-     "ease": "inOut"
-    },
-    {
-     "pose": {
-      "tag-waiting": {
-       "o": 0
-      },
-      "tag-signed": {
-       "o": 1
-      }
-     },
-     "duration": 300
-    },
-    {
-     "pose": {
-      "hand2": {
-       "dx": 420,
-       "o": 0
-      }
-     },
-     "duration": 600,
-     "ease": "in"
-    }
-   ],
-   "tape": [
-    "Signed by a person."
-   ]
-  },
-  {
-   "id": "send",
-   "station": "out",
-   "frames": [
-    {
-     "pose": {
-      "letterform": {
-       "o": 0,
-       "s": 0.4
-      },
-      "envelope": {
-       "o": 1
-      },
-      "chip1": {
-       "o": 0
-      },
-      "chip2": {
-       "o": 0
-      },
-      "chip3": {
-       "o": 0
-      },
-      "chip4": {
-       "o": 0
-      }
-     },
-     "duration": 400
-    },
-    {
-     "pose": {
-      "camera": {
-       "dx": 1830,
-       "dy": 560,
-       "s": 520,
-       "sx": 375
-      }
-     },
-     "duration": 500
-    },
-    {
-     "pose": {
-      "job": {
-       "dx": 1420,
-       "dy": -80
-      }
-     },
-     "duration": 450,
-     "ease": "out"
-    },
-    {
-     "pose": {
-      "job": {
-       "dx": 1545,
-       "dy": 25
-      }
-     },
-     "duration": 450,
-     "ease": "in"
-    },
-    {
-     "pose": {
-      "job": {
-       "dx": 1545,
-       "dy": 65,
-       "o": 0,
-       "s": 0.5
-      }
-     },
-     "duration": 300,
-     "ease": "in"
-    },
-    {
-     "pose": {
-      "flag": {
-       "r": -90
-      },
-      "note-mail": {
-       "o": 1
-      }
-     },
-     "duration": 400,
-     "ease": "out"
-    }
-   ],
-   "tape": [
-    "Sent by mail."
-   ]
-  }
- ],
- "end": [
-  {
-   "pose": {
-    "camera": {
-     "dx": 1000,
-     "dy": 505,
-     "s": 2080,
-     "sx": 300
-    },
-    "cable-lit": {
-     "o": 1
-    },
-    "note-mail": {
-     "o": 0
-    },
-    "note-fax": {
-     "o": 0
-    },
-    "note-email": {
-     "o": 0
-    }
-   },
-   "duration": 900,
-   "ease": "inOut"
-  }
- ],
- "troubles": [
-  {
-   "id": "ehr-down",
-   "label": "The EHR is down",
-   "from": "request",
-   "goOn": "answer",
-   "beats": [
-    {
-     "caption": "The EHR gives no answer.",
-     "code": "ehr-down",
-     "frames": [
-      {
-       "pose": {
-        "camera": {
-         "dx": 560,
-         "dy": 405,
-         "s": 640,
-         "sx": 460
-        },
-        "card": {
-         "o": 0
-        }
-       },
-       "duration": 400
-      },
-      {
-       "pose": {
-        "job": {
-         "dx": 237.5,
-         "dy": -190
-        }
-       },
-       "duration": 350,
-       "ease": "out"
-      },
-      {
-       "pose": {
-        "job": {
-         "dx": 475,
-         "dy": -120
-        }
-       },
-       "duration": 350,
-       "ease": "in"
-      },
-      {
-       "pose": {
-        "drawer1": {
-         "dx": 8
-        },
-        "ring-fill": {
-         "o": 1
-        },
-        "ring-track": {
-         "o": 1
-        }
-       },
-       "duration": 100
-      },
-      {
-       "pose": {
-        "drawer1": {
-         "dx": -6
-        }
-       },
-       "duration": 100
-      },
-      {
-       "pose": {
-        "drawer1": {
-         "dx": 6
-        }
-       },
-       "duration": 100
-      },
-      {
-       "pose": {
-        "drawer1": {
-         "dx": 0
-        },
-        "ring-fill": {
-         "d": 1
-        }
-       },
-       "duration": 600,
-       "ease": "linear"
-      },
-      {
-       "pose": {
-        "ring-red": {
-         "o": 1
-        },
-        "stuck": {
-         "o": 1
-        },
-        "job": {
-         "dy": -110
-        }
-       },
-       "duration": 200
-      },
-      {
-       "pose": {
-        "job": {
-         "dy": -126
-        }
-       },
-       "duration": 200
-      }
-     ],
-     "tape": [
-      "No answer."
-     ]
-    },
-    {
-     "caption": "The watcher sees it and sends the alert.",
-     "code": "alert",
-     "frames": [
-      {
-       "pose": {
-        "beacon-red": {
-         "o": 1
-        },
-        "job": {
-         "dy": -112
-        }
-       },
-       "duration": 300
-      },
-      {
-       "pose": {
-        "bolt1": {
-         "d": 1,
-         "o": 1
-        },
-        "dev-slack": {
-         "dx": 0,
-         "o": 1
-        }
-       },
-       "duration": 300,
-       "ease": "out"
-      },
-      {
-       "pose": {
-        "dev-slack": {
-         "r": 6
-        }
-       },
-       "duration": 70
-      },
-      {
-       "pose": {
-        "dev-slack": {
-         "r": -5
-        }
-       },
-       "duration": 70
-      },
-      {
-       "pose": {
-        "dev-slack": {
-         "r": 0
-        }
-       },
-       "duration": 70
-      },
-      {
-       "pose": {
-        "bolt2": {
-         "d": 1,
-         "o": 1
-        },
-        "dev-email": {
-         "dx": 0,
-         "o": 1
-        }
-       },
-       "duration": 300,
-       "ease": "out"
-      },
-      {
-       "pose": {
-        "dev-email": {
-         "r": 6
-        }
-       },
-       "duration": 70
-      },
-      {
-       "pose": {
-        "dev-email": {
-         "r": -5
-        }
-       },
-       "duration": 70
-      },
-      {
-       "pose": {
-        "dev-email": {
-         "r": 0
-        }
-       },
-       "duration": 70
-      },
-      {
-       "pose": {
-        "bolt3": {
-         "d": 1,
-         "o": 1
-        },
-        "dev-text": {
-         "dx": 0,
-         "o": 1
-        }
-       },
-       "duration": 300,
-       "ease": "out"
-      },
-      {
-       "pose": {
-        "dev-text": {
-         "r": 6
-        }
-       },
-       "duration": 70
-      },
-      {
-       "pose": {
-        "dev-text": {
-         "r": -5
-        }
-       },
-       "duration": 70
-      },
-      {
-       "pose": {
-        "dev-text": {
-         "r": 0
-        }
-       },
-       "duration": 70
-      },
-      {
-       "pose": {
-        "bolt1": {
-         "o": 0
-        },
-        "bolt2": {
-         "o": 0
-        },
-        "bolt3": {
-         "o": 0
-        },
-        "job": {
-         "dy": -124
-        }
-       },
-       "duration": 300
-      },
-      {
-       "pose": {},
-       "duration": 200
-      }
-     ],
-     "tape": [
-      "Alert sent: Slack, email, text."
-     ]
-    },
-    {
-     "caption": "It tries again, and the EHR answers.",
-     "code": "retry",
-     "frames": [
-      {
-       "pose": {
-        "retry-arrow": {
-         "o": 1
-        },
-        "job": {
-         "dy": -120
-        }
-       },
-       "duration": 200
-      },
-      {
-       "pose": {
-        "retry-arrow": {
-         "r": 360
-        }
-       },
-       "duration": 500,
-       "ease": "inOut"
-      },
-      {
-       "pose": {
-        "retry-arrow": {
-         "o": 0,
-         "r": 0
-        },
-        "stuck": {
-         "o": 0
-        },
-        "ring-red": {
-         "o": 0
-        },
-        "ring-fill": {
-         "o": 0,
-         "d": 0
-        },
-        "ring-track": {
-         "o": 0
-        },
-        "drawer1": {
-         "dx": 70
-        }
-       },
-       "duration": 300
-      },
-      {
-       "pose": {
-        "job": {
-         "dx": 475,
-         "dy": -20,
-         "o": 0
-        }
-       },
-       "duration": 300,
-       "ease": "in"
-      },
-      {
-       "pose": {
-        "drawer1": {
-         "dx": 0
-        },
-        "dev-slack": {
-         "dx": 520,
-         "o": 0
-        },
-        "dev-email": {
-         "dx": 520,
-         "o": 0
-        },
-        "dev-text": {
-         "dx": 520,
-         "o": 0
-        },
-        "bolt1": {
-         "d": 0
-        },
-        "bolt2": {
-         "d": 0
-        },
-        "bolt3": {
-         "d": 0
-        },
-        "beacon-red": {
-         "o": 0
-        }
-       },
-       "duration": 500
-      },
-      {
-       "pose": {
-        "light1": {
-         "o": 1
-        }
-       },
-       "duration": 150
-      },
-      {
-       "pose": {
-        "light1": {
-         "o": 0.3
-        }
-       },
-       "duration": 150
-      }
-     ],
-     "tape": [
-      "Tried again."
-     ]
-    }
-   ]
-  },
-  {
-   "id": "sent-twice",
-   "label": "Sent twice",
-   "from": "press",
-   "goOn": "answer",
-   "beats": [
-    {
-     "caption": "The same request arrives twice.",
-     "code": "sent-twice",
-     "pose": {
-      "camera": {
-       "dx": 220,
-       "dy": 405,
-       "s": 640,
-       "sx": 460
-      },
-      "star": {
-       "o": 1
-      }
-     },
-     "frames": [
-      {
-       "pose": {
-        "hand": {
-         "dx": 0,
-         "dy": 0,
-         "o": 1
-        }
-       },
-       "duration": 500,
-       "ease": "out"
-      },
-      {
-       "pose": {
-        "hand": {
-         "dy": 8
-        },
-        "button": {
-         "s": 0.8
-        }
-       },
-       "duration": 120,
-       "ease": "in"
-      },
-      {
-       "pose": {
-        "hand": {
-         "dy": 0
-        },
-        "button": {
-         "s": 1
-        },
-        "card": {
-         "o": 1
-        }
-       },
-       "duration": 150
-      },
-      {
-       "pose": {
-        "hand": {
-         "dy": 8
-        },
-        "button": {
-         "s": 0.8
-        }
-       },
-       "duration": 120,
-       "ease": "in"
-      },
-      {
-       "pose": {
-        "hand": {
-         "dy": 0
-        },
-        "button": {
-         "s": 1
-        },
-        "ring": {
-         "o": 1,
-         "s": 1.8
-        }
-       },
-       "duration": 200
-      },
-      {
-       "pose": {
-        "ring": {
-         "o": 0,
-         "s": 2.4
-        },
-        "job": {
-         "o": 1,
-         "s": 1,
-         "dx": 0,
-         "dy": -120
-        },
-        "slip": {
-         "o": 1
-        }
-       },
-       "duration": 500,
-       "ease": "out"
-      },
-      {
-       "pose": {
-        "slip2": {
-         "o": 1,
-         "s": 1,
-         "dy": -60
-        },
-        "hand": {
-         "dx": -260,
-         "dy": 170,
-         "o": 0
-        }
-       },
-       "duration": 500,
-       "ease": "out"
-      }
-     ],
-     "tape": [
-      "Request made."
-     ]
-    },
-    {
-     "caption": "It is answered once.",
-     "code": "sent-twice",
-     "frames": [
-      {
-       "pose": {
-        "camera": {
-         "dx": 560,
-         "dy": 405,
-         "s": 640,
-         "sx": 460
-        },
-        "slip2": {
-         "dx": 150,
-         "dy": -110
-        },
-        "card": {
-         "o": 0
-        }
-       },
-       "duration": 500
-      },
-      {
-       "pose": {
-        "job": {
-         "dx": 237.5,
-         "dy": -190
-        }
-       },
-       "duration": 350,
-       "ease": "out"
-      },
-      {
-       "pose": {
-        "slip2": {
-         "dx": 325,
-         "dy": -110
-        },
-        "job": {
-         "dx": 475,
-         "dy": -120
-        }
-       },
-       "duration": 350,
-       "ease": "in"
-      },
-      {
-       "pose": {
-        "drawer1": {
-         "dx": 70
-        }
-       },
-       "duration": 250,
-       "ease": "out"
-      },
-      {
-       "pose": {
-        "job": {
-         "dx": 475,
-         "dy": -20,
-         "o": 0
-        }
-       },
-       "duration": 250,
-       "ease": "in"
-      },
-      {
-       "pose": {
-        "drawer1": {
-         "dx": 0
-        },
-        "slip2": {
-         "dx": 435
-        }
-       },
-       "duration": 300
-      },
-      {
-       "pose": {
-        "stamp": {
-         "r": 0,
-         "o": 1
-        }
-       },
-       "duration": 150,
-       "ease": "in"
-      },
-      {
-       "pose": {
-        "seen": {
-         "o": 1
-        },
-        "stamp": {
-         "r": -50
-        }
-       },
-       "duration": 250
-      },
-      {
-       "pose": {
-        "stamp": {
-         "o": 0
-        }
-       },
-       "duration": 150
-      },
-      {
-       "pose": {
-        "slip2": {
-         "o": 0,
-         "dy": -150
-        },
-        "light1": {
-         "o": 1
-        }
-       },
-       "duration": 400
-      },
-      {
-       "pose": {
-        "light1": {
-         "o": 0.3
-        },
-        "star": {
-         "o": 0
-        },
-        "seen": {
-         "o": 0
-        },
-        "slip2": {
-         "o": 0,
-         "dx": 0,
-         "dy": 0,
-         "s": 0.6
-        }
-       },
-       "duration": 150
-      }
-     ],
-     "tape": [
-      "Same request again. Not run twice."
-     ]
-    }
-   ]
-  },
-  {
-   "id": "wrong-person",
-   "label": "The wrong person",
-   "from": "press",
-   "beats": [
-    {
-     "caption": "This person may not send letters.",
-     "code": "wrong-person",
-     "pose": {
-      "camera": {
-       "dx": 220,
-       "dy": 405,
-       "s": 640,
-       "sx": 460
-      },
-      "eyes-shut": {
-       "o": 1
-      },
-      "pupils": {
-       "o": 0
-      },
-      "guest": {
-       "o": 1
-      },
-      "barrier": {
-       "o": 1
-      }
-     },
-     "frames": [
-      {
-       "pose": {
-        "hand": {
-         "dx": 0,
-         "dy": 0,
-         "o": 1
-        }
-       },
-       "duration": 700,
-       "ease": "out"
-      },
-      {
-       "pose": {
-        "hand": {
-         "dy": 8
-        },
-        "button": {
-         "s": 0.8
-        }
-       },
-       "duration": 150,
-       "ease": "in"
-      },
-      {
-       "pose": {
-        "hand": {
-         "dy": 0
-        },
-        "button": {
-         "s": 1
-        }
-       },
-       "duration": 300
-      },
-      {
-       "pose": {
-        "lock": {
-         "r": -12
-        }
-       },
-       "duration": 120
-      },
-      {
-       "pose": {
-        "lock": {
-         "r": 12
-        }
-       },
-       "duration": 120
-      },
-      {
-       "pose": {
-        "lock": {
-         "r": -8
-        }
-       },
-       "duration": 120
-      },
-      {
-       "pose": {
-        "lock": {
-         "r": 0
-        }
-       },
-       "duration": 120
-      },
-      {
-       "pose": {},
-       "duration": 500
-      }
-     ],
-     "tape": [
-      "Refused: not allowed."
-     ]
-    },
-    {
-     "caption": "The platform says no. The agent is never asked.",
-     "code": "wrong-person",
-     "frames": [
-      {
-       "pose": {
-        "camera": {
-         "dx": 520,
-         "dy": 405,
-         "s": 1080,
-         "sx": 460
-        }
-       },
-       "duration": 900,
-       "ease": "inOut"
-      },
-      {
-       "pose": {},
-       "duration": 900
-      },
-      {
-       "pose": {
-        "hand": {
-         "dx": -260,
-         "dy": 170,
-         "o": 0
-        }
-       },
-       "duration": 400
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "missing-field",
-   "label": "A field is missing",
-   "from": "pick",
-   "beats": [
-    {
-     "caption": "A field is missing.",
-     "code": "missing-field",
-     "pose": {
-      "missing": {
-       "o": 1
-      }
-     },
-     "frames": [
-      {
-       "pose": {
-        "camera": {
-         "dx": 1000,
-         "dy": 405,
-         "s": 640,
-         "sx": 460
-        },
-        "pupils": {
-         "dx": -22,
-         "dy": -6
-        }
-       },
-       "duration": 400
-      },
-      {
-       "pose": {
-        "pupils": {
-         "dx": -6,
-         "dy": -6
-        }
-       },
-       "duration": 250
-      },
-      {
-       "pose": {
-        "arm": {
-         "r": -35
-        }
-       },
-       "duration": 300,
-       "ease": "out"
-      },
-      {
-       "pose": {
-        "mark1": {
-         "o": 1
-        },
-        "chip1": {
-         "dx": 0,
-         "dy": 0,
-         "o": 1
-        }
-       },
-       "duration": 350,
-       "ease": "out"
-      },
-      {
-       "pose": {
-        "mark2": {
-         "o": 1
-        },
-        "chip2": {
-         "dx": 0,
-         "dy": 0,
-         "o": 1
-        }
-       },
-       "duration": 350,
-       "ease": "out"
-      },
-      {
-       "pose": {
-        "mark3": {
-         "o": 1
-        },
-        "chip3": {
-         "dx": 0,
-         "dy": 0,
-         "o": 1
-        }
-       },
-       "duration": 350,
-       "ease": "out"
-      },
-      {
-       "pose": {
-        "pupils": {
-         "dx": -22,
-         "dy": 6
-        }
-       },
-       "duration": 300
-      }
-     ],
-     "tape": [
-      "Missing: what was tried first."
-     ]
-    },
-    {
-     "caption": "It stops and asks a person. It does not guess.",
-     "code": "missing-field",
-     "frames": [
-      {
-       "pose": {
-        "arm": {
-         "r": 0
-        },
-        "needs-person": {
-         "o": 1,
-         "dy": 0
-        },
-        "tray": {
-         "o": 1
-        }
-       },
-       "duration": 500,
-       "ease": "out"
-      },
-      {
-       "pose": {
-        "job": {
-         "dx": 797.5,
-         "dy": -45
-        }
-       },
-       "duration": 450,
-       "ease": "out"
-      },
-      {
-       "pose": {
-        "job": {
-         "dx": 945,
-         "dy": 130
-        }
-       },
-       "duration": 450,
-       "ease": "in"
-      },
-      {
-       "pose": {},
-       "duration": 400
-      }
-     ],
-     "tape": [
-      "Sent to a person."
-     ]
-    }
-   ]
-  }
- ],
- "sends": {
-  "mail": [
-   {
-    "pose": {
-     "camera": {
-      "dx": 1830,
-      "dy": 560,
-      "s": 520,
-      "sx": 375
-     },
-     "job": {
-      "dx": 1295,
-      "dy": -10,
-      "o": 1,
-      "s": 1
-     },
-     "letterform": {
+    "button": {},
+    "ring": {
       "o": 0,
       "s": 0.4
-     },
-     "envelope": {
-      "o": 1
-     },
-     "flag": {
-      "r": 0
-     },
-     "note-mail": {
-      "o": 0
-     },
-     "note-fax": {
-      "o": 0
-     },
-     "note-email": {
-      "o": 0
-     },
-     "tick": {
-      "o": 0
-     },
-     "inbox-dot": {
-      "o": 0
-     },
-     "inbox-line": {
-      "o": 0
-     },
-     "chip1": {
-      "o": 0
-     },
-     "chip2": {
-      "o": 0
-     },
-     "chip3": {
-      "o": 0
-     },
-     "chip4": {
-      "o": 0
-     }
     },
-    "duration": 400
-   },
-   {
-    "pose": {
-     "job": {
-      "dx": 1420,
-      "dy": -80
-     }
+    "card": {
+      "o": 0
     },
-    "duration": 450,
-    "ease": "out"
-   },
-   {
-    "pose": {
-     "job": {
-      "dx": 1545,
-      "dy": 25
-     }
+    "guest": {
+      "o": 0
     },
-    "duration": 450,
-    "ease": "in"
-   },
-   {
-    "pose": {
-     "job": {
-      "dx": 1545,
-      "dy": 65,
-      "o": 0,
-      "s": 0.5
-     }
+    "barrier": {
+      "o": 0
     },
-    "duration": 300,
-    "ease": "in"
-   },
-   {
-    "pose": {
-     "flag": {
-      "r": -90
-     },
-     "note-mail": {
-      "o": 1
-     }
-    },
-    "duration": 400,
-    "ease": "out"
-   }
-  ],
-  "fax": [
-   {
-    "pose": {
-     "camera": {
-      "dx": 1830,
-      "dy": 560,
-      "s": 520,
-      "sx": 375
-     },
-     "job": {
-      "dx": 1295,
-      "dy": -10,
-      "o": 1,
-      "s": 1
-     },
-     "letterform": {
-      "o": 1,
-      "s": 1
-     },
-     "envelope": {
-      "o": 0
-     },
-     "flag": {
-      "r": 0
-     },
-     "note-mail": {
-      "o": 0
-     },
-     "note-fax": {
-      "o": 0
-     },
-     "note-email": {
-      "o": 0
-     },
-     "tick": {
-      "o": 0
-     },
-     "inbox-dot": {
-      "o": 0
-     },
-     "inbox-line": {
-      "o": 0
-     },
-     "chip1": {
-      "o": 0
-     },
-     "chip2": {
-      "o": 0
-     },
-     "chip3": {
-      "o": 0
-     },
-     "chip4": {
-      "o": 0
-     }
-    },
-    "duration": 400
-   },
-   {
-    "pose": {
-     "job": {
-      "dx": 1485,
-      "dy": -90
-     }
-    },
-    "duration": 450,
-    "ease": "out"
-   },
-   {
-    "pose": {
-     "job": {
-      "dx": 1675,
-      "dy": 70
-     }
-    },
-    "duration": 450,
-    "ease": "in"
-   },
-   {
-    "pose": {
-     "job": {
-      "dy": 110,
+    "lock": {},
+    "job": {
       "o": 0,
       "s": 0.6
-     }
     },
-    "duration": 400,
-    "ease": "in"
-   },
-   {
-    "pose": {
-     "wave": {
-      "o": 1,
-      "dx": 0
-     }
-    },
-    "duration": 100
-   },
-   {
-    "pose": {
-     "wave": {
-      "dx": 240
-     }
-    },
-    "duration": 600,
-    "ease": "linear"
-   },
-   {
-    "pose": {
-     "wave": {
+    "slip": {
       "o": 0
-     },
-     "tick": {
-      "o": 1
-     },
-     "note-fax": {
-      "o": 1
-     }
     },
-    "duration": 300,
-    "ease": "out"
-   }
-  ],
-  "email": [
-   {
-    "pose": {
-     "camera": {
-      "dx": 1830,
-      "dy": 560,
-      "s": 520,
-      "sx": 375
-     },
-     "job": {
-      "dx": 1295,
-      "dy": -10,
-      "o": 1,
-      "s": 1
-     },
-     "letterform": {
+    "record": {
+      "o": 0
+    },
+    "letterform": {
+      "o": 0
+    },
+    "envelope": {
+      "o": 0
+    },
+    "star": {
+      "o": 0
+    },
+    "stuck": {
+      "o": 0
+    },
+    "missing": {
+      "o": 0
+    },
+    "retry-arrow": {
+      "o": 0
+    },
+    "slip2": {
       "o": 0,
-      "s": 0.4
-     },
-     "envelope": {
+      "s": 0.6
+    },
+    "seen": {
       "o": 0
-     },
-     "plane": {
+    },
+    "stamp": {
+      "r": -50,
+      "o": 0
+    },
+    "drawer1": {},
+    "drawer2": {},
+    "drawer3": {},
+    "light1": {
+      "o": 0.3
+    },
+    "light2": {
+      "o": 0.3
+    },
+    "light3": {
+      "o": 0.3
+    },
+    "ring-track": {
+      "o": 0
+    },
+    "ring-fill": {
+      "d": 0,
+      "o": 0
+    },
+    "ring-red": {
+      "o": 0
+    },
+    "pupils": {},
+    "eyes-shut": {
+      "o": 0
+    },
+    "arm": {},
+    "record-rest": {
+      "o": 0
+    },
+    "chip1": {
+      "dx": -345,
+      "dy": 70,
+      "o": 0
+    },
+    "chip2": {
+      "dx": -345,
+      "dy": 52,
+      "o": 0
+    },
+    "chip3": {
+      "dx": -345,
+      "dy": 34,
+      "o": 0
+    },
+    "chip4": {
+      "dx": -345,
+      "dy": 16,
+      "o": 0
+    },
+    "mark1": {
+      "o": 0
+    },
+    "mark2": {
+      "o": 0
+    },
+    "mark3": {
+      "o": 0
+    },
+    "mark4": {
+      "o": 0
+    },
+    "needs-person": {
+      "o": 0,
+      "dy": 30
+    },
+    "tray": {
+      "o": 0
+    },
+    "lamp-light": {
+      "o": 0
+    },
+    "blank1": {
       "o": 1
-     },
-     "flag": {
+    },
+    "blank2": {
+      "o": 1
+    },
+    "blank3": {
+      "o": 1
+    },
+    "blank4": {
+      "o": 1
+    },
+    "line1": {
+      "d": 0
+    },
+    "line2": {
+      "d": 0
+    },
+    "line3": {
+      "d": 0
+    },
+    "tag-waiting": {
+      "o": 0
+    },
+    "tag-signed": {
+      "o": 0
+    },
+    "hand2": {
+      "dx": 420,
+      "o": 0
+    },
+    "signature": {
+      "d": 0
+    },
+    "flag": {
       "r": 0
-     },
-     "note-mail": {
-      "o": 0
-     },
-     "note-fax": {
-      "o": 0
-     },
-     "note-email": {
-      "o": 0
-     },
-     "tick": {
-      "o": 0
-     },
-     "inbox-dot": {
-      "o": 0
-     },
-     "inbox-line": {
-      "o": 0
-     },
-     "chip1": {
-      "o": 0
-     },
-     "chip2": {
-      "o": 0
-     },
-     "chip3": {
-      "o": 0
-     },
-     "chip4": {
-      "o": 0
-     }
     },
-    "duration": 400
-   },
-   {
-    "pose": {
-     "job": {
-      "dx": 1550,
-      "dy": -130
-     }
-    },
-    "duration": 550,
-    "ease": "out"
-   },
-   {
-    "pose": {
-     "job": {
-      "dx": 1805,
-      "dy": 55
-     }
-    },
-    "duration": 550,
-    "ease": "in"
-   },
-   {
-    "pose": {
-     "job": {
-      "o": 0,
-      "s": 0.4
-     },
-     "plane": {
+    "tick": {
       "o": 0
-     }
     },
-    "duration": 250,
-    "ease": "in"
-   },
-   {
-    "pose": {
-     "inbox-line": {
-      "o": 1
-     },
-     "inbox-dot": {
-      "o": 1
-     },
-     "note-email": {
-      "o": 1
-     }
+    "wave": {
+      "o": 0
     },
-    "duration": 350,
-    "ease": "out"
-   }
-  ]
- }
+    "plane": {
+      "o": 0
+    },
+    "inbox-line": {
+      "o": 0
+    },
+    "inbox-dot": {
+      "o": 0
+    },
+    "note-mail": {
+      "o": 0
+    },
+    "note-fax": {
+      "o": 0
+    },
+    "note-email": {
+      "o": 0
+    },
+    "cable-lit": {
+      "o": 0
+    },
+    "beacon-red": {
+      "o": 0
+    },
+    "bolt1": {
+      "d": 0,
+      "o": 0
+    },
+    "bolt2": {
+      "d": 0,
+      "o": 0
+    },
+    "bolt3": {
+      "d": 0,
+      "o": 0
+    },
+    "dev-slack": {
+      "dx": 520,
+      "o": 0
+    },
+    "dev-email": {
+      "dx": 520,
+      "o": 0
+    },
+    "dev-text": {
+      "dx": 520,
+      "o": 0
+    }
+  },
+  "opening": {
+    "camera": {
+      "dx": 1000,
+      "dy": 430,
+      "s": 2080,
+      "sx": 480
+    }
+  },
+  "steps": [
+    {
+      "id": "press",
+      "station": "desk",
+      "pose": {
+        "camera": {
+          "dx": 220,
+          "dy": 405,
+          "s": 640,
+          "sx": 460
+        }
+      },
+      "frames": [
+        {
+          "pose": {
+            "hand": {
+              "dx": 0,
+              "dy": 0,
+              "o": 1
+            }
+          },
+          "duration": 600,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "hand": {
+              "dy": 8
+            },
+            "button": {
+              "s": 0.8
+            }
+          },
+          "duration": 150,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "hand": {
+              "dy": 0
+            },
+            "button": {
+              "s": 1
+            },
+            "ring": {
+              "o": 1,
+              "s": 1.8
+            }
+          },
+          "duration": 300
+        },
+        {
+          "pose": {
+            "ring": {
+              "o": 0,
+              "s": 2.4
+            },
+            "card": {
+              "o": 1
+            }
+          },
+          "duration": 300
+        },
+        {
+          "pose": {
+            "job": {
+              "o": 1,
+              "s": 1,
+              "dx": 0,
+              "dy": -120
+            },
+            "slip": {
+              "o": 1
+            }
+          },
+          "duration": 600,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "hand": {
+              "dx": -260,
+              "dy": 170,
+              "o": 0
+            }
+          },
+          "duration": 450
+        }
+      ],
+      "tape": ["Request made."]
+    },
+    {
+      "id": "request",
+      "station": "ehr",
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 560,
+              "dy": 405,
+              "s": 640,
+              "sx": 460
+            },
+            "card": {
+              "o": 0
+            }
+          },
+          "duration": 600
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 237.5,
+              "dy": -190
+            }
+          },
+          "duration": 450,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 475,
+              "dy": -120
+            }
+          },
+          "duration": 450,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "drawer1": {
+              "dx": 70
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 475,
+              "dy": -20,
+              "o": 0
+            }
+          },
+          "duration": 300,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "drawer1": {
+              "dx": 0
+            }
+          },
+          "duration": 300
+        },
+        {
+          "pose": {
+            "light1": {
+              "o": 1
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "light1": {
+              "o": 0.3
+            },
+            "light2": {
+              "o": 1
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "light2": {
+              "o": 0.3
+            },
+            "light3": {
+              "o": 1
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "light3": {
+              "o": 0.3
+            }
+          },
+          "duration": 150
+        }
+      ],
+      "tape": ["Asked the EHR."]
+    },
+    {
+      "id": "answer",
+      "station": "agent",
+      "frames": [
+        {
+          "pose": {
+            "drawer2": {
+              "dx": 70
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 475,
+              "dy": -70,
+              "o": 1
+            },
+            "slip": {
+              "o": 0
+            },
+            "record": {
+              "o": 1
+            }
+          },
+          "duration": 450,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "drawer2": {
+              "dx": 0
+            }
+          },
+          "duration": 300
+        },
+        {
+          "pose": {
+            "camera": {
+              "dx": 900,
+              "dy": 405,
+              "s": 640,
+              "sx": 460
+            },
+            "pupils": {
+              "dx": -14,
+              "dy": -8
+            }
+          },
+          "duration": 500
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 562.5,
+              "dy": -130
+            }
+          },
+          "duration": 450,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "pupils": {
+              "dx": -18,
+              "dy": 6
+            },
+            "job": {
+              "dx": 650,
+              "dy": 5
+            }
+          },
+          "duration": 450,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "pupils": {
+              "dx": -10,
+              "dy": 2
+            }
+          },
+          "duration": 250
+        }
+      ],
+      "tape": ["Got the record."]
+    },
+    {
+      "id": "pick",
+      "station": "agent",
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 1000,
+              "dy": 405,
+              "s": 640,
+              "sx": 460
+            },
+            "pupils": {
+              "dx": -22,
+              "dy": -6
+            }
+          },
+          "duration": 400
+        },
+        {
+          "pose": {
+            "pupils": {
+              "dx": -6,
+              "dy": -6
+            }
+          },
+          "duration": 250
+        },
+        {
+          "pose": {
+            "pupils": {
+              "dx": -22,
+              "dy": 4
+            }
+          },
+          "duration": 250
+        },
+        {
+          "pose": {
+            "arm": {
+              "r": -35
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "mark1": {
+              "o": 1
+            },
+            "chip1": {
+              "dx": 0,
+              "dy": 0,
+              "o": 1
+            }
+          },
+          "duration": 350,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "mark2": {
+              "o": 1
+            },
+            "chip2": {
+              "dx": 0,
+              "dy": 0,
+              "o": 1
+            }
+          },
+          "duration": 350,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "mark3": {
+              "o": 1
+            },
+            "chip3": {
+              "dx": 0,
+              "dy": 0,
+              "o": 1
+            }
+          },
+          "duration": 350,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "mark4": {
+              "o": 1
+            },
+            "chip4": {
+              "dx": 0,
+              "dy": 0,
+              "o": 1
+            }
+          },
+          "duration": 350,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "arm": {
+              "r": 0
+            },
+            "pupils": {
+              "dx": 16,
+              "dy": -4
+            }
+          },
+          "duration": 300
+        }
+      ],
+      "tape": ["Picked 4 fields."]
+    },
+    {
+      "id": "letter",
+      "station": "letter",
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 1340,
+              "dy": 405,
+              "s": 760,
+              "sx": 460
+            },
+            "lamp-light": {
+              "o": 1
+            },
+            "record-rest": {
+              "o": 1
+            },
+            "record": {
+              "o": 0
+            },
+            "letterform": {
+              "o": 1
+            },
+            "mark1": {
+              "o": 0
+            },
+            "mark2": {
+              "o": 0
+            },
+            "mark3": {
+              "o": 0
+            },
+            "mark4": {
+              "o": 0
+            }
+          },
+          "duration": 500
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 972.5,
+              "dy": -60
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 1295,
+              "dy": -10
+            }
+          },
+          "duration": 300,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "chip1": {
+              "dx": 300,
+              "dy": 50,
+              "s": 0.6
+            },
+            "blank1": {
+              "o": 0
+            }
+          },
+          "duration": 260,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "chip2": {
+              "dx": 300,
+              "dy": 40,
+              "s": 0.6
+            },
+            "blank2": {
+              "o": 0
+            }
+          },
+          "duration": 260,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "chip3": {
+              "dx": 300,
+              "dy": 30,
+              "s": 0.6
+            },
+            "blank3": {
+              "o": 0
+            }
+          },
+          "duration": 260,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "chip4": {
+              "dx": 300,
+              "dy": 20,
+              "s": 0.6
+            },
+            "blank4": {
+              "o": 0
+            }
+          },
+          "duration": 260,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "line1": {
+              "d": 1
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "line2": {
+              "d": 1
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "line3": {
+              "d": 1
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "tag-waiting": {
+              "o": 1
+            }
+          },
+          "duration": 250
+        }
+      ],
+      "tape": ["Drafted the letter."]
+    },
+    {
+      "id": "sign",
+      "station": "letter",
+      "frames": [
+        {
+          "pose": {
+            "pupils": {
+              "dx": 22,
+              "dy": 0
+            }
+          },
+          "duration": 300
+        },
+        {
+          "pose": {
+            "hand2": {
+              "dx": 0,
+              "o": 1
+            }
+          },
+          "duration": 700,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "signature": {
+              "d": 1
+            },
+            "hand2": {
+              "dx": 90
+            }
+          },
+          "duration": 700,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "tag-waiting": {
+              "o": 0
+            },
+            "tag-signed": {
+              "o": 1
+            }
+          },
+          "duration": 300
+        },
+        {
+          "pose": {
+            "hand2": {
+              "dx": 420,
+              "o": 0
+            }
+          },
+          "duration": 600,
+          "ease": "in"
+        }
+      ],
+      "tape": ["Signed by a person."]
+    },
+    {
+      "id": "send",
+      "station": "out",
+      "frames": [
+        {
+          "pose": {
+            "letterform": {
+              "o": 0,
+              "s": 0.4
+            },
+            "envelope": {
+              "o": 1
+            },
+            "chip1": {
+              "o": 0
+            },
+            "chip2": {
+              "o": 0
+            },
+            "chip3": {
+              "o": 0
+            },
+            "chip4": {
+              "o": 0
+            }
+          },
+          "duration": 400
+        },
+        {
+          "pose": {
+            "camera": {
+              "dx": 1830,
+              "dy": 560,
+              "s": 520,
+              "sx": 375
+            }
+          },
+          "duration": 500
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 1420,
+              "dy": -80
+            }
+          },
+          "duration": 450,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 1545,
+              "dy": 25
+            }
+          },
+          "duration": 450,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 1545,
+              "dy": 65,
+              "o": 0,
+              "s": 0.5
+            }
+          },
+          "duration": 300,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "flag": {
+              "r": -90
+            },
+            "note-mail": {
+              "o": 1
+            }
+          },
+          "duration": 400,
+          "ease": "out"
+        }
+      ],
+      "tape": ["Sent by mail."]
+    }
+  ],
+  "end": [
+    {
+      "pose": {
+        "camera": {
+          "dx": 1000,
+          "dy": 505,
+          "s": 2080,
+          "sx": 300
+        },
+        "cable-lit": {
+          "o": 1
+        },
+        "note-mail": {
+          "o": 0
+        },
+        "note-fax": {
+          "o": 0
+        },
+        "note-email": {
+          "o": 0
+        }
+      },
+      "duration": 900,
+      "ease": "inOut"
+    }
+  ],
+  "troubles": [
+    {
+      "id": "ehr-down",
+      "label": "The EHR is down",
+      "from": "request",
+      "goOn": "answer",
+      "beats": [
+        {
+          "caption": "The EHR gives no answer.",
+          "code": "ehr-down",
+          "frames": [
+            {
+              "pose": {
+                "camera": {
+                  "dx": 560,
+                  "dy": 405,
+                  "s": 640,
+                  "sx": 460
+                },
+                "card": {
+                  "o": 0
+                }
+              },
+              "duration": 400
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 237.5,
+                  "dy": -190
+                }
+              },
+              "duration": 350,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 475,
+                  "dy": -120
+                }
+              },
+              "duration": 350,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "drawer1": {
+                  "dx": 8
+                },
+                "ring-fill": {
+                  "o": 1
+                },
+                "ring-track": {
+                  "o": 1
+                }
+              },
+              "duration": 100
+            },
+            {
+              "pose": {
+                "drawer1": {
+                  "dx": -6
+                }
+              },
+              "duration": 100
+            },
+            {
+              "pose": {
+                "drawer1": {
+                  "dx": 6
+                }
+              },
+              "duration": 100
+            },
+            {
+              "pose": {
+                "drawer1": {
+                  "dx": 0
+                },
+                "ring-fill": {
+                  "d": 1
+                }
+              },
+              "duration": 600,
+              "ease": "linear"
+            },
+            {
+              "pose": {
+                "ring-red": {
+                  "o": 1
+                },
+                "stuck": {
+                  "o": 1
+                },
+                "job": {
+                  "dy": -110
+                }
+              },
+              "duration": 200
+            },
+            {
+              "pose": {
+                "job": {
+                  "dy": -126
+                }
+              },
+              "duration": 200
+            }
+          ],
+          "tape": ["No answer."]
+        },
+        {
+          "caption": "The watcher sees it and sends the alert.",
+          "code": "alert",
+          "frames": [
+            {
+              "pose": {
+                "beacon-red": {
+                  "o": 1
+                },
+                "job": {
+                  "dy": -112
+                }
+              },
+              "duration": 300
+            },
+            {
+              "pose": {
+                "bolt1": {
+                  "d": 1,
+                  "o": 1
+                },
+                "dev-slack": {
+                  "dx": 0,
+                  "o": 1
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "dev-slack": {
+                  "r": 6
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "dev-slack": {
+                  "r": -5
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "dev-slack": {
+                  "r": 0
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "bolt2": {
+                  "d": 1,
+                  "o": 1
+                },
+                "dev-email": {
+                  "dx": 0,
+                  "o": 1
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "dev-email": {
+                  "r": 6
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "dev-email": {
+                  "r": -5
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "dev-email": {
+                  "r": 0
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "bolt3": {
+                  "d": 1,
+                  "o": 1
+                },
+                "dev-text": {
+                  "dx": 0,
+                  "o": 1
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "dev-text": {
+                  "r": 6
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "dev-text": {
+                  "r": -5
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "dev-text": {
+                  "r": 0
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "bolt1": {
+                  "o": 0
+                },
+                "bolt2": {
+                  "o": 0
+                },
+                "bolt3": {
+                  "o": 0
+                },
+                "job": {
+                  "dy": -124
+                }
+              },
+              "duration": 300
+            },
+            {
+              "pose": {},
+              "duration": 200
+            }
+          ],
+          "tape": ["Alert sent: Slack, email, text."]
+        },
+        {
+          "caption": "It tries again, and the EHR answers.",
+          "code": "retry",
+          "frames": [
+            {
+              "pose": {
+                "retry-arrow": {
+                  "o": 1
+                },
+                "job": {
+                  "dy": -120
+                }
+              },
+              "duration": 200
+            },
+            {
+              "pose": {
+                "retry-arrow": {
+                  "r": 360
+                }
+              },
+              "duration": 500,
+              "ease": "inOut"
+            },
+            {
+              "pose": {
+                "retry-arrow": {
+                  "o": 0,
+                  "r": 0
+                },
+                "stuck": {
+                  "o": 0
+                },
+                "ring-red": {
+                  "o": 0
+                },
+                "ring-fill": {
+                  "o": 0,
+                  "d": 0
+                },
+                "ring-track": {
+                  "o": 0
+                },
+                "drawer1": {
+                  "dx": 70
+                }
+              },
+              "duration": 300
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 475,
+                  "dy": -20,
+                  "o": 0
+                }
+              },
+              "duration": 300,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "drawer1": {
+                  "dx": 0
+                },
+                "dev-slack": {
+                  "dx": 520,
+                  "o": 0
+                },
+                "dev-email": {
+                  "dx": 520,
+                  "o": 0
+                },
+                "dev-text": {
+                  "dx": 520,
+                  "o": 0
+                },
+                "bolt1": {
+                  "d": 0
+                },
+                "bolt2": {
+                  "d": 0
+                },
+                "bolt3": {
+                  "d": 0
+                },
+                "beacon-red": {
+                  "o": 0
+                }
+              },
+              "duration": 500
+            },
+            {
+              "pose": {
+                "light1": {
+                  "o": 1
+                }
+              },
+              "duration": 150
+            },
+            {
+              "pose": {
+                "light1": {
+                  "o": 0.3
+                }
+              },
+              "duration": 150
+            }
+          ],
+          "tape": ["Tried again."]
+        }
+      ]
+    },
+    {
+      "id": "sent-twice",
+      "label": "Sent twice",
+      "from": "press",
+      "goOn": "answer",
+      "beats": [
+        {
+          "caption": "The same request arrives twice.",
+          "code": "sent-twice",
+          "pose": {
+            "camera": {
+              "dx": 220,
+              "dy": 405,
+              "s": 640,
+              "sx": 460
+            },
+            "star": {
+              "o": 1
+            }
+          },
+          "frames": [
+            {
+              "pose": {
+                "hand": {
+                  "dx": 0,
+                  "dy": 0,
+                  "o": 1
+                }
+              },
+              "duration": 500,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "hand": {
+                  "dy": 8
+                },
+                "button": {
+                  "s": 0.8
+                }
+              },
+              "duration": 120,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "hand": {
+                  "dy": 0
+                },
+                "button": {
+                  "s": 1
+                },
+                "card": {
+                  "o": 1
+                }
+              },
+              "duration": 150
+            },
+            {
+              "pose": {
+                "hand": {
+                  "dy": 8
+                },
+                "button": {
+                  "s": 0.8
+                }
+              },
+              "duration": 120,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "hand": {
+                  "dy": 0
+                },
+                "button": {
+                  "s": 1
+                },
+                "ring": {
+                  "o": 1,
+                  "s": 1.8
+                }
+              },
+              "duration": 200
+            },
+            {
+              "pose": {
+                "ring": {
+                  "o": 0,
+                  "s": 2.4
+                },
+                "job": {
+                  "o": 1,
+                  "s": 1,
+                  "dx": 0,
+                  "dy": -120
+                },
+                "slip": {
+                  "o": 1
+                }
+              },
+              "duration": 500,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "slip2": {
+                  "o": 1,
+                  "s": 1,
+                  "dy": -60
+                },
+                "hand": {
+                  "dx": -260,
+                  "dy": 170,
+                  "o": 0
+                }
+              },
+              "duration": 500,
+              "ease": "out"
+            }
+          ],
+          "tape": ["Request made."]
+        },
+        {
+          "caption": "It is answered once.",
+          "code": "sent-twice",
+          "frames": [
+            {
+              "pose": {
+                "camera": {
+                  "dx": 560,
+                  "dy": 405,
+                  "s": 640,
+                  "sx": 460
+                },
+                "slip2": {
+                  "dx": 150,
+                  "dy": -110
+                },
+                "card": {
+                  "o": 0
+                }
+              },
+              "duration": 500
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 237.5,
+                  "dy": -190
+                }
+              },
+              "duration": 350,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "slip2": {
+                  "dx": 325,
+                  "dy": -110
+                },
+                "job": {
+                  "dx": 475,
+                  "dy": -120
+                }
+              },
+              "duration": 350,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "drawer1": {
+                  "dx": 70
+                }
+              },
+              "duration": 250,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 475,
+                  "dy": -20,
+                  "o": 0
+                }
+              },
+              "duration": 250,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "drawer1": {
+                  "dx": 0
+                },
+                "slip2": {
+                  "dx": 435
+                }
+              },
+              "duration": 300
+            },
+            {
+              "pose": {
+                "stamp": {
+                  "r": 0,
+                  "o": 1
+                }
+              },
+              "duration": 150,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "seen": {
+                  "o": 1
+                },
+                "stamp": {
+                  "r": -50
+                }
+              },
+              "duration": 250
+            },
+            {
+              "pose": {
+                "stamp": {
+                  "o": 0
+                }
+              },
+              "duration": 150
+            },
+            {
+              "pose": {
+                "slip2": {
+                  "o": 0,
+                  "dy": -150
+                },
+                "light1": {
+                  "o": 1
+                }
+              },
+              "duration": 400
+            },
+            {
+              "pose": {
+                "light1": {
+                  "o": 0.3
+                },
+                "star": {
+                  "o": 0
+                },
+                "seen": {
+                  "o": 0
+                },
+                "slip2": {
+                  "o": 0,
+                  "dx": 0,
+                  "dy": 0,
+                  "s": 0.6
+                }
+              },
+              "duration": 150
+            }
+          ],
+          "tape": ["Same request again. Not run twice."]
+        }
+      ]
+    },
+    {
+      "id": "wrong-person",
+      "label": "The wrong person",
+      "from": "press",
+      "beats": [
+        {
+          "caption": "This person may not send letters.",
+          "code": "wrong-person",
+          "pose": {
+            "camera": {
+              "dx": 220,
+              "dy": 405,
+              "s": 640,
+              "sx": 460
+            },
+            "eyes-shut": {
+              "o": 1
+            },
+            "pupils": {
+              "o": 0
+            },
+            "guest": {
+              "o": 1
+            },
+            "barrier": {
+              "o": 1
+            }
+          },
+          "frames": [
+            {
+              "pose": {
+                "hand": {
+                  "dx": 0,
+                  "dy": 0,
+                  "o": 1
+                }
+              },
+              "duration": 700,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "hand": {
+                  "dy": 8
+                },
+                "button": {
+                  "s": 0.8
+                }
+              },
+              "duration": 150,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "hand": {
+                  "dy": 0
+                },
+                "button": {
+                  "s": 1
+                }
+              },
+              "duration": 300
+            },
+            {
+              "pose": {
+                "lock": {
+                  "r": -12
+                }
+              },
+              "duration": 120
+            },
+            {
+              "pose": {
+                "lock": {
+                  "r": 12
+                }
+              },
+              "duration": 120
+            },
+            {
+              "pose": {
+                "lock": {
+                  "r": -8
+                }
+              },
+              "duration": 120
+            },
+            {
+              "pose": {
+                "lock": {
+                  "r": 0
+                }
+              },
+              "duration": 120
+            },
+            {
+              "pose": {},
+              "duration": 500
+            }
+          ],
+          "tape": ["Refused: not allowed."]
+        },
+        {
+          "caption": "The platform says no. The agent is never asked.",
+          "code": "wrong-person",
+          "frames": [
+            {
+              "pose": {
+                "camera": {
+                  "dx": 520,
+                  "dy": 405,
+                  "s": 1080,
+                  "sx": 460
+                }
+              },
+              "duration": 900,
+              "ease": "inOut"
+            },
+            {
+              "pose": {},
+              "duration": 900
+            },
+            {
+              "pose": {
+                "hand": {
+                  "dx": -260,
+                  "dy": 170,
+                  "o": 0
+                }
+              },
+              "duration": 400
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "missing-field",
+      "label": "A field is missing",
+      "from": "pick",
+      "beats": [
+        {
+          "caption": "A field is missing.",
+          "code": "missing-field",
+          "pose": {
+            "missing": {
+              "o": 1
+            }
+          },
+          "frames": [
+            {
+              "pose": {
+                "camera": {
+                  "dx": 1000,
+                  "dy": 405,
+                  "s": 640,
+                  "sx": 460
+                },
+                "pupils": {
+                  "dx": -22,
+                  "dy": -6
+                }
+              },
+              "duration": 400
+            },
+            {
+              "pose": {
+                "pupils": {
+                  "dx": -6,
+                  "dy": -6
+                }
+              },
+              "duration": 250
+            },
+            {
+              "pose": {
+                "arm": {
+                  "r": -35
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "mark1": {
+                  "o": 1
+                },
+                "chip1": {
+                  "dx": 0,
+                  "dy": 0,
+                  "o": 1
+                }
+              },
+              "duration": 350,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "mark2": {
+                  "o": 1
+                },
+                "chip2": {
+                  "dx": 0,
+                  "dy": 0,
+                  "o": 1
+                }
+              },
+              "duration": 350,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "mark3": {
+                  "o": 1
+                },
+                "chip3": {
+                  "dx": 0,
+                  "dy": 0,
+                  "o": 1
+                }
+              },
+              "duration": 350,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "pupils": {
+                  "dx": -22,
+                  "dy": 6
+                }
+              },
+              "duration": 300
+            }
+          ],
+          "tape": ["Missing: what was tried first."]
+        },
+        {
+          "caption": "It stops and asks a person. It does not guess.",
+          "code": "missing-field",
+          "frames": [
+            {
+              "pose": {
+                "arm": {
+                  "r": 0
+                },
+                "needs-person": {
+                  "o": 1,
+                  "dy": 0
+                },
+                "tray": {
+                  "o": 1
+                }
+              },
+              "duration": 500,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 797.5,
+                  "dy": -45
+                }
+              },
+              "duration": 450,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 945,
+                  "dy": 130
+                }
+              },
+              "duration": 450,
+              "ease": "in"
+            },
+            {
+              "pose": {},
+              "duration": 400
+            }
+          ],
+          "tape": ["Sent to a person."]
+        }
+      ]
+    }
+  ],
+  "sends": {
+    "mail": [
+      {
+        "pose": {
+          "camera": {
+            "dx": 1830,
+            "dy": 560,
+            "s": 520,
+            "sx": 375
+          },
+          "job": {
+            "dx": 1295,
+            "dy": -10,
+            "o": 1,
+            "s": 1
+          },
+          "letterform": {
+            "o": 0,
+            "s": 0.4
+          },
+          "envelope": {
+            "o": 1
+          },
+          "flag": {
+            "r": 0
+          },
+          "note-mail": {
+            "o": 0
+          },
+          "note-fax": {
+            "o": 0
+          },
+          "note-email": {
+            "o": 0
+          },
+          "tick": {
+            "o": 0
+          },
+          "inbox-dot": {
+            "o": 0
+          },
+          "inbox-line": {
+            "o": 0
+          },
+          "chip1": {
+            "o": 0
+          },
+          "chip2": {
+            "o": 0
+          },
+          "chip3": {
+            "o": 0
+          },
+          "chip4": {
+            "o": 0
+          }
+        },
+        "duration": 400
+      },
+      {
+        "pose": {
+          "job": {
+            "dx": 1420,
+            "dy": -80
+          }
+        },
+        "duration": 450,
+        "ease": "out"
+      },
+      {
+        "pose": {
+          "job": {
+            "dx": 1545,
+            "dy": 25
+          }
+        },
+        "duration": 450,
+        "ease": "in"
+      },
+      {
+        "pose": {
+          "job": {
+            "dx": 1545,
+            "dy": 65,
+            "o": 0,
+            "s": 0.5
+          }
+        },
+        "duration": 300,
+        "ease": "in"
+      },
+      {
+        "pose": {
+          "flag": {
+            "r": -90
+          },
+          "note-mail": {
+            "o": 1
+          }
+        },
+        "duration": 400,
+        "ease": "out"
+      }
+    ],
+    "fax": [
+      {
+        "pose": {
+          "camera": {
+            "dx": 1830,
+            "dy": 560,
+            "s": 520,
+            "sx": 375
+          },
+          "job": {
+            "dx": 1295,
+            "dy": -10,
+            "o": 1,
+            "s": 1
+          },
+          "letterform": {
+            "o": 1,
+            "s": 1
+          },
+          "envelope": {
+            "o": 0
+          },
+          "flag": {
+            "r": 0
+          },
+          "note-mail": {
+            "o": 0
+          },
+          "note-fax": {
+            "o": 0
+          },
+          "note-email": {
+            "o": 0
+          },
+          "tick": {
+            "o": 0
+          },
+          "inbox-dot": {
+            "o": 0
+          },
+          "inbox-line": {
+            "o": 0
+          },
+          "chip1": {
+            "o": 0
+          },
+          "chip2": {
+            "o": 0
+          },
+          "chip3": {
+            "o": 0
+          },
+          "chip4": {
+            "o": 0
+          }
+        },
+        "duration": 400
+      },
+      {
+        "pose": {
+          "job": {
+            "dx": 1485,
+            "dy": -90
+          }
+        },
+        "duration": 450,
+        "ease": "out"
+      },
+      {
+        "pose": {
+          "job": {
+            "dx": 1675,
+            "dy": 70
+          }
+        },
+        "duration": 450,
+        "ease": "in"
+      },
+      {
+        "pose": {
+          "job": {
+            "dy": 110,
+            "o": 0,
+            "s": 0.6
+          }
+        },
+        "duration": 400,
+        "ease": "in"
+      },
+      {
+        "pose": {
+          "wave": {
+            "o": 1,
+            "dx": 0
+          }
+        },
+        "duration": 100
+      },
+      {
+        "pose": {
+          "wave": {
+            "dx": 240
+          }
+        },
+        "duration": 600,
+        "ease": "linear"
+      },
+      {
+        "pose": {
+          "wave": {
+            "o": 0
+          },
+          "tick": {
+            "o": 1
+          },
+          "note-fax": {
+            "o": 1
+          }
+        },
+        "duration": 300,
+        "ease": "out"
+      }
+    ],
+    "email": [
+      {
+        "pose": {
+          "camera": {
+            "dx": 1830,
+            "dy": 560,
+            "s": 520,
+            "sx": 375
+          },
+          "job": {
+            "dx": 1295,
+            "dy": -10,
+            "o": 1,
+            "s": 1
+          },
+          "letterform": {
+            "o": 0,
+            "s": 0.4
+          },
+          "envelope": {
+            "o": 0
+          },
+          "plane": {
+            "o": 1
+          },
+          "flag": {
+            "r": 0
+          },
+          "note-mail": {
+            "o": 0
+          },
+          "note-fax": {
+            "o": 0
+          },
+          "note-email": {
+            "o": 0
+          },
+          "tick": {
+            "o": 0
+          },
+          "inbox-dot": {
+            "o": 0
+          },
+          "inbox-line": {
+            "o": 0
+          },
+          "chip1": {
+            "o": 0
+          },
+          "chip2": {
+            "o": 0
+          },
+          "chip3": {
+            "o": 0
+          },
+          "chip4": {
+            "o": 0
+          }
+        },
+        "duration": 400
+      },
+      {
+        "pose": {
+          "job": {
+            "dx": 1550,
+            "dy": -130
+          }
+        },
+        "duration": 550,
+        "ease": "out"
+      },
+      {
+        "pose": {
+          "job": {
+            "dx": 1805,
+            "dy": 55
+          }
+        },
+        "duration": 550,
+        "ease": "in"
+      },
+      {
+        "pose": {
+          "job": {
+            "o": 0,
+            "s": 0.4
+          },
+          "plane": {
+            "o": 0
+          }
+        },
+        "duration": 250,
+        "ease": "in"
+      },
+      {
+        "pose": {
+          "inbox-line": {
+            "o": 1
+          },
+          "inbox-dot": {
+            "o": 1
+          },
+          "note-email": {
+            "o": 1
+          }
+        },
+        "duration": 350,
+        "ease": "out"
+      }
+    ]
+  }
 }
