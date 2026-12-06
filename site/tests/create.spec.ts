@@ -197,17 +197,25 @@ test.describe("the layout", () => {
     expect(Math.abs(chat.y - monitor.y)).toBeLessThan(80);
   });
 
-  test("phone: the monitor on top, the chat under it, the box pinned to the bottom", async ({
+  test("phone: the monitor on top, the chat's latest words right above the box, pinned to the bottom", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await answer(page, []);
     await page.goto("/create");
+    // Direction/18, fix 3: on a phone the whole talk waits behind "More".
+    // The chat's latest words sit in a bubble right above the box.
+    await expect(log(page)).not.toBeInViewport();
+    const latest = page.locator("[data-latest]");
+    await expect(latest).toHaveText(OPENING);
+    await expect(latest).toBeInViewport();
     const monitor = await page.locator("[data-monitor]").boundingBox();
-    const talk = await log(page).boundingBox();
-    if (monitor === null || talk === null)
+    const bubble = await latest.boundingBox();
+    const form = await page.locator("[data-box]").boundingBox();
+    if (monitor === null || bubble === null || form === null)
       throw new Error("Nothing to measure.");
-    expect(monitor.y + monitor.height).toBeLessThanOrEqual(talk.y);
+    expect(monitor.y).toBeLessThan(bubble.y);
+    expect(bubble.y + bubble.height).toBeLessThanOrEqual(form.y);
     // The box is at the foot of the screen, with the page at its top.
     const dock = await page.locator("[data-dock]").boundingBox();
     if (dock === null) throw new Error("No box.");
@@ -489,5 +497,310 @@ test.describe("a talk", () => {
       databases: (await indexedDB.databases()).length,
     }));
     expect(kept).toEqual({ local: 0, session: 0, cookie: "", databases: 0 });
+  });
+});
+
+// Direction/18, fixes 1 to 3, from the owner's run of slice 1.
+
+/** A box on the page, or a failed test. */
+async function boxOf(
+  locator: import("@playwright/test").Locator,
+): Promise<{ x: number; y: number; width: number; height: number }> {
+  const found = await locator.boundingBox();
+  if (found === null) throw new Error("Nothing to measure.");
+  return found;
+}
+
+const scene = (page: Page) => stage(page).locator("[data-scene]");
+
+/** Where each station's drawing is on the screen, by its id. */
+async function stationsOn(
+  page: Page,
+): Promise<Record<string, { left: number; right: number; mid: number }>> {
+  return page.locator("[data-cast='base'] [data-place]").evaluateAll((all) =>
+    Object.fromEntries(
+      all.map((one) => {
+        const box = one.getBoundingClientRect();
+        return [
+          one.getAttribute("data-place") ?? "",
+          { left: box.left, right: box.right, mid: box.left + box.width / 2 },
+        ];
+      }),
+    ),
+  );
+}
+
+/** The height on screen of each name under a station, in pixels. */
+async function nameHeights(page: Page): Promise<number[]> {
+  return page
+    .locator("[data-cast='base'] [data-place] .nameplate .name")
+    .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().height));
+}
+
+/** The scene shows every station whole, and they fill most of its width. */
+async function isWide(page: Page): Promise<boolean> {
+  const room = await boxOf(scene(page));
+  const picture = await boxOf(stage(page).locator(".picture"));
+  const all = Object.values(await stationsOn(page));
+  if (all.length === 0) return false;
+  const left = Math.min(...all.map((one) => one.left));
+  const right = Math.max(...all.map((one) => one.right));
+  return (
+    left >= room.x - 2 &&
+    right <= room.x + room.width + 2 &&
+    right - left >= picture.width * 0.8
+  );
+}
+
+/** A station's drawing has its middle in the middle third of the scene. */
+async function isCentred(page: Page, id: string): Promise<boolean> {
+  const room = await boxOf(scene(page));
+  const one = (await stationsOn(page))[id];
+  if (one === undefined) return false;
+  return (
+    one.mid > room.x + room.width / 3 && one.mid < room.x + (room.width * 2) / 3
+  );
+}
+
+test.describe("a change on the stage, and the wide shot", () => {
+  test("wide: the camera goes to the new station, says what changed, holds, then pulls back to the wide shot with Play", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await answer(page, ["first", "second"]);
+    await page.goto("/create");
+    await page.getByRole("button", { name: CHIPS[0].text }).click();
+    await expect(stage(page).locator("[data-place]")).toHaveCount(4);
+    await page
+      .locator("[data-suggest]")
+      .getByRole("button", { name: "A doctor signs each letter." })
+      .click();
+    // The fax is new. The chat had said nothing yet when its script came,
+    // so the caption names it.
+    await expect(stage(page).locator("[data-caption]")).toHaveText(
+      "Added: Fax",
+    );
+    // The camera goes to it: it is in the middle, and the first station is
+    // off the screen.
+    await expect.poll(() => isCentred(page, "out")).toBe(true);
+    const close = Date.now();
+    const room = await boxOf(scene(page));
+    const desk = (await stationsOn(page)).desk;
+    expect(desk.right).toBeLessThan(room.x);
+    // It holds there two seconds. Then the wide shot, with Play.
+    await expect.poll(() => isWide(page), { timeout: 8000 }).toBe(true);
+    expect(Date.now() - close).toBeGreaterThan(1500);
+    await expect(
+      stage(page).getByRole("button", { name: "Play", exact: true }),
+    ).toBeVisible();
+  });
+
+  test("the caption is the chat's own first sentence, when it said one before the script came", async ({
+    page,
+  }) => {
+    await answer(page, ["first", "second-said"]);
+    await page.goto("/create");
+    await page.getByRole("button", { name: CHIPS[0].text }).click();
+    await expect(stage(page).locator("[data-place]")).toHaveCount(4);
+    await say(page, "A doctor signs each letter.");
+    // "Added." alone says too little, so it takes the next sentence along.
+    await expect(stage(page).locator("[data-caption]")).toHaveText(
+      "Added. The letters now go out by fax.",
+    );
+  });
+
+  test("wide: the wide shot after a change fills the screen's width, sits in the middle top to bottom, and every name can be read", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await answer(page, ["first", "second"]);
+    await page.goto("/create");
+    await page.getByRole("button", { name: CHIPS[0].text }).click();
+    await expect(stage(page).locator("[data-place]")).toHaveCount(4);
+    await page
+      .locator("[data-suggest]")
+      .getByRole("button", { name: "A doctor signs each letter." })
+      .click();
+    await expect.poll(() => isWide(page), { timeout: 8000 }).toBe(true);
+    // Every name is at least 14 pixels tall, the least any word in a
+    // scene may be.
+    await expect
+      .poll(async () => Math.min(...(await nameHeights(page))))
+      .toBeGreaterThanOrEqual(14);
+    // The cast sits in the middle, top to bottom.
+    const room = await boxOf(scene(page));
+    const cast = await stage(page)
+      .locator("[data-cast='base']")
+      .evaluate((one) => {
+        const box = one.getBoundingClientRect();
+        return { top: box.top, bottom: box.bottom };
+      });
+    const middle = (cast.top + cast.bottom) / 2;
+    expect(Math.abs(middle - (room.y + room.height / 2))).toBeLessThan(
+      room.height * 0.15,
+    );
+  });
+
+  test("wide: on the end card, the cast fills the width and every name can be read", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await answer(page, ["first"]);
+    await page.goto("/create");
+    await page.getByRole("button", { name: CHIPS[0].text }).click();
+    await expect(stage(page)).toHaveClass(/ended/, { timeout: 60_000 });
+    await expect.poll(() => isWide(page), { timeout: 5000 }).toBe(true);
+    await expect
+      .poll(async () => Math.min(...(await nameHeights(page))))
+      .toBeGreaterThanOrEqual(14);
+  });
+
+  test("phone: the wide shot opens on the new station, and slides sideways under a finger", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await answer(page, ["first", "second"]);
+    await page.goto("/create");
+    await page.getByRole("button", { name: CHIPS[0].text }).click();
+    await expect(stage(page).locator("[data-place]")).toHaveCount(4);
+    await page
+      .locator("[data-suggest]")
+      .getByRole("button", { name: "A doctor signs each letter." })
+      .click();
+    await expect(stage(page).locator("[data-caption]")).toHaveText(
+      "Added: Fax",
+    );
+    // After the hold, the shot shows every name at a size that reads, and
+    // it is still on the fax.
+    await page.waitForTimeout(4000);
+    await expect.poll(() => isCentred(page, "out")).toBe(true);
+    await expect
+      .poll(async () => Math.min(...(await nameHeights(page))))
+      .toBeGreaterThanOrEqual(14);
+    // A finger slides it. The step stays where it is.
+    const room = await boxOf(scene(page));
+    const before = (await stationsOn(page)).desk;
+    const y = room.y + room.height / 2;
+    for (let pull = 0; pull < 6; pull += 1) {
+      await page.mouse.move(room.x + 60, y);
+      await page.mouse.down();
+      await page.mouse.move(room.x + 160, y, { steps: 5 });
+      await page.mouse.move(room.x + 260, y, { steps: 5 });
+      await page.mouse.up();
+    }
+    const after = (await stationsOn(page)).desk;
+    expect(after.mid).toBeGreaterThan(before.mid + 300);
+    await expect(stage(page).locator("[data-step-label]")).toHaveText(
+      "Step 1 of 7",
+    );
+    // Slid all the way, the first station is on the screen.
+    expect(after.left).toBeGreaterThanOrEqual(room.x - 2);
+    expect(after.right).toBeLessThanOrEqual(room.x + room.width + 2);
+  });
+});
+
+test.describe("the chat on a phone", () => {
+  test("the chat's latest reply sits right above the box, at most four lines, and More opens the whole talk", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await answer(page, ["long"]);
+    await page.goto("/create");
+    await say(page, "We fax referral letters by hand.");
+    const latest = page.locator("[data-latest]");
+    const words = eventsOf("long").find((one) => one.type === "text")
+      ?.text as string;
+    await expect(latest).toHaveText(words);
+    await expect(latest).toBeInViewport();
+    // At most four lines.
+    const lines = await latest.evaluate((one) => {
+      const style = getComputedStyle(one);
+      const inner =
+        one.clientHeight -
+        parseFloat(style.paddingTop) -
+        parseFloat(style.paddingBottom);
+      return inner / parseFloat(style.lineHeight);
+    });
+    expect(lines).toBeLessThanOrEqual(4.05);
+    expect(lines).toBeGreaterThan(3);
+    // Right above the box.
+    const bubble = await boxOf(latest);
+    const form = await boxOf(page.locator("[data-box]"));
+    expect(bubble.y + bubble.height).toBeLessThanOrEqual(form.y);
+    expect(form.y - (bubble.y + bubble.height)).toBeLessThan(60);
+
+    // "More" opens the whole talk as a sheet.
+    const more = page.getByRole("button", { name: "More", exact: true });
+    await more.click();
+    await expect(log(page)).toBeInViewport();
+    await expect(log(page).locator(".msg")).toHaveText([
+      OPENING,
+      "We fax referral letters by hand.",
+      words,
+    ]);
+    await expect(more).toHaveAttribute("aria-expanded", "true");
+    await page.getByRole("button", { name: "Close the talk" }).click();
+    await expect(log(page)).not.toBeInViewport();
+    await expect(more).toBeFocused();
+    await expect(more).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("the stage gives up height: its picture, the latest reply, and the box fit on one screen", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await answer(page, ["first"]);
+    await page.goto("/create");
+    await page.getByRole("button", { name: CHIPS[0].text }).click();
+    await expect(page.locator("[data-suggest] button")).toBeVisible();
+    const picture = stage(page).locator(".picture");
+    await picture.evaluate((one) => {
+      window.scrollTo(0, one.getBoundingClientRect().top + window.scrollY);
+    });
+    const shown = await boxOf(picture);
+    const dock = await boxOf(page.locator("[data-dock]"));
+    expect(shown.y).toBeGreaterThanOrEqual(-1);
+    expect(shown.y + shown.height).toBeLessThanOrEqual(dock.y);
+    await expect(page.locator("[data-latest]")).toBeInViewport();
+  });
+
+  test("the calls to the server stay closed until their button is pressed", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await answer(page, ["first"]);
+    await page.goto("/create");
+    await page.getByRole("button", { name: CHIPS[0].text }).click();
+    await expect(stage(page).locator("[data-place]")).toHaveCount(4);
+    const calls = page.locator("[data-tool-lines]");
+    await expect(calls).toBeHidden();
+    const open = page.getByRole("button", { name: "Show calls to the server" });
+    await expect(open).toHaveAttribute("aria-expanded", "false");
+    await open.click();
+    await expect(calls).toBeVisible();
+    await expect(calls.locator("li")).toHaveText([
+      "check_scene The script is good.",
+    ]);
+    await expect(
+      page.getByRole("button", { name: "Hide calls to the server" }),
+    ).toHaveAttribute("aria-expanded", "true");
+  });
+
+  test("wide: the calls show with no button, and the whole talk shows with no bubble", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await answer(page, ["first"]);
+    await page.goto("/create");
+    await page.getByRole("button", { name: CHIPS[0].text }).click();
+    await expect(page.locator("[data-tool-lines] li")).toHaveCount(1);
+    await expect(page.locator("[data-tool-lines]")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Show calls to the server" }),
+    ).toBeHidden();
+    await expect(page.locator("[data-latest]")).toBeHidden();
+    await expect(page.getByRole("button", { name: "More" })).toBeHidden();
+    await expect(log(page)).toBeVisible();
   });
 });
