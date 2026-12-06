@@ -39,6 +39,14 @@ The first command builds the image. The code is copied into the image, so after 
 
 The tests use the database queue driver and Laravel's real worker. The sync driver runs a job once and has no retry, so it can't show the job's own tries and backoff.
 
+## Start the queue worker
+
+```sh
+docker compose up
+```
+
+This starts Laravel's queue worker as a service of its own, with the fakes in place and no network. Its database is a SQLite file in a Docker volume, which it migrates first. Then it waits for jobs. The run command above doesn't need it, because it works its own queue in memory, so the traces are the same every time. `docker compose down -v` stops the worker and removes its database.
+
 ## Where things are
 
 - `app/PriorAuth/PriorAuthRun.php`: the job, step by step. Each step is marked with a `// step:` comment for the site's code view. Two troubles are marked there with `// trouble:`.
@@ -50,7 +58,8 @@ The tests use the database queue driver and Laravel's real worker. The sync driv
 - `app/Console/Commands/RunPriorAuth.php`: the command that plays the people and prints the trace.
 - `data/`: the sample patient record, the recorded model reply, and the letter template.
 - `trace.json`, `trace-fail.json`, and one `trace-<trouble>.json` for each trouble. A test checks that a fresh run prints each exactly.
-- `site.json`: what the site's code view shows.
+- `site.json`: what the site's code view shows, and the job the sample does.
+- `compose.yaml`: the command service and the queue worker.
 
 ## Changing the packages
 
