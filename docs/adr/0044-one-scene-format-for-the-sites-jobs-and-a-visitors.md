@@ -1,5 +1,7 @@
 # 44. One scene format, for the site's jobs and a visitor's
 
+Note, 6 December 2026: [record 50](0050-a-visitors-script-draws-from-one-kit-and-the-server-checks-it-on-the-stages-engine.md) changes this record for the job folders. A script now draws from the shared kit and at most one job's kit, the server reads the format from a built file, and the link goes to `/create`.
+
 Status: proposed with the pull request that adds it. It is a suggestion, and I have not seen it yet. If another pull request takes number 44 first, this one moves to the next free number.
 
 ## Context
