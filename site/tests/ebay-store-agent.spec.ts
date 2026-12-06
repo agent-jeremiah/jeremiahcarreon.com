@@ -300,7 +300,7 @@ test.describe("the eBay store agent's scene, on every screen", () => {
     }) => {
       const { context, page } = await still(browser, size);
       await breakIt(page);
-      const beats = script.troubles[0]?.beats ?? [];
+      const beats = script.troubles.at(0)?.beats ?? [];
       for (const [index, beat] of beats.entries()) {
         await expect(caption(page)).toHaveText(beat.caption);
         expect(await stationWhole(page, beat.at), beat.caption).toBe(true);

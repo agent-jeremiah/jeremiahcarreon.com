@@ -15,7 +15,9 @@ export const script = {
   job: "ticket",
   notice: "Scripted demo with sample data. Not a real store.",
   end: "Done. This is a demo, so nothing was sold.",
-  words: { "sold-out": "Sold out" },
+  lightEachBeat: true,
+  // The second ticket's bubble, and the sign in the store's window.
+  words: { "sold-out": "Sold out", sign: "Sold out" },
   cast: [
     { id: "store", object: "storefront", label: "The store" },
     { id: "shelf", object: "shelf", label: "The shelf" },

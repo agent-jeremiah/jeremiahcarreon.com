@@ -333,17 +333,22 @@ export function startStage(
     for (const step of scene.steps.slice(0, index + 1)) addTape(step.tape);
   };
 
+  /** The stations that work now: each lifts, and gets the light. */
+  const light = (working: string[]) => {
+    for (const station of stations) {
+      station.classList.toggle(
+        "working",
+        working.includes(station.getAttribute("data-station") ?? ""),
+      );
+    }
+  };
+
   /** What the page says about the step at an index, apart from the scene. */
   const mark = (index: number) => {
     at = Math.min(Math.max(index, 0), last);
     const id = steps[at]?.id ?? "";
-    const working = scene.steps[at]?.station;
-    for (const station of stations) {
-      station.classList.toggle(
-        "working",
-        station.getAttribute("data-station") === working,
-      );
-    }
+    const working = scene.steps.at(at);
+    light([working?.station ?? "", ...(working?.also ?? [])]);
     if (caption !== undefined) caption.textContent = steps[at]?.caption ?? "";
     if (label !== undefined) {
       label.textContent = `Step ${String(at + 1)} of ${String(steps.length)}`;
@@ -431,6 +436,7 @@ export function startStage(
     root.dataset.trouble = trouble.id;
     root.dataset.beat = String(index);
     if (one?.code !== undefined) root.dataset.code = one.code;
+    if (one?.station !== undefined) light([one.station, ...(one.also ?? [])]);
     if (caption !== undefined) caption.textContent = one?.caption ?? "";
     addTape(one?.tape);
     const time = one === undefined ? 0 : playFrames(framesOf(one));

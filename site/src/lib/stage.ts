@@ -48,6 +48,8 @@ export interface SceneStep {
   id: string;
   /** The station that is working. It lifts, and gets the light. */
   station: string;
+  /** Other stations that work in this step too, and get the light. */
+  also?: string[];
   /** What changes at the start of this step, part by part. */
   pose?: Record<string, Change>;
   /** How long a part waits before it moves, in milliseconds. */
@@ -61,6 +63,10 @@ export interface SceneStep {
 /** One beat of a trouble: what the caption says, and what moves. */
 export interface Beat {
   caption: string;
+  /** The station this beat lights, if not the one its trouble started at. */
+  station?: string;
+  /** Other stations it lights too. */
+  also?: string[];
   /** The marked part of the sample's code this beat runs, for the code view. */
   code?: string;
   pose?: Record<string, Change>;

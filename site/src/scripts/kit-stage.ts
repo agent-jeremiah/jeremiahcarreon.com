@@ -9,8 +9,9 @@ import { startStage } from "./stage-player";
 for (const root of document.querySelectorAll<HTMLElement>(
   "[data-stage-job][data-kit-scene]",
 )) {
-  const script = KIT_SCENES[root.dataset.stageJob ?? ""];
-  if (script === undefined) continue;
+  const id = root.dataset.stageJob ?? "";
+  if (!Object.hasOwn(KIT_SCENES, id)) continue;
+  const script = KIT_SCENES[id];
   startStage(
     root,
     compile(script),

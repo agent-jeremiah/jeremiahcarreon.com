@@ -70,7 +70,7 @@ const everyBeat = () => [
           : poseInTrouble(scene, trouble.id, at - 1);
       return {
         name: `${trouble.id} ${String(at + 1)}`,
-        station: script.troubles[0]?.beats[at]?.at ?? "",
+        station: script.troubles.at(0)?.beats.at(at)?.at ?? "",
         start,
         pose: beat.pose,
         frames: beat.frames ?? [],
@@ -395,6 +395,15 @@ describe("the motion", () => {
       // A close shot, so words stay big on a phone.
       expect(camera.s, beat.name).toBeLessThanOrEqual(700);
     }
+    // In the main run, the job is in the shot whenever it shows.
+    for (const [at, step] of scene.steps.entries()) {
+      const end = poseAt(scene, at);
+      if (part(end, "job").o === 0) continue;
+      const camera = part(end, "camera");
+      const x = worldX(end);
+      expect(x, step.id).toBeGreaterThan(camera.dx - camera.s / 2);
+      expect(x, step.id).toBeLessThan(camera.dx + camera.s / 2);
+    }
   });
 
   test("the working station lights in each beat: the bell rings, the robot works, the printer prints, the window glows, the stamp comes down", () => {
@@ -409,6 +418,32 @@ describe("the motion", () => {
     expect(touches("listing", ["store-glow"])).toBe(true);
     expect(touches("question", ["pupils", "arm"])).toBe(true);
     expect(touches("refund", ["stamp-hand"])).toBe(true);
+  });
+});
+
+describe("the light", () => {
+  test("a beat that works two stations lights both: the shelf as its box goes, the belt as the box rides, the agent as the refund stops there", () => {
+    expect(scene.steps.map((step) => [step.id, step.also ?? []])).toEqual([
+      ["order", []],
+      ["shelf", ["shelf"]],
+      ["pack", ["out"]],
+      ["listing", ["agent"]],
+      ["question", ["store"]],
+      ["refund", ["agent"]],
+    ]);
+  });
+
+  test("in Break it, each beat lights its own station", () => {
+    expect(
+      troubleOf(scene, "two-buyers").beats.map((beat) => [
+        beat.station,
+        beat.also ?? [],
+      ]),
+    ).toEqual([
+      ["store", []],
+      ["agent", ["shelf"]],
+      ["store", []],
+    ]);
   });
 });
 

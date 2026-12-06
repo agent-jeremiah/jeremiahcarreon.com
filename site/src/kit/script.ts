@@ -120,6 +120,11 @@ export interface Script {
   words?: Record<string, string>;
   /** The alert's two lines, if a trouble sends one. */
   alert?: readonly string[];
+  /**
+   * In a trouble, each beat lights its own station. If not, the light
+   * stays on the step the trouble started from, as in prior authorization.
+   */
+  lightEachBeat?: boolean;
   /** The values the agent picks, in order. */
   values?: readonly string[];
   beats: ScriptStep[];
@@ -253,7 +258,7 @@ export function compile(
 
   // The job is born at the first station's way in: for prior authorization,
   // inside the front desk's monitor. Its moves are offsets from there.
-  const first = places[0];
+  const first = places.at(0);
   if (first === undefined) throw new Error("The cast is empty.");
   const desk = places.find((one) => one.object === "front-desk") ?? first;
   const born = {
@@ -291,13 +296,20 @@ export function compile(
   };
   const remaining = (now: Now, place: Place) =>
     (kitOf(place).stock ?? []).filter(
-      (item) => (now.poses[item.part]?.o ?? 1) > 0,
+      (item) =>
+        !Object.hasOwn(now.poses, item.part) || now.poses[item.part].o > 0,
     );
   const formOf = (now: Now) =>
-    forms.filter((name) => now.poses[name]?.o === 1).at(-1) ?? forms[0] ?? "";
+    forms
+      .filter(
+        (name) => Object.hasOwn(now.poses, name) && now.poses[name].o === 1,
+      )
+      .at(-1) ??
+    forms.at(0) ??
+    "";
   const jobOf = (now: Now, part = "job"): Offset => ({
-    dx: now.poses[part]?.dx ?? 0,
-    dy: now.poses[part]?.dy ?? 0,
+    dx: Object.hasOwn(now.poses, part) ? now.poses[part].dx : 0,
+    dy: Object.hasOwn(now.poses, part) ? now.poses[part].dy : 0,
   });
   /** How long a crossing takes: longer the further it goes. */
   const span = (a: Offset, b: Offset) =>
@@ -329,7 +341,11 @@ export function compile(
     const top: Record<string, Change> = { [part]: mid };
     const end: Record<string, Change> = { ...more.with, [part]: dest };
     if (more.camera !== undefined) top.camera = more.camera;
-    if (part === "job" && (now.poses.job2?.o ?? 0) > 0) {
+    if (
+      part === "job" &&
+      Object.hasOwn(now.poses, "job2") &&
+      now.poses.job2.o > 0
+    ) {
       const second = jobOf(now, "job2");
       const gap = { dx: second.dx - from.dx, dy: second.dy - from.dy };
       top.job2 = { dx: mid.dx + gap.dx, dy: mid.dy + gap.dy };
@@ -340,6 +356,8 @@ export function compile(
       { pose: end, duration: duration / 2, ease: "in" },
     ];
   };
+  /** Where a second job waits, from the first: up and to the right. */
+  const TWIN = { dx: 40, dy: -90 };
   /** The job takes a new form, at a station's way out, as the station sends it. */
   const sendFrom = (now: Now, place: Place, form: string): Frame =>
     f(
@@ -480,14 +498,19 @@ export function compile(
     if (beat.form !== undefined) {
       start = point(from, "out");
       frames.push(
-        sendFrom(now, from, beat.form),
+        // The camera goes to where the job leaves from, as it takes its form.
+        f(
+          { ...sendFrom(now, from, beat.form).pose, camera: shotAt(from) },
+          400,
+          "out",
+        ),
         // The job gathers itself before it goes.
         f({ job: { s: 1.3 } }, 200, "out"),
         f({ job: { s: 1 } }, 200, "in"),
       );
     }
     const items = remaining(now, at).slice(0, beat.take ?? 0);
-    const firstItem = items[0];
+    const firstItem = items.at(0);
     const target =
       firstItem === undefined
         ? point(at, "in")
@@ -575,7 +598,7 @@ export function compile(
         f(look[2] ?? {}, 250),
       ];
     }
-    const form = beat.form ?? forms[0] ?? "";
+    const form = beat.form ?? forms.at(0) ?? "";
     const door = point(at, "in");
     const out = point(at, "out");
     const twice = beat.twice === true;
@@ -587,7 +610,7 @@ export function compile(
       dx: (door.dx + out.dx) / 2,
       dy: Math.min(door.dy, out.dy) - 50,
     };
-    const SECOND = { dx: -30, dy: -95 };
+    const SECOND = TWIN;
     return [
       f({ camera: shotAt(at) }, 600, "inOut"),
       ...ring,
@@ -650,7 +673,7 @@ export function compile(
     const at = placeOf(beat.at);
     const from = placeOf(beat.from);
     const kit = kitOf(at);
-    const item = remaining(now, from)[0];
+    const item = remaining(now, from).at(0);
     if (item === undefined) throw new Error(`${from.id} has nothing left.`);
     const hands = point(at, "out");
     const landing = point(at, "in");
@@ -687,7 +710,7 @@ export function compile(
       ...arc("job", landing, hands, 30, 400, {
         [item.part]: { o: 0 },
         [formOf(now)]: { o: 0 },
-        [beat.form ?? forms[1] ?? ""]: { o: 1 },
+        [beat.form ?? forms.at(1) ?? ""]: { o: 1 },
       }),
     ];
   };
@@ -702,14 +725,17 @@ export function compile(
     const kit = kitOf(at);
     const rides = kitOf(out);
     const stand = point(at, "in");
+    const above = { dx: stand.dx, dy: stand.dy - 70 };
     return [
-      f({ camera: pairShot(at, out), ...kit.states.working }, 400, "inOut"),
-      ...travel(now, "job", jobOf(now), stand, 60, 600),
+      ...travel(now, "job", jobOf(now), above, 60, 700, {
+        camera: pairShot(at, out),
+      }),
+      f(kit.states.working, 300, "out"),
       f(
         {
           ...kit.states.sending,
           ...each(kit.marks ?? [], () => ({ o: 1 })),
-          job: { s: 0.94 },
+          job: { ...stand, s: 0.94 },
         },
         200,
         "in",
@@ -836,14 +862,14 @@ export function compile(
     const items = remaining(now, at).map((item) => item.part);
     const second = jobOf(now, "job2");
     const home = point(at, "out");
-    const back = { dx: home.dx - 30, dy: home.dy - 95 };
+    const back = { dx: home.dx + TWIN.dx, dy: home.dy + TWIN.dy };
     return [
       f({ "sold-out": { o: 1, s: 1 } }, 300, "out"),
       f({ job2: { r: -8 } }, 100),
       f({ job2: { r: 8 } }, 100),
       f({ job2: { r: -5 } }, 100),
       f({ job2: { r: 0 } }, 100),
-      ...travel(now, "job2", second, back, 80, 900, { camera: shotAt(at) }),
+      ...travel(now, "job2", second, back, 40, 900, { camera: shotAt(at) }),
       f(
         { ...kit.states.failed, ...each(items, () => ({ s: 1.25 })) },
         250,
@@ -1194,6 +1220,19 @@ export function compile(
 
   // The beats are compiled in turn, each from where the ones before left
   // everything. A trouble starts from where the run is before its step.
+  /** The stations a beat works besides its own, for the verbs that use two. */
+  const alsoOf = (beat: ScriptBeat): string[] => {
+    if (beat.verb === "pick" && beat.from !== undefined) return [beat.from];
+    if (beat.verb === "send" && places.some((one) => one.id === beat.way)) {
+      return [beat.way ?? ""];
+    }
+    if (beat.verb === "ask" && beat.via !== undefined) return [beat.via];
+    if (beat.verb === "reply" && beat.from !== undefined) return [beat.from];
+    if (beat.verb === "deliver" && beat.form !== undefined) {
+      return beat.from === undefined ? [] : [beat.from];
+    }
+    return [];
+  };
   const compileBeat = (beat: ScriptBeat, now: Now) => {
     check(beat);
     const pose = poseOf(beat);
@@ -1219,9 +1258,11 @@ export function compile(
     before.push(now);
     const { pose, frames, next } = compileBeat(beat, now);
     now = next;
+    const also = alsoOf(beat);
     return {
       id: beat.id,
       station: beat.at,
+      ...(also.length === 0 ? {} : { also }),
       ...(pose === undefined ? {} : { pose }),
       frames,
       tape: beat.tape ?? [],
@@ -1230,7 +1271,7 @@ export function compile(
 
   const troubles: Trouble[] = (script.troubles ?? []).map((trouble) => {
     const from = script.beats.findIndex((beat) => beat.id === trouble.from);
-    let here = before[from] ?? before[0] ?? now;
+    let here = before.at(from) ?? before.at(0) ?? now;
     return {
       id: trouble.id,
       label: trouble.label,
@@ -1239,8 +1280,14 @@ export function compile(
       beats: trouble.beats.map((beat) => {
         const { pose, frames, next } = compileBeat(beat, here);
         here = next;
+        const also = alsoOf(beat);
+        const lit =
+          script.lightEachBeat === true && beat.at !== undefined
+            ? { station: beat.at, ...(also.length === 0 ? {} : { also }) }
+            : {};
         return {
           caption: beat.caption,
+          ...lit,
           ...(beat.code === undefined ? {} : { code: beat.code }),
           ...(pose === undefined ? {} : { pose }),
           frames,

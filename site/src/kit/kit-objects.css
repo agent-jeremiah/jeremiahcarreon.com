@@ -84,3 +84,10 @@
   fill: #ffffff;
   font: 800 36px var(--head);
 }
+
+/* When a trouble stops the run, the end card's button sits under the
+   stations, so their names on the floor go. */
+[data-kit-scene].stopped [data-shots] .plate,
+[data-kit-scene].stopped [data-shots] .name {
+  opacity: 0;
+}
