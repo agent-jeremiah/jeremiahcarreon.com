@@ -45,7 +45,7 @@ function fill(root: HTMLElement, run: Run): void {
 }
 
 /** How much of a note fits on the sticky note. */
-const STICKY = 16;
+const STICKY = 22;
 
 for (const root of document.querySelectorAll<HTMLElement>(
   '[data-stage-job="prior-authorization"]',
