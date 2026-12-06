@@ -1242,6 +1242,11 @@ const fields = ["name", "memberId", "medication"] as const;
     font-size: 13px;
   }
 
+  /* At rest, under the title card, the stations' names hide. */
+  :global(.at-start) .label {
+    visibility: hidden;
+  }
+
   .letter p {
     margin: 0 0 8px;
   }

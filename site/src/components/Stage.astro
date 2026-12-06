@@ -30,6 +30,8 @@ interface Props {
 }
 
 const { steps, notice, sends, sendsFrom, rerun } = Astro.props;
+// The ways out show at the last step, when they can be pressed.
+const lastStep = steps.at(-1)?.id;
 ---
 
 <div class="monitor">
@@ -50,7 +52,11 @@ const { steps, notice, sends, sendsFrom, rerun } = Astro.props;
       <p class="notice">{notice}</p>
     </div>
 
-    <div class="side">
+    <div
+      class="side"
+      data-from-step={sendsFrom}
+      hidden={sendsFrom !== undefined}
+    >
       <slot name="panel" />
 
       {(sends || rerun) && (
@@ -63,7 +69,13 @@ const { steps, notice, sends, sendsFrom, rerun } = Astro.props;
         >
           {sends && (
             <>
-              <p class="buttons" role="group" aria-label="Send it">
+              <p
+                class="buttons"
+                role="group"
+                aria-label="Send it"
+                data-from-step={lastStep}
+                hidden
+              >
                 {sends.map((send) => (
                   <button
                     type="button"
@@ -260,6 +272,16 @@ const { steps, notice, sends, sendsFrom, rerun } = Astro.props;
     }
   }
 
+  /* At rest, under the title card, the scene is dim, and its caption
+     and names hide, so the card reads clean. */
+  :global(.at-start) .scene {
+    opacity: 0.4;
+  }
+
+  :global(.at-start) .subtitle {
+    visibility: hidden;
+  }
+
   /* The caption, as a subtitle. */
   .subtitle {
     position: absolute;
@@ -276,10 +298,12 @@ const { steps, notice, sends, sendsFrom, rerun } = Astro.props;
     transform: translateX(-50%);
   }
 
+  /* On top of the title card too: the line stays on the screen. */
   .notice {
     position: absolute;
     left: 16px;
     bottom: 12px;
+    z-index: 3;
     margin: 0;
     color: var(--dim);
     font-size: 12px;
@@ -292,7 +316,7 @@ const { steps, notice, sends, sendsFrom, rerun } = Astro.props;
     position: absolute;
     top: 14px;
     left: 14px;
-    bottom: 86px;
+    bottom: 40px;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -316,7 +340,30 @@ const { steps, notice, sends, sendsFrom, rerun } = Astro.props;
     margin: 0;
   }
 
-  .buttons {
+  /* On a wide screen, while the letter shows, the screen splits like an
+     editor: the letter on the left, the scene on the right. So the letter
+     covers nothing drawn. */
+  @media (min-width: 861px) {
+    .screen:has(> .side:not([hidden])) .scene {
+      left: calc(min(36%, 400px) + 28px);
+    }
+
+    .screen:has(> .side:not([hidden])) .subtitle {
+      left: calc((min(36%, 400px) + 28px + 100%) / 2);
+      max-width: calc(100% - min(36%, 400px) - 60px);
+    }
+  }
+
+  @media (min-width: 861px) and (prefers-reduced-motion: no-preference) {
+    .scene,
+    .subtitle {
+      transition:
+        left 0.6s var(--ease),
+        opacity 0.6s var(--ease);
+    }
+  }
+
+  .buttons:not([hidden]) {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
@@ -352,6 +399,12 @@ const { steps, notice, sends, sendsFrom, rerun } = Astro.props;
   .ghost.small {
     padding: 0 14px;
     font-size: 14px;
+  }
+
+  /* The ways out, ready to press. */
+  .buttons .ghost:enabled {
+    border-color: var(--accent);
+    background: rgb(255 255 255 / 6%);
   }
 
   .ghost:disabled {
@@ -523,22 +576,12 @@ const { steps, notice, sends, sendsFrom, rerun } = Astro.props;
     margin: 4px 0 0;
   }
 
-  @media (prefers-reduced-motion: no-preference) {
-    /* Play glows, while it waits for the first press. */
-    :global(.at-start) .play {
-      animation: nudge 1.6s var(--ease) infinite;
-    }
-  }
-
-  /* A ring that swells and fades. The button stays still. */
-  @keyframes nudge {
-    0%,
-    100% {
-      box-shadow: 0 0 0 0 var(--accent-soft);
-    }
-    50% {
-      box-shadow: 0 0 0 10px var(--accent-soft);
-    }
+  /* At rest, the title card's Play is the one to press. The bar's Play
+     stays quiet until the run starts. */
+  :global(.at-start) .play {
+    border: 1px solid var(--line-strong);
+    background: transparent;
+    color: var(--ink);
   }
 
   /* On a narrow screen, the letter and the ways out drop below the

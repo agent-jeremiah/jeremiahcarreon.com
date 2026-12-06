@@ -84,6 +84,14 @@ const focus = (x: number, s = 1.6, y = 520): Change => ({
   s,
 });
 const WIDE: Change = { dx: 0, dy: 0, s: 1 };
+/**
+ * From the letter on, a wide screen splits: the letter on the left, the
+ * scene on the right, about as wide as it is tall. So the camera frames
+ * these two steps for that. At the letter, the agent and the writing
+ * desk. At the end, the writing desk and the three ways out.
+ */
+const AT_LETTER = focus(STATIONS.letter, 1.35);
+const AT_END = focus(1270, 1.25);
 const from = (station: keyof typeof STATIONS) =>
   STATIONS[station] - STATIONS.desk;
 
@@ -120,7 +128,7 @@ const reset: Frame = {
     page: { o: 0, dx: 0, s: 1 },
     printout: { o: 0, dy: 0 },
     wire: { o: 0 },
-    camera: focus(STATIONS.letter),
+    camera: AT_LETTER,
   },
   duration: 0,
 };
@@ -210,7 +218,7 @@ export const scene: Scene & {
             },
           ]),
         ),
-        camera: focus(STATIONS.letter),
+        camera: AT_LETTER,
       },
       delays: {
         ...values((at) => 250 + at * 140),
@@ -219,7 +227,7 @@ export const scene: Scene & {
     },
     {
       // It folds into an envelope and goes out. The camera pulls back on
-      // the whole path.
+      // the writing desk and the three ways out.
       id: "send",
       station: "out",
       pose: {
@@ -228,7 +236,7 @@ export const scene: Scene & {
         envelope: { o: 1 },
         ...values(() => ({ o: 0 })),
         flag: { r: 60 },
-        camera: WIDE,
+        camera: AT_END,
       },
       delays: { envelope: 150, job: 450, flag: 1200 },
     },
