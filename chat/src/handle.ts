@@ -129,7 +129,7 @@ const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const isId = (value: unknown): value is string =>
   typeof value === "string" && ID.test(value);
 
-const FIELDS = ["talk", "script", "answers", "tap"];
+const FIELDS = ["talk", "script", "answers", "tap", "question"];
 
 /** The failure plan's answers, checked: the plan so far, or why not. */
 function readAnswers(
@@ -201,7 +201,7 @@ function readTurn(
 ): Turn | { problem: string } {
   if (!isRecord(body)) return { problem: "Send one JSON object." };
   if (Object.keys(body).some((key) => !FIELDS.includes(key))) {
-    return { problem: "Send only talk, script, answers, and tap." };
+    return { problem: "Send only talk, script, answers, tap, and question." };
   }
   const { talk, script = null } = body;
   if (!Array.isArray(talk) || talk.length === 0) {
@@ -243,7 +243,13 @@ function readTurn(
     }
     tap = read;
   }
-  return { talk: entries, script, answers, tap };
+  // The question on show, when the visitor types while its taps are up.
+  let question: string | null = null;
+  if (body.question !== undefined && body.question !== null) {
+    if (!isId(body.question)) return { problem: "question must be an id." };
+    question = body.question;
+  }
+  return { talk: entries, script, answers, tap, question };
 }
 
 const clients = new WeakMap<Transport, Map<string, McpClient>>();

@@ -106,6 +106,7 @@ function wordsOf(message: ModelMessage): string {
 /** Where a request stands in a talk: its first line, its turn, and its reply. */
 export function placeOf(messages: readonly ModelMessage[]): {
   first: string;
+  latest: string;
   turn: number;
   reply: number;
 } {
@@ -118,6 +119,10 @@ export function placeOf(messages: readonly ModelMessage[]): {
     .filter((message) => message.role === "user" && isToolResults(message));
   return {
     first: visitor[0] === undefined ? "" : wordsOf(visitor[0]),
+    latest:
+      visitor.at(-1) === undefined
+        ? ""
+        : wordsOf(visitor.at(-1) as ModelMessage),
     turn: visitor.length - 1,
     reply: rounds.length,
   };
@@ -136,7 +141,12 @@ export function recordedDriver(recordings: readonly Recording[]): Driver {
     mode: "recorded",
     call(request, onText) {
       const { place, recording } = find(request);
-      const reply = recording?.turns[place.turn]?.replies[place.reply];
+      // A turn plays only when the visitor said its words. Anything else
+      // gets the no-match line, never another turn's words.
+      const turn = recording?.turns[place.turn];
+      const said =
+        turn !== undefined && plain(turn.visitor) === plain(place.latest);
+      const reply = said ? turn.replies[place.reply] : undefined;
       const content: Block[] =
         reply === undefined
           ? [{ type: "text", text: NO_MATCH }]
