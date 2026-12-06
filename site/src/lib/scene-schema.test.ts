@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { script as priorAuthorization } from "../jobs/prior-authorization.script";
 import { FOLDERS } from "../kit/job-folders";
@@ -651,6 +652,70 @@ describe("what it finds wrong, by where it is", () => {
 // A check that a caller can make slow is a fault. The refusals look at
 // every word before anything else, so a long one must not cost more than
 // a long read. One of them once took seconds on a long run of letters.
+// Direction/20, fix H: "Referral letter" ran into "Mail" on the wide
+// shot. Names never overlap, and the check says so before the stage does.
+// A name's plate is as wide as the stage draws it: 19 units a letter and
+// 36 more. The way out's names are its ways: Mail, Fax, and Email, or
+// only the ones the script sends by.
+describe("names on the stage", () => {
+  /** The clinic's first sketch, as recorded: Front desk to the way out. */
+  const clinic = (): Loose => {
+    const recording = JSON.parse(
+      readFileSync(
+        new URL(
+          "../../../chat/recorded/clinic-referrals.json",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    ) as {
+      turns: {
+        replies: {
+          content: { name?: string; input?: { script?: unknown } }[];
+        }[];
+      }[];
+    };
+    const sketch = recording.turns[0]?.replies
+      .flatMap((one) => one.content)
+      .find((one) => one.name === "check_scene")?.input?.script;
+    return clone(sketch) as Loose;
+  };
+  const letterAt = (script: Loose) =>
+    script.cast.findIndex((one) => one.object === "writing-desk");
+
+  test("the clinic's sketch has room for every name", () => {
+    expect(checkScript(clinic())).toEqual({ ok: true });
+  });
+
+  test("a name that runs into its neighbour's is refused, by where it is", () => {
+    const script = clinic();
+    const letter = letterAt(script);
+    at(script.cast, letter).label =
+      "The letter that goes to the specialist today";
+    const problems = problemsOf(script);
+    expect(problems).toContainEqual(
+      expect.stringMatching(
+        new RegExp(`^/cast/${String(letter)}/label: .*runs into`),
+      ),
+    );
+    expect(problems.join(" ")).toMatch(/fewer words/);
+  });
+
+  test("the way out's names are the ways it sends by", () => {
+    // 30 letters: room beside Fax, but not beside Mail.
+    const long = "Referral letter for the doctor";
+    expect(long).toHaveLength(30);
+    const faxOnly = clinic();
+    at(faxOnly.cast, letterAt(faxOnly)).label = long;
+    expect(Object.keys(faxOnly.ways)).toEqual(["fax"]);
+    expect(checkScript(faxOnly)).toEqual({ ok: true });
+    const withMail = clinic();
+    at(withMail.cast, letterAt(withMail)).label = long;
+    withMail.ways = { mail: "Sent by mail.", fax: "Sent by fax." };
+    expect(problemsOf(withMail).join(" ")).toMatch(/runs into Mail/);
+  });
+});
+
 describe("a long word", () => {
   test.each([
     ["one letter, again and again", "x".repeat(60_000)],
