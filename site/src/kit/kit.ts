@@ -111,6 +111,7 @@ export const KIT = {
   "front-desk": {
     line: "A desk with a monitor and one big yellow button. A person presses it to start the job.",
     width: 460,
+    height: 316,
     anchor: 220,
     points: { in: { x: -65, y: 370 }, out: { x: -65, y: 250 } },
     parts: {
@@ -134,6 +135,7 @@ export const KIT = {
   cabinet: {
     line: "A records cabinet with three drawers and three lights: a system that holds records, such as an EHR.",
     width: 200,
+    height: 398,
     anchor: 100,
     points: { in: { x: 70, y: 250 }, out: { x: 70, y: 300 } },
     parts: {
@@ -170,6 +172,7 @@ export const KIT = {
   robot: {
     line: "The agent: the site's robot at its table. It reads, picks values, and asks a person when it must.",
     width: 640,
+    height: 395,
     anchor: 240,
     points: { in: { x: -95, y: 375 }, out: { x: -95, y: 375 } },
     parts: {
@@ -197,6 +200,7 @@ export const KIT = {
   "writing-desk": {
     line: "A coral writing desk with a lamp, where a letter or form is filled in and signed.",
     width: 340,
+    height: 288,
     anchor: 140,
     points: { in: { x: 10, y: 360 }, out: { x: 10, y: 360 } },
     parts: {
@@ -214,6 +218,7 @@ export const KIT = {
   "way-out": {
     line: "The way out: a mailbox, a fax machine, and an inbox, side by side. Each is a button.",
     width: 400,
+    height: 205,
     anchor: 190,
     points: { in: { x: -130, y: 435 }, out: { x: -130, y: 435 } },
     parts: {
@@ -362,7 +367,7 @@ export const KIT = {
     line: "A label printer on a small stand. It feeds a label out of its top, and the label sticks to what passes.",
     width: 220,
     anchor: 110,
-    height: 260,
+    height: 196,
     points: { in: { x: 0, y: 372 }, out: { x: 0, y: 372 } },
     parts: {
       label: { dy: 60 },
@@ -380,14 +385,15 @@ export const KIT = {
       dimmed: { "printer-light": { o: 0.1 } },
     },
     slots: [],
-    shot: { dx: 0, dy: 430, s: 640, sx: 480 },
+    // Close in: the printer is small, so it fills half the picture.
+    shot: { dx: 0, dy: 500, s: 520, sx: 390 },
     marks: ["parcel-label"],
   },
   conveyor: {
     line: "A short belt that carries a box into a bay with a sign over it. The sign is the label the script gives it.",
     width: 400,
     anchor: 180,
-    height: 250,
+    height: 198,
     points: { in: { x: -150, y: 459 }, out: { x: 170, y: 459 } },
     parts: {
       belt: {},
@@ -404,7 +410,9 @@ export const KIT = {
       dimmed: { "out-light": { o: 0 } },
     },
     slots: ["sign"],
-    shot: { dx: 0, dy: 430, s: 640, sx: 480 },
+    // Close in: the belt is low, so it fills half the picture. Wide
+    // enough for the whole belt and its Out bay.
+    shot: { dx: 10, dy: 500, s: 560, sx: 390 },
     // The belt's marks run back under the box as it rides.
     ride: { belt: { dx: -84 } },
   },
