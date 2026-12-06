@@ -38,19 +38,26 @@ for (const { name, width, height } of widths) {
       ).toHaveAttribute("href", "/resume");
     });
 
-    test("lists what I build, each with its demo, and for now only the prior authorization flow", async ({
+    test("lists what I build in my order, and only prior authorization has a demo for now", async ({
       page,
     }) => {
       await page.goto("/");
       const section = page.getByRole("region", { name: "What I build" });
       const items = section.getByRole("listitem");
-      await expect(items).toHaveCount(1);
       await expect(items.getByRole("heading")).toHaveText([
         "Prior authorization drafts",
+        "eBay agent to manage entire store operations",
+        "RMA image reviewer",
+        "Sales call analyzer",
       ]);
       await expect(
         items.first().getByRole("link", { name: "Watch the demo" }),
       ).toHaveAttribute("href", "/demo/prior-authorization");
+      // The other three are names only: no words of mine, and no link.
+      for (const at of [1, 2, 3]) {
+        await expect(items.nth(at).getByRole("link")).toHaveCount(0);
+        await expect(items.nth(at).locator("p")).toHaveCount(0);
+      }
     });
 
     test("does not talk about the agent that builds the site", async ({

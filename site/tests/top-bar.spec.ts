@@ -252,22 +252,22 @@ for (const { width, height } of [
 }
 
 test.describe("the home page's links to the resume", () => {
-  test("the zone for documents and contact offers the PDF, then my email address, then the short version", async ({
+  test("the introduction offers the resume as a page, and then as a PDF", async ({
     page,
   }) => {
     await page.goto("/");
+    const main = page.getByRole("main");
     await expect(
-      page.getByText("Documents and contact", { exact: true }),
-    ).toBeVisible();
-    const pdf = page.getByRole("link", { name: "Resume (PDF)", exact: true });
+      main.getByRole("link", { name: "See the resume", exact: true }),
+    ).toHaveAttribute("href", "/resume");
+    const pdf = main.getByRole("link", { name: "Resume (PDF)", exact: true });
     await expect(pdf).toHaveAttribute("href", "/resume.pdf");
-    const all = await page.getByRole("link").allTextContents();
-    const first = all.indexOf("Resume (PDF)");
+    const all = await main.getByRole("link").allTextContents();
+    const first = all.indexOf("See the resume");
     expect(first).toBeGreaterThan(-1);
-    expect(all.slice(first, first + 3)).toEqual([
+    expect(all.slice(first, first + 2)).toEqual([
+      "See the resume",
       "Resume (PDF)",
-      "me@jeremiahcarreon.com",
-      "Short version",
     ]);
   });
 
