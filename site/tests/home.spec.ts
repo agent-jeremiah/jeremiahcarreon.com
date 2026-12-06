@@ -51,7 +51,7 @@ test("reads with JavaScript off: the headline, my name, and my email address", a
   await context.close();
 });
 
-test("the keyboard reaches the bar, the view tabs, then the screen's Play, and focus shows", async ({
+test("the keyboard reaches the bar, then the screen's Play, and focus shows", async ({
   page,
 }) => {
   await page.goto("/");
@@ -69,16 +69,13 @@ test("the keyboard reaches the bar, the view tabs, then the screen's Play, and f
       ),
     ).toBe("solid");
   }
-  expect(seen.slice(0, 5)).toEqual([
+  expect(seen.slice(0, 4)).toEqual([
     "Jeremiah Carreon",
     "Resume",
     "Email me",
-    // The view tabs in the monitor's title bar take one stop together.
-    // The arrow keys move between them.
-    "Watch",
-    // The title card's Play. Its name, for a screen reader, is "Play the
-    // demo".
-    "Play",
+    // The title card's Play, which plays the first folder. Nothing is
+    // picked yet, so the view tabs wait.
+    "Play the first one",
   ]);
 });
 

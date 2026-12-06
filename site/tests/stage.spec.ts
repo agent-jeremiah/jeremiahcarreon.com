@@ -62,8 +62,6 @@ const stepTime = (index: number) =>
 const beatTime = (id: string, index: number) =>
   durationOf(troubleOf(scene, id).beats[index]?.frames ?? []) + HOLD;
 
-const channels = (page: Page) =>
-  page.getByRole("navigation", { name: "Jobs" }).getByRole("link");
 const stage = (page: Page) => page.locator("[data-stage]");
 const caption = (page: Page) => page.locator("[data-caption]");
 const status = (page: Page) => page.getByRole("status");
@@ -82,41 +80,17 @@ test.describe("the home page", () => {
       "I build software that takes the busywork off your team.",
     );
     await expect(
-      page.getByText("Pick a job. Press play. Watch it run.", { exact: true }),
+      page.getByText("Pick a folder. Press play. Watch it run.", {
+        exact: true,
+      }),
     ).toBeVisible();
-    await expect(stage(page).getByRole("heading", { level: 2 })).toHaveText(
-      "Prior authorization letters",
-    );
-  });
-
-  test("lists the nine jobs as channels, in two groups, in his order, with the picked one marked", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    const nav = page.getByRole("navigation", { name: "Jobs" });
-    await expect(nav.getByRole("heading")).toHaveText([
-      "AI agents",
-      "Systems and data",
-    ]);
-    await expect(channels(page)).toHaveText(
-      ITEMS.map(
-        (item, at) =>
-          new RegExp(`${String(at + 1).padStart(2, "0")}\\s*${item.title}`),
-      ),
-    );
-    for (const [at, item] of ITEMS.entries()) {
-      await expect(channels(page).nth(at)).toHaveAttribute(
-        "href",
-        at === 0 ? "/" : `/job/${item.id}`,
-      );
-    }
-    await expect(channels(page).first()).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    await expect(page.locator('[data-jobs] [aria-current="page"]')).toHaveCount(
-      1,
-    );
+    // Nothing is picked yet, so the monitor's title bar holds no job.
+    await expect(
+      stage(page).getByRole("heading", {
+        level: 2,
+        name: "Prior authorization letters",
+      }),
+    ).toBeHidden();
   });
 
   test("keeps my name, resume, and contact in view, small", async ({
@@ -173,7 +147,7 @@ test.describe("the home page", () => {
 
 test.describe("each job's own page", () => {
   for (const item of ITEMS.slice(1)) {
-    test(`/job/${item.id} shows ${item.title}, marked as the picked channel`, async ({
+    test(`/job/${item.id} shows ${item.title}, with its folder lifted out of the drawer`, async ({
       page,
     }) => {
       await page.goto(`/job/${item.id}`);
@@ -183,13 +157,14 @@ test.describe("each job's own page", () => {
       const picked = page.locator('[data-jobs] [aria-current="page"]');
       await expect(picked).toHaveCount(1);
       await expect(picked).toContainText(item.title);
+      await expect(picked).toHaveAttribute("data-state", "on-screen");
       await expect(
         stage(page).getByText("In production", { exact: true }),
       ).toHaveCount(item.live ? 1 : 0);
       if (item.line !== undefined)
         await expect(stage(page)).toContainText(item.line);
-      // No empty stage: its scene is coming, and it says so.
-      await expect(stage(page)).toContainText("Scene coming");
+      // No empty stage: its scene is being drawn, and it says so.
+      await expect(stage(page)).toContainText("This scene is being drawn.");
       await expect(button(page, "Play")).toHaveCount(0);
     });
   }
@@ -201,7 +176,7 @@ test.describe("each job's own page", () => {
     await expect(stage(page)).not.toContainText(/production|shipped|deployed/i);
   });
 
-  test("/job/prior-authorization and /demo/prior-authorization both play the prior authorization job", async ({
+  test("/job/prior-authorization shows the job's first frame with Play, and its folder lifted", async ({
     page,
   }) => {
     for (const path of [
@@ -210,11 +185,204 @@ test.describe("each job's own page", () => {
     ]) {
       await page.goto(path);
       await expect(
-        stage(page).getByRole("heading", { level: 2 }),
+        stage(page).getByRole("heading", { level: 1 }),
         path,
       ).toHaveText("Prior authorization letters");
-      await expect(button(page, "Play"), path).toBeVisible();
+      await expect(
+        stage(page)
+          .locator("[data-title-card]")
+          .getByRole("button", { name: "Play" }),
+        path,
+      ).toBeVisible();
     }
+    await expect(
+      page.locator('[data-jobs] [aria-current="page"]'),
+    ).toContainText("Prior authorization letters");
+  });
+});
+
+// The file cabinet, from direction/03. The page opens on a choice: the
+// monitor with its title card, and under it an open drawer of folders.
+test.describe("the drawer", () => {
+  const drawer = (page: Page) => page.getByRole("navigation", { name: "Jobs" });
+  const folders = (page: Page) => drawer(page).locator("[data-folder]");
+
+  test("holds ten folders: the nine jobs in two groups, and Your workflow here", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect(drawer(page).locator("[data-divider]")).toHaveText([
+      "AI agents",
+      "Systems and data",
+    ]);
+    await expect(folders(page)).toHaveCount(10);
+    for (const [at, item] of ITEMS.entries()) {
+      const folder = folders(page).nth(at);
+      await expect(folder, item.id).toContainText(
+        String(at + 1).padStart(2, "0"),
+      );
+      await expect(folder, item.id).toContainText(item.title);
+      await expect(folder, item.id).toHaveAttribute("href", `/job/${item.id}`);
+      await expect(folder, item.id).toHaveAttribute(
+        "data-group",
+        at < 4 ? "agents" : "systems",
+      );
+      await expect(
+        folder.getByText("In production", { exact: true }),
+        item.id,
+      ).toHaveCount(item.live ? 1 : 0);
+    }
+    const yours = folders(page).last();
+    await expect(yours).toContainText("Your workflow here");
+    const href = (await yours.getAttribute("href")) ?? "";
+    expect(href.startsWith("mailto:me@jeremiahcarreon.com?")).toBe(true);
+    const query = new URLSearchParams(href.split("?")[1]);
+    expect(query.get("subject")).toBe("A workflow I'd like built");
+    expect(query.get("body")).toBe(
+      "What is the work today?\nWhich systems does it touch?\nWhat would done look like?\n",
+    );
+  });
+
+  test("a job with no scene yet has a pale folder that says Coming soon, and can still be picked", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const sql = folders(page).nth(7);
+    await expect(sql).toContainText("Coming soon");
+    await expect(sql).toHaveAttribute("data-state", "coming");
+    const first = folders(page).first();
+    await expect(first).not.toContainText("Coming soon");
+  });
+
+  test("nothing is picked on the home page, and the title card offers the first one", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await expect(page.locator('[data-jobs] [aria-current="page"]')).toHaveCount(
+      0,
+    );
+    const card = stage(page).locator("[data-title-card]");
+    await expect(card).toContainText(
+      "Pick a folder. Press play. Watch it run.",
+    );
+    await card.getByRole("button", { name: "Play the first one" }).click();
+    await expect(caption(page)).toHaveText(CAPTIONS[0] ?? "");
+    await expect(
+      stage(page).getByRole("heading", {
+        level: 2,
+        name: "Prior authorization letters",
+      }),
+    ).toBeVisible();
+    await expect(folders(page).first()).toHaveAttribute(
+      "data-state",
+      "on-screen",
+    );
+    await context.close();
+  });
+
+  test("a folder lifts under the pointer and with the arrow keys", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const lift = (at: number) =>
+      folders(page)
+        .nth(at)
+        .evaluate((one) => new DOMMatrix(getComputedStyle(one).transform).f);
+    await folders(page).nth(2).hover();
+    await expect.poll(() => lift(2)).toBeLessThan(-2);
+    await folders(page).nth(2).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(folders(page).nth(3)).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(folders(page).nth(2)).toBeFocused();
+  });
+
+  test("picking a folder opens its job's own page, with its folder lifted out", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await folders(page).nth(4).click();
+    await expect(page).toHaveURL(/\/job\/rest-apis$/);
+    await expect(
+      page.locator('[data-jobs] [aria-current="page"]'),
+    ).toHaveAttribute("data-state", "on-screen");
+  });
+
+  test("on a phone, the drawer is a row of tabs that scrolls sideways and snaps, with the middle one lifted", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser, PHONE);
+    const row = drawer(page).locator("[data-row]");
+    expect(
+      await row.evaluate((one) => getComputedStyle(one).scrollSnapType),
+    ).toContain("x");
+    expect(await row.evaluate((one) => one.scrollWidth > one.clientWidth)).toBe(
+      true,
+    );
+    await expect(drawer(page).locator("[data-folder].centred")).toHaveCount(1);
+    await context.close();
+  });
+});
+
+// The About card, from direction/03: a staff badge, drawn large.
+test.describe("the badge", () => {
+  test("hangs beside the drawer on a wide screen, and under it on a phone", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    const badge = await page
+      .getByRole("region", { name: "About" })
+      .boundingBox();
+    const drawer = await page
+      .getByRole("navigation", { name: "Jobs" })
+      .boundingBox();
+    expect(badge?.x ?? 0).toBeGreaterThan(
+      (drawer?.x ?? 0) + (drawer?.width ?? 0) - 1,
+    );
+    await context.close();
+    const phone = await still(browser, PHONE);
+    const small = await phone.page
+      .getByRole("region", { name: "About" })
+      .boundingBox();
+    const row = await phone.page
+      .getByRole("navigation", { name: "Jobs" })
+      .boundingBox();
+    expect(small?.y ?? 0).toBeGreaterThan(
+      (row?.y ?? 0) + (row?.height ?? 0) - 1,
+    );
+    await phone.context.close();
+  });
+
+  test("shows the robot waving, his name, and swings a little, but not with reduced motion", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto("/");
+    const badge = page.getByRole("region", { name: "About" });
+    await expect(badge.locator("[data-robot]")).toBeVisible();
+    await expect(
+      badge.getByRole("heading", { name: "Jeremiah Carreon" }),
+    ).toBeVisible();
+    const swinging = await badge.evaluate((one) =>
+      one
+        .getAnimations({ subtree: true })
+        .some((a) => a instanceof CSSAnimation),
+    );
+    expect(swinging).toBe(true);
+    await context.close();
+    const still2 = await browser.newContext({ reducedMotion: "reduce" });
+    const quiet = await still2.newPage();
+    await quiet.goto("/");
+    const moving = await quiet
+      .getByRole("region", { name: "About" })
+      .evaluate((one) =>
+        one
+          .getAnimations({ subtree: true })
+          .some((a) => a instanceof CSSAnimation && a.playState === "running"),
+      );
+    expect(moving).toBe(false);
+    await still2.close();
   });
 });
 
@@ -293,7 +461,9 @@ test.describe("the stage's controls", () => {
     browser,
   }) => {
     const { context, page } = await still(browser);
-    await stage(page).getByRole("button", { name: "Play the demo" }).click();
+    await stage(page)
+      .getByRole("button", { name: "Play the first one" })
+      .click();
     for (const [index, line] of CAPTIONS.entries()) {
       await expect(caption(page), String(index)).toHaveText(line);
       await page.clock.runFor(stepTime(index));
@@ -825,7 +995,7 @@ test.describe("the screen", () => {
     );
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     await expect(card).toContainText("Jeremiah Carreon");
-    await card.getByRole("button", { name: "Play the demo" }).click();
+    await card.getByRole("button", { name: "Play the first one" }).click();
     await expect(card).toHaveCSS("opacity", "0");
     await expect(barButton(page, "Pause")).toBeVisible();
     await context.close();
@@ -840,10 +1010,10 @@ test.describe("the screen", () => {
       const parts = [
         card.getByText("Jeremiah Carreon", { exact: true }),
         card.getByRole("heading", { level: 1 }),
-        card.getByText("Pick a job. Press play. Watch it run.", {
+        card.getByText("Pick a folder. Press play. Watch it run.", {
           exact: true,
         }),
-        card.getByRole("button", { name: "Play the demo" }),
+        card.getByRole("button", { name: "Play the first one" }),
       ];
       const room = await boxOf(page, "[data-title-card]");
       let above = room.y + 12;
@@ -868,7 +1038,9 @@ test.describe("the screen", () => {
       "background-color",
       "rgba(0, 0, 0, 0)",
     );
-    await stage(page).getByRole("button", { name: "Play the demo" }).click();
+    await stage(page)
+      .getByRole("button", { name: "Play the first one" })
+      .click();
     await expect(caption(page)).toBeVisible();
     await expect(barButton(page, "Pause")).not.toHaveCSS(
       "background-color",
