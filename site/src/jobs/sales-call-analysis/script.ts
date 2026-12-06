@@ -1,12 +1,14 @@
 // Sales call analysis, as a script: who is on stage, and what happens. A
 // suggested scene from the storyboard in direction/02. He has not
-// described this job yet. The kit and the verbs that turn it into motion
-// are in src/kit/. src/kit/KitScene.astro draws it.
+// described this job yet. The shared kit and verbs are in src/kit/. Its
+// own objects and verbs are in this folder. src/kit/KitScene.astro draws
+// it, with this folder's drawings.
 //
 // Sample data only. No real call, recording, person, or product. The
 // marks on the clipboard are a count the visitor can see.
 
-import type { Script } from "../kit/script";
+import type { Script } from "../../kit/script";
+import type { SalesBeat } from "./verbs";
 
 /** The job's id, the one the site already uses for it in build-items.ts. */
 export const JOB_ID = "sales-call-analysis";
@@ -101,4 +103,4 @@ export const script = {
       ],
     },
   ],
-} as const satisfies Script;
+} as const satisfies Script<SalesBeat>;

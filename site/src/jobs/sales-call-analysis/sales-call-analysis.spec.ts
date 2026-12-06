@@ -6,10 +6,11 @@ import {
   type BrowserContext,
   type Page,
 } from "@playwright/test";
-import { script } from "../src/jobs/sales-call-analysis.script";
-import { JOBS } from "../src/kit/kit";
-import { compile } from "../src/kit/script";
-import { durationOf, HOLD, troubleOf } from "../src/lib/stage";
+import { compileJob } from "../../kit/script";
+import { durationOf, HOLD, troubleOf } from "../../lib/stage";
+import job from "./job";
+import { KINDS } from "./objects";
+import { script } from "./script";
 
 // The sales call analysis page plays its scene: a suggested scene from
 // direction/02. He has not described this job yet. It is drawn by the
@@ -18,7 +19,7 @@ import { durationOf, HOLD, troubleOf } from "../src/lib/stage";
 // time, so a test can step through the run beat by beat.
 
 const PATH = "/job/sales-call-analysis";
-const scene = compile(script);
+const scene = compileJob(job);
 const CAPTIONS = script.beats.map((beat) => beat.caption);
 const TROUBLE = "bad-audio";
 const WIDE = { width: 1280, height: 900 };
@@ -152,7 +153,7 @@ async function stationWhole(page: Page, station: string): Promise<boolean> {
 async function jobWhole(page: Page): Promise<boolean> {
   const picture = await stage(page).locator("[data-scene]").boundingBox();
   if (picture === null) return false;
-  for (const form of JOBS.call.forms) {
+  for (const form of KINDS.call.forms) {
     if ((await opacity(page, form)) < 0.5) continue;
     const box = await stage(page)
       .locator(`[data-part="${form}"]`)
@@ -306,6 +307,28 @@ test.describe("the sales call analysis page", () => {
     await expect(list.first()).toContainText(CAPTIONS[0] ?? "");
     await expect(stage(page).getByRole("button")).toHaveCount(0);
     await context.close();
+  });
+});
+
+test.describe("the sales call analysis link preview", () => {
+  // Moved here from tests/link-preview.spec.ts, which now finds each job's
+  // picture from the job folders.
+  test("its page names its own picture, with words that say what it shows", async ({
+    page,
+  }) => {
+    await page.goto(PATH);
+    const tag = (name: string) =>
+      page
+        .locator(`meta[property="${name}"], meta[name="${name}"]`)
+        .evaluateAll((tags) =>
+          tags.map((item) => item.getAttribute("content")),
+        );
+    expect(await tag("og:image")).toEqual([
+      "https://jeremiahcarreon.com/link-preview/sales-call-analysis.png",
+    ]);
+    expect(await tag("og:image:alt")).toEqual([
+      "A monitor playing the Sales call analysis scene, at the step where the agent checks it against the checklist. Sales call analysis. Jeremiah Carreon. jeremiahcarreon.com",
+    ]);
   });
 });
 

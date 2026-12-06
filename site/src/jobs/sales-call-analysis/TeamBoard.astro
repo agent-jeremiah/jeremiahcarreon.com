@@ -4,9 +4,9 @@
 // anchor. The board has three cards pinned and one place free. The pin
 // for the free place is drawn over the job, so it pins the card that
 // comes.
-import { KIT } from "./kit";
-import { FLOOR, n } from "./draw";
-import Plate from "./Plate.astro";
+import { OBJECTS } from "./objects";
+import { FLOOR, n } from "../../kit/draw";
+import Plate from "../../kit/Plate.astro";
 
 interface Props {
   x: number;
@@ -19,7 +19,7 @@ interface Props {
 const { x, station, label, layer = "base" } = Astro.props;
 // A card's size on the board, the same as the job's card.
 const CARD = { width: 150, height: 116 };
-const free = KIT["team-board"].points.in;
+const free = OBJECTS["team-board"].points.in;
 const pinned = [
   { x: -103, y: 292 },
   { x: 59, y: 292 },

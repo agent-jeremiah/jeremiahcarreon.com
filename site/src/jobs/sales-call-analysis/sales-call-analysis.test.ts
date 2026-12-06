@@ -1,9 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { buildItems } from "../data/build-items";
-import { FLOOR, JOBS, KIT } from "../kit/kit";
-import { compile, layout } from "../kit/script";
+import { buildItems } from "../../data/build-items";
+import { FOLDERS, stillOf } from "../../kit/folders";
+import { FLOOR, KIT as SHARED, type KitObject } from "../../kit/kit";
+import { compileJob, kitFor, layout, VERBS } from "../../kit/script";
+import { pictureFor } from "../../lib/link-preview";
 import {
   durationOf,
   HOLD,
@@ -12,10 +14,11 @@ import {
   troubleOf,
   type Frame,
   type Pose,
-} from "../lib/stage";
-import { isOn } from "../switches";
-import { JOB_ID, script } from "./sales-call-analysis.script";
-import { KIT_SCENES } from "./kit-scenes";
+} from "../../lib/stage";
+import { SWITCHES } from "../../switches";
+import job from "./job";
+import { KINDS, OBJECTS } from "./objects";
+import { JOB_ID, script } from "./script";
 
 // Sales call analysis, as a script: the storyboard in direction/02,
 // section "04. Sales call analysis". A suggested scene. He has not
@@ -26,7 +29,13 @@ import { KIT_SCENES } from "./kit-scenes";
 // "Break it" plays bad audio: the transcript has gaps, the card says so,
 // and a person takes the recording to listen.
 
-const scene = compile(script);
+const scene = compileJob(job);
+/** The full kit for its script: the shared kit, and its own objects. */
+const KIT = kitFor(job);
+const objectOf = (name: string): KitObject => {
+  if (!Object.hasOwn(KIT, name)) throw new Error(`The kit has no ${name}.`);
+  return KIT[name];
+};
 const ids = scene.steps.map((step) => step.id);
 const index = (id: string) => ids.indexOf(id);
 const pose = (id: string) => poseAt(scene, index(id));
@@ -39,7 +48,7 @@ const part = (poses: Record<string, Pose>, name: string): Pose => {
 };
 const framesOf = (id: string): Frame[] =>
   scene.steps.find((step) => step.id === id)?.frames ?? [];
-const places = layout(script.cast);
+const places = layout(script.cast, KIT);
 const placeOf = (id: string) => {
   const place = places.find((one) => one.id === id);
   if (place === undefined) throw new Error(`No station ${id}.`);
@@ -47,8 +56,8 @@ const placeOf = (id: string) => {
 };
 /** The job is drawn at the recorder's slot, the call desk's way in. */
 const born = {
-  x: placeOf("call").x + KIT["call-desk"].points.in.x,
-  y: KIT["call-desk"].points.in.y,
+  x: placeOf("call").x + OBJECTS["call-desk"].points.in.x,
+  y: OBJECTS["call-desk"].points.in.y,
 };
 /** Where the job is in the drawing. */
 const world = (poses: Record<string, Pose>) => ({
@@ -60,8 +69,8 @@ const at = (station: string, point: { x: number; y: number }) => ({
   x: placeOf(station).x + point.x,
   y: point.y,
 });
-const DESK = KIT["robot-desk"];
-const BOARD = KIT["team-board"];
+const DESK = OBJECTS["robot-desk"];
+const BOARD = OBJECTS["team-board"];
 
 /** Every beat of the run and of the trouble: its frames, and the poses before it. */
 const everyBeat = () => [
@@ -115,26 +124,63 @@ describe("the job", () => {
     expect(JOB_ID).toBe("sales-call-analysis");
     const item = buildItems.find((one) => one.id === JOB_ID);
     expect(item?.title).toBe("Sales call analysis");
-    expect(KIT_SCENES[JOB_ID]).toBe(script);
+    expect(job.id).toBe(JOB_ID);
+    expect(job.script).toBe(script);
+    // The build finds it in its own folder.
+    expect(FOLDERS).toContain(job);
   });
 
-  test("has a still for its folder in the cabinet, a WebP file", () => {
-    const still = join(
-      import.meta.dirname,
-      "..",
-      "..",
-      "public",
-      "stills",
-      `${JOB_ID}.webp`,
+  test("compiles to the scene it was before it moved into its own folder, value for value", () => {
+    // Frozen from the scene-sales branch at 2c06299, before the job folders.
+    const before = JSON.parse(
+      readFileSync(join(import.meta.dirname, "scene.before.json"), "utf8"),
+    ) as unknown;
+    expect(JSON.parse(JSON.stringify(scene)) as unknown).toEqual(before);
+  });
+
+  test("its folder holds the objects, the job kind, and the verbs only it uses", () => {
+    expect(Object.keys(job.objects ?? {}).sort()).toEqual(
+      ["call-desk", "robot-desk", "team-board"].sort(),
     );
+    for (const name of Object.keys(job.objects ?? {})) {
+      expect(Object.keys(SHARED), name).not.toContain(name);
+    }
+    expect(Object.keys(job.kinds ?? {})).toEqual(["call"]);
+    // Convert, check, and write are its own verbs. It changes one shared
+    // verb for its own desk: ask, where a person's hand takes the
+    // recording.
+    expect(Object.keys(job.verbs ?? {}).sort()).toEqual(
+      ["ask", "check", "convert", "write"].sort(),
+    );
+    for (const verb of ["convert", "check", "write"]) {
+      expect(VERBS, verb).not.toContain(verb);
+    }
+  });
+
+  test("its link preview picture stops at the checklist, step 3", () => {
+    expect(job.preview).toBe("checklist");
+    expect(pictureFor(JOB_ID)).toMatchObject({
+      path: "/link-preview/sales-call-analysis.png",
+      from: "/job/sales-call-analysis",
+      step: {
+        number: 3,
+        caption: "The agent checks it against the checklist.",
+      },
+    });
+  });
+
+  test("has a still for its folder in the cabinet, a WebP file, in its own folder", () => {
+    expect(stillOf(JOB_ID)).toMatch(/sales-call-analysis\/still\.webp$/);
+    const still = join(import.meta.dirname, "still.webp");
     expect(existsSync(still)).toBe(true);
     const head = readFileSync(still);
     expect(head.subarray(0, 4).toString("latin1")).toBe("RIFF");
     expect(head.subarray(8, 12).toString("latin1")).toBe("WEBP");
   });
 
-  test("its switch is on", () => {
-    expect(isOn("salesCallScene")).toBe(true);
+  test("its switch is on, and it is in its own folder, not in src/switches.ts", () => {
+    expect(job.on).toBe(true);
+    expect(Object.hasOwn(SWITCHES, "salesCallScene")).toBe(false);
   });
 
   test("says it is a scripted demo with sample data, and how it ends", () => {
@@ -181,7 +227,7 @@ describe("the cast", () => {
 
   test("each object it adds is in the kit with the whole contract, and has its own drawing", () => {
     for (const [id, file] of Object.entries(NEW_OBJECTS)) {
-      const object = KIT[id as keyof typeof KIT];
+      const object = OBJECTS[id as keyof typeof OBJECTS];
       expect(object, id).toBeDefined();
       expect(object.width, id).toBeGreaterThan(0);
       expect(object.anchor, id).toBeGreaterThan(0);
@@ -207,27 +253,26 @@ describe("the cast", () => {
       }
       expect(object.line.length, id).toBeGreaterThan(20);
       expect(Array.isArray(object.slots), id).toBe(true);
-      expect(
-        existsSync(join(import.meta.dirname, "..", "kit", `${file}.astro`)),
-        file,
-      ).toBe(true);
+      expect(existsSync(join(import.meta.dirname, `${file}.astro`)), file).toBe(
+        true,
+      );
     }
   });
 
   test("the job is a recording, a transcript, and a card, with its own drawing", () => {
     expect(script.job).toBe("call");
-    expect(JOBS.call.forms).toEqual(["cassette", "transcript", "card"]);
-    expect(
-      existsSync(join(import.meta.dirname, "..", "kit", "CallJob.astro")),
-    ).toBe(true);
+    expect(KINDS.call.forms).toEqual(["cassette", "transcript", "card"]);
+    expect(existsSync(join(import.meta.dirname, "CallJob.astro"))).toBe(true);
   });
 
   test("the agent is the same robot as every other job's", () => {
     const drawing = readFileSync(
-      join(import.meta.dirname, "..", "kit", "RobotDesk.astro"),
+      join(import.meta.dirname, "RobotDesk.astro"),
       "utf8",
     );
-    expect(drawing).toContain('import RobotBody from "./RobotBody.astro"');
+    expect(drawing).toContain(
+      'import RobotBody from "../../kit/RobotBody.astro"',
+    );
     expect(drawing).toContain("<RobotBody />");
   });
 
@@ -316,7 +361,7 @@ describe("the main run", () => {
     const door = world(poseAt(scene, -1));
     const out = world(pose("ends"));
     expect(door.y - out.y).toBeGreaterThan(30);
-    expect(out).toEqual(at("call", KIT["call-desk"].points.out));
+    expect(out).toEqual(at("call", OBJECTS["call-desk"].points.out));
   });
 
   test("2. the cassette goes into the slot, and a transcript rolls up out of it", () => {
@@ -463,8 +508,7 @@ describe("the motion", () => {
         bottom: camera.dy + camera.sx / 2,
       };
       const place = placeOf(beat.station);
-      const object = KIT[place.object];
-      const height = "height" in object ? object.height : 0;
+      const height = objectOf(place.object).height ?? 0;
       expect(box.left, beat.name).toBeLessThanOrEqual(place.left + 10);
       expect(box.right, beat.name).toBeGreaterThanOrEqual(
         place.left + place.width - 10,

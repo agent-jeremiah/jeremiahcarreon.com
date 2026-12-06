@@ -8,10 +8,10 @@
 // the slot goes out of sight, and one that rises out of it shows bit by
 // bit. A person's hand, drawn over the job too, comes down from above to
 // take the recording the slot keeps.
-import { KIT } from "./kit";
-import { A, FLOOR, n } from "./draw";
-import Plate from "./Plate.astro";
-import RobotBody from "./RobotBody.astro";
+import { OBJECTS } from "./objects";
+import { A, FLOOR, n } from "../../kit/draw";
+import Plate from "../../kit/Plate.astro";
+import RobotBody from "../../kit/RobotBody.astro";
 
 interface Props {
   x: number;
@@ -24,7 +24,7 @@ interface Props {
 const { x, station, label, layer = "base" } = Astro.props;
 // The robot's body is drawn where its middle is A + 40.
 const body = `translate(${n(-(A + 40))} 0)`;
-const items = KIT["robot-desk"].checklist.map((item, at) => ({
+const items = OBJECTS["robot-desk"].checklist.map((item, at) => ({
   ...item,
   y: 374 + at * 24,
 }));
