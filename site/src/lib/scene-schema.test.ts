@@ -125,6 +125,7 @@ describe("the format is the script's", () => {
         "alert",
         "end",
         "lightEachBeat",
+        "timer",
         "beats",
         "troubles",
         "ways",
@@ -196,6 +197,18 @@ describe("the format is the script's", () => {
         expect(rule.maximum, path).toBeTypeOf("number");
       }
     }
+  });
+
+  // Direction/19: a timed start is the most common start there is, and the
+  // failure plan asks about missed runs only where the work starts on a
+  // timer. The script says so in its own words.
+  test("says when the work starts by itself, on a timer, in plain words of its own", () => {
+    const timed = { ...example(), timer: "Every Monday at 9" };
+    expect(checkScript(timed)).toEqual({ ok: true });
+    const long = { ...example(), timer: "every ".repeat(20) };
+    expect(problemsOf(long)).toContain("/timer: must be at most 60 characters");
+    const empty = { ...example(), timer: "" };
+    expect(problemsOf(empty)).toContain("/timer: must not be empty");
   });
 
   test("a failure plan has room: up to 24 troubles", () => {
