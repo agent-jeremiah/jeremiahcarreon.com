@@ -1167,9 +1167,9 @@ test.describe("a failing run", () => {
       ["email", "Email"],
       ["text", "Text"],
     ]) {
-      const alert = stage(page).locator(`[data-alert="${way ?? ""}"]`);
-      expect(await shown(page, `alert-${way ?? ""}`), way).toBe(1);
-      await expect(alert, way).toContainText(label ?? "");
+      const alert = stage(page).locator(`[data-alert="${way}"]`);
+      expect(await shown(page, `alert-${way}`), way).toBe(1);
+      await expect(alert, way).toContainText(label);
       await expect(alert, way).toContainText(MESSAGE);
     }
     // The line that says it is scripted stays on the screen.
