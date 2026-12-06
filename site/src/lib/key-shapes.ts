@@ -22,13 +22,26 @@ const SHAPES: readonly RegExp[] = [
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
   // A password given: "password is ...", "password: ...".
   /\bpass(word|wd|code|phrase)?\s*(is|:|=)\s*\S{4,}/i,
-  // A long run of letters and digits mixed, such as a raw key.
-  /(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])\b[A-Za-z0-9_-]{32,}\b/,
 ];
+
+/**
+ * A run of 32 or more letters, digits, dashes, and underscores, with both a
+ * letter and a digit in it, such as a raw key. Each run is found once and
+ * then looked inside, so a long message costs a single read. A pattern
+ * that looked ahead from every place in a run cost the square of its
+ * length: 3.4 seconds for 64 KB of one letter.
+ */
+const LONG_RUN = /[A-Za-z0-9_-]{32,}/g;
+const hasLongMixedRun = (text: string): boolean => {
+  for (const [run] of text.matchAll(LONG_RUN)) {
+    if (/\d/.test(run) && /[A-Za-z]/.test(run)) return true;
+  }
+  return false;
+};
 
 /** True if any part of the text has the shape of a key or a password. */
 export const looksLikeKey = (text: string): boolean =>
-  SHAPES.some((shape) => shape.test(text));
+  SHAPES.some((shape) => shape.test(text)) || hasLongMixedRun(text);
 
 /** What the page and the chat say when they hold a message back. */
 export const KEY_REFUSAL =
