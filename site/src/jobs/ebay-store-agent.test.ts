@@ -193,10 +193,9 @@ describe("the main run", () => {
       ["pack", "It prints the label and packs the box."],
       ["listing", "It updates the listing."],
       ["question", "A buyer asks a question. It drafts the reply."],
-      [
-        "refund",
-        "A refund waits for a person. Money decisions wait for a person.",
-      ],
+      // A caption never says the same thing twice (the workstation, 6
+      // December).
+      ["refund", "A refund comes in. Money decisions wait for a person."],
     ]);
     expect(ids).toEqual(script.beats.map((beat) => beat.id));
   });

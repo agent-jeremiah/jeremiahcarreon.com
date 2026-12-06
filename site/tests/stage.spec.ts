@@ -453,6 +453,18 @@ test.describe("the drawer", () => {
       ),
     ).toBe(true);
     await expect(folders(page).nth(7).locator("img")).toHaveCount(0);
+    // Every job with a scene has its still, the eBay store agent's too.
+    for (const at of [0, 1]) {
+      const one = folders(page).nth(at).locator("img[data-still]");
+      await one.scrollIntoViewIfNeeded();
+      expect(
+        await one.evaluate(
+          (image) =>
+            image instanceof HTMLImageElement && image.naturalWidth > 0,
+        ),
+        String(at),
+      ).toBe(true);
+    }
     await context.close();
   });
 
