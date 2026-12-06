@@ -663,6 +663,28 @@ describe("what it finds wrong, by where it is", () => {
   });
 });
 
+// A check that a caller can make slow is a fault. The refusals look at
+// every word before anything else, so a long one must not cost more than
+// a long read. One of them once took seconds on a long run of letters.
+describe("a long word", () => {
+  test.each([
+    ["one letter, again and again", "x".repeat(60_000)],
+    ["letters and digits, again and again", "a1".repeat(30_000)],
+    ["words with spaces", "word ".repeat(12_000)],
+  ])("of %s is checked in a fraction of a second", (_, long) => {
+    const script = { ...example(), end: long };
+    const started = performance.now();
+    checkScript(script);
+    expect(performance.now() - started).toBeLessThan(250);
+  });
+
+  test("a long run of letters and digits mixed is still refused", () => {
+    const script = example();
+    at(script.beats, 0).caption = `It uses ${"a1".repeat(20)}.`;
+    expect(checkScript(script)).toMatchObject({ ok: false, refused: true });
+  });
+});
+
 describe("words it refuses, wherever they are, and never says back", () => {
   const places: [string, (s: Loose, words: string) => void][] = [
     ["a caption", (s, w) => void (at(s.beats, 0).caption = w)],
