@@ -1,9 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-// The prior authorization demo: a scripted animation, drawn with SVG and
-// moved with CSS alone. One step shows at a time. With reduced motion,
-// the steps show as a plain list.
+// The prior authorization demo: a scripted animation, drawn with SVG.
+// Without its script, CSS alone moves it, one step at a time on a loop.
+// With reduced motion, the steps show as a plain list. demo-player.spec.ts
+// holds what the script adds.
 
 const PATH = "/demo/prior-authorization";
 const STEPS = [
@@ -41,9 +42,11 @@ test("holds the seven steps in order, each with its name", async ({ page }) => {
   );
 });
 
-test("shows one step at a time, in one place, and moves on by itself", async ({
-  page,
+test("without the script, shows one step at a time, in one place, and moves on by itself", async ({
+  browser,
 }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
   await page.goto(PATH);
   const boxes = await steps(page).evaluateAll((items) =>
     items.map((item) => {
@@ -62,6 +65,7 @@ test("shows one step at a time, in one place, and moves on by itself", async ({
     .last()
     .evaluate((item) => getComputedStyle(item).opacity);
   expect(Number(last)).toBeLessThan(0.5);
+  await context.close();
 });
 
 test("with reduced motion, shows every step as a plain list, top to bottom", async ({
@@ -101,11 +105,13 @@ test("asks the EHR for the sample patient, and ends with a draft and print, fax,
   }
 });
 
-test("runs no script", async ({ page }) => {
+test("runs one script, a file of this site's, and nothing written into the page", async ({
+  page,
+}) => {
   await page.goto(PATH);
-  await expect(
-    page.locator('script:not([type="application/ld+json"])'),
-  ).toHaveCount(0);
+  const scripts = page.locator('script:not([type="application/ld+json"])');
+  await expect(scripts).toHaveCount(1);
+  expect(await scripts.getAttribute("src")).toMatch(/^\/_astro\/[^/]+\.js$/);
 });
 
 test("links back to the home page", async ({ page }) => {
