@@ -107,6 +107,78 @@ describe("reading the failure plan's lines", () => {
     });
   });
 
+  // Direction/20, fix C: the plan line carries the sheet's rows, grouped
+  // by where each trouble happens. Only the named fields are kept, and a
+  // bad group is dropped with the rest of the rows, never half read.
+  test("reads the sheet's rows from a plan line, and keeps only the named fields", () => {
+    const row = {
+      id: QUESTION.id,
+      trouble: "Patient records doesn't answer",
+      question: QUESTION,
+      chosen: { choice: "person-now", label: "Stop at once.", by: "visitor" },
+    };
+    const open = {
+      id: "sign-slow-6",
+      trouble: "No one signs the letter",
+      question: { ...QUESTION, id: "sign-slow-6" },
+    };
+    const groups = [
+      { heading: "At Patient records", rows: [row] },
+      { heading: "Signing", rows: [open] },
+    ];
+    expect(
+      parseEvent(
+        JSON.stringify({
+          type: "plan",
+          answered: 1,
+          total: 2,
+          complete: false,
+          groups: [
+            {
+              ...groups[0],
+              style: "x",
+              rows: [
+                { ...row, html: "<b>x</b>", chosen: { ...row.chosen, x: 1 } },
+              ],
+            },
+            groups[1],
+          ],
+        }),
+      ),
+    ).toEqual({ type: "plan", answered: 1, total: 2, complete: false, groups });
+    const bad = (change: unknown) =>
+      parseEvent(
+        JSON.stringify({
+          type: "plan",
+          answered: 1,
+          total: 2,
+          complete: false,
+          groups: change,
+        }),
+      );
+    for (const one of [
+      "rows",
+      [{ heading: 3, rows: [row] }],
+      [{ heading: "Signing", rows: "x" }],
+      [{ heading: "Signing", rows: [{ ...row, trouble: 2 }] }],
+      [{ heading: "Signing", rows: [{ ...row, question: { id: "x" } }] }],
+      [{ heading: "Signing", rows: [{ ...row, chosen: { choice: "a" } }] }],
+      [
+        {
+          heading: "Signing",
+          rows: [{ ...row, chosen: { ...row.chosen, by: "model" } }],
+        },
+      ],
+    ]) {
+      expect(bad(one), JSON.stringify(one)).toEqual({
+        type: "plan",
+        answered: 1,
+        total: 2,
+        complete: false,
+      });
+    }
+  });
+
   test("gives nothing for a failure plan line that is not one", () => {
     const question = (change: Record<string, unknown>) =>
       JSON.stringify({

@@ -115,6 +115,22 @@ test.describe("/create with the real chat Worker", () => {
       );
       await expect(lines.filter({ hasText: "answer_rest" })).toHaveCount(1);
 
+      // Direction/20, fix C: one sheet, every trouble once, each planned.
+      await progress.getByRole("button").click();
+      const sheet = page.getByRole("dialog", { name: "Your failure plan" });
+      await expect(sheet).toBeVisible();
+      const rows = sheet.getByRole("listitem");
+      await expect(rows).toHaveCount(Number(total));
+      const troubles = await sheet
+        .locator("[data-row-trouble]")
+        .allTextContents();
+      expect(new Set(troubles).size, troubles.join(", ")).toBe(troubles.length);
+      await expect(sheet.getByText("Not planned yet")).toHaveCount(0);
+      await expect(sheet.getByRole("button", { name: "Play" })).toHaveCount(
+        Number(total),
+      );
+      await page.keyboard.press("Escape");
+
       // Every reply the chat gave asks at most one question. The opening
       // line is the chat's too.
       const said = page.getByRole("log").locator(".msg.from-chat");

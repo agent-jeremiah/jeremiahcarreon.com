@@ -98,26 +98,6 @@
                       "tape": ["Sent by fax."]
                     }
                   ],
-                  "troubles": [
-                    {
-                      "id": "missing",
-                      "label": "Something is missing",
-                      "from": "pick",
-                      "beats": [
-                        {
-                          "caption": "The reason for the referral is missing.",
-                          "verb": "pick",
-                          "at": "agent",
-                          "missing": 1
-                        },
-                        {
-                          "caption": "It asks a person. It does not guess.",
-                          "verb": "ask",
-                          "at": "agent"
-                        }
-                      ]
-                    }
-                  ],
                   "ways": {
                     "fax": "Sent by fax."
                   }

@@ -133,6 +133,8 @@ export interface PlanPart {
   script?: Record<string, unknown>;
   answers?: Record<string, { choice: string; by: string; note?: string }>;
   link?: string;
+  /** The whole plan, grouped, for the page's sheet. */
+  groups?: unknown[];
 }
 
 /** A tool's part 2, read as the failure plan. */

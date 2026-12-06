@@ -92,7 +92,14 @@ export type Line =
       answered: number;
       total: number;
     }
-  | { type: "plan"; answered: number; total: number; complete: boolean }
+  | {
+      type: "plan";
+      answered: number;
+      total: number;
+      complete: boolean;
+      /** The whole plan, grouped, for the page's sheet. */
+      groups?: unknown[];
+    }
   | { type: "answers"; answers: Answers }
   | { type: "suggest"; replies: string[] }
   | { type: "done" }
@@ -301,6 +308,8 @@ interface PlanPart {
   script?: Script;
   answers?: Answers;
   link?: string;
+  /** The whole plan, grouped, for the page's sheet "Your failure plan". */
+  groups?: unknown[];
 }
 
 const isCount = (value: unknown): value is number =>
@@ -322,7 +331,7 @@ export function planFrom(parts: readonly string[]): PlanPart | null {
   ) {
     return null;
   }
-  const { question, script, answers, link } = plan;
+  const { question, script, answers, link, groups } = plan;
   return {
     complete: plan.complete,
     answered: plan.answered,
@@ -335,6 +344,7 @@ export function planFrom(parts: readonly string[]): PlanPart | null {
     ...(typeof link === "string" && /^https:\/\/\S+#scene=/.test(link)
       ? { link }
       : {}),
+    ...(Array.isArray(groups) ? { groups } : {}),
   };
 }
 
@@ -467,6 +477,8 @@ export async function runTurn(
       answered: plan.answered,
       total: plan.total,
       complete: plan.complete,
+      // The page reads it. The model never does.
+      ...(plan.groups === undefined ? {} : { groups: plan.groups }),
     });
     // Part 1 only. Part 2 is the Worker's, and the model needs none of it.
     return { ok, read: parts[0] ?? "", plan };

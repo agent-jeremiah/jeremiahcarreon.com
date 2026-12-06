@@ -92,37 +92,6 @@
                       "to": ["floor", "accounts"],
                       "tape": ["Packing floor and accounts told."]
                     }
-                  ],
-                  "troubles": [
-                    {
-                      "id": "missing",
-                      "label": "Something is missing",
-                      "from": "order",
-                      "beats": [
-                        {
-                          "caption": "An order comes in with the address left out.",
-                          "verb": "deliver",
-                          "at": "check",
-                          "from": "store",
-                          "form": "notched",
-                          "tape": ["Order in. The address is missing."]
-                        },
-                        {
-                          "caption": "It is not whole.",
-                          "verb": "fit",
-                          "at": "check",
-                          "tape": ["Check failed."]
-                        },
-                        {
-                          "caption": "It goes back with the reason, and nothing is entered.",
-                          "verb": "refuse",
-                          "at": "check",
-                          "from": "store",
-                          "form": "card",
-                          "tape": ["Turned back: missing address."]
-                        }
-                      ]
-                    }
                   ]
                 }
               }

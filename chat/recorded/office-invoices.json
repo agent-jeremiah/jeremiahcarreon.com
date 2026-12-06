@@ -88,26 +88,6 @@
                       "at": "books",
                       "tape": ["Entered in the books."]
                     }
-                  ],
-                  "troubles": [
-                    {
-                      "id": "missing",
-                      "label": "Something is missing",
-                      "from": "pick",
-                      "beats": [
-                        {
-                          "caption": "The invoice has no amount on it.",
-                          "verb": "pick",
-                          "at": "agent",
-                          "missing": 2
-                        },
-                        {
-                          "caption": "It asks a person. It does not guess.",
-                          "verb": "ask",
-                          "at": "agent"
-                        }
-                      ]
-                    }
                   ]
                 }
               }

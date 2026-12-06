@@ -47,6 +47,25 @@ export type Tap = { question: string; choice: string } | { rest: true };
 /** The visitor's line in the talk for "Use the recommended answer for the rest". */
 export const REST_LINE = "Use the recommended answer for the rest.";
 
+/** A row of the sheet "Your failure plan": a trouble, and its answer if any. */
+export interface PlanRow {
+  id: string;
+  trouble: string;
+  question: Question;
+  chosen?: {
+    choice: string;
+    label: string;
+    by: "visitor" | "recommended";
+    note?: string;
+  };
+}
+
+/** The sheet's rows, grouped by where each trouble happens. */
+export interface PlanGroup {
+  heading: string;
+  rows: PlanRow[];
+}
+
 /** One line of the stream, as the contract names it. */
 export type ChatEvent =
   | { type: "start"; mode: Mode }
@@ -63,7 +82,13 @@ export type ChatEvent =
   | { type: "script"; script: Record<string, unknown>; link: string }
   | { type: "suggest"; replies: string[] }
   | { type: "question"; question: Question; answered: number; total: number }
-  | { type: "plan"; answered: number; total: number; complete: boolean }
+  | {
+      type: "plan";
+      answered: number;
+      total: number;
+      complete: boolean;
+      groups?: PlanGroup[];
+    }
   | { type: "answers"; answers: Answers }
   | { type: "done" }
   | { type: "stop"; reason: string; text: string }
@@ -135,6 +160,49 @@ function readAnswers(value: unknown): Answers | undefined {
   return answers;
 }
 
+/** A row of the sheet, with only the fields the contract names. */
+function readRow(value: unknown): PlanRow | undefined {
+  if (!isRecord(value) || !isText(value.id) || !isText(value.trouble)) {
+    return undefined;
+  }
+  const question = readQuestion(value.question);
+  if (question === undefined) return undefined;
+  const row: PlanRow = { id: value.id, trouble: value.trouble, question };
+  const { chosen } = value;
+  if (chosen === undefined) return row;
+  if (
+    !isRecord(chosen) ||
+    !isText(chosen.choice) ||
+    !isText(chosen.label) ||
+    (chosen.by !== "visitor" && chosen.by !== "recommended") ||
+    (chosen.note !== undefined && !isText(chosen.note))
+  ) {
+    return undefined;
+  }
+  row.chosen = {
+    choice: chosen.choice,
+    label: chosen.label,
+    by: chosen.by,
+    ...(chosen.note === undefined ? {} : { note: chosen.note }),
+  };
+  return row;
+}
+
+/** The sheet's groups, or nothing if any part of them is not one. */
+function readGroups(value: unknown): PlanGroup[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const groups: PlanGroup[] = [];
+  for (const one of value) {
+    if (!isRecord(one) || !isText(one.heading) || !Array.isArray(one.rows)) {
+      return undefined;
+    }
+    const rows = one.rows.map(readRow);
+    if (rows.some((row) => row === undefined)) return undefined;
+    groups.push({ heading: one.heading, rows: rows as PlanRow[] });
+  }
+  return groups;
+}
+
 /** A line of the stream, read. Nothing for a line the contract doesn't name. */
 export function parseEvent(line: string): ChatEvent | undefined {
   let value: unknown;
@@ -188,12 +256,22 @@ export function parseEvent(line: string): ChatEvent | undefined {
   }
   if (type === "plan") {
     const { answered, total, complete } = value;
-    return isCount(answered) &&
-      isCount(total) &&
-      answered <= total &&
-      typeof complete === "boolean"
-      ? { type, answered, total, complete }
-      : undefined;
+    if (
+      !isCount(answered) ||
+      !isCount(total) ||
+      answered > total ||
+      typeof complete !== "boolean"
+    ) {
+      return undefined;
+    }
+    const groups = readGroups(value.groups);
+    return {
+      type,
+      answered,
+      total,
+      complete,
+      ...(groups === undefined ? {} : { groups }),
+    };
   }
   if (type === "answers") {
     const answers = readAnswers(value.answers);

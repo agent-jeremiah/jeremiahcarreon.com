@@ -93,7 +93,15 @@ const n = (value: number) => String(value);
         data-taps
         hidden
       ></div>
-      <p class="plan" role="status" aria-live="polite" data-plan hidden></p>
+      <p class="plan" role="status" aria-live="polite" data-plan hidden>
+        <button
+          type="button"
+          class="plan-open"
+          aria-haspopup="dialog"
+          aria-controls="plan-sheet"
+          data-open-plan
+        ></button>
+      </p>
       <form class="box" data-box>
         <label class="hide" for="create-message">
           Your message
@@ -271,6 +279,22 @@ const n = (value: number) => String(value);
         </p>
       </div>
     </aside>
+
+    <!-- Your failure plan: one sheet for the plan and for Break it. -->
+    <dialog
+      class="plan-sheet"
+      id="plan-sheet"
+      aria-labelledby="plan-sheet-title"
+      data-plan-sheet
+    >
+      <div class="plan-sheet-head">
+        <h2 id="plan-sheet-title">Your failure plan</h2>
+        <button type="button" class="plan-close" data-close-plan>
+          Close
+        </button>
+      </div>
+      <div class="plan-groups" data-plan-groups></div>
+    </dialog>
   </main>
   <CreateKit />
   <PageScript />
@@ -538,7 +562,8 @@ const n = (value: number) => String(value);
     display: none;
   }
 
-  .taps :global(.tap) {
+  .taps :global(.tap),
+  .plan-sheet :global(.tap) {
     display: grid;
     gap: 4px;
     justify-items: start;
@@ -553,15 +578,18 @@ const n = (value: number) => String(value);
     cursor: pointer;
   }
 
-  .taps :global(.tap.recommended) {
+  .taps :global(.tap.recommended),
+  .plan-sheet :global(.tap.recommended) {
     border-color: var(--accent);
   }
 
-  .taps :global(.tap):hover:not(:disabled) {
+  .taps :global(.tap):hover:not(:disabled),
+  .plan-sheet :global(.tap):hover:not(:disabled) {
     border-color: var(--accent);
   }
 
-  .taps :global(.tap-mark) {
+  .taps :global(.tap-mark),
+  .plan-sheet :global(.tap-mark) {
     padding: 1px 8px;
     border-radius: 999px;
     background: var(--accent);
@@ -588,16 +616,144 @@ const n = (value: number) => String(value);
     cursor: pointer;
   }
 
-  .taps :global(button):disabled {
+  .taps :global(button):disabled,
+  .plan-sheet :global(.tap):disabled {
     color: var(--dim);
     cursor: wait;
   }
 
   .plan {
     margin: 0;
+  }
+
+  /* The plan line opens the sheet: it reads as a line, and acts as a button. */
+  .plan-open {
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
     color: var(--accent);
+    font: 700 14px var(--sans);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+
+  /* Your failure plan. It scrolls inside, and its heading stays on top. */
+  .plan-sheet {
+    width: min(640px, calc(100vw - 32px));
+    max-width: none;
+    max-height: min(86vh, 960px);
+    padding: 0;
+    overflow: auto;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--panel);
+    color: var(--ink);
+  }
+
+  .plan-sheet::backdrop {
+    background: rgb(5 8 18 / 70%);
+  }
+
+  .plan-sheet-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+  }
+
+  .plan-sheet-head h2 {
+    margin: 0;
+    font: 700 20px/1.3 var(--head);
+  }
+
+  .plan-close,
+  .plan-sheet :global(.row-button) {
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    font: 600 14px var(--sans);
+    cursor: pointer;
+  }
+
+  .plan-close:hover,
+  .plan-sheet :global(.row-button):hover {
+    border-color: var(--accent);
+  }
+
+  .plan-groups {
+    padding: 4px 20px 20px;
+  }
+
+  .plan-sheet :global(.plan-heading) {
+    margin: 20px 0 8px;
+    color: var(--quiet);
+    font: 700 13px var(--sans);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .plan-sheet :global(.plan-rows) {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .plan-sheet :global(.plan-row) {
+    display: grid;
+    gap: 8px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--ground);
+  }
+
+  .plan-sheet :global(.row-trouble) {
+    margin: 0;
+    font: 700 15px/1.35 var(--sans);
+  }
+
+  .plan-sheet :global(.row-answer) {
+    margin: 0;
+    color: var(--quiet);
     font-size: 14px;
-    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  .plan-sheet :global(.row-answer.not-yet) {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .plan-sheet :global(.row-actions) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .plan-sheet :global(.row-taps) {
+    display: grid;
+    gap: 8px;
+  }
+
+  .plan-sheet :global(.row-taps[hidden]) {
+    display: none;
+  }
+
+  .plan-sheet :global(.tap[aria-pressed="true"]) {
+    background: var(--raised);
   }
 
   .mine summary {
@@ -1000,6 +1156,21 @@ const n = (value: number) => String(value);
 
     .under .full {
       display: none;
+    }
+
+    /* On a phone, Your failure plan is a full sheet. */
+    .plan-sheet {
+      width: 100vw;
+      height: 100dvh;
+      max-height: none;
+      margin: 0;
+      border: 0;
+      border-radius: 0;
+    }
+
+    .plan-sheet-head,
+    .plan-groups {
+      padding-inline: 16px;
     }
 
     .under .short {
