@@ -120,7 +120,7 @@ describe("the job", () => {
     expect(script.end).toBe("Done. This is a demo, so no order was placed.");
   });
 
-  test("names no real ERP, order system, or store, and no number that was not measured", () => {
+  test("names nothing real, such as a vendor or a store, and no number that was not measured", () => {
     const words = [
       script.notice,
       script.end,
@@ -136,10 +136,12 @@ describe("the job", () => {
       ]),
       ...Object.values(script.words),
     ];
+    // A name would need a capital letter. Each capital starts a sentence,
+    // or is one of the two plain terms the job's title uses: ERP and API.
     for (const one of words) {
-      expect(one, one).not.toMatch(
-        /\b(sap|oracle|netsuite|odoo|epicor|infor|sage|acumatica|dynamics|microsoft|quickbooks|xero|shopify|amazon|ebay|etsy|woocommerce|magento|bigcommerce|salesforce|stripe)\b|[0-9]/i,
-      );
+      const plain = one.replaceAll(/\b(ERP|API)\b/g, "");
+      expect(plain, one).not.toMatch(/(?<!^|[.:] )[A-Z]/);
+      expect(one, one).not.toMatch(/[0-9]/);
     }
   });
 
