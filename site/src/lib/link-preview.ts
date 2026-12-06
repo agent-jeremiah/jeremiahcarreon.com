@@ -12,6 +12,10 @@
 // itself a photo, taken first, of the real page at the step named here.
 
 import { demo } from "./prior-auth-demo.ts";
+import {
+  JOB_ID as EBAY,
+  script as ebay,
+} from "../jobs/ebay-store-agent.script.ts";
 
 /** The size of every picture, in pixels. LinkedIn asks for at least this. */
 export const SIZE = { width: 1200, height: 627 } as const;
@@ -39,6 +43,8 @@ export interface Shot {
 export const SHOTS: readonly Shot[] = [
   // The letter step: the letter on the desk, with the four fields filled.
   { job: "prior-authorization", step: "letter", steps: demo.steps },
+  // The shelf step: the robot takes a box off the shelf.
+  { job: EBAY, step: "shelf", steps: ebay.beats },
 ];
 
 /** One picture, and how it is made. */
