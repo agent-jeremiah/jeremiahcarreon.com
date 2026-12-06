@@ -24,4 +24,6 @@ export interface Bundle {
   samples: Sample[];
   /** The jobs whose scene is drawn on the site. */
   scenes: string[];
+  /** When and from what the Worker was built. Only the build script sets it. */
+  build?: { commit: string | null; builtAt: string };
 }

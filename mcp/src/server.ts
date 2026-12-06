@@ -24,10 +24,12 @@ import {
 } from "./checklists.ts";
 import { checkAnswers, stepText } from "./flow.ts";
 import { handOut } from "./samples.ts";
+import { testPlan } from "./test-plan.ts";
 
 export const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 
 const PATH = "/mcp";
+const REPO = "https://github.com/jeremiahcarreon/jeremiahcarreon.com";
 const SITE = "https://jeremiahcarreon.com";
 /** The largest body it reads, in bytes. A call to any of its tools is small. */
 const LIMIT = 16 * 1024;
@@ -40,7 +42,7 @@ const EMPTY: Bundle = { samples: [], scenes: [] };
 const INSTRUCTIONS = [
   "This server walks a visitor through building their own prior authorization flow, one step at a time, with Jeremiah Carreon's defaults.",
   `Call ${TOOL} with step 1, ask the visitor each question in your own words, and call it again with the next step and the answers so far.`,
-  "For any other job on the site, call list_blueprints. Each blueprint has five parts: Watch, Read, Build, Deploy, and Operate. get_checklist gives practical checklists from Jeremiah's principles and approved defaults, and get_sample_files hands out the tested sample code and infrastructure files, exactly as CI ran them.",
+  "For any other job on the site, call list_blueprints. Each blueprint has five parts: Watch, Read, Build, Deploy, and Operate. get_test_plan gives the tests to write first for a job. get_checklist gives practical checklists from Jeremiah's principles and approved defaults, and get_sample_files hands out the tested sample code and infrastructure files, exactly as CI ran them.",
   "Never paste a key or patient data into a call, and never ask the visitor to paste one into the chat. Keys and patient details stay in a file or a terminal on the visitor's own machine.",
 ].join(" ");
 
@@ -138,6 +140,24 @@ const TOOLS = [
     },
   },
   {
+    name: "get_test_plan",
+    title: "Get the tests to write first",
+    description:
+      "The tests to write before any code for one job: the normal run, and one for each trouble (the other system is down, sent twice, the wrong person, a field is missing). Each is named, says what it sets up, and says what must be true. Write them in the project's own stack.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        blueprint: {
+          type: "string",
+          enum: JOB_IDS,
+          description: "The job's id, from list_blueprints.",
+        },
+      },
+      required: ["blueprint"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "get_sample_files",
     title: "Get the tested sample files",
     description:
@@ -160,7 +180,37 @@ const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: "about_this_server",
+    title: "About this server",
+    description:
+      "What this server is: the commit it was built from, when, the protocol versions it speaks, its tools, and where its code is. So an agent or a person can check what it is talking to.",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+  },
 ];
+
+/** What this server is, for an agent or a person to check. */
+function about(bundle: Bundle): string {
+  const commit = bundle.build?.commit ?? null;
+  const exact = commit === null ? null : commit.slice(0, 40);
+  return [
+    "jeremiahcarreon.com's MCP server, for building the jobs on Jeremiah Carreon's site.",
+    "",
+    `Commit: ${commit ?? "not recorded by this build"}`,
+    `Built: ${bundle.build?.builtAt ?? "not recorded by this build"}`,
+    `Protocol versions: ${VERSIONS.join(", ")}`,
+    `Code: ${REPO}/tree/${exact ?? "main"}/mcp`,
+    "",
+    "Tools:",
+    ...TOOLS.map((tool) => `- ${tool.name}: ${tool.title}.`),
+    "",
+    "It has no login and no session. It keeps nothing, logs nothing, and binds no storage. It takes no key and no patient data. It runs on Cloudflare's free plan.",
+  ].join("\n");
+}
 
 const PROMPTS = [
   {
@@ -285,6 +335,22 @@ function callTool(
       if (list === undefined) return texts(id, [CHECKLIST_REFUSED], true);
       return texts(id, [checklistText(list)]);
     }
+    case "get_test_plan": {
+      if (
+        !isRecord(args) ||
+        !onlyKeys(args, ["blueprint"]) ||
+        typeof args.blueprint !== "string" ||
+        !JOB_IDS.includes(args.blueprint)
+      ) {
+        return texts(id, [BLUEPRINT_REFUSED], true);
+      }
+      return texts(id, [testPlan(args.blueprint)]);
+    }
+    case "about_this_server":
+      if (!isRecord(args) || !onlyKeys(args, [])) {
+        return texts(id, [NOTHING_REFUSED], true);
+      }
+      return texts(id, [about(bundle)]);
     case "get_sample_files": {
       const handed = handOut(bundle, args);
       return handed.ok

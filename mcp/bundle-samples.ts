@@ -12,6 +12,7 @@
 // UTF-8 text, or files that are too large. Run it as a script to write
 // src/generated/bundle.json, which the Worker imports.
 
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -136,10 +137,33 @@ export function readBundle(root: string): Bundle {
   return { samples, scenes };
 }
 
-// Run as a script: write the bundle the Worker imports.
+/** The commit the repo is at, and whether it has changes not yet committed. */
+function commitOf(root: string): string | null {
+  try {
+    const git = (...args: string[]) =>
+      execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
+    const commit = git("rev-parse", "HEAD");
+    if (!/^[0-9a-f]{40}$/.test(commit)) return null;
+    return git("status", "--porcelain") === ""
+      ? commit
+      : `${commit} with local changes`;
+  } catch {
+    return null;
+  }
+}
+
+// Run as a script: write the bundle the Worker imports, with when and
+// from what it was built.
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const here = dirname(fileURLToPath(import.meta.url));
-  const bundle = readBundle(join(here, ".."));
+  const root = join(here, "..");
+  const bundle: Bundle = {
+    ...readBundle(root),
+    build: {
+      commit: commitOf(root),
+      builtAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+    },
+  };
   const out = join(here, "src", "generated", "bundle.json");
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, `${JSON.stringify(bundle, null, 2)}\n`);
