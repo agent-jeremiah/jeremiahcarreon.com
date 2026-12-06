@@ -6,6 +6,7 @@ import {
   runChat,
   type PlanPart,
 } from "../test-fixtures/helpers.ts";
+import { CONFIG } from "./config.ts";
 import type { ModelReply } from "./drivers/driver.ts";
 import { recordedDriver } from "./drivers/recorded.ts";
 import {
@@ -193,7 +194,12 @@ describe("two hundred tap paths through each plan", () => {
       const opening = (
         await planCall("next_question", { script: start, answers: {} })
       ).plan;
-      const { deps } = makeDeps({ driver: neverCalled() });
+      // Thousands of turns from one caller: the hourly cap is not what
+      // this test is about, so it is set out of the way. caps.test.ts holds it.
+      const { deps } = makeDeps({
+        driver: neverCalled(),
+        config: { ...CONFIG, requestsPerHour: Number.MAX_SAFE_INTEGER },
+      });
       for (let path = 0; path < 200; path += 1) {
         let script = start;
         let answers: Answers = {};
