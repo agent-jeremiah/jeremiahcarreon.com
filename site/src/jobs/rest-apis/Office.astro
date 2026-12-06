@@ -1,0 +1,66 @@
+---
+// A small office building with rows of windows, such as accounts. A kit
+// object, drawn about its anchor. Its windows light when word reaches it.
+import { FLOOR, n } from "../../kit/draw";
+import Plate from "../../kit/Plate.astro";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+  slots?: Record<string, string>;
+  layer?: "base" | "over";
+}
+
+const { x, station, label, layer = "base" } = Astro.props;
+const windows = [354, 400, 446].flatMap((top) =>
+  [-54, 18].map((left) => ({ left, top })),
+);
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="0" cy="420" rx="170" ry="210" />
+      <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="100" ry="12" />
+      <g class="lift" data-object="office">
+        <rect class="violet" x="-72" y="332" width="144" height="268" />
+        <rect class="blue" x="-82" y="314" width="164" height="22" rx="6" />
+        {windows.map(({ left, top }) => (
+          <rect class="ground" x={left} y={top} width="36" height="32" rx="4" />
+        ))}
+        <g data-part="office-lit">
+          {windows.map(({ left, top }) => (
+            <rect
+              class="yellow"
+              x={left}
+              y={top}
+              width="36"
+              height="32"
+              rx="4"
+            />
+          ))}
+        </g>
+        <rect class="ground" x="-22" y="520" width="44" height="80" rx="4" />
+        <rect
+          class="steel"
+          data-part="office-door"
+          x="-22"
+          y="520"
+          width="44"
+          height="80"
+          rx="4"
+        />
+        <circle class="yellow" data-part="office-lamp" cx="0" cy="504" r="6" />
+        <circle class="bad" data-part="office-red" cx="0" cy="504" r="6" />
+      </g>
+      <Plate label={label} />
+    </g>
+  </g>
+)}

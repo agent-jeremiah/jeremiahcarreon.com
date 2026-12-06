@@ -1,0 +1,77 @@
+---
+// An API's gate: a booth with a cut-out in the shape of an order on its
+// front, a barrier arm past it, and a stamp arm on its roof. A kit object,
+// drawn about its anchor. An order of the right shape drops into the
+// cut-out and is let through. The stamp marks one that came before. Each
+// arm turns about its own pivot.
+import { FLOOR, n, starAt } from "../../kit/draw";
+import Plate from "../../kit/Plate.astro";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+  slots?: Record<string, string>;
+  layer?: "base" | "over";
+}
+
+const { x, station, label, layer = "base" } = Astro.props;
+const frame = { x: -78, y: 446, width: 136, height: 68, rx: 12 };
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="0" cy="380" rx="270" ry="230" />
+      <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="190" ry="12" />
+      <g class="lift" data-object="api-gate">
+        <rect class="blue" x="-90" y="336" width="160" height="264" />
+        <rect class="violet" x="-106" y="312" width="192" height="28" rx="8" />
+        <circle class="good" data-part="gate-light" cx="40" cy="300" r="9" />
+        <rect
+          class="ground soft"
+          x="-64"
+          y="362"
+          width="108"
+          height="54"
+          rx="6"
+        />
+        {/* The cut-out, in the shape of an order, in a frame that lights. */}
+        <rect class="steel" {...frame} />
+        <rect class="yellow" data-part="cutout-glow" {...frame} />
+        <rect class="good" data-part="cutout-good" {...frame} />
+        <rect class="bad" data-part="cutout-red" {...frame} />
+        <rect class="ground" x="-62" y="458" width="104" height="44" rx="6" />
+        {/* A faint order in the hole: its star and its label. */}
+        <path class="ink" d={starAt(-34, 480)} />
+        <rect class="ink" x="-6" y="470" width="34" height="20" rx="3" />
+        {/* The barrier arm, past the cut-out. */}
+        <rect class="steel" x="80" y="474" width="12" height="126" />
+        <g transform="translate(86 481)">
+          <g data-part="barrier-arm" class="at-pivot">
+            <rect class="coral" x="0" y="-7" width="124" height="14" rx="5" />
+            {[30, 66, 102].map((left) => (
+              <rect class="paper" x={left} y="-7" width="14" height="14" />
+            ))}
+            <circle class="steel" cx="0" cy="0" r="9" />
+          </g>
+        </g>
+        {/* The stamp arm, on the roof. */}
+        <g transform="translate(-80 322)">
+          <g data-part="stamp-arm" class="at-pivot">
+            <path class="stamp-arm" d="M0 0 L-70 118" />
+            <rect class="coral" x="-94" y="116" width="48" height="18" rx="4" />
+            <circle class="steel" cx="0" cy="0" r="8" />
+          </g>
+        </g>
+      </g>
+      <Plate label={label} />
+    </g>
+  </g>
+)}
