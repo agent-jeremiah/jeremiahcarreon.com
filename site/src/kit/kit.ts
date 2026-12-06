@@ -531,8 +531,8 @@ export const KIT = {
       "db-lamp": { o: 0.35 },
       "db-red": { o: 0 },
       // The tab rests with the hand, down and to the left, out of sight.
-      "index-tab": { dx: -150, dy: 220, o: 0 },
-      "db-hand": { dx: -150, dy: 220, o: 0 },
+      "index-tab": { dx: -60, dy: 220, o: 0 },
+      "db-hand": { dx: -60, dy: 220, o: 0 },
     },
     states: {
       rest: {},

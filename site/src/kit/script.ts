@@ -937,14 +937,17 @@ export function compile(
    */
   const goIn = (at: Place, now: Now): Frame[] => {
     const kit = kitOf(at);
-    const from = placeOf(now.station);
     const start = jobOf(now);
     const door = point(at, "in");
     const into = kit.takes ?? kit.points.in;
     return [
-      f({ camera: pairShot(from, at), job: { s: 1.05 } }, 200, "out"),
-      // It gathers small, then crosses low, so it stays in the picture.
-      f({ job: { s: 0.55 } }, 250, "in"),
+      // It gathers small as the camera takes in both stations, then
+      // crosses low, so it stays in the picture the whole way.
+      f(
+        { camera: pairShot(placeOf(now.station), at), job: { s: 0.55 } },
+        400,
+        "inOut",
+      ),
       f(
         {
           camera: shotAt(at),
