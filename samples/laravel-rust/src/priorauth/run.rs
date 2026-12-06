@@ -249,7 +249,8 @@ fn denial(access: Access) -> String {
     access.authorize().err().map(|error| error.to_string()).unwrap_or_default()
 }
 
-/// Says whether an error is a policy's refusal.
+/// Says whether an error is a policy's refusal. A refusal from
+/// `Access::authorize` carries the status 403, Forbidden.
 pub fn is_refusal(error: &laravel::Error) -> bool {
-    error.to_string().starts_with("A guest may not") || error.to_string().starts_with("Only ")
+    error.status().as_u16() == 403
 }
