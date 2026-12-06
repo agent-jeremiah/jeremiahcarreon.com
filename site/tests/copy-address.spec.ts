@@ -4,9 +4,9 @@ import { expect, test } from "@playwright/test";
 // script. Many people's browsers do nothing with an email link, so the
 // button puts my address on the clipboard and says so out loud.
 //
-// The facts in About come from the site's data: the terms in the profile
-// and the availability in the resume. Their switch is on. "When I am
-// free" has no source, so it does not show.
+// The facts on the About badge come from the site's data: the terms in
+// the profile and the availability in the resume. Their switch is on.
+// "When I am free" has no source, so it does not show.
 
 const address = "me@jeremiahcarreon.com";
 
@@ -94,14 +94,28 @@ test.describe("Copy address", () => {
     await context.close();
   });
 
-  test("is on the prior authorization job's page too", async ({ page }) => {
-    await page.goto("/job/prior-authorization");
-    await expect(
-      page.getByRole("banner").getByRole("button", { name: "Copy address" }),
-    ).toBeVisible();
-  });
+  // On the cabinet page every job's page runs the page's one script, the
+  // drawer's, so every job's page offers it. A job with no scene yet too.
+  for (const path of [
+    "/job/prior-authorization",
+    "/job/ebay-store-agent",
+    "/job/sql-reporting",
+    "/demo/prior-authorization",
+  ]) {
+    test(`is on ${path} too`, async ({ page }) => {
+      await page.goto(path);
+      const button = page
+        .getByRole("banner")
+        .getByRole("button", { name: "Copy address" });
+      await expect(button).toBeVisible();
+      await button.click();
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+        address,
+      );
+    });
+  }
 
-  for (const path of ["/resume", "/short", "/verify", "/job/sql-reporting"]) {
+  for (const path of ["/resume", "/short", "/verify"]) {
     test(`is not on ${path}, which runs no script`, async ({ page }) => {
       await page.goto(path);
       await expect(page.locator("[data-copy-address]")).toHaveCount(0);
@@ -112,7 +126,7 @@ test.describe("Copy address", () => {
   }
 });
 
-test.describe("the facts in About", () => {
+test.describe("the facts on the badge", () => {
   test("show the work I want and where I work from, in the words of the site's data", async ({
     page,
   }) => {
@@ -136,5 +150,70 @@ test.describe("the facts in About", () => {
     await page.goto("/");
     await expect(page.getByText("When I am free")).toHaveCount(0);
     await expect(page.getByText("Not filled in yet.")).toHaveCount(0);
+  });
+});
+
+test.describe("the facts' place on the badge", () => {
+  for (const size of [
+    { width: 1280, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`sit under the summary and above the resume buttons, inside the badge, at ${String(size.width)} wide`, async ({
+      browser,
+    }) => {
+      const context = await browser.newContext({
+        viewport: size,
+        reducedMotion: "reduce",
+      });
+      const page = await context.newPage();
+      await page.goto("/");
+      const about = page.getByRole("region", { name: "About" });
+      const facts = about.locator("dl");
+      await expect(facts).toHaveCount(1);
+      await facts.scrollIntoViewIfNeeded();
+      // The badge's first paragraph is his summary.
+      const sum = await about.locator("p").first().boundingBox();
+      const box = await facts.boundingBox();
+      const button = await about
+        .getByRole("link", { name: "See the resume" })
+        .boundingBox();
+      const card = await about.boundingBox();
+      if (!sum || !box || !button || !card) throw new Error("Not drawn.");
+      // In order, top to bottom: the summary, the facts, the buttons.
+      expect(box.y).toBeGreaterThanOrEqual(sum.y + sum.height - 1);
+      expect(box.y + box.height).toBeLessThanOrEqual(button.y + 1);
+      // Inside the badge, side to side.
+      expect(box.x).toBeGreaterThanOrEqual(card.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width + 1);
+      // Every word in them is at least 12 pixels tall, and dark on the
+      // badge's white, the way the rest of the badge is printed.
+      const looks = await facts
+        .locator("dt, dd")
+        .evaluateAll((all) =>
+          all.map((one) => ({
+            size: Number.parseFloat(getComputedStyle(one).fontSize),
+            color: getComputedStyle(one).color,
+          })),
+        );
+      expect(looks).toHaveLength(4);
+      for (const look of looks) {
+        expect(look.size).toBeGreaterThanOrEqual(12);
+        expect(look.color).not.toBe("rgb(255, 255, 255)");
+      }
+      // The page never scrolls sideways.
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+      await context.close();
+    });
+  }
+
+  test("are on a job's own page too, since the badge is", async ({ page }) => {
+    await page.goto("/job/ebay-store-agent");
+    await expect(
+      page.getByRole("region", { name: "About" }).locator("dl dd"),
+    ).toHaveText(["Full time or contract.", "Open to Remote / SoCal Hybrid"]);
   });
 });
