@@ -58,6 +58,7 @@ function startChat(page: HTMLElement): void {
   const suggest = find("[data-suggest]", HTMLElement);
   const mine = find("[data-mine]", HTMLDetailsElement);
   const tape = find("[data-tool-lines]", HTMLElement);
+  const roll = find("[data-calls-roll]", HTMLElement);
   const server = find("[data-calls]", HTMLElement);
   const callsButton = find("[data-calls-toggle]", HTMLButtonElement);
   const latest = find("[data-latest]", HTMLElement);
@@ -65,9 +66,11 @@ function startChat(page: HTMLElement): void {
   const closeTalk = find("[data-close-talk]", HTMLButtonElement);
   const plan = find("[data-plan]", HTMLElement);
   const tapsBox = find("[data-taps]", HTMLElement);
-  const chips = [
-    ...page.querySelectorAll<HTMLButtonElement>("[data-chips] button"),
-  ];
+  const chipsBox = find("[data-chips]", HTMLElement);
+  const chips = [...chipsBox.querySelectorAll<HTMLButtonElement>("button")];
+  const over = find("[data-start-over]", HTMLButtonElement);
+  // The chat's opening line, as the page opened, for Start over.
+  const opening = log.firstElementChild?.cloneNode(true);
 
   let talk: TalkEntry[] = [];
   let script: Record<string, unknown> | null = null;
@@ -78,6 +81,14 @@ function startChat(page: HTMLElement): void {
   let shut = false;
   // Scripts are drawn one after another, in the order they come.
   let drawing: Promise<unknown> = Promise.resolve();
+  let drew = false;
+
+  // Once a talk has started, Start over takes the chips' place.
+  const showStarted = () => {
+    const started = talk.length > 0;
+    chipsBox.hidden = started;
+    over.hidden = !started;
+  };
 
   const showMode = (mode: string) => {
     recorded.hidden = mode !== "recorded";
@@ -146,6 +157,7 @@ function startChat(page: HTMLElement): void {
     message.disabled = off;
     send.disabled = off;
     for (const chip of chips) chip.disabled = off;
+    over.disabled = off;
     for (const chip of suggest.querySelectorAll("button")) chip.disabled = off;
     for (const tap of tapsBox.querySelectorAll("button")) tap.disabled = off;
   };
@@ -249,8 +261,13 @@ function startChat(page: HTMLElement): void {
       name.className = "tool";
       name.textContent = event.tool;
       item.append(name);
+      // The paper tape: the line just printed is lit.
+      for (const old of tape.querySelectorAll("li.fresh")) {
+        old.classList.remove("fresh");
+      }
+      item.className = "fresh";
       tape.append(item);
-      tape.scrollTop = tape.scrollHeight;
+      roll.scrollTop = roll.scrollHeight;
       calls.set(event.call, item);
       return;
     }
@@ -274,6 +291,7 @@ function startChat(page: HTMLElement): void {
 
   /** Draws a script, with the chat's reply as it stands when it came. */
   const draw = (next: Record<string, unknown>, said: string) => {
+    drew = true;
     drawing = drawing
       .then(() => import("./create-stage"))
       .then((stage) => stage.drawScript(next, said))
@@ -296,6 +314,7 @@ function startChat(page: HTMLElement): void {
     offer([]);
     line("from-visitor", ready.talk.at(-1)?.text ?? "");
     talk = ready.talk;
+    showStarted();
     setBusy(true);
 
     let reply = "";
@@ -377,6 +396,7 @@ function startChat(page: HTMLElement): void {
       if (ended === undefined) fail(ERROR_TEXT);
     }
     talk = settleTalk(talk, reply, ended ?? "error");
+    showStarted();
     if (ended !== "done") offer([]);
     // Old taps go once they are used or a new question comes. A new
     // question's taps show once its turn has ended well.
@@ -387,6 +407,31 @@ function startChat(page: HTMLElement): void {
     setBusy(false);
     if (typed && !message.disabled) message.focus();
   }
+
+  // Start over: the talk, the stage, and the tape as the page opened.
+  over.addEventListener("click", () => {
+    if (busy) return;
+    talk = [];
+    script = null;
+    log.replaceChildren(
+      ...(opening === undefined ? [] : [opening.cloneNode(true)]),
+    );
+    latest.textContent = opening?.textContent ?? "";
+    offer([]);
+    tape.replaceChildren();
+    calls.clear();
+    if (drew) {
+      drew = false;
+      drawing = drawing
+        .then(() => import("./create-stage"))
+        .then((stage) => {
+          stage.resetStage();
+        })
+        .catch(() => undefined);
+    }
+    showStarted();
+    message.focus();
+  });
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
