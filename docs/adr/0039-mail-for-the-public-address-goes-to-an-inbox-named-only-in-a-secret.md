@@ -2,6 +2,8 @@
 
 Status: proposed with the pull request that adds it. Its number is 39 because records 35, 36, and 37 are in pull requests 58, 59, and 60, and record 38 is in pull request 61.
 
+Note, 6 December 2026: Email Routing went on before this tool could run. I made one Cloudflare token that lasted one day, and the AI session on my workstation used it to turn Email Routing on and make the one rule, by hand. The registrar's mail records are gone, and Cloudflare added its own. This tool's first report holds what was set up that way against the file.
+
 ## Context
 
 The site shows one address, `me@jeremiahcarreon.com`. Mail to it has to reach my own inbox, and that inbox's address stays a secret. Record 5 says mail forwarding lives in the repo as data, and the job's log is public.
