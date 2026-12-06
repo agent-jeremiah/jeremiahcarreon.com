@@ -448,6 +448,8 @@ export const WAYS = {
 // cable, and the job's own forms and marks.
 export const BOLTS = ["bolt1", "bolt2", "bolt3"] as const;
 export const DEVICES = ["dev-slack", "dev-email", "dev-text"] as const;
+/** A second alert's words on each device, hidden until it goes out. */
+export const THENS = ["then-slack", "then-email", "then-text"] as const;
 
 /** The job's forms and marks, and where each sits before the first step. */
 export const JOB_PARTS: Record<string, Change> = {

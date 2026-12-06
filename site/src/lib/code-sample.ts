@@ -16,6 +16,11 @@ export interface SiteJson {
   run: string;
   /** The command that tests it, as CI runs it. */
   test: string;
+  /**
+   * A trouble that plays a recorded run under another name: the trouble's
+   * id, and the run's own name, such as "ehr-slow": "fail".
+   */
+  runs?: Record<string, string>;
 }
 
 /** A step's lines in a file, counted from 1, marker and end included. */
@@ -109,7 +114,7 @@ export function parseSite(raw: unknown): SiteJson {
   if (!list.some((file) => file.path === site.flow)) {
     throw new Error("The flow must be one of the files.");
   }
-  return {
+  const parsed: SiteJson = {
     language: site.language as string,
     framework: site.framework as string,
     beta: site.beta,
@@ -118,6 +123,20 @@ export function parseSite(raw: unknown): SiteJson {
     run: site.run as string,
     test: site.test as string,
   };
+  if (site.runs === undefined) return parsed;
+  const runs = site.runs;
+  if (typeof runs !== "object" || runs === null || Array.isArray(runs)) {
+    throw new Error("site.json's runs must name each trouble's run.");
+  }
+  const name = /^[a-z0-9-]+$/;
+  const named: Record<string, string> = {};
+  for (const [trouble, run] of Object.entries(runs)) {
+    if (!name.test(trouble) || typeof run !== "string" || !name.test(run)) {
+      throw new Error(`site.json's run for ${trouble} is not a plain name.`);
+    }
+    named[trouble] = run;
+  }
+  return { ...parsed, runs: named };
 }
 
 /** Reads a recorded run: one JSON line per beat. */

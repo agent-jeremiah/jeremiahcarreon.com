@@ -19,6 +19,7 @@ import {
 import {
   BOLTS,
   DEVICES,
+  THENS,
   each,
   f,
   hold,
@@ -85,6 +86,11 @@ export interface ScriptBeat {
   left?: number;
   /** For press and produce: twice. For pick: a value missing. */
   twice?: boolean;
+  /**
+   * For retry: the second try fails too. For alert: the second alert, with
+   * the words a person needs to finish it.
+   */
+  again?: boolean;
   missing?: number;
   /** The marked part of the sample's code this beat runs. */
   code?: string;
@@ -1012,6 +1018,35 @@ export function compile(
           f({ job: { dy: -126 } }, 200),
         ];
       case "alert":
+        if (beat.again === true) {
+          // The second alert: the beacon stays red, the bolts fly again,
+          // and each device shows the words that a person must finish it.
+          return [
+            f(
+              {
+                camera: { dx: (at?.x ?? 0) + 250, dy: 350, s: 900, sx: 700 },
+                "beacon-red": { o: 1 },
+                ...each(BOLTS, () => ({ d: 0, o: 1 })),
+              },
+              300,
+            ),
+            ...BOLTS.flatMap((bolt, index) => {
+              const device = DEVICES[index];
+              const words = THENS[index];
+              return [
+                f({ [bolt]: { d: 1 }, [words]: { o: 1 } }, 300, "out"),
+                f({ [device]: { r: 6 } }, 70),
+                f({ [device]: { r: -5 } }, 70),
+                f({ [device]: { r: 0 } }, 70),
+              ];
+            }),
+            f(
+              each(BOLTS, () => ({ o: 0 })),
+              300,
+            ),
+            hold(200),
+          ];
+        }
         // The beacon turns, and a bolt flies to each device, which shakes.
         // The camera pulls back a little, and aims right of the station, so
         // the stuck job sits below the devices on a wide screen, and to the
@@ -1042,6 +1077,44 @@ export function compile(
           hold(200),
         ];
       case "retry":
+        if (beat.again === true) {
+          // The second try gets no answer either. The arrow turns, the
+          // clock ring fills a second time and stays red, and the slip
+          // stays outside the drawer.
+          return [
+            f(
+              {
+                camera: close(at?.x ?? 0),
+                "retry-arrow": { o: 1 },
+                job: { dy: -120 },
+              },
+              200,
+            ),
+            f({ "retry-arrow": { r: 360 } }, 500, "inOut"),
+            f(
+              {
+                "retry-arrow": { o: 0, r: 0 },
+                "ring-red": { o: 0 },
+                "ring-fill": { o: 1, d: 0 },
+                "ring-track": { o: 1 },
+              },
+              200,
+            ),
+            f({ drawer1: { dx: 8 } }, 100),
+            f({ drawer1: { dx: -6 } }, 100),
+            f({ drawer1: { dx: 6 } }, 100),
+            f({ drawer1: { dx: 0 }, "ring-fill": { d: 1 } }, 600, "linear"),
+            f(
+              {
+                ...KIT.cabinet.states.failed,
+                stuck: { o: 1 },
+                job: { dy: -110 },
+              },
+              200,
+            ),
+            f({ job: { dy: -126 } }, 200),
+          ];
+        }
         // The round arrow turns once, and the step is tried again.
         return [
           f(
@@ -1216,6 +1289,12 @@ export function compile(
     ),
     ...jobParts,
     ...WATCH_PARTS,
+    // A second alert's words, only for a script that sends one.
+    ...((script.troubles ?? []).some((one) =>
+      one.beats.some((beat) => beat.verb === "alert" && beat.again === true),
+    )
+      ? each(THENS, () => ({ o: 0 }))
+      : {}),
   };
 
   // The beats are compiled in turn, each from where the ones before left

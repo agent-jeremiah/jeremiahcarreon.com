@@ -109,6 +109,14 @@ export async function loadSample(folder: string, id: string): Promise<Sample> {
     const run = named[1] as string | undefined;
     traces[run ?? "main"] = parseTrace(read(folder, name));
   }
+  // A trouble that plays a recorded run under another name.
+  for (const [trouble, run] of Object.entries(site.runs ?? {})) {
+    const recorded = Object.hasOwn(traces, run) ? traces[run] : undefined;
+    if (recorded === undefined) {
+      throw new Error(`site.json names a run ${run} that was not recorded.`);
+    }
+    traces[trouble] = recorded;
+  }
   return {
     id,
     language: site.language,

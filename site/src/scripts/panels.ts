@@ -23,15 +23,23 @@ function follow(root: HTMLElement): void {
         const lines = [
           ...list.querySelectorAll<HTMLElement>("[data-log-line]"),
         ];
-        // The beat's own mark, or the step's when no row has the mark.
-        const key = lines.some((one) => one.dataset.step === code)
-          ? code
-          : step;
-        for (const line of lines) {
-          const on = shown && line.dataset.step === key;
+        // The beat's own mark, or the step's when no row has the mark. A
+        // trouble's own mark, with no row of its name, is where its run
+        // ends: from its last watch row on, when it has one.
+        const named = lines.some((one) => one.dataset.step === code);
+        const lastWatch = lines.findLastIndex(
+          (one) => one.dataset.step === "watch",
+        );
+        const ending = !named && code === run && lastWatch >= 0;
+        lines.forEach((line, index) => {
+          const on =
+            shown &&
+            (ending
+              ? index >= lastWatch
+              : line.dataset.step === (named ? code : step));
           line.classList.toggle("lit", on);
           if (on && first === undefined) first = line;
-        }
+        });
       }
       if (body !== null && first !== undefined && !logs.hidden) {
         body.scrollTop =

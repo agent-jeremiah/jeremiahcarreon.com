@@ -50,6 +50,9 @@
       "title": "The command"
     }
   ],
+  "runs": {
+    "ehr-slow": "fail"
+  },
   "run": "docker compose run --rm sample php artisan prior-auth:run",
   "test": "docker compose run --rm sample php artisan test"
 }

@@ -15,6 +15,7 @@
 // is the watcher, and the three devices an alert lands on.
 import {
   ALERT,
+  STOPPED,
   OUTS,
   SCREEN,
   scene,
@@ -161,7 +162,7 @@ const labelOf = (id: string) => script.cast.find((one) => one.id === id)?.label;
     </g>
 
     <Beacon />
-    <Alert message={ALERT} />
+    <Alert message={ALERT} then={STOPPED} />
   </svg>
 
   {coding && <CodeView slot="code" />}

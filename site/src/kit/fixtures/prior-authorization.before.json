@@ -249,6 +249,15 @@
     },
     "cable-lit": {
       "o": 0
+    },
+    "then-slack": {
+      "o": 0
+    },
+    "then-email": {
+      "o": 0
+    },
+    "then-text": {
+      "o": 0
     }
   },
   "opening": {
@@ -987,14 +996,14 @@
   ],
   "troubles": [
     {
-      "id": "ehr-down",
-      "label": "The EHR is down",
+      "id": "ehr-slow",
+      "label": "The EHR is slow",
       "from": "request",
       "goOn": "answer",
       "beats": [
         {
           "caption": "The EHR gives no answer.",
-          "code": "ehr-down",
+          "code": "request",
           "frames": [
             {
               "pose": {
@@ -1372,6 +1381,546 @@
             }
           ],
           "tape": ["Tried again."]
+        }
+      ]
+    },
+    {
+      "id": "ehr-down",
+      "label": "The EHR is down",
+      "from": "request",
+      "beats": [
+        {
+          "caption": "The EHR gives no answer.",
+          "code": "request",
+          "frames": [
+            {
+              "pose": {
+                "camera": {
+                  "dx": 560,
+                  "dy": 405,
+                  "s": 640,
+                  "sx": 460
+                },
+                "card": {
+                  "o": 0
+                }
+              },
+              "duration": 400
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 237.5,
+                  "dy": -190
+                }
+              },
+              "duration": 350,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 475,
+                  "dy": -120
+                }
+              },
+              "duration": 350,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "drawer1": {
+                  "dx": 8
+                },
+                "ring-fill": {
+                  "o": 1
+                },
+                "ring-track": {
+                  "o": 1
+                }
+              },
+              "duration": 100
+            },
+            {
+              "pose": {
+                "drawer1": {
+                  "dx": -6
+                }
+              },
+              "duration": 100
+            },
+            {
+              "pose": {
+                "drawer1": {
+                  "dx": 6
+                }
+              },
+              "duration": 100
+            },
+            {
+              "pose": {
+                "drawer1": {
+                  "dx": 0
+                },
+                "ring-fill": {
+                  "d": 1
+                }
+              },
+              "duration": 600,
+              "ease": "linear"
+            },
+            {
+              "pose": {
+                "ring-red": {
+                  "o": 1
+                },
+                "stuck": {
+                  "o": 1
+                },
+                "job": {
+                  "dy": -110
+                }
+              },
+              "duration": 200
+            },
+            {
+              "pose": {
+                "job": {
+                  "dy": -126
+                }
+              },
+              "duration": 200
+            }
+          ],
+          "tape": ["No answer."]
+        },
+        {
+          "caption": "The watcher sees it and sends the alert.",
+          "code": "alert",
+          "frames": [
+            {
+              "pose": {
+                "camera": {
+                  "dx": 810,
+                  "dy": 350,
+                  "s": 900,
+                  "sx": 700
+                },
+                "beacon-red": {
+                  "o": 1
+                },
+                "job": {
+                  "dy": -112
+                }
+              },
+              "duration": 300
+            },
+            {
+              "pose": {
+                "bolt1": {
+                  "d": 1,
+                  "o": 1
+                },
+                "dev-slack": {
+                  "dx": 0,
+                  "o": 1
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "dev-slack": {
+                  "r": 6
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "dev-slack": {
+                  "r": -5
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "dev-slack": {
+                  "r": 0
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "bolt2": {
+                  "d": 1,
+                  "o": 1
+                },
+                "dev-email": {
+                  "dx": 0,
+                  "o": 1
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "dev-email": {
+                  "r": 6
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "dev-email": {
+                  "r": -5
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "dev-email": {
+                  "r": 0
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "bolt3": {
+                  "d": 1,
+                  "o": 1
+                },
+                "dev-text": {
+                  "dx": 0,
+                  "o": 1
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "dev-text": {
+                  "r": 6
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "dev-text": {
+                  "r": -5
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "dev-text": {
+                  "r": 0
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "bolt1": {
+                  "o": 0
+                },
+                "bolt2": {
+                  "o": 0
+                },
+                "bolt3": {
+                  "o": 0
+                },
+                "job": {
+                  "dy": -124
+                }
+              },
+              "duration": 300
+            },
+            {
+              "pose": {},
+              "duration": 200
+            }
+          ],
+          "tape": ["Alert sent: Slack, email, text."]
+        },
+        {
+          "caption": "It tries again. Still no answer.",
+          "code": "retry",
+          "frames": [
+            {
+              "pose": {
+                "camera": {
+                  "dx": 560,
+                  "dy": 405,
+                  "s": 640,
+                  "sx": 460
+                },
+                "retry-arrow": {
+                  "o": 1
+                },
+                "job": {
+                  "dy": -120
+                }
+              },
+              "duration": 200
+            },
+            {
+              "pose": {
+                "retry-arrow": {
+                  "r": 360
+                }
+              },
+              "duration": 500,
+              "ease": "inOut"
+            },
+            {
+              "pose": {
+                "retry-arrow": {
+                  "o": 0,
+                  "r": 0
+                },
+                "ring-red": {
+                  "o": 0
+                },
+                "ring-fill": {
+                  "o": 1,
+                  "d": 0
+                },
+                "ring-track": {
+                  "o": 1
+                }
+              },
+              "duration": 200
+            },
+            {
+              "pose": {
+                "drawer1": {
+                  "dx": 8
+                }
+              },
+              "duration": 100
+            },
+            {
+              "pose": {
+                "drawer1": {
+                  "dx": -6
+                }
+              },
+              "duration": 100
+            },
+            {
+              "pose": {
+                "drawer1": {
+                  "dx": 6
+                }
+              },
+              "duration": 100
+            },
+            {
+              "pose": {
+                "drawer1": {
+                  "dx": 0
+                },
+                "ring-fill": {
+                  "d": 1
+                }
+              },
+              "duration": 600,
+              "ease": "linear"
+            },
+            {
+              "pose": {
+                "ring-red": {
+                  "o": 1
+                },
+                "stuck": {
+                  "o": 1
+                },
+                "job": {
+                  "dy": -110
+                }
+              },
+              "duration": 200
+            },
+            {
+              "pose": {
+                "job": {
+                  "dy": -126
+                }
+              },
+              "duration": 200
+            }
+          ],
+          "tape": ["Tried again. No answer."]
+        },
+        {
+          "caption": "It stops and tells a person. It does not keep trying forever.",
+          "code": "ehr-down",
+          "frames": [
+            {
+              "pose": {
+                "camera": {
+                  "dx": 810,
+                  "dy": 350,
+                  "s": 900,
+                  "sx": 700
+                },
+                "beacon-red": {
+                  "o": 1
+                },
+                "bolt1": {
+                  "d": 0,
+                  "o": 1
+                },
+                "bolt2": {
+                  "d": 0,
+                  "o": 1
+                },
+                "bolt3": {
+                  "d": 0,
+                  "o": 1
+                }
+              },
+              "duration": 300
+            },
+            {
+              "pose": {
+                "bolt1": {
+                  "d": 1
+                },
+                "then-slack": {
+                  "o": 1
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "dev-slack": {
+                  "r": 6
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "dev-slack": {
+                  "r": -5
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "dev-slack": {
+                  "r": 0
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "bolt2": {
+                  "d": 1
+                },
+                "then-email": {
+                  "o": 1
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "dev-email": {
+                  "r": 6
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "dev-email": {
+                  "r": -5
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "dev-email": {
+                  "r": 0
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "bolt3": {
+                  "d": 1
+                },
+                "then-text": {
+                  "o": 1
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "dev-text": {
+                  "r": 6
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "dev-text": {
+                  "r": -5
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "dev-text": {
+                  "r": 0
+                }
+              },
+              "duration": 70
+            },
+            {
+              "pose": {
+                "bolt1": {
+                  "o": 0
+                },
+                "bolt2": {
+                  "o": 0
+                },
+                "bolt3": {
+                  "o": 0
+                }
+              },
+              "duration": 300
+            },
+            {
+              "pose": {},
+              "duration": 200
+            }
+          ],
+          "tape": ["Stopped. A person was told."]
         }
       ]
     },

@@ -5,9 +5,14 @@
 interface Props {
   /** The alert's two lines, the same on each device. */
   message: readonly string[];
+  /**
+   * A second alert's lines, if the job has one. They show over the first
+   * alert's when it goes out.
+   */
+  then?: readonly string[];
 }
 
-const { message } = Astro.props;
+const { message, then } = Astro.props;
 const ALERT = message;
 const devices = [
   {
@@ -86,6 +91,28 @@ const devices = [
       >
         {`${ALERT[1]} `}
       </text>
+      {then !== undefined && (
+        <g class="then" data-part={`then-${device.way}`}>
+          <rect
+            class="paper"
+            x="12"
+            y={device.way === "email" ? 46 : 26}
+            width="206"
+            height={device.way === "email" ? 80 : 90}
+            rx="10"
+          />
+          {then.map((line, at) => (
+            <text
+              aria-hidden="true"
+              class="alert-text"
+              x="20"
+              y={(device.way === "email" ? 70 : 52) + at * 26}
+            >
+              {`${line} `}
+            </text>
+          ))}
+        </g>
+      )}
       <text
         aria-hidden="true"
         class="device-name"

@@ -81,9 +81,12 @@ export const script = {
     },
   ],
   troubles: [
+    // From direction/11: two troubles. The EHR is slow recovers on the
+    // retry. The EHR is down fails again, tells a person, and stops. The
+    // first beat of each lights the request step, where the EHR is asked.
     {
-      id: "ehr-down",
-      label: "The EHR is down",
+      id: "ehr-slow",
+      label: "The EHR is slow",
       from: "request",
       goOn: "answer",
       beats: [
@@ -91,7 +94,7 @@ export const script = {
           caption: "The EHR gives no answer.",
           verb: "wait",
           at: "ehr",
-          code: "ehr-down",
+          code: "request",
           tape: ["No answer."],
         },
         {
@@ -107,6 +110,44 @@ export const script = {
           at: "ehr",
           code: "retry",
           tape: ["Tried again."],
+        },
+      ],
+    },
+    {
+      id: "ehr-down",
+      label: "The EHR is down",
+      from: "request",
+      beats: [
+        {
+          caption: "The EHR gives no answer.",
+          verb: "wait",
+          at: "ehr",
+          code: "request",
+          tape: ["No answer."],
+        },
+        {
+          caption: "The watcher sees it and sends the alert.",
+          verb: "alert",
+          at: "ehr",
+          code: "alert",
+          tape: ["Alert sent: Slack, email, text."],
+        },
+        {
+          caption: "It tries again. Still no answer.",
+          verb: "retry",
+          again: true,
+          at: "ehr",
+          code: "retry",
+          tape: ["Tried again. No answer."],
+        },
+        {
+          caption:
+            "It stops and tells a person. It does not keep trying forever.",
+          verb: "alert",
+          again: true,
+          at: "ehr",
+          code: "ehr-down",
+          tape: ["Stopped. A person was told."],
         },
       ],
     },

@@ -58,6 +58,16 @@ export const BLANK = { y: 300, gap: 36 } as const;
 /** The alert, the same on each device. It names the stuck step and no number. */
 export const ALERT = ["Stuck: Ask the EHR.", "Trying again."] as const;
 
+/**
+ * The second alert, when the EHR is down: the workstation's words, on
+ * three lines so they fit each device.
+ */
+export const STOPPED = [
+  "Stopped: Ask the EHR.",
+  "A person needs",
+  "to finish it.",
+] as const;
+
 /** What the tape prints for each way out. */
 export const SEND_TAPE = script.ways;
 
