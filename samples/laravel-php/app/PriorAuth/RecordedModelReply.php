@@ -2,8 +2,6 @@
 
 namespace App\PriorAuth;
 
-use RuntimeException;
-
 /**
  * The agent's pick of the fields the letter needs. In a live system a
  * model would make this pick. Here it is a recorded model reply, read from
@@ -16,26 +14,14 @@ final class RecordedModelReply
     }
 
     /**
-     * The fields the recorded model reply names, with their values from
-     * the record, in the order the reply gives them.
+     * The fields the recorded model reply names, in its order.
      *
-     * @param  array<string, string>  $record
-     * @return array<string, string>
+     * @return list<string>
      */
-    public function pick(array $record): array
+    public function fields(): array
     {
         $reply = json_decode(file_get_contents($this->file), true, 512, JSON_THROW_ON_ERROR);
-        $picked = [];
 
-        foreach ($reply['reply']['fields'] as $field) {
-            // A model can name a field that is not there. The code checks
-            // the reply and never trusts it blindly.
-            if (! array_key_exists($field, $record)) {
-                throw new RuntimeException("The recorded model reply names {$field}, and the record has no such field.");
-            }
-            $picked[$field] = $record[$field];
-        }
-
-        return $picked;
+        return $reply['reply']['fields'];
     }
 }
