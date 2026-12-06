@@ -336,11 +336,16 @@ function startChat(page: HTMLElement): void {
   };
 
   /** Draws a script, with the chat's reply as it stands when it came. */
-  const draw = (next: Record<string, unknown>, said: string) => {
+  /** Draws a script. An answer just given names the trouble to play. */
+  const draw = (
+    next: Record<string, unknown>,
+    said: string,
+    answered?: string,
+  ) => {
     drew = true;
     drawing = drawing
       .then(() => import("./create-stage"))
-      .then((stage) => stage.drawScript(next, said))
+      .then((stage) => stage.drawScript(next, said, answered))
       .catch(() => undefined);
   };
 
@@ -395,7 +400,14 @@ function startChat(page: HTMLElement): void {
         case "script":
           script = event.script;
           sheet.troubles(event.script);
-          draw(event.script, reply);
+          // A tapped answer's trouble is the server's fp- and the question.
+          draw(
+            event.script,
+            reply,
+            tap !== undefined && "question" in tap
+              ? `fp-${tap.question}`
+              : undefined,
+          );
           break;
         case "suggest":
           offer(offerable(event.replies, turn.question ?? asked));
@@ -462,6 +474,11 @@ function startChat(page: HTMLElement): void {
       }
     }
     setBusy(false);
+    // The rest plays nothing. Its plan opens instead (direction/20, fix B).
+    if (tap !== undefined && "rest" in tap && ended === "done") {
+      sheet.open(planOpen);
+      return;
+    }
     if (typed && !message.disabled) message.focus();
   }
 

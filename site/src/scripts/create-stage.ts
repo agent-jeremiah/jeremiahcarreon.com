@@ -211,6 +211,7 @@ let showing: (() => void) | undefined;
 export async function drawScript(
   script: Record<string, unknown>,
   said = "",
+  answered?: string,
 ): Promise<void> {
   if (!(pristine instanceof HTMLElement)) return;
   const kitName = typeof script.kit === "string" ? script.kit : undefined;
@@ -458,12 +459,30 @@ export async function drawScript(
   const change = first ? undefined : changeOf(before, script);
   before = script;
   showing?.();
+  // An answer just given plays its trouble: the trouble, then the answer,
+  // in the caption once it stops.
+  const answer = first
+    ? undefined
+    : (visitor.troubles ?? []).find((one) => one.id === answered);
+  const captions = [answer?.beats[0]?.caption, answer?.beats.at(-1)?.caption];
   showing = showChange(fresh, handle, {
     first,
     places,
     end: ends,
-    focus: places.find((one) => one.id === change?.id),
+    focus: places.find(
+      (one) => one.id === (answer?.beats[0]?.at ?? change?.id),
+    ),
     caption: first ? "" : changeCaption(said, change),
+    ...(answer === undefined
+      ? {}
+      : {
+          answer: {
+            trouble: answer.id,
+            caption: [...new Set(captions)]
+              .filter((one) => one !== undefined && one !== "")
+              .join(" "),
+          },
+        }),
   });
   // The first reply always plays. A later one shows its change, then the
   // wide shot, and Play runs it.
@@ -548,6 +567,8 @@ interface Showing {
   end: Change;
   focus: Place | undefined;
   caption: string;
+  /** An answer just given: its trouble plays, and then this caption shows. */
+  answer?: { trouble: string; caption: string };
 }
 
 /**
@@ -647,7 +668,15 @@ function showChange(
     sync();
   };
 
-  if (!show.first) {
+  const { answer } = show;
+  if (answer !== undefined) {
+    // Direction/20, fix B: the answer plays, then the wide shot, with the
+    // trouble and the answer in the caption.
+    handle.preview(answer.trouble, () => {
+      toWide();
+      if (caption !== null) caption.textContent = answer.caption;
+    });
+  } else if (!show.first) {
     if (caption !== null && show.caption !== "") {
       caption.textContent = show.caption;
     }
