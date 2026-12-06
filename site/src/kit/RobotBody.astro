@@ -4,27 +4,55 @@
 // agent at its table) and RobotCounter.astro (the agent behind a shop
 // counter) both draw it. It is drawn where prior authorization's robot
 // stands, so a station moves it into place.
+//
+// With the robotFace switch on, the head and the free arm each sit in a
+// group of their own, and a drop of sweat waits unseen by the brow. The
+// player nods the head when a run ends, and wipes the brow with the arm
+// after a trouble (scripts/robot-moves.ts). No scene moves these groups,
+// so the nod and the wipe sit on top of any scene and change none.
+import { isOn } from "../switches";
 import { A, n } from "./draw";
+
+const face = isOn("robotFace");
 ---
 
-<rect class="steel" x={A + 38} y="222" width="5" height="40"></rect>
-<circle class="bulb" cx={A + 40} cy="216" r="11"></circle>
-<rect class="yellow" x={A - 20} y="258" width="120" height="88" rx="26"></rect>
-<rect class="ground" x={A - 7} y="280" width="94" height="46" rx="20"></rect>
-<g data-part="pupils">
-  <g class="blink">
-    <circle class="paper" cx={A + 18} cy="303" r="11"></circle>
-    <circle class="paper" cx={A + 62} cy="303" r="11"></circle>
+{face && <rect class="steel" x={A + 30} y="345" width="20" height="12" />}
+<g class="robot-head" data-robot-head={face ? "" : undefined}>
+  <rect class="steel" x={A + 38} y="222" width="5" height="40"></rect>
+  <circle class="bulb" cx={A + 40} cy="216" r="11"></circle>
+  <rect
+    class="yellow"
+    x={A - 20}
+    y="258"
+    width="120"
+    height="88"
+    rx="26"
+  ></rect>
+  <rect class="ground" x={A - 7} y="280" width="94" height="46" rx="20"></rect>
+  <g data-part="pupils">
+    <g class="blink">
+      <circle class="paper" cx={A + 18} cy="303" r="11"></circle>
+      <circle class="paper" cx={A + 62} cy="303" r="11"></circle>
+    </g>
+  </g>
+  <g data-part="eyes-shut">
+    <rect class="paper" x={A + 6} y="300" width="24" height="6" rx="3"></rect>
+    <rect class="paper" x={A + 50} y="300" width="24" height="6" rx="3"></rect>
   </g>
 </g>
-<g data-part="eyes-shut">
-  <rect class="paper" x={A + 6} y="300" width="24" height="6" rx="3"></rect>
-  <rect class="paper" x={A + 50} y="300" width="24" height="6" rx="3"></rect>
-</g>
-<rect class="steel" x={A + 30} y="345" width="20" height="12"></rect>
+{!face && <rect class="steel" x={A + 30} y="345" width="20" height="12" />}
 <rect class="yellow" x={A - 15} y="354" width="110" height="116" rx="22"></rect>
 <circle class="chest" cx={A + 40} cy="398" r="7"></circle>
-<path class="limb" d={`M${n(A + 92)} 380 L${n(A + 110)} 440`}></path>
+<g class="wipe-arm" data-robot-wipe={face ? "" : undefined}>
+  <path class="limb" d={`M${n(A + 92)} 380 L${n(A + 110)} 440`}></path>
+</g>
+{face && (
+  <path
+    class="paper drop"
+    data-robot-drop
+    d={`M${n(A - 26)} 258 c6 8 9 13 9 17 a9 9 0 0 1 -18 0 c0 -4 3 -9 9 -17 z`}
+  />
+)}
 <g data-part="arm">
   <rect class="pivot" x={A - 72} y="320" width="120" height="120"></rect>
   <path class="limb" d={`M${n(A - 12)} 380 L${n(A - 52)} 436`}></path>

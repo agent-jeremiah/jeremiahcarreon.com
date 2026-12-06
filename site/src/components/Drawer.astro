@@ -43,7 +43,7 @@ const ask = `mailto:${profile.email}?${new URLSearchParams({
 let number = 0;
 ---
 
-<nav class="cabinet" aria-label="Jobs" data-jobs>
+<nav class="cabinet" id="drawer" aria-label="Jobs" data-jobs>
   <div class="desk-top"></div>
   {buildGroups.map((group, at) => (
     <div class="drawer" data-drawer>
