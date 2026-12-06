@@ -14,5 +14,4 @@ docs/design/mocks/
 # The traces are JSON lines that a test checks byte for byte.
 samples/laravel-php/composer.lock
 samples/laravel-php/vendor/
-samples/laravel-php/trace.json
-samples/laravel-php/trace-fail.json
+samples/laravel-php/trace*.json

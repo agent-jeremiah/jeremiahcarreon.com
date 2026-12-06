@@ -2,7 +2,7 @@
 
 namespace App\PriorAuth\Send;
 
-use App\PriorAuth\Letter;
+use App\Models\Letter;
 
 /** One way to send a letter to the plan: mail, fax, or email. */
 interface LetterSender

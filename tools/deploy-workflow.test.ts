@@ -124,10 +124,11 @@ describe("the deploy workflow", () => {
       });
     });
 
-    // The samples workflow runs on a push to main too. It only reads the
-    // repo and runs the samples' own commands. It publishes nothing, and
-    // samples-workflow.test.ts holds it to that.
-    test("it is the only workflow that runs on a push, besides the samples workflow", () => {
+    // Each code sample's workflow, sample-<name>.yml, runs on a push to
+    // main too. It only reads the repo and runs the sample's own
+    // commands. It publishes nothing. Its name is checked here, and
+    // sample-workflows.test.ts holds every such workflow to the rest.
+    test("it is the only workflow that runs on a push, besides the sample workflows", () => {
       const onPush = readdirSync(workflows)
         .filter((name) => /\.ya?ml$/.test(name))
         .filter((name) => {
@@ -136,7 +137,16 @@ describe("the deploy workflow", () => {
             ? "push" in on
             : list(on).includes("push") || on === "push";
         });
-      expect(onPush).toEqual(["deploy.yml", "samples.yml"]);
+      const samples = onPush.filter((name) =>
+        /^sample-[a-z0-9-]+\.yml$/.test(name),
+      );
+      expect(samples).toContain("sample-laravel-php.yml");
+      expect(onPush.filter((name) => !samples.includes(name))).toEqual([
+        "deploy.yml",
+      ]);
+      for (const name of samples) {
+        expect(workflow(name).permissions).toEqual({ contents: "read" });
+      }
     });
   });
 

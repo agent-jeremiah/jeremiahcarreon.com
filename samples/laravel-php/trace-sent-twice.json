@@ -1,0 +1,8 @@
+{"step":"press","data":{"member":"SAMPLE-0001","by":"staff"}}
+{"step":"request","data":{"ehr":"Sample EHR","member":"SAMPLE-0001","result":"answered"}}
+{"step":"answer","data":{"patient":"Pat Example","member":"SAMPLE-0001","plan":"Sample Health Plan","plan_takes":"fax","condition":"Condition X","requested":"Medication A","tried":"Medication B and Medication C","allergies":"None listed","clinic":"Sample Clinic"}}
+{"step":"pick","data":{"source":"recorded model reply","fields":"patient, member, plan, condition, requested, tried","patient":"Pat Example","member":"SAMPLE-0001","plan":"Sample Health Plan","condition":"Condition X","requested":"Medication A","tried":"Medication B and Medication C"}}
+{"step":"letter","data":{"to":"Sample Health Plan","subject":"Prior authorization for Medication A","text":"To Sample Health Plan, prior authorization desk:\n\nI am asking for prior authorization of Medication A for my patient,\nPat Example, member SAMPLE-0001.\n\nThe diagnosis is Condition X.\nThe patient has already tried Medication B and Medication C.\n\nSample Clinic\n"}}
+{"step":"sign","data":{"by":"prescriber","state":"signed"}}
+{"step":"send","data":{"by":"fax","to":"Sample Health Plan","result":"recorded by the fake, nothing sent"}}
+{"step":"press","data":{"member":"SAMPLE-0001","by":"staff","result":"same key, nothing new started","state":"sent"}}

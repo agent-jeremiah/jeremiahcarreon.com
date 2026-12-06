@@ -21,6 +21,7 @@ class StepStuck extends Notification
     public function __construct(
         public readonly string $step,
         public readonly string $reason,
+        public readonly bool $willRetry = true,
     ) {
     }
 
@@ -32,7 +33,9 @@ class StepStuck extends Notification
 
     public function message(): string
     {
-        return "Prior authorization is stuck at the {$this->step} step. {$this->reason} The job is trying the step again.";
+        return $this->willRetry
+            ? "Prior authorization is stuck at the {$this->step} step. {$this->reason} The job is trying the step again."
+            : "Prior authorization stopped at the {$this->step} step. {$this->reason} A person needs to finish it.";
     }
 
     public function toSlack(object $notifiable): SlackMessage
@@ -43,7 +46,7 @@ class StepStuck extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('Prior authorization is stuck')
+            ->subject($this->willRetry ? 'Prior authorization is stuck' : 'Prior authorization stopped')
             ->line($this->message());
     }
 
