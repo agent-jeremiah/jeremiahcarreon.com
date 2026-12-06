@@ -242,9 +242,7 @@ describe("a move on an arc", () => {
 
   test("lifts as it crosses, then drops onto where it is going", () => {
     expect(frames).toHaveLength(2);
-    const top = frames[0]?.pose.job;
-    expect(top?.dx).toBe(150);
-    expect(top?.dy).toBe(60 - 80);
+    expect(frames[0]?.pose.job).toEqual({ dx: 150, dy: 60 - 80 });
     expect(frames[1]?.pose.job).toEqual({ dx: 300, dy: 60 });
   });
 

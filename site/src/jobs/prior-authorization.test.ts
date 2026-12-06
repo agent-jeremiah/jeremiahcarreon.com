@@ -142,12 +142,22 @@ describe("the main run", () => {
 
   test("the button is pressed, the drawer opens, and the robot looks", () => {
     const press = framesOf("press");
-    expect(press.some((one) => (one.pose.button?.s ?? 1) < 1)).toBe(true);
+    expect(
+      press.some(
+        (one) =>
+          Object.hasOwn(one.pose, "button") && (one.pose.button.s ?? 1) < 1,
+      ),
+    ).toBe(true);
     const request = framesOf("request");
-    expect(request.some((one) => (one.pose.drawer1?.dx ?? 0) > 0)).toBe(true);
+    expect(
+      request.some(
+        (one) =>
+          Object.hasOwn(one.pose, "drawer1") && (one.pose.drawer1.dx ?? 0) > 0,
+      ),
+    ).toBe(true);
     expect(part(pose("request"), "drawer1").dx).toBe(0);
     const answer = framesOf("answer");
-    expect(answer.some((one) => one.pose.pupils !== undefined)).toBe(true);
+    expect(answer.some((one) => Object.hasOwn(one.pose, "pupils"))).toBe(true);
   });
 
   test("four chips lift off the record and drop into the letter's blanks", () => {
@@ -288,7 +298,11 @@ describe("the four troubles", () => {
     expect(part(first, "job").o).toBe(1);
     expect(part(first, "slip2").o).toBe(1);
     const stamped = troubleOf(scene, "sent-twice").beats[1]?.frames ?? [];
-    expect(stamped.some((one) => one.pose.seen?.o === 1)).toBe(true);
+    expect(
+      stamped.some(
+        (one) => Object.hasOwn(one.pose, "seen") && one.pose.seen.o === 1,
+      ),
+    ).toBe(true);
     const second = poseInTrouble(scene, "sent-twice", 1);
     expect(part(second, "slip2").o).toBe(0);
   });
