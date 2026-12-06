@@ -533,6 +533,30 @@ test.describe("for every visitor", () => {
     await context.close();
   });
 
+  test("on a phone, the scene follows the job, so the station at work stays in view", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width: 375, height: 812 },
+      reducedMotion: "reduce",
+    });
+    const page = await context.newPage();
+    await page.goto("/");
+    for (const at of [1, 3, 4, 5]) {
+      await dots(page).nth(at).click();
+      const seen = await page.evaluate(() => {
+        const scene = document.querySelector("[data-scene]");
+        const station = document.querySelector("[data-station].working");
+        if (scene === null || station === null) return false;
+        const box = scene.getBoundingClientRect();
+        const spot = station.getBoundingClientRect();
+        return spot.left >= box.left - 1 && spot.right <= box.right + 1;
+      });
+      expect(seen, String(at)).toBe(true);
+    }
+    await context.close();
+  });
+
   test("no page of the stage scrolls sideways at 320 pixels", async ({
     browser,
   }) => {
