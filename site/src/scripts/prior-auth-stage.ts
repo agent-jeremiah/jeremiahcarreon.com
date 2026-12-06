@@ -30,7 +30,22 @@ function fill(root: HTMLElement, run: Run): void {
     line.textContent = run.note === "" ? "" : `Note: ${run.note}`;
     line.hidden = run.note === "";
   }
+  // The note rides on the job as a sticky note. A long one is cut short
+  // there, and read whole on the letter.
+  for (const sticky of root.querySelectorAll("[data-sticky]")) {
+    sticky.classList.toggle("on", run.note !== "");
+    const text = sticky.querySelector("[data-sticky-text]");
+    if (text !== null) {
+      text.textContent =
+        run.note.length > STICKY
+          ? `${run.note.slice(0, STICKY - 1)}…`
+          : run.note;
+    }
+  }
 }
+
+/** How much of a note fits on the sticky note. */
+const STICKY = 22;
 
 for (const root of document.querySelectorAll<HTMLElement>(
   '[data-stage-job="prior-authorization"]',

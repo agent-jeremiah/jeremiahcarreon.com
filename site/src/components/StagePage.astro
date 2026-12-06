@@ -19,71 +19,73 @@ const drawn = new Set(["prior-authorization"]);
 const hrefOf = (item: BuildItem) =>
   item.id === "prior-authorization" ? "/" : `/job/${item.id}`;
 let number = 0;
+
+// The headline is the session's placeholder. He has not confirmed it.
+const HEADLINE = "I build software that takes the busywork off your team.";
+const LEAD = "Pick a job. Press play. Watch it run.";
 ---
 
 <main class="wrap stage-page">
-  <section class="intro" aria-labelledby="headline">
-    {/* The headline is the session's placeholder. He has not confirmed it. */}
-    <h1 id="headline">
-      I build software that takes the busywork off your team.
-    </h1>
-    <p class="lead">Pick a job. Press play. Watch it run.</p>
+  <section
+    class="stage"
+    aria-labelledby="stage-title"
+    data-stage
+    data-stage-job={drawn.has(picked.id) ? picked.id : undefined}
+  >
+    {drawn.has(picked.id) ? (
+      <PriorAuthScene headline={HEADLINE} lead={LEAD} />
+    ) : (
+      <div class="monitor">
+        <div class="now">
+          <h2 id="stage-title">{picked.title}</h2>
+          {picked.production && <span class="mark">In production</span>}
+        </div>
+        <div class="screen">
+          <div class="card">
+            <p class="who">
+              {profile.firstName} {profile.lastName}
+            </p>
+            <h1 id="headline">{HEADLINE}</h1>
+            {picked.text && <p class="line">{picked.text}</p>}
+            <p class="coming-title">Scene coming</p>
+            <p class="coming-text">
+              Every job gets its own stage, and plays the same way: press play,
+              step back, jump ahead.
+            </p>
+          </div>
+        </div>
+      </div>
+    )}
   </section>
 
-  <div class="board">
-    <nav class="jobs" aria-label="Jobs" data-jobs>
-      {buildGroups.map((group, at) => (
-        <div class="group">
-          <h2 class="fl" id={`group-${String(at)}`}>
-            {group.name}
-          </h2>
-          <ul aria-labelledby={`group-${String(at)}`}>
-            {group.items.map((item) => {
-              number += 1;
-              return (
-                <li>
-                  <a
-                    class="job"
-                    href={hrefOf(item)}
-                    aria-current={item.id === picked.id ? "page" : undefined}
-                  >
-                    <span class="num" aria-hidden="true">
-                      {String(number).padStart(2, "0")}
-                    </span>{" "}
-                    <span>{item.title}</span>
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
-    </nav>
-
-    <section
-      class="stage"
-      aria-labelledby="stage-title"
-      data-stage
-      data-stage-job={drawn.has(picked.id) ? picked.id : undefined}
-    >
-      <div class="stage-head">
-        <h2 id="stage-title">{picked.title}</h2>
-        {picked.production && <span class="mark">In production</span>}
+  <nav class="jobs" aria-label="Jobs" data-jobs>
+    {buildGroups.map((group, at) => (
+      <div class="group">
+        <h2 class="fl" id={`group-${String(at)}`}>
+          {group.name}
+        </h2>
+        <ul aria-labelledby={`group-${String(at)}`}>
+          {group.items.map((item) => {
+            number += 1;
+            return (
+              <li>
+                <a
+                  class="job"
+                  href={hrefOf(item)}
+                  aria-current={item.id === picked.id ? "page" : undefined}
+                >
+                  <span class="num" aria-hidden="true">
+                    {String(number).padStart(2, "0")}
+                  </span>{" "}
+                  <span>{item.title}</span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
       </div>
-      {drawn.has(picked.id) ? (
-        <PriorAuthScene />
-      ) : (
-        <div class="coming">
-          {picked.text && <p class="line">{picked.text}</p>}
-          <p class="coming-title">Scene coming</p>
-          <p class="coming-text">
-            Every job gets its own stage, and plays the same way: press play,
-            step back, jump ahead.
-          </p>
-        </div>
-      )}
-    </section>
-  </div>
+    ))}
+  </nav>
 
   <section class="about" id="about" aria-labelledby="about-title">
     <h2 id="about-title" class="hidden-heading">
@@ -110,30 +112,102 @@ let number = 0;
 </main>
 
 <style>
-  .intro {
-    padding: 20px 0 28px;
+  .stage-page {
+    padding-top: 8px;
   }
 
-  .intro h1 {
-    max-width: 17em;
+  /* A job with no scene yet: the same monitor, with the title card and
+     "Scene coming" on its screen. */
+  .monitor {
+    padding: 14px 16px 16px;
+    border: 1px solid var(--line-strong);
+    border-radius: 28px;
+    background: linear-gradient(180deg, #1a2238, #121a2d);
+  }
+
+  .now {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 16px;
+    padding: 2px 6px 12px;
+  }
+
+  .now h2 {
     margin: 0;
-    font-size: clamp(32px, 4.4vw, 56px);
+    font-size: 20px;
+    font-weight: 800;
+  }
+
+  .mark {
+    color: var(--good);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .screen {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 16 / 9;
+    padding: 24px;
+    border-radius: 14px;
+    background: radial-gradient(ellipse at center, #141c36, #080c18);
+  }
+
+  .card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    max-width: 44em;
+    text-align: center;
+  }
+
+  .who {
+    color: var(--accent);
+    font: 600 clamp(13px, 1.4vw, 17px) var(--head);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .card h1 {
+    margin: 0;
+    font-size: clamp(22px, 3.6vw, 46px);
     font-weight: 800;
     line-height: 1.06;
     letter-spacing: -0.03em;
   }
 
-  .lead {
-    margin-top: 16px;
-    color: var(--quiet);
-    font-size: 19px;
+  .line {
+    color: var(--ink);
+    font-size: clamp(14px, 1.6vw, 18px);
   }
 
-  .board {
-    display: grid;
-    grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
-    gap: 20px;
-    align-items: start;
+  .coming-title {
+    margin-top: 8px;
+    padding: 6px 14px;
+    border: 2px dashed var(--line-strong);
+    border-radius: 999px;
+    font: 600 clamp(14px, 1.6vw, 19px) var(--head);
+  }
+
+  .coming-text {
+    max-width: 30em;
+    color: var(--quiet);
+    font-size: clamp(13px, 1.4vw, 16px);
+  }
+
+  .jobs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 40px;
+    margin-top: 32px;
+  }
+
+  .jobs .group {
+    flex: 1 1 320px;
   }
 
   .jobs ul {
@@ -143,10 +217,6 @@ let number = 0;
     margin: 0;
     padding: 0;
     list-style: none;
-  }
-
-  .group + .group {
-    margin-top: 18px;
   }
 
   .jobs .fl {
@@ -181,64 +251,6 @@ let number = 0;
   .num {
     font: 600 12px var(--head);
     opacity: 0.7;
-  }
-
-  .stage {
-    min-width: 0;
-    padding: 24px;
-    border: 1px solid var(--line);
-    border-radius: 24px;
-    background: var(--panel);
-  }
-
-  .stage-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 6px 20px;
-  }
-
-  .stage-head h2 {
-    margin: 0;
-    font-size: 26px;
-    font-weight: 800;
-  }
-
-  .mark {
-    color: var(--good);
-    font-size: 13px;
-    font-weight: 600;
-  }
-
-  .coming {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    min-height: 360px;
-    margin-top: 16px;
-    padding: 24px;
-    border: 2px dashed var(--line-strong);
-    border-radius: 18px;
-    text-align: center;
-  }
-
-  .line {
-    max-width: 30em;
-    color: var(--ink);
-    font-size: 17px;
-  }
-
-  .coming-title {
-    font: 600 20px var(--head);
-  }
-
-  .coming-text {
-    max-width: 30em;
-    color: var(--quiet);
-    font-size: 16px;
   }
 
   .about {
@@ -296,19 +308,20 @@ let number = 0;
   /* On a phone the stage comes first, under one row of channels that
      scrolls sideways. */
   @media (max-width: 860px) {
-    .board {
-      grid-template-columns: minmax(0, 1fr);
+    .monitor {
+      padding: 10px;
+      border-radius: 20px;
     }
 
     .jobs {
-      display: flex;
+      flex-wrap: nowrap;
       gap: 16px;
       overflow-x: auto;
       padding-bottom: 6px;
     }
 
-    .group + .group {
-      margin-top: 0;
+    .jobs .group {
+      flex: 0 0 auto;
     }
 
     .jobs ul {
@@ -321,11 +334,6 @@ let number = 0;
 
     .job {
       white-space: nowrap;
-    }
-
-    .stage {
-      padding: 16px;
-      border-radius: 18px;
     }
   }
 </style>

@@ -51,7 +51,7 @@ test("reads with JavaScript off: the headline, my name, and my email address", a
   await context.close();
 });
 
-test("the keyboard reaches the bar, then the channels, then the stage, and focus shows", async ({
+test("the keyboard reaches the bar, then the screen's Play, and focus shows", async ({
   page,
 }) => {
   await page.goto("/");
@@ -73,7 +73,9 @@ test("the keyboard reaches the bar, then the channels, then the stage, and focus
     "Jeremiah Carreon",
     "Resume",
     "Email me",
-    "01 Prior authorization letters",
+    // The title card's Play. Its name, for a screen reader, is "Play the
+    // demo".
+    "Play",
   ]);
 });
 
