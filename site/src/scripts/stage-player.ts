@@ -30,6 +30,7 @@ import {
   type Scene,
   type Trouble,
 } from "../lib/stage";
+import { nod, stopMoves, wipeBrow } from "./robot-moves";
 
 export interface StageStep {
   id: string;
@@ -405,6 +406,7 @@ export function startStage(
     clearTimer();
     playing = false;
     leaveTrouble();
+    stopMoves(root);
   };
 
   const schedule = (ms: number) => {
@@ -458,7 +460,8 @@ export function startStage(
         );
         return { ...frame, pose };
       });
-      playFrames(end);
+      // Once the camera has pulled back, the robot gives a small nod.
+      nod(root, playFrames(end));
       if (caption !== undefined && hooks.end !== undefined) {
         caption.textContent = hooks.end;
       }
@@ -482,6 +485,8 @@ export function startStage(
         showBeat(beat + 1);
         return;
       }
+      // The trouble is handled. The robot wipes its brow.
+      wipeBrow(root);
       const goOn = trouble.goOn;
       if (goOn === undefined) {
         leaveTrouble();

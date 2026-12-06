@@ -84,8 +84,8 @@ export const NOD = {
   parts: {
     head: [
       { transform: "translate(0px, 0px)", offset: 0, easing: EASE },
-      { transform: "translate(0px, 9px)", offset: 0.38, easing: EASE },
-      { transform: "translate(0px, -2px)", offset: 0.72, easing: EASE },
+      { transform: "translate(0px, 12px)", offset: 0.38, easing: EASE },
+      { transform: "translate(0px, -3px)", offset: 0.72, easing: EASE },
       { transform: "translate(0px, 0px)", offset: 1 },
     ],
   },
@@ -94,7 +94,7 @@ export const NOD = {
 /**
  * The brow wipe: the free arm swings out and up to the brow, sweeps
  * across it, and drops back. The head tips away from the hand, and a drop
- * of sweat flicks off on an arc and fades.
+ * of sweat flicks off the far side of the brow, on an arc, and fades.
  */
 export const WIPE = {
   duration: 1300,
@@ -122,12 +122,12 @@ export const WIPE = {
         easing: "cubic-bezier(0.25, 1, 0.5, 1)",
       },
       {
-        transform: "translate(34px, -26px)",
+        transform: "translate(-36px, -24px)",
         opacity: "1",
         offset: 0.7,
         easing: "cubic-bezier(0.5, 0, 0.75, 0)",
       },
-      { transform: "translate(58px, 40px)", opacity: "0", offset: 1 },
+      { transform: "translate(-62px, 44px)", opacity: "0", offset: 1 },
     ],
   },
 } satisfies RobotMove;
