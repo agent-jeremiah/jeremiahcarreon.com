@@ -1,0 +1,152 @@
+---
+// The job as a report, in all its forms: a question in a speech bubble,
+// the query card with three short lines of SQL, a table of rows, the
+// chart, and the envelope it goes out in. Each form is a part inside the
+// job, drawn about its middle. The table's rows are bars lying down, so
+// they can stand up into the chart's bars. No numbers anywhere.
+import Chart from "./Chart.astro";
+import { CHART, REPORT_ROWS } from "./objects";
+import { n } from "../../kit/draw";
+
+interface Props {
+  /** Where it is born: the first station's way in. */
+  x: number;
+  y: number;
+  /** Its words, by slot. */
+  words?: Record<string, string>;
+}
+
+const { x, y, words = {} } = Astro.props;
+const at = `translate(${n(x)} ${n(y)})`;
+
+// The question, in two lines that are about as long as each other.
+const question = (words.question ?? "").split(" ");
+let split = 0;
+for (let k = 1; k < question.length; k += 1) {
+  const left = question.slice(0, k).join(" ").length;
+  const right = question.slice(k).join(" ").length;
+  const best = Math.abs(
+    question.slice(0, split).join(" ").length -
+      question.slice(split).join(" ").length,
+  );
+  if (split === 0 || Math.abs(left - right) < best) split = k;
+}
+const lines = [
+  question.slice(0, split).join(" "),
+  question.slice(split).join(" "),
+];
+
+// Each line of SQL: its keywords, then the rest.
+const sql = ["sql1", "sql2", "sql3"].map((slot) => {
+  const line = words[slot] ?? "";
+  const match = /^((?:[A-Z]+ )+)(.*)$/.exec(line);
+  return {
+    slot,
+    key: match?.[1] ?? "",
+    rest: match?.[2] ?? line,
+  };
+});
+
+// The rows, each as long as two thirds of its bar on the chart.
+const rows = REPORT_ROWS.map((row, k) => {
+  const bar = CHART.bars[k];
+  const length = (bar?.h ?? 0) / 1.5;
+  return { ...row, length, tall: k === 1 };
+});
+const channel = (k: number) => words[`channel${String(k + 1)}`] ?? "";
+---
+
+<g transform={at} aria-hidden="true">
+  <g class="job" data-part="job">
+    <g data-part="question">
+      <rect
+        class="paper"
+        x="-200"
+        y="-58"
+        width="400"
+        height="110"
+        rx="24"
+      ></rect>
+      <path class="paper" d="M-84 48 L-66 88 L-40 48 Z"></path>
+      {lines.map((line, k) => (
+        <text class="ask-text" x="0" y={-12 + k * 40} text-anchor="middle">
+          {line}
+        </text>
+      ))}
+    </g>
+
+    <g data-part="query">
+      <rect
+        class="paper"
+        x="-240"
+        y="-80"
+        width="480"
+        height="160"
+        rx="12"
+      ></rect>
+      <rect
+        class="yellow"
+        x="-240"
+        y="-80"
+        width="16"
+        height="160"
+        rx="6"
+      ></rect>
+      {sql.map((line, k) => (
+        <text class="sql-text" data-part={line.slot} x="-206" y={-26 + k * 40}>
+          <tspan class="sql-key">{line.key}</tspan>
+          {line.rest}
+        </text>
+      ))}
+    </g>
+
+    <g data-part="table">
+      <rect
+        class="paper"
+        x="-80"
+        y="-80"
+        width="160"
+        height="160"
+        rx="8"
+      ></rect>
+      <rect
+        class="yellow"
+        x="-80"
+        y="-80"
+        width="160"
+        height="28"
+        rx="8"
+      ></rect>
+      <rect class="ink" x="-66" y="-70" width="34" height="8" rx="4"></rect>
+      <rect class="ink" x="-20" y="-70" width="56" height="8" rx="4"></rect>
+      <rect class="ink soft" x="-72" y="-6" width="144" height="2"></rect>
+      <rect class="ink soft" x="-72" y="34" width="144" height="2"></rect>
+      {rows.map((row, k) => (
+        <text class="row-text" x="-58" y={row.y + 9} text-anchor="middle">
+          {channel(k)}
+        </text>
+      ))}
+      {rows.map((row) => (
+        <rect
+          class={row.tall ? "yellow" : "blue"}
+          data-part={row.part}
+          x={row.x - row.length / 2}
+          y={row.y - CHART.width / 3}
+          width={row.length}
+          height={(CHART.width * 2) / 3}
+          rx="3"
+        />
+      ))}
+    </g>
+
+    <g data-part="chart">
+      <Chart slots={words} />
+    </g>
+
+    <g data-part="envelope">
+      <rect class="paper" x="-70" y="-46" width="140" height="92" rx="8"></rect>
+      <path class="steel" d="M-68 -44 L0 8 L68 -44 Z"></path>
+      <circle class="yellow" cx="0" cy="8" r="12"></circle>
+    </g>
+  </g>
+</g>

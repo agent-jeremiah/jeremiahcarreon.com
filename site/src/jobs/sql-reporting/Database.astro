@@ -1,0 +1,121 @@
+---
+// A database, drawn as a cabinet of flat drawers with labels. A kit
+// object, drawn about its anchor. A query goes into the slot on top, the
+// lights of the drawers it reads blink, and the answer comes out of the
+// top drawer. A tab, its index, can be added to that drawer by a hand.
+// Its words are drawn beside its button, not in it.
+// Its status light glows at rest.
+import { FLOOR, n } from "../../kit/draw";
+import Plate from "../../kit/Plate.astro";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+  slots?: Record<string, string>;
+  layer?: "base" | "over";
+}
+
+const { x, station, label, slots = {}, layer = "base" } = Astro.props;
+const tops = [282, 344, 406, 468, 530];
+const labelOf = (at: number) => slots[`drawer${String(at + 1)}`] ?? "";
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="0" cy="380" rx="240" ry="250" />
+      <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="150" ry="12" />
+      <g class="lift" data-object="database">
+        <rect
+          class="violet"
+          x="-120"
+          y="240"
+          width="240"
+          height="352"
+          rx="12"
+        />
+        <rect class="steel" x="-128" y="588" width="256" height="12" rx="4" />
+        {/* The slot on top, which lights to take a query in. */}
+        <rect
+          class="yellow"
+          data-part="db-slot-glow"
+          x="-70"
+          y="248"
+          width="140"
+          height="28"
+          rx="12"
+        />
+        <rect class="ground" x="-56" y="256" width="112" height="12" rx="6" />
+        {/* Its status light: it glows at rest, and goes red when slow. */}
+        <g data-part="db-lamp">
+          <circle class="good glows" cx="98" cy="262" r="8" />
+        </g>
+        <circle class="bad" data-part="db-red" cx="98" cy="262" r="10" />
+        {tops.map((top, at) => {
+          const drawer = (
+            <>
+              <rect
+                class="blue"
+                x="-104"
+                y={top}
+                width="208"
+                height="54"
+                rx="6"
+              />
+              {at < 2 && (
+                <rect
+                  class="drawer-glow"
+                  data-part={`db-glow${String(at + 1)}`}
+                  x="-104"
+                  y={top}
+                  width="208"
+                  height="54"
+                  rx="6"
+                />
+              )}
+              <circle
+                class="good"
+                data-part={`db-light${String(at + 1)}`}
+                cx="84"
+                cy={top + 27}
+                r="9"
+              />
+            </>
+          );
+          return at === 0 ? <g data-part="db-drawer1">{drawer}</g> : drawer;
+        })}
+      </g>
+      <Plate label={label} />
+    </g>
+    {/* Its words, the index tab, and the hand, beside its button and not
+        in it, so the button's name is all the words inside it. They lift
+        and dim with it. Each tab and hand rests out of sight. */}
+    <g class="station-words" aria-hidden="true">
+      <g class="lift">
+        {tops.map((top, at) => (
+          <text class="drawer-text" x="-88" y={top + 36}>
+            {labelOf(at)}
+          </text>
+        ))}
+        <g data-part="index-tab">
+          <rect class="coral" x="-212" y="288" width="100" height="42" rx="8" />
+          <text class="tab-text" x="-162" y="319" text-anchor="middle">
+            {slots.index ?? ""}
+          </text>
+        </g>
+        <g class="hand" data-part="db-hand">
+          <rect class="cuff" x="-288" y="294" width="24" height="30" rx="6" />
+          <rect class="skin" x="-266" y="290" width="54" height="38" rx="17" />
+          <circle class="skin" cx="-238" cy="332" r="9" />
+        </g>
+      </g>
+    </g>
+  </g>
+)}
