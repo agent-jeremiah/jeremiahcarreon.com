@@ -159,14 +159,16 @@ for (const { width, height } of [
   { width: 1366, height: 630 },
   { width: 1280, height: 600 },
 ]) {
-  test(`the whole hero label fits on a ${String(width)} by ${String(height)} laptop screen`, async ({
+  test(`my name, the summary, my contact, and the resume link fit on a ${String(width)} by ${String(height)} laptop screen`, async ({
     browser,
   }) => {
     const context = await browser.newContext({ viewport: { width, height } });
     const page = await context.newPage();
     await page.goto("/");
     await page.evaluate(() => document.fonts.ready);
-    const box = await page.locator(".hero").boundingBox();
+    const box = await page
+      .getByRole("region", { name: "Jeremiah Carreon" })
+      .boundingBox();
     expect(box).not.toBeNull();
     expect((box?.y ?? 0) + (box?.height ?? Infinity)).toBeLessThanOrEqual(
       height,
@@ -175,35 +177,23 @@ for (const { width, height } of [
   });
 }
 
-test("links to the short version, right after the email address", async ({
-  page,
-}) => {
-  await page.goto("/");
-  // The label's own link. The build receipt at the foot has one too.
-  const main = page.getByRole("main");
-  await expect(
-    main.getByRole("link", { name: "Short version", exact: true }),
-  ).toHaveAttribute("href", "/short");
-  const links = await main.getByRole("link").allTextContents();
-  expect(links.indexOf("Short version")).toBe(
-    links.indexOf("me@jeremiahcarreon.com") + 1,
-  );
-});
-
 test("the keyboard reaches every link in page order, and focus is visible", async ({
   page,
 }) => {
   await page.goto("/");
   const links = await page.getByRole("link").allTextContents();
   // The site's name comes first. The top bar's own links follow it, and
-  // top-bar.spec.ts holds which those are. Then the label's three.
+  // top-bar.spec.ts holds which those are. Then the page's own six.
   expect(links[0]).toBe("jeremiahcarreon.com");
-  const first = links.indexOf("Resume (PDF)");
+  const first = links.indexOf("me@jeremiahcarreon.com");
   expect(first).toBeGreaterThan(0);
-  expect(links.slice(first, first + 3)).toEqual([
-    "Resume (PDF)",
+  expect(links.slice(first, first + 6)).toEqual([
     "me@jeremiahcarreon.com",
-    "Short version",
+    "LinkedIn",
+    "GitHub",
+    "See the resume",
+    "Resume (PDF)",
+    "Watch the demo",
   ]);
   // The page ends with the build receipt's own links.
   expect(links.slice(-6)).toEqual([
