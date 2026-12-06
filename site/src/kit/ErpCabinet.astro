@@ -1,0 +1,122 @@
+---
+// The ERP: a tall cabinet of records with a ledger book open on top. A kit
+// object, drawn about its anchor. An order goes into the slot at its top,
+// and a line draws itself in the ledger. A tray in front, with a clock on
+// it, is where an order waits when the ERP is slow.
+import { FLOOR, n } from "./draw";
+import Plate from "./Plate.astro";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+  slots?: Record<string, string>;
+  layer?: "base" | "over";
+}
+
+const { x, station, label, layer = "base" } = Astro.props;
+const drawers = [336, 416, 496];
+const clock = { x: 75, y: 506 };
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="0" cy="380" rx="230" ry="250" />
+      <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="140" ry="12" />
+      <g class="lift" data-object="erp-cabinet">
+        <rect class="violet" x="-95" y="252" width="190" height="348" />
+        <rect class="steel" x="-102" y="246" width="204" height="12" rx="4" />
+        {/* The ledger, open on top. */}
+        <rect class="coral" x="-94" y="234" width="188" height="14" rx="4" />
+        <rect class="paper" x="-90" y="200" width="87" height="42" rx="4" />
+        <rect class="paper" x="3" y="200" width="87" height="42" rx="4" />
+        <rect class="ground" x="-3" y="202" width="6" height="40" />
+        {[
+          [212, 64],
+          [224, 54],
+          [234, 44],
+        ].map(([y, width]) => (
+          <rect
+            class="ink soft"
+            x="-80"
+            y={y}
+            width={width}
+            height="4"
+            rx="2"
+          />
+        ))}
+        <rect class="ink soft" x="13" y="212" width="62" height="4" rx="2" />
+        <path
+          class="ledger-pen"
+          data-part="ledger-line"
+          d="M13 226 H74"
+          pathLength="1"
+        />
+        {/* The slot, which lights to take an order in. */}
+        <rect
+          class="yellow"
+          data-part="slot-glow"
+          x="-66"
+          y="292"
+          width="132"
+          height="28"
+          rx="12"
+        />
+        <rect class="ground" x="-56" y="300" width="112" height="12" rx="6" />
+        <circle class="bad" data-part="erp-red" cx="-72" cy="280" r="8" />
+        {drawers.map((top, at) => (
+          <g>
+            <rect class="blue" x="-78" y={top} width="156" height="66" rx="6" />
+            <rect
+              class="steel"
+              x="-24"
+              y={top + 28}
+              width="48"
+              height="10"
+              rx="4"
+            />
+            <circle
+              class="good"
+              data-part={`erp-light${String(at + 1)}`}
+              cx="60"
+              cy={top + 33}
+              r="8"
+            />
+          </g>
+        ))}
+        {/* The tray, and its clock. */}
+        <rect class="steel" x="-100" y="538" width="140" height="12" rx="4" />
+        <rect class="steel" x="-100" y="522" width="8" height="28" rx="3" />
+        <rect class="steel" x="32" y="522" width="8" height="28" rx="3" />
+        <g data-part="tray-clock">
+          <circle class="paper" cx={clock.x} cy={clock.y} r="28" />
+          <circle class="ring-track" cx={clock.x} cy={clock.y} r="20" />
+          <g transform={`rotate(-90 ${n(clock.x)} ${n(clock.y)})`}>
+            <circle
+              class="ring-fill"
+              data-part="clock-fill"
+              cx={clock.x}
+              cy={clock.y}
+              r="20"
+              pathLength="1"
+            />
+          </g>
+          <g transform={`translate(${n(clock.x)} ${n(clock.y)})`}>
+            <g data-part="clock-hand" class="at-pivot">
+              <rect class="ink" x="-2" y="-17" width="4" height="17" rx="2" />
+            </g>
+          </g>
+          <circle class="ink" cx={clock.x} cy={clock.y} r="4" />
+        </g>
+      </g>
+      <Plate label={label} />
+    </g>
+  </g>
+)}

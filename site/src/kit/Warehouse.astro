@@ -1,0 +1,70 @@
+---
+// A small warehouse with a roller door. A kit object, drawn about its
+// anchor. Its windows light when word reaches it.
+import { FLOOR, n } from "./draw";
+import Plate from "./Plate.astro";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+  slots?: Record<string, string>;
+  layer?: "base" | "over";
+}
+
+const { x, station, label, layer = "base" } = Astro.props;
+const clip = `roller-${station}`;
+const slats = Array.from({ length: 7 }, (_, at) => 482 + at * 18);
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="0" cy="440" rx="190" ry="190" />
+      <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="125" ry="12" />
+      <g class="lift" data-object="warehouse">
+        <path class="violet" d="M-112 410 L0 352 L112 410 Z" />
+        <rect class="blue" x="-100" y="404" width="200" height="196" />
+        <rect class="ground" x="-80" y="420" width="160" height="26" rx="4" />
+        <rect
+          class="yellow"
+          data-part="warehouse-lit"
+          x="-80"
+          y="420"
+          width="160"
+          height="26"
+          rx="4"
+        />
+        <rect class="ground" x="-56" y="470" width="112" height="130" />
+        <clipPath id={clip}>
+          <rect x="-56" y="470" width="112" height="130" />
+        </clipPath>
+        <g clip-path={`url(#${clip})`}>
+          <g data-part="roller">
+            <rect class="steel" x="-56" y="470" width="112" height="130" />
+            {slats.map((top) => (
+              <rect class="ink soft" x="-56" y={top} width="112" height="4" />
+            ))}
+          </g>
+        </g>
+        <circle
+          class="yellow"
+          data-part="warehouse-lamp"
+          cx="0"
+          cy="458"
+          r="6"
+        />
+        <circle class="bad" data-part="warehouse-red" cx="0" cy="458" r="6" />
+        <rect class="coral" x="-96" y="566" width="34" height="34" rx="3" />
+        <rect class="coral" x="66" y="574" width="28" height="26" rx="3" />
+      </g>
+      <Plate label={label} />
+    </g>
+  </g>
+)}

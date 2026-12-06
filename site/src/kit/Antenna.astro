@@ -1,0 +1,49 @@
+---
+// An antenna on a mast. A kit object, drawn about its anchor. Word comes
+// to its tip, and it sends it out in rings. The rings sit outside its
+// drawing, so they never count as its size.
+import { FLOOR, n } from "./draw";
+import Plate from "./Plate.astro";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+  slots?: Record<string, string>;
+  layer?: "base" | "over";
+}
+
+const { x, station, label, layer = "base" } = Astro.props;
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="0" cy="400" rx="170" ry="230" />
+      <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="80" ry="12" />
+      <g class="lift" data-object="antenna">
+        <path class="mast" d="M-44 590 L-5 306 M44 590 L5 306" />
+        <path
+          class="mast thin"
+          d="M-40 560 L34 500 L-28 440 L22 384 L-12 334"
+        />
+        <rect class="steel" x="-56" y="586" width="112" height="14" rx="4" />
+        <circle class="good" data-part="antenna-light" cx="0" cy="318" r="7" />
+        <circle class="bad" data-part="antenna-red" cx="0" cy="318" r="7" />
+        <g data-part="antenna-tip">
+          <circle class="yellow" cx="0" cy="290" r="16" />
+          <circle class="paper" cx="-5" cy="285" r="5" />
+        </g>
+      </g>
+      <circle class="wave" data-part="wave-a" cx="0" cy="290" r="36" />
+      <circle class="wave" data-part="wave-b" cx="0" cy="290" r="36" />
+      <Plate label={label} />
+    </g>
+  </g>
+)}
