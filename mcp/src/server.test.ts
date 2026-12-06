@@ -255,11 +255,20 @@ describe("what it refuses", () => {
     expect(await response.text()).toContain("/mcp");
   });
 
-  test("a body over 16 KB: 413", async () => {
+  // Raised from 16 KB for change_scene (direction/17): a call carries a
+  // script as large as a link may hold, 12 KB, and up to 24 changes.
+  test("a body over 32 KB: 413", async () => {
     const response = await handle(
-      post(rpc("ping", { pad: "x".repeat(17_000) })),
+      post(rpc("ping", { pad: "x".repeat(33_000) })),
     );
     expect(response.status).toBe(413);
+  });
+
+  test("a body of 30 KB, room for the largest script and its changes, is read", async () => {
+    const response = await handle(
+      post(rpc("ping", { pad: "x".repeat(30_000) })),
+    );
+    expect(response.status).toBe(200);
   });
 });
 
