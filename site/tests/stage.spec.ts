@@ -435,6 +435,69 @@ test.describe("the drawer", () => {
     await context.close();
   });
 
+  // The workstation's two notes for the final pass, 6 December.
+  for (const width of [1440, 1280, 390]) {
+    test(`at ${String(width)} wide, every tab is the same height, and no name runs past three lines`, async ({
+      browser,
+    }) => {
+      const { context, page } = await still(
+        browser,
+        { width, height: 900 },
+        "/",
+      );
+      const tabs = await folders(page).evaluateAll((all) =>
+        all.map((one) => {
+          const tab = one.querySelector(".tab");
+          const name = one.querySelector(".name");
+          if (tab === null || name === null) return { tab: 0, lines: 99 };
+          const line = Number.parseFloat(getComputedStyle(name).lineHeight);
+          return {
+            tab: tab.getBoundingClientRect().height,
+            lines: Math.round(name.getBoundingClientRect().height / line),
+          };
+        }),
+      );
+      const heights = tabs.map((one) => one.tab);
+      expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(1);
+      for (const [at, one] of tabs.entries()) {
+        expect(one.lines, String(at)).toBeLessThanOrEqual(3);
+      }
+      await context.close();
+    });
+  }
+
+  test("on a wide screen, the top drawer's four folders spread across its width", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(
+      browser,
+      { width: 1440, height: 900 },
+      "/",
+    );
+    const top = drawer(page).locator("[data-drawer]").first();
+    const row = await top.locator("[data-row]").boundingBox();
+    const boxes = await top.locator("[data-folder]").evaluateAll((all) =>
+      all.map((one) => {
+        const box = one.getBoundingClientRect();
+        return { left: box.left, right: box.right };
+      }),
+    );
+    expect(boxes).toHaveLength(4);
+    const first = boxes.at(0);
+    const last = boxes.at(-1);
+    if (row === null || first === undefined || last === undefined) {
+      throw new Error("The top drawer has no row.");
+    }
+    // The four take up the row from near one side to near the other.
+    expect(last.right - first.left).toBeGreaterThan(row.width * 0.8);
+    // And the gaps between them are even.
+    const gaps = boxes
+      .slice(1)
+      .map((one, at) => one.left - (boxes[at]?.right ?? 0));
+    expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(2);
+    await context.close();
+  });
+
   // Fix 3: folders drawn as folders.
   test("each folder is a tab on a manila body, the tabs step left to right, and a job with a scene shows a still of it", async ({
     browser,
