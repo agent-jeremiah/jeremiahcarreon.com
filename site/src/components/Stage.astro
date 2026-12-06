@@ -38,10 +38,21 @@ interface Props {
   views?: boolean;
   /** The step from which "Read the letter" shows. */
   letterFrom?: string;
+  /** The last step it shows at, before the way out. It shows again at the end. */
+  letterUntil?: string;
 }
 
-const { steps, notice, end, ways, rerun, troubles, views, letterFrom } =
-  Astro.props;
+const {
+  steps,
+  notice,
+  end,
+  ways,
+  rerun,
+  troubles,
+  views,
+  letterFrom,
+  letterUntil,
+} = Astro.props;
 ---
 
 <div class="monitor" data-monitor>
@@ -49,6 +60,28 @@ const { steps, notice, end, ways, rerun, troubles, views, letterFrom } =
     <div class="head">
       <slot name="head" />
     </div>
+    {views && (
+      <div class="tabs" role="tablist" aria-label="View">
+        <button
+          type="button"
+          role="tab"
+          aria-selected="true"
+          tabindex="0"
+          data-view="watch"
+        >
+          Watch
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected="false"
+          tabindex="-1"
+          data-view="code"
+        >
+          Code
+        </button>
+      </div>
+    )}
   </div>
   <div class="screen" data-screen>
     <div class="picture">
@@ -57,26 +90,6 @@ const { steps, notice, end, ways, rerun, troubles, views, letterFrom } =
       </div>
       <div class="strip">
         <p class="notice">{notice}</p>
-        {views && (
-          <div class="tabs" role="tablist" aria-label="View">
-            <button
-              type="button"
-              role="tab"
-              aria-selected="true"
-              data-view="watch"
-            >
-              Watch
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected="false"
-              data-view="code"
-            >
-              Code
-            </button>
-          </div>
-        )}
       </div>
       <div class="band">
         <div class="scene" data-scene data-live-only hidden>
@@ -88,45 +101,42 @@ const { steps, notice, end, ways, rerun, troubles, views, letterFrom } =
             class="read"
             data-action="read"
             data-from-step={letterFrom}
+            data-until-step={letterUntil}
             aria-expanded="false"
             hidden
           >
             Read the letter
           </button>
         )}
-        <aside class="tape" aria-label="Ledger tape" data-tape hidden>
-          <ol data-tape-lines></ol>
-        </aside>
-        <div class="end-card" data-end-card hidden>
-          <button type="button" class="play" data-action="replay">
-            Play again
-          </button>
-          {troubles && (
-            <button
-              type="button"
-              class="ghost"
-              data-action="break"
-              data-end-only
-            >
-              Break it
-            </button>
-          )}
-          {views && (
-            <button
-              type="button"
-              class="ghost"
-              data-action="see-code"
-              data-end-only
-            >
-              See the code
-            </button>
-          )}
-        </div>
       </div>
       <p class="caption" data-caption aria-live="polite">
         {steps[0]?.caption}
       </p>
     </div>
+
+    <div class="end-card" data-end-card hidden>
+      <button type="button" class="play" data-action="replay">
+        Play again
+      </button>
+      {troubles && (
+        <button type="button" class="ghost" data-action="break" data-end-only>
+          Break it
+        </button>
+      )}
+      {views && (
+        <button
+          type="button"
+          class="ghost"
+          data-action="see-code"
+          data-end-only
+        >
+          See the code
+        </button>
+      )}
+    </div>
+    <aside class="tape" aria-label="Ledger tape" data-tape hidden>
+      <ol data-tape-lines></ol>
+    </aside>
 
     <section
       class="letter-card"
@@ -314,17 +324,34 @@ const { steps, notice, end, ways, rerun, troubles, views, letterFrom } =
   }
 
   .bezel-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
     grid-row: 1;
     padding: 2px 6px 12px;
   }
 
+  .head {
+    flex: 1;
+    min-width: 12em;
+  }
+
+  /* The screen: the picture, and, on a wide screen, the end card and the
+     tape laid over it in their own places. On a phone they sit under it. */
   .screen {
     position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-row: 2;
     grid-column: 1;
     overflow: hidden;
     border-radius: 14px;
     background: #0b1020;
+  }
+
+  .picture {
+    grid-area: 1 / 1;
   }
 
   .bar-room {
@@ -351,17 +378,21 @@ const { steps, notice, end, ways, rerun, troubles, views, letterFrom } =
   .notice {
     margin: 0;
     overflow: hidden;
-    color: var(--dim);
+    color: var(--quiet);
     font-size: 12px;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
 
-  /* Watch and Code, as tabs in the strip. Logs, Deploy, and Build join
-     them later. They keep their room before the script shows them. */
+  /* Watch and Code, as tabs in the monitor's title bar, next to the
+     job's name. Logs, Deploy, and Build join them later. They keep their
+     room before the script shows them. */
   .tabs {
     display: flex;
-    gap: 2px;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--line-strong);
+    border-radius: 12px;
     visibility: hidden;
   }
 
@@ -370,20 +401,19 @@ const { steps, notice, end, ways, rerun, troubles, views, letterFrom } =
   }
 
   .tabs button {
-    min-height: 30px;
-    padding: 0 14px;
+    min-height: 40px;
+    padding: 0 20px;
     border: 0;
-    border-radius: 8px;
+    border-radius: 9px;
     background: transparent;
     color: var(--quiet);
-    font: 600 13px var(--sans);
+    font: 700 16px var(--sans);
     cursor: pointer;
   }
 
   .tabs button[aria-selected="true"] {
-    background: #1b2440;
-    color: var(--ink);
-    box-shadow: inset 0 -2px 0 var(--accent);
+    background: var(--accent);
+    color: var(--ground);
   }
 
   .band {
@@ -490,19 +520,33 @@ const { steps, notice, end, ways, rerun, troubles, views, letterFrom } =
     cursor: pointer;
   }
 
-  /* The ledger tape: a strip of paper that prints a line per beat. */
+  /* The ledger tape: a strip of paper that prints a line per beat. On a
+     wide screen it has its own column down the right, between the strip
+     and the caption, and the scene takes the rest. On a phone it sits
+     under the picture. */
   .tape {
-    position: absolute;
-    right: 10px;
-    bottom: 10px;
-    z-index: 2;
-    width: min(260px, 40%);
-    max-height: 60%;
     overflow: hidden;
-    border-radius: 6px;
     background: #ffffff;
     color: var(--ground);
-    box-shadow: 0 6px 18px rgb(0 0 0 / 35%);
+  }
+
+  @media (min-width: 861px) {
+    .tape {
+      z-index: 2;
+      grid-area: 1 / 1;
+      justify-self: end;
+      width: 240px;
+      margin: 36px 0 64px;
+      border-left: 1px solid #1b2440;
+    }
+
+    :global(.taped) .scene {
+      right: 240px;
+    }
+
+    :global(.taped) .end-card:not([hidden]) {
+      margin-right: 240px;
+    }
   }
 
   .tape ol {
@@ -528,18 +572,25 @@ const { steps, notice, end, ways, rerun, troubles, views, letterFrom } =
     background: #fff4cf;
   }
 
-  /* The end card: three buttons in the middle of the picture. */
+  /* The end card's buttons, in clear space: on a wide screen under the
+     row of stations, between the floor and the caption. On a phone,
+     under the picture. */
   .end-card:not([hidden]) {
-    position: absolute;
-    inset: 0;
     z-index: 3;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    align-content: center;
     gap: 10px;
-    background: rgb(11 16 32 / 45%);
+    padding: 10px;
+  }
+
+  @media (min-width: 861px) {
+    .end-card:not([hidden]) {
+      grid-area: 1 / 1;
+      align-self: end;
+      margin-bottom: 64px;
+    }
   }
 
   :global(.stopped) .end-card [data-end-only] {
@@ -866,9 +917,14 @@ const { steps, notice, end, ways, rerun, troubles, views, letterFrom } =
     }
 
     .notice {
-      font-size: 11px;
+      font-size: 12px;
       white-space: normal;
       line-height: 1.2;
+    }
+
+    /* At the end, the last close shot stays, dimmed. */
+    :global(.ended) .scene {
+      opacity: 0.45;
     }
 
     .letter-card:not([hidden]) {

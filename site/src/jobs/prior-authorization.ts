@@ -78,7 +78,16 @@ const close = (x: number): Change => ({
   sx: CLOSE.height,
 });
 const WIDE: Change = { dx: 1000, dy: 430, s: 2080, sx: 480 };
-const OUT_SHOT: Change = { dx: 1800, dy: 455, s: 760, sx: 520 };
+// The end card's wide shot fills the width, with the row of stations in
+// the middle of the height left above the end card's buttons.
+const END_SHOT: Change = { dx: 1000, dy: 505, s: 2080, sx: 300 };
+// The way out, close: the three objects are the buttons, so they fill
+// the middle of the screen.
+const OUT_SHOT: Change = { dx: 1830, dy: 560, s: 520, sx: 375 };
+// The letter, with the chips' column still whole as they fly in.
+const LETTER_SHOT: Change = { dx: 1340, dy: 405, s: 760, sx: 460 };
+// The wrong person: the desk with its barrier, and the sleeping robot.
+const REFUSED_SHOT: Change = { dx: 520, dy: 405, s: 1080, sx: 460 };
 
 /** The job's offsets at each place it stops. */
 const AT = {
@@ -177,7 +186,7 @@ export const scene: Scene & {
     "retry-arrow": { o: 0 },
     slip2: { o: 0, s: 0.6 },
     seen: { o: 0 },
-    stamp: { r: -50 },
+    stamp: { r: -50, o: 0 },
     // The EHR.
     drawer1: {},
     drawer2: {},
@@ -185,6 +194,7 @@ export const scene: Scene & {
     light1: { o: 0.3 },
     light2: { o: 0.3 },
     light3: { o: 0.3 },
+    "ring-track": { o: 0 },
     "ring-fill": { d: 0, o: 0 },
     "ring-red": { o: 0 },
     // The agent.
@@ -233,7 +243,10 @@ export const scene: Scene & {
     {
       id: "request",
       station: "ehr",
-      frames: [f({ camera: close(STATIONS.ehr) }, 600), ...askFrames],
+      frames: [
+        f({ camera: close(STATIONS.ehr), card: { o: 0 } }, 600),
+        ...askFrames,
+      ],
       tape: ["Asked the EHR."],
     },
     {
@@ -292,7 +305,7 @@ export const scene: Scene & {
       frames: [
         f(
           {
-            camera: close(STATIONS.letter),
+            camera: LETTER_SHOT,
             "lamp-light": { o: 1 },
             "record-rest": { o: 1 },
             record: { o: 0 },
@@ -359,7 +372,7 @@ export const scene: Scene & {
     },
   ],
   // The end card: the camera pulls back, and the cable is lit.
-  end: [f({ camera: WIDE, "cable-lit": { o: 1 } }, 900, "inOut")],
+  end: [f({ camera: END_SHOT, "cable-lit": { o: 1 } }, 900, "inOut")],
   troubles: [
     {
       id: "ehr-down",
@@ -371,9 +384,16 @@ export const scene: Scene & {
           caption: "The EHR gives no answer.",
           code: "ehr-down",
           frames: [
-            f({ camera: close(STATIONS.ehr) }, 400),
+            f({ camera: close(STATIONS.ehr), card: { o: 0 } }, 400),
             ...arc("job", AT.risen, AT.overDrawer, 70, 700),
-            f({ drawer1: { dx: 8 }, "ring-fill": { o: 1 } }, 100),
+            f(
+              {
+                drawer1: { dx: 8 },
+                "ring-fill": { o: 1 },
+                "ring-track": { o: 1 },
+              },
+              100,
+            ),
             f({ drawer1: { dx: -6 } }, 100),
             f({ drawer1: { dx: 6 } }, 100),
             f({ drawer1: { dx: 0 }, "ring-fill": { d: 1 } }, 600, "linear"),
@@ -390,26 +410,27 @@ export const scene: Scene & {
           code: "alert",
           frames: [
             f({ "beacon-red": { o: 1 }, job: { dy: -112 } }, 300),
-            ...BOLTS.map((bolt, at) =>
-              f(
-                {
-                  [bolt]: { d: 1, o: 1 },
-                  [DEVICES[at] ?? ""]: { dx: 0, o: 1 },
-                },
-                300,
-                "out",
-              ),
-            ),
-            ...DEVICES.map((device) => f({ [device]: { r: 6 } }, 100)),
+            ...BOLTS.flatMap((bolt, at) => {
+              const device = DEVICES[at] ?? "";
+              return [
+                f(
+                  { [bolt]: { d: 1, o: 1 }, [device]: { dx: 0, o: 1 } },
+                  300,
+                  "out",
+                ),
+                f({ [device]: { r: 6 } }, 70),
+                f({ [device]: { r: -5 } }, 70),
+                f({ [device]: { r: 0 } }, 70),
+              ];
+            }),
             f(
               {
-                ...each(DEVICES, () => ({ r: 0 })),
                 ...each(BOLTS, () => ({ o: 0 })),
                 job: { dy: -124 },
               },
               300,
             ),
-            wait(300),
+            wait(200),
           ],
           tape: ["Alert sent: Slack, email, text."],
         },
@@ -425,6 +446,7 @@ export const scene: Scene & {
                 stuck: { o: 0 },
                 "ring-red": { o: 0 },
                 "ring-fill": { o: 0, d: 0 },
+                "ring-track": { o: 0 },
                 drawer1: { dx: 70 },
               },
               300,
@@ -483,7 +505,11 @@ export const scene: Scene & {
           code: "sent-twice",
           frames: [
             f(
-              { camera: close(STATIONS.ehr), slip2: { dx: 150, dy: -110 } },
+              {
+                camera: close(STATIONS.ehr),
+                slip2: { dx: 150, dy: -110 },
+                card: { o: 0 },
+              },
               500,
             ),
             ...arc("job", AT.risen, AT.overDrawer, 70, 700, {
@@ -495,8 +521,9 @@ export const scene: Scene & {
               { drawer1: { dx: 0 }, slip2: { dx: AT.overDrawer.dx - 40 } },
               300,
             ),
-            f({ stamp: { r: 0 } }, 150, "in"),
+            f({ stamp: { r: 0, o: 1 } }, 150, "in"),
             f({ seen: { o: 1 }, stamp: { r: -50 } }, 250),
+            f({ stamp: { o: 0 } }, 150),
             f({ slip2: { o: 0, dy: -150 }, light1: { o: 1 } }, 400),
             f(
               {
@@ -543,7 +570,7 @@ export const scene: Scene & {
           caption: "The platform says no. The agent is never asked.",
           code: "wrong-person",
           frames: [
-            f({ camera: close(STATIONS.agent) }, 900, "inOut"),
+            f({ camera: REFUSED_SHOT }, 900, "inOut"),
             wait(900),
             f({ hand: HAND_AWAY }, 400),
           ],
