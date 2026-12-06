@@ -1371,6 +1371,65 @@ test.describe("the failure plan", () => {
     ).toEqual([]);
   });
 
+  // Direction/21 and 22: a short reel of the built-in ones when part two
+  // opens, three at most, about three seconds each, while the first call
+  // is on screen.
+  test("part two opens with a short reel of the built-in troubles, while the first call is up", async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await answer(page, ["first", "plan-start"]);
+    await page.goto("/create");
+    await page.getByRole("button", { name: CHIPS[0].text }).click();
+    await expect(stage(page).locator("[data-place]")).toHaveCount(4);
+    await page.evaluate(() => {
+      const seen: { at: number; trouble: string }[] = [];
+      Object.assign(window, { seen });
+      new MutationObserver(() => {
+        const one = document.querySelector<HTMLElement>("[data-create-stage]");
+        const trouble = one?.dataset.trouble ?? "";
+        if (seen.at(-1)?.trouble !== trouble) {
+          seen.push({ at: performance.now(), trouble });
+        }
+      }).observe(document.body, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["data-trouble"],
+      });
+    });
+    await say(page, "Yes, that is the picture.");
+    // The first call is up while the reel plays.
+    await expect(taps(page)).toBeVisible();
+    await expect(stage(page)).toHaveAttribute(
+      "data-trouble",
+      "fp-start-twice-0",
+      { timeout: 10_000 },
+    );
+    await expect(taps(page)).toBeVisible();
+    await expect(stage(page).locator("[data-caption]")).toHaveText(
+      /^Built in/,
+      { timeout: 10_000 },
+    );
+    const seen = await page.evaluate(
+      () =>
+        (window as unknown as { seen: { at: number; trouble: string }[] }).seen,
+    );
+    const start = seen.findIndex((one) => one.trouble === "fp-start-twice-0");
+    const end = seen.findIndex((one, at) => at > start && one.trouble === "");
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    const took = (seen[end]?.at ?? 0) - (seen[start]?.at ?? 0);
+    expect(took).toBeGreaterThan(1500);
+    expect(took).toBeLessThan(4500);
+    // Only built-in troubles play, and no more than three.
+    const played = new Set(
+      seen.map((one) => one.trouble).filter((one) => one !== ""),
+    );
+    expect(played.size).toBeLessThanOrEqual(3);
+    expect([...played]).toEqual(["fp-start-twice-0"]);
+  });
+
   // Direction/23, fix 4: after the rest the caption said "Changed:
   // Patient records". Nothing changed there.
   test("after the rest, the caption says how many troubles are planned for", async ({
