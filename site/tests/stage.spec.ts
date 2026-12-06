@@ -379,6 +379,9 @@ test.describe("the letter, and its three ways out", () => {
     page,
   }) => {
     await open(page);
+    // They show on the screen at the letter, and wait there until the
+    // letter is done.
+    await dots(page).nth(4).click();
     for (const name of ["Mail", "Fax", "Email", "Retry"]) {
       await expect(button(page, name)).toBeDisabled();
     }

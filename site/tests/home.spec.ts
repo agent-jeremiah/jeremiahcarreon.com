@@ -73,7 +73,9 @@ test("the keyboard reaches the bar, then the screen's Play, and focus shows", as
     "Jeremiah Carreon",
     "Resume",
     "Email me",
-    "Play the demo",
+    // The title card's Play. Its name, for a screen reader, is "Play the
+    // demo".
+    "Play",
   ]);
 });
 
