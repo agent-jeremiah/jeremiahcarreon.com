@@ -108,11 +108,24 @@ export async function loadSample(folder: string, id: string): Promise<Sample> {
 /** The ids of the samples in samples/, each a folder with a site.json. */
 export function sampleIds(): string[] {
   if (!existsSync(SAMPLES)) return [];
-  return readdirSync(SAMPLES, { withFileTypes: true })
-    .filter((one) => one.isDirectory())
-    .filter((one) => existsSync(join(SAMPLES, one.name, "site.json")))
-    .map((one) => one.name)
-    .sort();
+  return orderSamples(
+    readdirSync(SAMPLES, { withFileTypes: true })
+      .filter((one) => one.isDirectory())
+      .filter((one) => existsSync(join(SAMPLES, one.name, "site.json")))
+      .map((one) => one.name),
+  );
+}
+
+/** The sample the job is built in. It always comes first. */
+const FIRST = "laravel-php";
+
+/**
+ * Laravel on PHP first, then the rest by name. Go and Rust are beta ports,
+ * so they never lead, even though their names sort before PHP's.
+ */
+export function orderSamples(names: string[]): string[] {
+  const rest = names.filter((name) => name !== FIRST).sort();
+  return names.includes(FIRST) ? [FIRST, ...rest] : rest;
 }
 
 /** Every sample, for the page. */
