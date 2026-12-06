@@ -106,6 +106,41 @@ describe("reading the samples", () => {
     expect(sample?.stack).toBeNull();
   });
 
+  test("names the stack from framework and language when site.json gives no stack, as the Laravel sample does", () => {
+    const root = repoWith(
+      { "a.php": "<?php\n" },
+      { framework: "Laravel", language: "PHP", files: ["a.php"] },
+    );
+    expect(readBundle(root).samples[0]?.stack).toBe("Laravel on PHP");
+  });
+
+  test("a deploy folder lists its own files in deploy/site.json, and they come in under deploy/", () => {
+    const root = repoWith(
+      {
+        "a.php": "<?php\n",
+        "deploy/aws/main.tf": "# a stand-in\n",
+        "deploy/aws/unlisted.tf": "# not listed\n",
+      },
+      { files: ["a.php"] },
+    );
+    writeFileSync(
+      join(root, "samples", "one", "deploy", "site.json"),
+      JSON.stringify({ files: ["aws/main.tf"] }),
+    );
+    const paths = readBundle(root).samples[0]?.files.map((file) => file.path);
+    expect(paths).toEqual(["a.php", "deploy/aws/main.tf"]);
+  });
+
+  test("deploy/site.json is held to the same rules", () => {
+    const root = repoWith({ "a.php": "<?php\n" }, { files: ["a.php"] });
+    mkdirSync(join(root, "samples", "one", "deploy"), { recursive: true });
+    writeFileSync(
+      join(root, "samples", "one", "deploy", "site.json"),
+      JSON.stringify({ files: ["../a.php"] }),
+    );
+    expect(() => readBundle(root)).toThrow(/not a plain path inside/);
+  });
+
   test("the bundle the Worker ships is what the repo holds now, plus when and from what it was built", () => {
     const { build, ...shipped } = JSON.parse(
       readFileSync(join(HERE, "src", "generated", "bundle.json"), "utf8"),
