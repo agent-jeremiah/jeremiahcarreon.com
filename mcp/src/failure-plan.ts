@@ -107,9 +107,14 @@ export function questionsFor(script: Record<string, unknown>): Question[] {
   const first = beats[0];
   const startAt = roleOf(first?.from) === "start" ? first?.from : first?.at;
   if (startAt !== undefined) ask("start", 0, startAt);
+  // A timed start, only where the script says its work starts on a timer.
+  if (startAt !== undefined && typeof script.timer === "string") {
+    ask("timer", 0, startAt);
+  }
   const readFrom = new Set<string>();
   const agents = new Set<string>();
   let signed = false;
+  let outs = 0;
   let firstRead: number | undefined;
   for (const [index, beat] of beats.entries()) {
     if (index === 0 || beat.at === undefined) continue;
@@ -143,8 +148,11 @@ export function questionsFor(script: Record<string, unknown>): Question[] {
       roleOf(beat.at) === "out" ||
       (beat.verb === "deliver" && roleOf(beat.at) === "system" && !readLater);
     if (out) {
+      outs += 1;
       if (signed) ask("out-signed", index, beat.at);
       ask("out", index, beat.at);
+      // Half done, only where the work goes out to a second place.
+      if (outs === 2) ask("out-second", index, beat.at);
     }
   }
   const stuck = firstRead ?? (beats.length > 1 ? 1 : 0);

@@ -118,11 +118,13 @@ export interface Answer {
 /** What a step must be for an entry to ask about it. */
 export type Applies =
   | "start"
+  | "timer"
   | "read"
   | "agent"
   | "sign"
   | "out"
   | "out-signed"
+  | "out-second"
   | "run-stuck"
   | "run-record";
 
@@ -141,6 +143,7 @@ const POLICY = "app/Policies/PriorAuthorizationPolicy.php";
 const TROUBLES = "tests/Feature/TroublesTest.php";
 const FAILING = "tests/Feature/FailingRunTest.php";
 const MORE = "tests/Feature/MoreTroublesTest.php";
+const EVEN_MORE = "tests/Feature/EvenMoreTroublesTest.php";
 
 export const CATALOG: readonly Entry[] = [
   {
@@ -215,6 +218,80 @@ export const CATALOG: readonly Entry[] = [
         test: {
           file: TROUBLES,
           name: "test_a_guest_is_refused_before_the_ehr_is_asked_and_before_any_model_reply_is_read",
+        },
+      },
+    ],
+  },
+  {
+    id: "timer-overlap",
+    applies: "timer",
+    question:
+      "The next timed run at {station} is due while the last one is still going. What should happen?",
+    label: "A run is due while one still goes",
+    answers: [
+      {
+        id: "wait",
+        label: "Wait. Two runs never go at once.",
+        recommended: true,
+        reason: "Two runs at once can do the same work twice.",
+        trouble: [
+          {
+            caption: "The next run is due, but the last one is still going.",
+            verb: "wait",
+            at: "step",
+          },
+          {
+            caption: "It waits. Two runs never go at once.",
+            verb: "stamp",
+            at: "step",
+          },
+        ],
+        ends: "stop",
+        code: {
+          file: "app/Console/Commands/RunDue.php",
+          symbol: "->lock('prior-auth:run-due'",
+          what: "The timed run takes a lock before it starts, so a second one can't start while the first still goes.",
+        },
+        test: {
+          file: EVEN_MORE,
+          name: "test_a_timed_run_never_starts_while_the_last_is_still_going",
+        },
+      },
+    ],
+  },
+  {
+    id: "timer-missed",
+    applies: "timer",
+    question:
+      "The machine was off when a timed run at {station} was due. What should happen?",
+    label: "A timed run was missed",
+    answers: [
+      {
+        id: "catch-up",
+        label: "Run once to catch up, and say so.",
+        recommended: true,
+        reason: "Many missed times still leave one job to do, not many.",
+        trouble: [
+          {
+            caption: "The machine was off when the run was due.",
+            verb: "wait",
+            at: "step",
+          },
+          {
+            caption: "It runs once to catch up, and says so.",
+            verb: "press",
+            at: "step",
+          },
+        ],
+        ends: "stop",
+        code: {
+          file: "app/Console/Commands/RunDue.php",
+          symbol: "catch-up",
+          what: "On start, a run that was missed while the machine was off runs once, and the record says it caught up.",
+        },
+        test: {
+          file: EVEN_MORE,
+          name: "test_a_missed_timed_run_runs_once_to_catch_up_and_says_so",
         },
       },
     ],
@@ -527,6 +604,45 @@ export const CATALOG: readonly Entry[] = [
     ],
   },
   {
+    id: "read-shape",
+    applies: "read",
+    question:
+      "{station} answers in a shape nobody expected. What should happen?",
+    label: "{station} answers oddly",
+    answers: [
+      {
+        id: "ask-person",
+        label: "Stop and ask a person. Read nothing from it.",
+        recommended: true,
+        reason:
+          "An answer that looks wrong can put the wrong thing in the wrong box.",
+        trouble: [
+          {
+            caption: "{station} answers in a shape nobody expected.",
+            verb: "look",
+            at: "agent",
+            from: "system",
+          },
+          {
+            caption: "It stops and asks a person. It reads nothing from it.",
+            verb: "ask",
+            at: "agent",
+          },
+        ],
+        ends: "stop",
+        code: {
+          file: "app/PriorAuth/HttpEhr.php",
+          symbol: "private function plainStrings",
+          what: "Each answer is checked for its shape before anything reads it. A wrong one stops the job for a person.",
+        },
+        test: {
+          file: EVEN_MORE,
+          name: "test_an_answer_in_the_wrong_shape_stops_the_job_for_a_person",
+        },
+      },
+    ],
+  },
+  {
     id: "agent-blank",
     applies: "agent",
     question:
@@ -559,6 +675,163 @@ export const CATALOG: readonly Entry[] = [
         test: {
           file: "tests/Feature/PartsTest.php",
           name: "test_a_letter_with_a_blank_that_was_not_picked_is_refused",
+        },
+      },
+    ],
+  },
+  {
+    id: "agent-down",
+    applies: "agent",
+    question:
+      "The model behind the agent at {station} is down. What should happen?",
+    label: "The model is down",
+    answers: [
+      {
+        id: "retry-then-person",
+        label: "Try again a little later, then stop and tell a person.",
+        recommended: true,
+        reason:
+          "Most outages are short. If it stays down, a person finishes the job.",
+        trouble: [
+          {
+            caption: "The model behind the agent doesn't answer.",
+            verb: "wait",
+            at: "agent",
+          },
+          {
+            caption: "It tries again later. Still nothing.",
+            verb: "retry",
+            at: "agent",
+            again: true,
+          },
+          {
+            caption: "It stops and tells a person to finish it.",
+            verb: "alert",
+            at: "agent",
+            again: true,
+          },
+        ],
+        ends: "stop",
+        code: {
+          file: RUN,
+          symbol: "private function modelDown",
+          what: "When the model is down, the job tries again with its own tries, then stops and a person hears.",
+        },
+        test: {
+          file: EVEN_MORE,
+          name: "test_when_the_model_is_down_the_job_tries_again_then_tells_a_person",
+        },
+      },
+    ],
+  },
+  {
+    id: "agent-refuses",
+    applies: "agent",
+    question:
+      "The agent at {station} won't answer this one. What should happen?",
+    label: "The agent won't answer",
+    answers: [
+      {
+        id: "hand-over",
+        label: "Stop and hand it to a person.",
+        recommended: true,
+        reason: "Asking again rarely changes a no, and a person can decide.",
+        trouble: [
+          {
+            caption: "The agent won't answer this one.",
+            verb: "work",
+            at: "agent",
+          },
+          {
+            caption: "It stops and hands it to a person.",
+            verb: "ask",
+            at: "agent",
+          },
+        ],
+        ends: "stop",
+        code: {
+          file: RUN,
+          symbol: "private function modelRefused",
+          what: "When the model won't answer, the job stops for a person, with no try again.",
+        },
+        test: {
+          file: EVEN_MORE,
+          name: "test_when_the_model_will_not_answer_the_job_stops_for_a_person",
+        },
+      },
+    ],
+  },
+  {
+    id: "agent-cost",
+    applies: "agent",
+    question:
+      "One run at {station} would cost more than you set. What should happen?",
+    label: "A run would cost too much",
+    answers: [
+      {
+        id: "stop-first",
+        label: "Stop before asking the model, and tell a person.",
+        recommended: true,
+        reason:
+          "A limit only helps if it stops the spending before it happens.",
+        trouble: [
+          {
+            caption: "This run would cost more than the limit.",
+            verb: "wait",
+            at: "agent",
+          },
+          {
+            caption: "It stops before asking, and a person hears.",
+            verb: "alert",
+            at: "agent",
+          },
+        ],
+        ends: "stop",
+        code: {
+          file: RUN,
+          symbol: "ModelCostOverLimit",
+          what: "The job works out what asking would cost, and stops before asking when that is over the limit.",
+        },
+        test: {
+          file: EVEN_MORE,
+          name: "test_a_run_that_would_cost_more_than_the_limit_stops_and_tells_a_person",
+        },
+      },
+    ],
+  },
+  {
+    id: "agent-sees",
+    applies: "agent",
+    question: "Which details may the agent at {station} read?",
+    label: "What the agent may read",
+    answers: [
+      {
+        id: "only-needed",
+        label: "Only the details it needs. Nothing else reaches it.",
+        recommended: true,
+        reason: "What a model never sees, it can never repeat.",
+        trouble: [
+          {
+            caption: "The agent is handed only the details it may read.",
+            verb: "work",
+            at: "agent",
+          },
+          {
+            caption: "Nothing else reaches it.",
+            verb: "look",
+            at: "agent",
+            from: "first",
+          },
+        ],
+        ends: "stop",
+        code: {
+          file: "config/prior-auth.php",
+          symbol: "'may_read'",
+          what: "One list says which details the model may read, and the job hands it only those.",
+        },
+        test: {
+          file: EVEN_MORE,
+          name: "test_the_model_is_handed_only_the_fields_it_may_read",
         },
       },
     ],
@@ -766,6 +1039,142 @@ export const CATALOG: readonly Entry[] = [
           what: "One key for each job means one send, even when the start comes twice.",
         },
         test: { file: TROUBLES, name: "test_a_signed_letter_is_sent_once" },
+      },
+    ],
+  },
+  {
+    id: "send-busy",
+    applies: "out",
+    question: "The line at {station} is busy. What should happen?",
+    label: "The line is busy",
+    answers: [
+      {
+        id: "try-later",
+        label: "Try again a little later, a few times.",
+        recommended: true,
+        reason: "A busy line is usually free in a minute.",
+        trouble: [
+          { caption: "The line is busy.", verb: "wait", at: "step" },
+          {
+            caption: "It tries again a little later, and it goes.",
+            verb: "retry",
+            at: "step",
+          },
+        ],
+        ends: "stop",
+        code: {
+          file: "app/PriorAuth/SendLetter.php",
+          symbol: "public $backoff",
+          what: "A send that finds the line busy waits its turn and tries again, with its own tries and waits.",
+        },
+        test: {
+          file: EVEN_MORE,
+          name: "test_a_busy_fax_line_is_tried_again_later",
+        },
+      },
+    ],
+  },
+  {
+    id: "send-bounce",
+    applies: "out",
+    question: "What goes out from {station} bounces back. What should happen?",
+    label: "It bounces back",
+    answers: [
+      {
+        id: "tell-person",
+        label: "Stop and tell a person.",
+        recommended: true,
+        reason:
+          "A bounce means the address is wrong, and trying again won't fix it.",
+        trouble: [
+          { caption: "It bounces back.", verb: "refuse", at: "step" },
+          {
+            caption: "It stops, and a person hears.",
+            verb: "alert",
+            at: "step",
+          },
+        ],
+        ends: "stop",
+        code: {
+          file: RUN,
+          symbol: "private static function bounced",
+          what: "A bounce stops the send, and a person hears.",
+        },
+        test: {
+          file: EVEN_MORE,
+          name: "test_a_bounced_email_stops_and_tells_a_person",
+        },
+      },
+    ],
+  },
+  {
+    id: "send-place",
+    applies: "out",
+    question:
+      "Something from {station} is about to go to a place that isn't on your list. What should happen?",
+    label: "The wrong place",
+    answers: [
+      {
+        id: "never",
+        label: "Never send it. Only places on the list.",
+        recommended: true,
+        reason: "A letter in the wrong hands can't be called back.",
+        trouble: [
+          {
+            caption: "It is about to go to a place not on the list.",
+            verb: "wait",
+            at: "step",
+          },
+          { caption: "It is never sent.", verb: "refuse", at: "step" },
+        ],
+        ends: "stop",
+        code: {
+          file: RUN,
+          symbol: "private static function refuseUnlistedPlace",
+          what: "Before anything goes out, the place is checked against a list. A place not on it is refused.",
+        },
+        test: {
+          file: EVEN_MORE,
+          name: "test_a_letter_to_a_place_not_on_the_list_is_never_sent",
+        },
+      },
+    ],
+  },
+  {
+    id: "send-half",
+    applies: "out-second",
+    question:
+      "The first part went out, and then the part at {station} fails. What should happen?",
+    label: "Half of it went",
+    answers: [
+      {
+        id: "only-the-rest",
+        label: "Keep what went, and try only the part that failed.",
+        recommended: true,
+        reason: "Sending the first part again would send it twice.",
+        trouble: [
+          {
+            caption: "The first part went, and this part fails.",
+            verb: "wait",
+            at: "step",
+          },
+          {
+            caption:
+              "It tries only this part again. The first is never sent twice.",
+            verb: "retry",
+            at: "step",
+          },
+        ],
+        ends: "stop",
+        code: {
+          file: RUN,
+          symbol: "public static function deliver",
+          what: "Each part is marked done when it goes. A later try skips the parts that are done.",
+        },
+        test: {
+          file: EVEN_MORE,
+          name: "test_a_later_try_sends_only_the_part_that_failed",
+        },
       },
     ],
   },
