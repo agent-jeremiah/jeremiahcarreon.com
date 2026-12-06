@@ -432,6 +432,13 @@ const lastStep = steps.at(-1)?.id;
     border-top: 1px solid var(--line);
   }
 
+  /* Before the ways out show, the note needs no line above it. */
+  .buttons[hidden] ~ .rerun {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
   .rerun > .rule,
   .rerun > p:last-child {
     grid-column: 1 / -1;
