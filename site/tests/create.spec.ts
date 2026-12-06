@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
@@ -1316,6 +1317,28 @@ test.describe("the failure plan", () => {
       tap: { question: Q1.id, choice: RECOMMENDED?.id },
     });
   });
+
+  for (const [where, width, height] of [
+    ["wide", 1440, 900],
+    ["phone", 390, 844],
+  ] as const) {
+    test(`${where}: the page passes the accessibility rules for WCAG 2.2 AA, with Your failure plan open and a row changing`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await toFirstQuestion(page, ["plan-tap"]);
+      await taps(page).getByRole("button", { name: OTHER?.label }).click();
+      await expect(progress(page)).toHaveText("Failure plan: 1 of 3");
+      await progress(page).getByRole("button").click();
+      await rowOf(page, "Patient records doesn't answer")
+        .getByRole("button", { name: "Change" })
+        .click();
+      const results = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+        .analyze();
+      expect(results.violations).toEqual([]);
+    });
+  }
 
   test("phone: Your failure plan is a full sheet, and opens at the top", async ({
     page,
