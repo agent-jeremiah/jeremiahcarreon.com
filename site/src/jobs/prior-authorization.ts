@@ -372,7 +372,20 @@ export const scene: Scene & {
     },
   ],
   // The end card: the camera pulls back, and the cable is lit.
-  end: [f({ camera: END_SHOT, "cable-lit": { o: 1 } }, 900, "inOut")],
+  end: [
+    f(
+      {
+        camera: END_SHOT,
+        "cable-lit": { o: 1 },
+        // The note under the way out was for a moment. The caption says it now.
+        "note-mail": { o: 0 },
+        "note-fax": { o: 0 },
+        "note-email": { o: 0 },
+      },
+      900,
+      "inOut",
+    ),
+  ],
   troubles: [
     {
       id: "ehr-down",

@@ -547,6 +547,10 @@ const {
     :global(.taped) .end-card:not([hidden]) {
       margin-right: 240px;
     }
+
+    :global(.taped) .read {
+      right: 250px;
+    }
   }
 
   .tape ol {
@@ -925,6 +929,10 @@ const {
     /* At the end, the last close shot stays, dimmed. */
     :global(.ended) .scene {
       opacity: 0.45;
+    }
+
+    :global(.ended) .read {
+      display: none;
     }
 
     .letter-card:not([hidden]) {
