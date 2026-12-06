@@ -37,6 +37,16 @@ const { steps, notice, sends, rerun } = Astro.props;
   </ol>
 
   <div class="controls-wrap" data-live-only hidden>
+    <input
+      class="timeline"
+      type="range"
+      min="0"
+      max={String(steps.length - 1)}
+      step="0.01"
+      value="0"
+      aria-label="Timeline"
+      data-timeline
+    />
     <p class="caption" data-caption aria-live="polite">
       {steps[0]?.caption}
     </p>
@@ -138,7 +148,6 @@ const { steps, notice, sends, rerun } = Astro.props;
   .scene :global(svg) {
     display: block;
     width: 100%;
-    min-width: 640px;
     height: auto;
   }
 
@@ -156,6 +165,14 @@ const { steps, notice, sends, rerun } = Astro.props;
   .steps-list h3 {
     margin: 0;
     font-size: 17px;
+  }
+
+  /* The timeline scrubs like a video. */
+  .timeline {
+    display: block;
+    width: 100%;
+    margin: 12px 0 0;
+    accent-color: var(--accent);
   }
 
   .caption {

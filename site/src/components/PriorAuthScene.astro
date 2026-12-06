@@ -1,9 +1,10 @@
 ---
 // The prior authorization job on the stage: its drawing, and its letter.
 // Where each part sits at each step is data, in jobs/prior-authorization.ts.
-// The drawing is 1,000 wide and 324 tall, with room above the letter for
-// it to lift. Each station's middle is at the x the data gives it.
-import { STATIONS } from "../jobs/prior-authorization";
+// The drawing is 1,000 wide and 324 tall. Each station's middle is at the
+// x the data gives it. Everything sits inside the camera, which moves in
+// on the station at work. Each station is a button that goes to its step.
+import { STATIONS, VALUES } from "../jobs/prior-authorization";
 import { demo } from "../lib/prior-auth-demo";
 import { NOTE_LIMIT } from "../lib/prior-auth-run";
 import Stage from "./Stage.astro";
@@ -39,24 +40,29 @@ const tiles = [
 ] as const;
 
 const x = (id: keyof typeof STATIONS) => STATIONS[id];
+const DESK = STATIONS.desk;
 // A line of the letter, as a pen stroke with a little waver in it.
 const stroke = (left: number, y: number, width: number) =>
   `M${String(left)} ${String(y)} q${String(width / 4)} -2 ${String(width / 2)} 0 t${String(width / 2)} 0`;
-// The letter's lines, as parts of the page that fill in, one by one.
+// The letter's lines, drawn in one by one. The values drop onto the
+// second, third, and fourth.
 const lines = [
   { width: 0.46, tone: "dark" },
   { width: 1, tone: "blue" },
   { width: 0.88, tone: "blue" },
-  { width: 0.96, tone: "gray" },
+  { width: 0.96, tone: "blue" },
   { width: 0.72, tone: "gray" },
   { width: 0.9, tone: "gray" },
   { width: 0.38, tone: "dark" },
 ];
-const chips = [
-  { field: "name", text: "Patient details" },
-  { field: "memberId", text: "Member ID" },
-  { field: "history", text: "What was tried first" },
+// The record's rows, and which of them the agent marks.
+const rows = [
+  { width: 40, marked: true },
+  { width: 32, marked: true },
+  { width: 36, marked: true },
+  { width: 28, marked: false },
 ];
+const fields = ["name", "memberId", "medication"] as const;
 ---
 
 <Stage
@@ -75,178 +81,263 @@ const chips = [
   <svg
     slot="scene"
     viewBox="0 -24 1000 324"
-    role="img"
-    aria-label="A front desk, the EHR, the agent, the letter, and the way out, on one line."
+    role="group"
+    aria-label="The machine: a front desk, the EHR, the agent, the letter, and the way out. Each station is a button that goes to its step."
   >
-    <line class="track" x1={x("desk")} y1="98" x2={x("out")} y2="98"></line>
-    <line
-      class="wire"
-      data-part="wire"
-      x1={x("letter")}
-      y1="98"
-      x2={x("out")}
-      y2="98"
-    ></line>
+    <g class="camera" data-part="camera">
+      <line class="track" x1={x("desk")} y1="98" x2={x("out")} y2="98"></line>
+      <line
+        class="wire"
+        data-part="wire"
+        x1={x("letter")}
+        y1="98"
+        x2={x("out")}
+        y2="98"
+      ></line>
 
-    {/* The far machine's printout sits behind the tile, and rises out. */}
-    <rect
-      class="sheet"
-      data-part="printout"
-      x={x("out") - 20}
-      y="60"
-      width="40"
-      height="52"
-      rx="4"
-    ></rect>
+      {/* The far machine's printout sits behind the tile, and rises out. */}
+      <rect
+        class="sheet"
+        data-part="printout"
+        x={x("out") - 20}
+        y="60"
+        width="40"
+        height="52"
+        rx="4"
+      ></rect>
 
-    {tiles.map((tile) => (
-      <g class="station" data-station={tile.id}>
+      {tiles.map((tile) => (
+        <g
+          class="station"
+          data-station={tile.id}
+          role="button"
+          tabindex="0"
+          aria-label={`${tile.label}: go to its step`}
+        >
+          <g class="lift">
+            <rect
+              class="ring"
+              x={x(tile.id) - 56}
+              y="42"
+              width="112"
+              height="112"
+              rx="30"
+            />
+            <rect
+              class:list={["tile", tile.color]}
+              x={x(tile.id) - 48}
+              y="50"
+              width="96"
+              height="96"
+              rx="24"
+            />
+            <path
+              class:list={["icon", tile.color]}
+              d={tile.icon}
+              transform={`translate(${String(x(tile.id) - 20)} 78) scale(1.6667)`}
+            />
+          </g>
+          <text class="label" x={x(tile.id)} y="176" text-anchor="middle">
+            {tile.label}
+          </text>
+        </g>
+      ))}
+
+      <rect
+        class="flag"
+        data-part="flag"
+        x={x("out") + 26}
+        y="62"
+        width="6"
+        height="22"
+        rx="2"
+      ></rect>
+
+      {/* The letter's station: a writing desk the job stops at. */}
+      <g
+        class="station"
+        data-station="letter"
+        role="button"
+        tabindex="0"
+        aria-label="The letter: go to its step"
+      >
         <g class="lift">
           <rect
             class="ring"
-            x={x(tile.id) - 56}
+            x={x("letter") - 56}
             y="42"
             width="112"
             height="112"
             rx="30"
-          />
+          ></rect>
           <rect
-            class:list={["tile", tile.color]}
-            x={x(tile.id) - 48}
+            class="tile paper-tile"
+            x={x("letter") - 48}
             y="50"
             width="96"
             height="96"
             rx="24"
-          />
+          ></rect>
           <path
-            class:list={["icon", tile.color]}
-            d={tile.icon}
-            transform={`translate(${String(x(tile.id) - 20)} 78) scale(1.6667)`}
-          />
+            class="icon dark"
+            d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"
+            transform={`translate(${String(x("letter") - 20)} 78) scale(1.6667)`}
+          ></path>
         </g>
-        <text class="label" x={x(tile.id)} y="186" text-anchor="middle">
-          {tile.label}
+        <text class="label" x={x("letter")} y="176" text-anchor="middle">
+          The letter
         </text>
       </g>
-    ))}
 
-    <rect
-      class="flag"
-      data-part="flag"
-      x={x("out") + 26}
-      y="62"
-      width="6"
-      height="22"
-      rx="2"
-    ></rect>
+      {/* The fax page, fed into the line at the letter. */}
+      <rect
+        class="sheet"
+        data-part="page"
+        x={x("letter") - 20}
+        y="-20"
+        width="40"
+        height="52"
+        rx="4"
+      ></rect>
 
-    <g class="station" data-station="letter">
-      <g class="lift">
-        <rect
-          class="ring"
-          x={x("letter") - 66}
-          y="6"
-          width="132"
-          height="168"
-          rx="14"
-        ></rect>
-        <g class="sheet-part" data-part="sheet">
+      {/*
+        The job: one sheet that travels the whole line. It is drawn at the
+        desk. Each form is a part inside it, and shows at its steps.
+      */}
+      <g class="job" data-part="job">
+        <g data-part="slip">
           <rect
             class="sheet"
-            x={x("letter") - 58}
-            y="14"
-            width="116"
-            height="152"
-            rx="8"
+            x={DESK - 18}
+            y="-12"
+            width="36"
+            height="24"
+            rx="3"
+          ></rect>
+          <rect
+            class="ink"
+            x={DESK - 11}
+            y="-5"
+            width="22"
+            height="3"
+            rx="1.5"
+          ></rect>
+          <rect
+            class="ink soft"
+            x={DESK - 11}
+            y="2"
+            width="14"
+            height="3"
+            rx="1.5"
+          ></rect>
+        </g>
+        <g data-part="record">
+          <rect
+            class="sheet"
+            x={DESK - 28}
+            y="-32"
+            width="56"
+            height="68"
+            rx="4"
+          ></rect>
+          {rows.map((row, at) => (
+            <rect
+              class="ink soft"
+              x={DESK - 22}
+              y={-22 + at * 12}
+              width={row.width}
+              height="6"
+              rx="3"
+            />
+          ))}
+        </g>
+        <g data-part="marks">
+          {rows.map(
+            (row, at) =>
+              row.marked && (
+                <rect
+                  class="mark"
+                  x={DESK - 26}
+                  y={-24 + at * 12}
+                  width="52"
+                  height="10"
+                  rx="3"
+                />
+              ),
+          )}
+        </g>
+        <g data-part="letterform">
+          <rect
+            class="sheet"
+            x={DESK - 32}
+            y="-40"
+            width="64"
+            height="84"
+            rx="4"
           ></rect>
           {lines.map((line, at) => (
             <path
               class:list={["pen", line.tone, { first: at === 0 }]}
               data-part={`line${String(at + 1)}`}
               pathLength="1"
-              d={stroke(x("letter") - 44, 35 + at * 17, 88 * line.width)}
+              d={stroke(DESK - 26, -30 + at * 10, 52 * line.width)}
             />
           ))}
         </g>
-      </g>
-      <text class="label" x={x("letter")} y="186" text-anchor="middle">
-        The letter
-      </text>
-    </g>
-
-    <circle
-      class="dot"
-      data-part="request"
-      cx={x("desk")}
-      cy="98"
-      r="13"
-    ></circle>
-    <rect
-      class="record"
-      data-part="record"
-      x={x("ehr") - 13}
-      y="82"
-      width="26"
-      height="32"
-      rx="4"
-    ></rect>
-
-    <g data-part="chips">
-      {chips.map((chip, at) => (
-        <g data-field={chip.field}>
+        <g data-part="envelope">
           <rect
-            class="chip"
-            x={x("agent") - 70}
-            y={204 + at * 30}
-            width="140"
-            height="24"
-            rx="12"
+            class="env"
+            x={DESK - 22}
+            y="-14"
+            width="44"
+            height="30"
+            rx="5"
+          ></rect>
+          <path
+            class="env-flap"
+            d={`M${String(DESK - 22)} -12 l22 15 l22 -15`}
+          ></path>
+        </g>
+        <text
+          class="at"
+          data-part="atsign"
+          x={DESK}
+          y="12"
+          text-anchor="middle"
+        >
+          @
+        </text>
+        {/* The visitor's note, on the job, once there is one. */}
+        <g class="sticky" data-sticky>
+          <rect x={DESK + 18} y="-50" width="64" height="34" rx="3"></rect>
+          <text x={DESK + 22} y="-38" data-sticky-text></text>
+        </g>
+      </g>
+
+      {/*
+        The record's real values. Each starts on its row of the record at
+        the agent, lifts out, and drops into its blank in the letter.
+      */}
+      {VALUES.map((value, at) => (
+        <g
+          class="value"
+          data-part={value.part}
+          data-value={value.text}
+          data-field={fields[at]}
+        >
+          <rect
+            x={x("agent") - 34}
+            y={value.row - 6}
+            width="68"
+            height="12"
+            rx="6"
           />
-          <text
-            class="chip-text"
-            x={x("agent")}
-            y={221 + at * 30}
-            text-anchor="middle"
-          >
-            {chip.text}
+          <text x={x("agent")} y={value.row + 3} text-anchor="middle">
+            {value.text}
           </text>
         </g>
       ))}
     </g>
-
-    <rect
-      class="sheet"
-      data-part="page"
-      x={x("letter") - 20}
-      y="72"
-      width="40"
-      height="52"
-      rx="4"
-    ></rect>
-
-    <g data-part="envelope">
-      <rect
-        class="env"
-        x={x("letter") - 22}
-        y="83"
-        width="44"
-        height="30"
-        rx="5"
-      ></rect>
-      <path
-        class="env-flap"
-        d={`M${String(x("letter") - 22)} 85 l22 15 l22 -15`}
-      ></path>
-    </g>
-    <text
-      class="at"
-      data-part="atsign"
-      x={x("letter")}
-      y="74"
-      text-anchor="middle"
-    >
-      @
-    </text>
   </svg>
 
   <section
@@ -273,6 +364,13 @@ const chips = [
   svg :global(*) {
     transform-box: fill-box;
     transform-origin: center;
+  }
+
+  /* The camera scales from the drawing's own corner, so the data can aim
+     it at a point. */
+  .camera {
+    transform-box: view-box;
+    transform-origin: 0 0;
   }
 
   .track {
@@ -402,21 +500,68 @@ const chips = [
     stroke: #b9c0d0;
   }
 
-  .dot {
-    fill: #6fa0ff;
+  .ink {
+    fill: #3a466e;
   }
 
-  .record {
+  .ink.soft {
+    fill: #b9c0d0;
+  }
+
+  .mark {
+    fill: var(--accent);
+    opacity: 0.55;
+  }
+
+  .value rect {
+    fill: var(--accent);
+  }
+
+  .value text {
+    fill: var(--ground);
+    font: 700 8px var(--sans);
+  }
+
+  /* The note rides on the job, once there is one. */
+  .sticky {
+    display: none;
+  }
+
+  .sticky.on {
+    display: inline;
+  }
+
+  .sticky rect {
+    fill: #ffe47a;
+  }
+
+  .sticky text {
+    fill: var(--ground);
+    font: 600 7px var(--sans);
+  }
+
+  /* A station is a button. Its focus shows as the accent ring. */
+  .station {
+    cursor: pointer;
+    outline: none;
+  }
+
+  .station:focus-visible .ring {
+    opacity: 1;
+    stroke: var(--accent);
+  }
+
+  .paper-tile {
     fill: var(--sheet);
   }
 
-  .chip {
-    fill: var(--line);
+  .icon.dark {
+    stroke: var(--ground);
   }
 
-  .chip-text {
-    fill: var(--ink);
-    font: 600 13px var(--sans);
+  /* At the end, the whole path is lit. */
+  :global([data-step="send"]) .track {
+    stroke: var(--accent);
   }
 
   .set-aside {

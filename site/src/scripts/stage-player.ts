@@ -3,6 +3,10 @@
 // script hands it the scene, the steps, and, if the job has them, what a
 // new run does with a note.
 //
+// The machine is the control: a station is a button that goes to its
+// step, and a timeline under the scene scrubs like a video. Play, Back,
+// Next, the dots, the arrow keys, and a swipe do too.
+//
 // Every part moves through the browser's animation interface, and holds
 // where it ends. So nothing writes a style into the page, and the policy
 // that allows styles only from this site's files still holds. With
@@ -10,7 +14,9 @@
 
 import {
   keyframesFor,
+  openingPose,
   poseAt,
+  poseBetween,
   transformOf,
   type MoveFrame,
   type Pose,
@@ -36,6 +42,8 @@ const MOVE = 900;
 const SETTLE = 350;
 /** How far a swipe has to go sideways, in pixels. */
 const SWIPE = 50;
+/** A press that moves further than this is a drag, not a click. */
+const DRAG = 6;
 const EASE = "cubic-bezier(0.65, 0, 0.35, 1)";
 
 // A pen stroke has a path length of 1. Its dash offset is how much of it
@@ -89,12 +97,14 @@ export function startStage(
   const again = find(root, '[data-action="again"]', HTMLButtonElement);
   const note = find(root, "[data-note-input]", HTMLInputElement);
   const from = find(root, "[data-from]", HTMLSelectElement);
+  const timeline = find(root, "[data-timeline]", HTMLInputElement);
   const sceneBox = find(root, "[data-scene]", Element);
 
-  const shown: Record<string, Pose> = poseAt(scene, 0);
+  const shown: Record<string, Pose> = openingPose(scene);
   const moving = new Map<string, Animation>();
   let at = 0;
   let playing = false;
+  let started = false;
   let timer: number | undefined;
 
   /** Moves each named part through its keyframes, from where it is now. */
@@ -117,17 +127,19 @@ export function startStage(
     );
   };
 
-  /** Moves every part to where it sits at a step. */
-  const pose = (index: number, step: boolean) => {
-    const target = poseAt(scene, index);
-    const delays = step ? (scene.steps[index]?.delays ?? {}) : {};
+  /** Moves every part to a pose: with weight on a step, straight otherwise. */
+  const place = (
+    target: Record<string, Pose>,
+    how: "step" | "settle" | "now",
+    delays: Record<string, number> = {},
+  ) => {
     for (const [name, to] of Object.entries(target)) {
       const was = shown[name] ?? to;
       animate(
         name,
-        asKeyframes(keyframesFor(was, to, step && !reduce)),
-        step ? MOVE : SETTLE,
-        delays[name] ?? 0,
+        asKeyframes(keyframesFor(was, to, how === "step" && !reduce)),
+        how === "step" ? MOVE : how === "settle" ? SETTLE : 0,
+        how === "step" ? (delays[name] ?? 0) : 0,
       );
       shown[name] = to;
     }
@@ -137,37 +149,7 @@ export function startStage(
     if (play === undefined) return;
     play.textContent = playing ? "Pause" : at === last ? "Play again" : "Play";
     root.classList.toggle("playing", playing);
-    root.classList.toggle("at-start", at === 0 && !playing);
-  };
-
-  /**
-   * On a narrow screen the scene scrolls sideways. It follows the job, so
-   * the stations at work stay in view: it centers on the middle of them.
-   */
-  const follow = (names: (string | undefined)[]) => {
-    if (sceneBox === undefined) return;
-    if (sceneBox.scrollWidth <= sceneBox.clientWidth) return;
-    const spots = names.flatMap((name) => {
-      if (name === undefined) return [];
-      const target = root.querySelector(`[data-station="${name}"]`);
-      return target === null ? [] : [target.getBoundingClientRect()];
-    });
-    if (spots.length === 0) return;
-    const box = sceneBox.getBoundingClientRect();
-    const left = Math.min(...spots.map((spot) => spot.left));
-    const right = Math.max(...spots.map((spot) => spot.right));
-    const middle = (left + right) / 2 - box.left + sceneBox.scrollLeft;
-    sceneBox.scrollTo({
-      left: middle - sceneBox.clientWidth / 2,
-      behavior: reduce ? "auto" : "smooth",
-    });
-  };
-
-  /** The waits that move the view along with a way out. */
-  let following: number[] = [];
-  const stopFollowing = () => {
-    for (const wait of following) window.clearTimeout(wait);
-    following = [];
+    root.classList.toggle("at-start", !started && !playing);
   };
 
   /** Holds every move under way, and lets them go on. */
@@ -184,8 +166,8 @@ export function startStage(
     root.classList.remove("paused");
   };
 
-  /** Puts a step on screen. A step forward while playing moves at full length. */
-  const show = (index: number, step: boolean) => {
+  /** What the page says about the step at an index, apart from the scene. */
+  const mark = (index: number) => {
     at = Math.min(Math.max(index, 0), last);
     const id = steps[at]?.id ?? "";
     const working = scene.steps[at]?.station;
@@ -195,10 +177,6 @@ export function startStage(
         station.getAttribute("data-station") === working,
       );
     }
-    stopFollowing();
-    root.classList.remove("paused");
-    pose(at, step);
-    follow([working]);
     if (caption !== undefined) caption.textContent = steps[at]?.caption ?? "";
     if (label !== undefined) {
       label.textContent = `Step ${String(at + 1)} of ${String(steps.length)}`;
@@ -217,9 +195,28 @@ export function startStage(
     for (const send of sends) send.disabled = at !== last;
     if (retry !== undefined) retry.disabled = at !== last;
     if (status !== undefined) status.textContent = "";
+    if (timeline !== undefined) {
+      timeline.setAttribute(
+        "aria-valuetext",
+        `Step ${String(at + 1)} of ${String(steps.length)}: ${steps[at]?.caption ?? ""}`,
+      );
+    }
     delete root.dataset.send;
     root.dataset.step = id;
     labelPlay();
+  };
+
+  /** Puts a step on screen. A step forward while playing moves with weight. */
+  const show = (index: number, step: boolean) => {
+    started = true;
+    root.classList.remove("paused");
+    mark(index);
+    if (timeline !== undefined) timeline.value = String(at);
+    place(
+      poseAt(scene, at),
+      step ? "step" : "settle",
+      scene.steps[at]?.delays ?? {},
+    );
   };
 
   const halt = () => {
@@ -271,23 +268,13 @@ export function startStage(
       animate(name, keyframes, total, 0);
       shown[name] = now;
     }
-    stopFollowing();
-    let start = 0;
-    for (const frame of frames) {
-      const look = frame.follow ?? [];
-      following.push(
-        window.setTimeout(
-          () => {
-            follow(look);
-          },
-          reduce ? 0 : start,
-        ),
-      );
-      start += frame.duration ?? 0;
-    }
     root.dataset.send = way;
   };
 
+  /**
+   * A new run, from a named step, with the note in the box. The job rides
+   * back along the line to that step, and runs again from there.
+   */
   const start = (step: string) => {
     halt();
     const begin = hooks.rerun?.(step, note?.value ?? "") ?? step;
@@ -296,7 +283,7 @@ export function startStage(
         steps.findIndex((one) => one.id === begin),
         0,
       ),
-      false,
+      true,
     );
     go();
   };
@@ -308,7 +295,9 @@ export function startStage(
       labelPlay();
       return;
     }
-    if (at === last) show(0, false);
+    // The first Play moves the camera in. From the end, it starts over.
+    if (!started) show(0, true);
+    else if (at === last) show(0, false);
     else release();
     go();
   });
@@ -336,6 +325,52 @@ export function startStage(
     start(from?.value ?? steps.at(0)?.id ?? "");
   });
 
+  // A station is a button: a click, Enter, or Space goes to its step.
+  let dragged = false;
+  const stepOf = (station: Element) =>
+    scene.steps.findIndex(
+      (one) => one.station === station.getAttribute("data-station"),
+    );
+  for (const station of stations) {
+    station.addEventListener("click", () => {
+      if (dragged) return;
+      const index = stepOf(station);
+      if (index >= 0) jump(index);
+    });
+    station.addEventListener("keydown", (event) => {
+      if (!(event instanceof KeyboardEvent)) return;
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      const index = stepOf(station);
+      if (index >= 0) jump(index);
+    });
+  }
+
+  // The timeline scrubs like a video: between two steps, every part sits
+  // part of the way. Let go, and it settles on the nearest step. Its
+  // arrow keys move one whole step.
+  timeline?.addEventListener("input", () => {
+    halt();
+    started = true;
+    const spot = Number(timeline.value);
+    mark(Math.round(spot));
+    place(poseBetween(scene, spot), "now");
+  });
+  timeline?.addEventListener("change", () => {
+    jump(Math.round(Number(timeline.value)));
+  });
+  timeline?.addEventListener("keydown", (event) => {
+    const moves: Record<string, number> = {
+      ArrowLeft: -1,
+      ArrowDown: -1,
+      ArrowRight: 1,
+      ArrowUp: 1,
+    };
+    if (!Object.hasOwn(moves, event.key)) return;
+    event.preventDefault();
+    jump(at + (moves[event.key] ?? 0));
+  });
+
   // The arrow keys move one step, but not in the note box or the list.
   root.addEventListener("keydown", (event) => {
     const target = event.target;
@@ -351,11 +386,12 @@ export function startStage(
   });
 
   // A swipe on the scene: a press and a release far enough apart, and
-  // mostly sideways.
+  // mostly sideways. A drag is never a click on a station.
   let down: { x: number; y: number } | undefined;
   sceneBox?.addEventListener("pointerdown", (event) => {
     if (event instanceof PointerEvent) {
       down = { x: event.clientX, y: event.clientY };
+      dragged = false;
     }
   });
   sceneBox?.addEventListener("dragstart", (event) => {
@@ -369,6 +405,7 @@ export function startStage(
     const dx = event.clientX - down.x;
     const dy = event.clientY - down.y;
     down = undefined;
+    dragged = Math.hypot(dx, dy) > DRAG;
     if (Math.abs(dx) < SWIPE || Math.abs(dx) < Math.abs(dy)) return;
     jump(dx < 0 ? at + 1 : at - 1);
   });
@@ -380,5 +417,7 @@ export function startStage(
     list.hidden = true;
   }
   root.classList.add("live");
-  show(0, false);
+  // The scene opens wide, on the first step, before the first Play.
+  mark(0);
+  place(shown, "now");
 }

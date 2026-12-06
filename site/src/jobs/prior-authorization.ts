@@ -1,13 +1,15 @@
 // The prior authorization job, as a scene on the stage. The drawing is in
-// components/PriorAuthScene.astro. Its parts sit on one line, left to
-// right, in a drawing 1,000 units wide:
+// components/PriorAuthScene.astro. The owner's yes, on 6 December 2026,
+// to bigger changes: one job the eye can follow, a camera, real values
+// that move, and a machine that is the control.
 //
-//   desk 90   ehr 310   agent 530   letter 750   out 940
-//
-// So the job travels 220 units from the desk to the EHR, and from the
-// EHR to the agent, and 190 from the letter to the way out.
+// The stations sit on one line, left to right, in a drawing 1,000 units
+// wide. One sheet of paper, the job, starts at the desk and travels the
+// whole line. It changes form as it goes: a request slip, the patient
+// record, the record with its fields marked, the letter, and an
+// envelope. Its offset at a station is that station's x less the desk's.
 
-import type { Frame, Scene } from "../lib/stage";
+import type { Change, Frame, Scene } from "../lib/stage";
 
 export const STATIONS = {
   desk: 90,
@@ -16,6 +18,29 @@ export const STATIONS = {
   letter: 750,
   out: 940,
 } as const;
+
+/** The middle of the view, in the drawing's units. */
+export const VIEW = { x: 500, y: 138 } as const;
+
+/** The forms the job takes, in order. Each is a part inside the job. */
+export const FORMS = [
+  "slip",
+  "record",
+  "marks",
+  "letterform",
+  "envelope",
+] as const;
+
+/**
+ * The record's real values. Each starts on its row of the record, at the
+ * agent, and ends in its blank in the letter. The y values are the row's
+ * middle and the blank's middle.
+ */
+export const VALUES = [
+  { part: "value1", text: "Pat Example", row: -19, blank: -20 },
+  { part: "value2", text: "SAMPLE-0001", row: -7, blank: -10 },
+  { part: "value3", text: "Medication A", row: 5, blank: 0 },
+] as const;
 
 const LINES = [
   "line1",
@@ -27,27 +52,42 @@ const LINES = [
   "line7",
 ] as const;
 
-// Each line is a pen stroke: none of it drawn, then all of it.
-const filled = Object.fromEntries(LINES.map((line) => [line, { d: 1 }]));
-const empty = Object.fromEntries(LINES.map((line) => [line, { d: 0 }]));
-// One line after another, as if written.
-const writing = Object.fromEntries(
-  LINES.map((line, at) => [line, 300 + at * 160]),
-);
+/**
+ * The camera, moved in on a point of the drawing. It aims a little above
+ * the tiles, so the job riding over them stays in the frame, and so do
+ * the stations' names under them.
+ */
+const focus = (x: number, s = 1.35, y = 64): Change => ({
+  dx: VIEW.x - s * x,
+  dy: VIEW.y - s * y,
+  s,
+});
+const WIDE: Change = { dx: 0, dy: 0, s: 1 };
+const from = (station: keyof typeof STATIONS) =>
+  STATIONS[station] - STATIONS.desk;
+
+const each = <T>(names: readonly string[], change: (at: number) => T) =>
+  Object.fromEntries(names.map((name, at) => [name, change(at)]));
+const values = <T>(change: (at: number) => T) =>
+  each(
+    VALUES.map((value) => value.part),
+    change,
+  );
 
 /** Back to the letter, whole and unsent, before a way out plays. */
 const reset: Frame = {
   pose: {
-    sheet: { o: 1, s: 1, dx: 0 },
-    envelope: { o: 0, dx: 0, dy: 0, s: 1 },
-    atsign: { o: 0, dx: 0, dy: 0 },
+    job: { dx: from("letter"), dy: 0, o: 1, s: 1 },
+    letterform: { o: 1, s: 1 },
+    envelope: { o: 0, s: 1, dy: 0 },
+    atsign: { o: 0 },
     flag: { r: 0 },
     page: { o: 0, dx: 0, s: 1 },
     printout: { o: 0, dy: 0 },
     wire: { o: 0 },
+    camera: focus(STATIONS.letter),
   },
   duration: 0,
-  follow: ["letter"],
 };
 
 export const scene: Scene & {
@@ -61,72 +101,120 @@ export const scene: Scene & {
     { id: "out", label: "Mail, fax, or email" },
   ],
   parts: {
-    request: { o: 0 },
-    record: { o: 0 },
-    chips: { o: 0, dy: -12 },
-    sheet: { o: 0.25 },
-    ...empty,
-    envelope: { o: 0 },
+    camera: {},
+    job: {},
+    ...each(FORMS, () => ({ o: 0 })),
+    ...each(LINES, () => ({ d: 0 })),
+    ...values(() => ({ o: 0 })),
     atsign: { o: 0 },
     flag: { r: 0 },
     page: { o: 0 },
     printout: { o: 0 },
     wire: { o: 0 },
   },
+  // Before the first Play, the whole machine is in view.
+  opening: { camera: WIDE },
   steps: [
-    { id: "press", station: "desk", pose: {} },
+    {
+      id: "press",
+      station: "desk",
+      pose: { slip: { o: 1 }, camera: focus(STATIONS.desk) },
+    },
     {
       id: "request",
       station: "ehr",
-      pose: { request: { o: 1, dx: STATIONS.ehr - STATIONS.desk } },
+      pose: { job: { dx: from("ehr") }, camera: focus(STATIONS.ehr) },
     },
     {
       id: "answer",
       station: "agent",
       pose: {
-        request: { o: 0 },
-        record: { o: 1, dx: STATIONS.agent - STATIONS.ehr },
+        job: { dx: from("agent") },
+        slip: { o: 0 },
+        record: { o: 1 },
+        camera: focus(STATIONS.agent),
+      },
+      delays: { slip: 500, record: 500 },
+    },
+    {
+      // The marked fields lift out of the record, one after another.
+      id: "pick",
+      station: "agent",
+      pose: {
+        marks: { o: 1 },
+        ...values(() => ({ o: 1, dx: 72, dy: -4 })),
+        camera: focus(STATIONS.agent, 1.6, 52),
+      },
+      delays: values((at) => 300 + at * 160),
+    },
+    {
+      // The job carries on to the letter. The values drop into its
+      // blanks, and the rest is written in, line by line.
+      id: "letter",
+      station: "letter",
+      pose: {
+        job: { dx: from("letter") },
+        record: { o: 0 },
+        marks: { o: 0 },
+        letterform: { o: 1 },
+        ...each(LINES, () => ({ d: 1 })),
+        ...Object.fromEntries(
+          VALUES.map((value) => [
+            value.part,
+            {
+              dx: STATIONS.letter - STATIONS.agent,
+              dy: value.blank - value.row,
+              s: 0.62,
+            },
+          ]),
+        ),
+        camera: focus(STATIONS.letter),
+      },
+      delays: {
+        ...values((at) => 250 + at * 140),
+        ...each(LINES, (at) => 700 + at * 150),
       },
     },
     {
-      id: "pick",
-      station: "agent",
-      pose: { record: { o: 0 }, chips: { o: 1, dy: 0 } },
-    },
-    {
-      id: "letter",
-      station: "letter",
-      pose: { chips: { o: 0, dx: 110 }, sheet: { o: 1, s: 1.04 }, ...filled },
-      delays: writing,
-    },
-    {
+      // It folds into an envelope and goes out. The camera pulls back on
+      // the whole path.
       id: "send",
       station: "out",
       pose: {
-        sheet: { o: 0, s: 0.3 },
-        envelope: { o: 1, dx: STATIONS.out - STATIONS.letter, s: 0.8 },
+        job: { dx: from("out") },
+        letterform: { o: 0, s: 0.4 },
+        envelope: { o: 1 },
+        ...values(() => ({ o: 0 })),
         flag: { r: 60 },
+        camera: WIDE,
       },
-      delays: { envelope: 350, flag: 1100 },
+      delays: { envelope: 150, job: 450, flag: 1200 },
     },
   ],
   sends: {
-    // The letter folds into the envelope, and the envelope goes into the
-    // mailbox. The flag goes up.
+    // The letter folds into an envelope, the envelope rides to the
+    // mailbox and goes in, and the flag goes up.
     mail: [
       reset,
       {
-        pose: { sheet: { o: 0, s: 0.3 }, envelope: { o: 1 } },
+        pose: {
+          letterform: { o: 0, s: 0.4 },
+          envelope: { o: 1 },
+          camera: focus(845, 1.5),
+        },
         duration: 600,
-        follow: ["letter", "out"],
+      },
+      {
+        pose: { job: { dx: from("out") }, camera: focus(STATIONS.out) },
+        duration: 900,
       },
       {
         pose: {
-          envelope: { dx: STATIONS.out - STATIONS.letter, s: 0.8 },
+          job: { dx: from("out") },
+          envelope: { o: 0, s: 0.5, dy: 14 },
           flag: { r: 60 },
         },
-        duration: 1000,
-        follow: ["out"],
+        duration: 600,
       },
     ],
     // The page feeds into the line, runs down it, and prints out of the
@@ -134,30 +222,31 @@ export const scene: Scene & {
     fax: [
       reset,
       {
-        pose: { sheet: { o: 0.25 }, page: { o: 1 } },
+        pose: { letterform: { o: 0.3 }, page: { o: 1 } },
         duration: 450,
-        follow: ["letter"],
-      },
-      {
-        pose: { wire: { o: 1 }, page: { dx: 90, s: 0.8 } },
-        duration: 700,
-        follow: ["letter", "out"],
       },
       {
         pose: {
-          page: { dx: STATIONS.out - STATIONS.letter - 20, s: 0.6, o: 0 },
+          wire: { o: 1 },
+          page: { dx: 90, s: 0.8 },
+          camera: focus(845, 1.5),
+        },
+        duration: 700,
+      },
+      {
+        pose: {
+          page: { dx: from("out") - from("letter") - 20, s: 0.6, o: 0 },
+          camera: focus(STATIONS.out),
         },
         duration: 600,
-        follow: ["out"],
       },
       {
         pose: {
-          page: { dx: STATIONS.out - STATIONS.letter - 20, o: 0 },
+          page: { o: 0 },
           printout: { o: 1, dy: -46 },
           wire: { o: 0 },
         },
         duration: 900,
-        follow: ["out"],
       },
     ],
     // The letter folds into an envelope with an @, and it flies off.
@@ -165,20 +254,19 @@ export const scene: Scene & {
       reset,
       {
         pose: {
-          sheet: { o: 0, s: 0.3 },
+          letterform: { o: 0, s: 0.4 },
           envelope: { o: 1 },
           atsign: { o: 1 },
+          camera: focus(845, 1.5),
         },
         duration: 600,
-        follow: ["letter", "out"],
       },
       {
         pose: {
-          envelope: { dx: 260, dy: -90, s: 0.6, o: 0 },
-          atsign: { dx: 260, dy: -90, o: 0 },
+          job: { dx: from("out") + 60, dy: -90, s: 0.6, o: 0 },
+          camera: focus(STATIONS.out),
         },
         duration: 1100,
-        follow: ["out"],
       },
     ],
   },
