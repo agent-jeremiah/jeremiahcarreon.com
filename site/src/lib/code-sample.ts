@@ -31,28 +31,35 @@ export interface TraceBeat {
 }
 
 // "// step: press", "# step: press", or "-- step: press", alone on its
-// line. And "// end step" closes the last one open.
-const OPEN = /^\s*(?:\/\/|#|--)\s*step:\s*([a-z][a-z0-9-]*)\s*$/;
-const CLOSE = /^\s*(?:\/\/|#|--)\s*end step\s*$/;
+// line. And "// end step" closes the last one open. A trouble is marked
+// the same way, with "trouble:" and "end trouble".
+const OPEN = /^\s*(?:\/\/|#|--)\s*(step|trouble):\s*([a-z][a-z0-9-]*)\s*$/;
+const CLOSE = /^\s*(?:\/\/|#|--)\s*end (step|trouble)\s*$/;
 
 /** Each marked step's lines. Markers may sit inside each other. */
 export function stepRanges(lines: string[]): Record<string, Range> {
   const ranges: Record<string, Range> = {};
-  const open: { id: string; start: number }[] = [];
+  const open: { id: string; kind: string; start: number }[] = [];
   lines.forEach((line, at) => {
     const opened = OPEN.exec(line);
     if (opened !== null) {
-      const id = opened[1];
+      const [, kind, id] = opened;
       if (Object.hasOwn(ranges, id) || open.some((one) => one.id === id)) {
         throw new Error(`The step ${id} is marked twice.`);
       }
-      open.push({ id, start: at + 1 });
+      open.push({ id, kind, start: at + 1 });
       return;
     }
-    if (CLOSE.test(line)) {
+    const closed = CLOSE.exec(line);
+    if (closed !== null) {
       const last = open.pop();
       if (last === undefined) {
         throw new Error(`Line ${String(at + 1)} ends a step that never began.`);
+      }
+      if (last.kind !== closed[1]) {
+        throw new Error(
+          `Line ${String(at + 1)} ends ${last.id} the wrong way.`,
+        );
       }
       ranges[last.id] = { start: last.start, end: at + 1 };
     }

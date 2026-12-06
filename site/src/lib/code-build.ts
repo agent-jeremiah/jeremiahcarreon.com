@@ -30,6 +30,11 @@ export interface CodeFile {
   lines: CodeLine[];
 }
 
+/** A marked step or trouble: the file it is in, and its lines. */
+export interface Mark extends Range {
+  file: string;
+}
+
 export interface Sample {
   id: string;
   language: string;
@@ -37,13 +42,16 @@ export interface Sample {
   beta: boolean;
   flow: string;
   files: CodeFile[];
-  /** Where each marked step is in the flow. */
-  steps: Record<string, Range>;
-  trace: TraceBeat[];
-  traceFail: TraceBeat[];
+  /** Where each marked step and trouble is, in whichever file holds it. */
+  marks: Record<string, Mark>;
+  /** Each recorded run, by name: "main", "fail", or a trouble's id. */
+  traces: Record<string, TraceBeat[]>;
   run: string;
   test: string;
 }
+
+/** trace.json is the main run. trace-<name>.json is the run named so. */
+const TRACE = /^trace(?:-([a-z0-9-]+))?\.json$/;
 
 const LANGS: Record<string, string> = {
   ".php": "php",
@@ -83,13 +91,24 @@ const read = (folder: string, path: string) =>
 export async function loadSample(folder: string, id: string): Promise<Sample> {
   const site = parseSite(JSON.parse(read(folder, "site.json")));
   const files: CodeFile[] = [];
+  const marks: Record<string, Mark> = {};
   for (const file of site.files) {
     const text = read(folder, file.path).replace(/\n$/, "");
     files.push({ ...file, lines: await color(text, file.path) });
+    for (const [mark, range] of Object.entries(stepRanges(text.split("\n")))) {
+      if (Object.hasOwn(marks, mark)) {
+        throw new Error(`${mark} is marked in two files.`);
+      }
+      marks[mark] = { file: file.path, ...range };
+    }
   }
-  const flow = read(folder, site.flow).replace(/\n$/, "").split("\n");
-  const trace = (name: string) =>
-    existsSync(join(folder, name)) ? parseTrace(read(folder, name)) : [];
+  const traces: Record<string, TraceBeat[]> = {};
+  for (const name of readdirSync(folder).sort()) {
+    const named = TRACE.exec(name);
+    if (named === null) continue;
+    const run = named[1] as string | undefined;
+    traces[run ?? "main"] = parseTrace(read(folder, name));
+  }
   return {
     id,
     language: site.language,
@@ -97,9 +116,8 @@ export async function loadSample(folder: string, id: string): Promise<Sample> {
     beta: site.beta,
     flow: site.flow,
     files,
-    steps: stepRanges(flow),
-    trace: trace("trace.json"),
-    traceFail: trace("trace-fail.json"),
+    marks,
+    traces,
     run: site.run,
     test: site.test,
   };
