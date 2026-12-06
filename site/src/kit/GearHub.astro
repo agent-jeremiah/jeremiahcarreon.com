@@ -1,0 +1,107 @@
+---
+// A hub of gears: the automation in the middle of inventory sync. A kit
+// object, drawn about its anchor. A sale goes into the slot on top, the
+// gears behind the glass turn a notch, and the new count leaves from the
+// top. It has no robot, and no face. The gears make the point.
+import { FLOOR, n } from "./draw";
+import Plate from "./Plate.astro";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+  slots?: Record<string, string>;
+  layer?: "base" | "over";
+}
+
+const { x, station, label, layer = "base" } = Astro.props;
+
+/**
+ * A gear about its own middle: a ring of teeth, square to both axes, so
+ * it turns about its middle.
+ */
+function gear(cx: number, cy: number, radius: number, teeth: number) {
+  const depth = 12;
+  const half = Math.PI / teeth / 2;
+  const at = (angle: number, r: number) =>
+    `${(cx + r * Math.cos(angle)).toFixed(1)} ${(cy + r * Math.sin(angle)).toFixed(1)}`;
+  const points = Array.from({ length: teeth }, (_, one) => {
+    const middle = (2 * Math.PI * one) / teeth;
+    return [
+      at(middle - half * 1.4, radius),
+      at(middle - half * 0.8, radius + depth),
+      at(middle + half * 0.8, radius + depth),
+      at(middle + half * 1.4, radius),
+    ].join(" L");
+  });
+  return `M${points.join(" L")} Z`;
+}
+
+const GEARS = [
+  { part: "gear1", cx: -38, cy: 446, r: 54, teeth: 12, look: "steel" },
+  { part: "gear2", cx: 52, cy: 400, r: 34, teeth: 8, look: "blue" },
+  { part: "gear3", cx: 44, cy: 506, r: 30, teeth: 8, look: "coral" },
+] as const;
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="0" cy="340" rx="230" ry="250" />
+      <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="160" ry="12" />
+      <g class="lift" data-object="gear-hub">
+        <rect
+          class="violet"
+          x="-125"
+          y="300"
+          width="250"
+          height="300"
+          rx="16"
+        />
+        <rect class="steel" x="-64" y="282" width="128" height="24" rx="6" />
+        <rect class="ground" x="-40" y="288" width="80" height="10" rx="4" />
+        <rect
+          class="slot-glow"
+          data-part="hub-glow"
+          x="-46"
+          y="284"
+          width="92"
+          height="18"
+          rx="8"
+        />
+        <circle class="good" data-part="hub-light" cx="100" cy="310" r="7" />
+        <circle class="bad" data-part="hub-red" cx="100" cy="310" r="7" />
+        <rect
+          class="ground"
+          x="-108"
+          y="320"
+          width="216"
+          height="264"
+          rx="14"
+        />
+        {GEARS.map((one) => (
+          <g data-part={one.part}>
+            <path class={one.look} d={gear(one.cx, one.cy, one.r, one.teeth)} />
+            <circle class="ground" cx={one.cx} cy={one.cy} r={one.r * 0.3} />
+            <rect
+              class="ground soft"
+              x={one.cx - 4}
+              y={one.cy - one.r * 0.85}
+              width="8"
+              height={one.r * 0.5}
+              rx="4"
+            />
+          </g>
+        ))}
+        <rect class="sheen" x="-100" y="328" width="22" height="248" rx="10" />
+      </g>
+      <Plate label={label} />
+    </g>
+  </g>
+)}

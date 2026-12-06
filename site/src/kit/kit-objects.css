@@ -91,3 +91,20 @@
 [data-kit-scene].stopped [data-shots] .name {
   opacity: 0;
 }
+
+/* The objects inventory sync added. */
+[data-shots] .slot-glow {
+  fill: #ffc83d;
+  fill-opacity: 0.6;
+}
+
+/* Words in the scene, at least 14 pixels tall on a phone. */
+[data-shots] .market-letter {
+  fill: #0b1020;
+  font: 800 36px var(--head);
+}
+
+[data-shots] .market-sold {
+  fill: #0b1020;
+  font: 700 32px var(--sans);
+}
