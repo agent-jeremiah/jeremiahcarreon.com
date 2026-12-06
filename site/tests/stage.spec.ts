@@ -379,14 +379,15 @@ test.describe("the letter, and its three ways out", () => {
     page,
   }) => {
     await open(page);
-    // They show on the screen at the letter, and wait there until the
-    // letter is done.
+    // While the letter is written, they are not there to press. At the
+    // last step they show, ready.
     await dots(page).nth(4).click();
     for (const name of ["Mail", "Fax", "Email", "Retry"]) {
-      await expect(button(page, name)).toBeDisabled();
+      await expect(button(page, name)).toBeHidden();
     }
     await dots(page).nth(5).click();
     for (const name of ["Mail", "Fax", "Email", "Retry"]) {
+      await expect(button(page, name)).toBeVisible();
       await expect(button(page, name)).toBeEnabled();
     }
   });
@@ -951,5 +952,155 @@ test.describe("the screen", () => {
         ),
     );
     expect(moving).toBe(true);
+  });
+
+  // From his review of the first screen, on 6 December 2026.
+  for (const width of [320, 390]) {
+    test(`on a phone ${String(width)} wide, the title card fits on the screen with room to spare`, async ({
+      browser,
+    }) => {
+      const context = await browser.newContext({
+        viewport: { width, height: 800 },
+        reducedMotion: "reduce",
+      });
+      const page = await context.newPage();
+      await page.goto("/");
+      const card = screen(page).locator("[data-title-card]");
+      const parts = [
+        card.getByText("Jeremiah Carreon", { exact: true }),
+        card.getByRole("heading", { level: 1 }),
+        card.getByText("Pick a job. Press play. Watch it run.", {
+          exact: true,
+        }),
+        card.getByRole("button", { name: "Play the demo" }),
+      ];
+      const room = await boxOf(page, "[data-title-card]");
+      let above = room.y + 12;
+      for (const [at, part] of parts.entries()) {
+        const box = await part.boundingBox();
+        if (box === null) throw new Error(`Part ${String(at)} has no box.`);
+        // Each part starts below the one before it, so none sit on top
+        // of each other, and the first starts inside the screen.
+        expect(box.y, String(at)).toBeGreaterThanOrEqual(above - 1);
+        above = box.y + box.height;
+      }
+      expect(above).toBeLessThanOrEqual(room.y + room.height - 12);
+      await context.close();
+    });
+  }
+
+  test("at rest, the title card reads clean: the scene's names and caption hide, and the bar's Play is quiet", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ reducedMotion: "reduce" });
+    const page = await context.newPage();
+    await page.goto("/");
+    await expect(caption(page)).toBeHidden();
+    const names = stage(page).locator("svg .label");
+    expect(await names.count()).toBeGreaterThan(0);
+    for (const name of await names.all()) await expect(name).toBeHidden();
+    // The line that says it is scripted stays on the screen.
+    await expect(stage(page).locator(".notice")).toBeVisible();
+    const barPlay = stage(page)
+      .locator("[data-player-bar]")
+      .getByRole("button", { name: "Play", exact: true });
+    await expect(barPlay).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await screen(page).getByRole("button", { name: "Play the demo" }).click();
+    await expect(caption(page)).toBeVisible();
+    await expect(names.first()).toBeVisible();
+    await expect(
+      stage(page)
+        .locator("[data-player-bar]")
+        .getByRole("button", { name: "Pause" }),
+    ).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await context.close();
+  });
+
+  // Everything drawn that shows in the scene, as boxes on the page, cut to
+  // the scene. And the boxes of the letter and its controls beside it.
+  const drawnAndSide = (page: Page) =>
+    page.locator("[data-stage]").evaluate((root) => {
+      const scene = root.querySelector("[data-scene]")?.getBoundingClientRect();
+      if (scene === undefined) throw new Error("No scene.");
+      const cut = (box: DOMRect) => {
+        const left = Math.max(box.left, scene.left);
+        const right = Math.min(box.right, scene.right);
+        const top = Math.max(box.top, scene.top);
+        const bottom = Math.min(box.bottom, scene.bottom);
+        return { left, right, top, bottom };
+      };
+      const drawn = [
+        ...root.querySelectorAll("[data-object], [data-part='job']"),
+      ]
+        .map((one) => ({
+          name:
+            one.getAttribute("data-object") ?? one.getAttribute("data-part"),
+          ...cut(one.getBoundingClientRect()),
+        }))
+        .filter((one) => one.right - one.left > 1 && one.bottom - one.top > 1);
+      const side = [...root.querySelectorAll<HTMLElement>(".side > *")]
+        .filter((one) => !one.hidden && one.offsetParent !== null)
+        .map((one) => {
+          const box = one.getBoundingClientRect();
+          return {
+            left: box.left,
+            right: box.right,
+            top: box.top,
+            bottom: box.bottom,
+          };
+        });
+      return { drawn, side };
+    });
+
+  for (const width of [1024, 1440, 1920]) {
+    test(`on a screen ${String(width)} wide, the letter and its controls cover nothing drawn`, async ({
+      browser,
+    }) => {
+      const context = await browser.newContext({
+        viewport: { width, height: 900 },
+        reducedMotion: "reduce",
+      });
+      const page = await context.newPage();
+      await page.goto("/");
+      const check = async (when: string) => {
+        const { drawn, side } = await drawnAndSide(page);
+        expect(side.length, when).toBeGreaterThan(0);
+        for (const one of drawn) {
+          for (const panel of side) {
+            const overlaps =
+              one.left < panel.right - 1 &&
+              panel.left < one.right - 1 &&
+              one.top < panel.bottom - 1 &&
+              panel.top < one.bottom - 1;
+            expect(overlaps, `${when}: ${one.name ?? ""}`).toBe(false);
+          }
+        }
+      };
+      await dots(page).nth(4).click();
+      await check("the letter");
+      await dots(page).nth(5).click();
+      await check("the last step");
+      await button(page, "Mail").click();
+      await expect(status(page)).toContainText("Mailed");
+      await check("after Mail");
+      await context.close();
+    });
+  }
+
+  test("on a phone, the subtitle sits under the scene, not on it", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      reducedMotion: "reduce",
+    });
+    const page = await context.newPage();
+    await page.goto("/");
+    await dots(page).nth(2).click();
+    const scene = await boxOf(page, "[data-scene]");
+    const subtitle = await boxOf(page, "[data-caption]");
+    expect(subtitle.y).toBeGreaterThanOrEqual(scene.y + scene.height - 1);
+    expect(inside(subtitle, await boxOf(page, "[data-screen]"))).toBe(true);
+    await context.close();
   });
 });
