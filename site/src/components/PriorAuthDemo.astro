@@ -1,0 +1,617 @@
+---
+// The prior authorization demo, drawn with SVG and moved with CSS alone.
+// One step shows at a time, and the steps loop. With reduced motion, the
+// steps show as a plain list. The drawings are pictures of the words
+// under them, so screen readers get the words.
+import { demo, draftLines, picked, request } from "../lib/prior-auth-demo";
+
+const [press, ask, work, answer, pick, pass, draft] = demo.steps;
+const rowY = (at: number) => 34 + at * 28;
+---
+
+<div class="demo">
+  <ol class="nodes" aria-hidden="true">
+    {demo.steps.map((step) => (
+      <li>{step.title}</li>
+    ))}
+  </ol>
+
+  <ol class="steps" aria-label="The steps">
+    <li>
+      <h2>1. {press?.title}</h2>
+      <svg viewBox="0 0 640 300" aria-hidden="true" focusable="false">
+        <rect class="box" x="140" y="60" width="360" height="180"></rect>
+        <text class="small" x="160" y="90">
+          Prior auth app
+        </text>
+        <g class="press-button">
+          <rect class="btn" x="180" y="122" width="280" height="56"></rect>
+          <text class="btn-text" x="320" y="157" text-anchor="middle">
+            Draft prior authorization
+          </text>
+        </g>
+        <g class="cursor">
+          <path
+            class="arrow"
+            d="M400 160 l0 34 l9 -9 l7 15 l6 -3 l-7 -15 l12 0 z"
+          ></path>
+        </g>
+      </svg>
+      <p>{press?.caption}</p>
+    </li>
+
+    <li>
+      <h2>2. {ask?.title}</h2>
+      <svg viewBox="0 0 640 300" aria-hidden="true" focusable="false">
+        <rect class="box" x="20" y="90" width="200" height="120"></rect>
+        <text class="small" x="40" y="155">
+          Prior auth app
+        </text>
+        <line class="wire" x1="220" y1="150" x2="460" y2="150"></line>
+        <text class="mono" x="340" y="130" text-anchor="middle">
+          {request}
+        </text>
+        <circle class="packet go-right" cx="230" cy="150" r="9"></circle>
+        <path
+          class="db"
+          d="M460 104 a70 16 0 0 0 140 0 v100 a70 16 0 0 1 -140 0 z"
+        ></path>
+        <ellipse class="db-top" cx="530" cy="104" rx="70" ry="16"></ellipse>
+        <text class="small" x="530" y="165" text-anchor="middle">
+          EHR
+        </text>
+      </svg>
+      <p>{ask?.caption}</p>
+    </li>
+
+    <li>
+      <h2>3. {work?.title}</h2>
+      <svg viewBox="0 0 640 300" aria-hidden="true" focusable="false">
+        <path
+          class="db"
+          d="M220 70 a100 22 0 0 0 200 0 v150 a100 22 0 0 1 -200 0 z"
+        ></path>
+        <ellipse class="db-top" cx="320" cy="70" rx="100" ry="22"></ellipse>
+        <rect class="meter b1" x="250" y="110" width="140" height="18"></rect>
+        <rect class="meter b2" x="250" y="145" width="140" height="18"></rect>
+        <rect class="meter b3" x="250" y="180" width="140" height="18"></rect>
+        <text class="mono" x="320" y="275" text-anchor="middle">
+          Looking up patient {demo.patient.id}
+        </text>
+      </svg>
+      <p>{work?.caption}</p>
+    </li>
+
+    <li>
+      <h2>4. {answer?.title}</h2>
+      <svg viewBox="0 0 640 300" aria-hidden="true" focusable="false">
+        <rect class="box" x="20" y="90" width="200" height="120"></rect>
+        <text class="small" x="40" y="155">
+          Prior auth app
+        </text>
+        <line class="wire" x1="220" y1="150" x2="460" y2="150"></line>
+        <text class="mono" x="340" y="130" text-anchor="middle">
+          200 OK
+        </text>
+        <text class="small" x="340" y="185" text-anchor="middle">
+          The whole record
+        </text>
+        <circle class="packet go-left" cx="450" cy="150" r="9"></circle>
+        <path
+          class="db"
+          d="M460 104 a70 16 0 0 0 140 0 v100 a70 16 0 0 1 -140 0 z"
+        ></path>
+        <ellipse class="db-top" cx="530" cy="104" rx="70" ry="16"></ellipse>
+        <text class="small" x="530" y="165" text-anchor="middle">
+          EHR
+        </text>
+      </svg>
+      <p>{answer?.caption}</p>
+    </li>
+
+    <li>
+      <h2>5. {pick?.title}</h2>
+      <svg viewBox="0 0 640 300" aria-hidden="true" focusable="false">
+        <rect class="box" x="60" y="10" width="520" height="280"></rect>
+        {demo.record.map((field, at) => (
+          <g class:list={["row", field.keep ? "kept" : "dropped"]}>
+            <text class="small" x="110" y={rowY(at)}>
+              {field.label}
+            </text>
+            <text class="mono" x="320" y={rowY(at)}>
+              {field.value}
+            </text>
+            {field.keep && (
+              <path
+                class="check"
+                d={`M80 ${String(rowY(at) - 6)} l6 6 l12 -12`}
+              />
+            )}
+          </g>
+        ))}
+      </svg>
+      <p>{pick?.caption}</p>
+    </li>
+
+    <li>
+      <h2>6. {pass?.title}</h2>
+      <svg viewBox="0 0 640 300" aria-hidden="true" focusable="false">
+        <g class="chips">
+          {picked.map((field, at) => (
+            <g>
+              <rect
+                class="chip"
+                x="30"
+                y={22 + at * 44}
+                width="200"
+                height="32"
+              />
+              <text class="small" x="44" y={44 + at * 44}>
+                {field.label}
+              </text>
+            </g>
+          ))}
+        </g>
+        <line class="wire" x1="250" y1="150" x2="420" y2="150"></line>
+        <rect class="box" x="420" y="90" width="200" height="120"></rect>
+        <text class="small" x="440" y="155">
+          Draft step
+        </text>
+      </svg>
+      <p>{pass?.caption}</p>
+    </li>
+
+    <li>
+      <h2>7. {draft?.title}</h2>
+      <svg viewBox="0 0 640 300" aria-hidden="true" focusable="false">
+        <g class="doc">
+          <rect class="box" x="110" y="6" width="420" height="232"></rect>
+          <text class="strong" x="130" y="36">
+            Prior authorization request
+          </text>
+          <text class="tag" x="510" y="36" text-anchor="end">
+            Draft
+          </text>
+          {draftLines.map((line, at) => (
+            <g>
+              <text class="small" x="130" y={72 + at * 27}>
+                {line.label}
+              </text>
+              <text class="mono" x="300" y={72 + at * 27}>
+                {line.value}
+              </text>
+            </g>
+          ))}
+        </g>
+        <g class="actions">
+          {demo.actions.map((action, at) => (
+            <g>
+              <rect
+                class="btn ghost"
+                x={130 + at * 135}
+                y="252"
+                width="115"
+                height="40"
+              />
+              <text
+                class="btn-text ink"
+                x={187 + at * 135}
+                y="278"
+                text-anchor="middle"
+              >
+                {action}
+              </text>
+            </g>
+          ))}
+        </g>
+      </svg>
+      <p>{draft?.caption}</p>
+    </li>
+  </ol>
+</div>
+
+<style>
+  /* Seven steps of 3.5 seconds each, one loop of 24.5 seconds. A step is
+     shown for its 1/7 of the loop, which is 14.28 percent. Only its
+     opacity changes, so a screen reader can read every step at any time. */
+  .demo {
+    --loop: 24.5s;
+    margin: 24px 0;
+  }
+
+  .nodes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 16px;
+    padding: 0;
+    list-style: none;
+    font: 600 13px/1.2 var(--sans);
+  }
+
+  .nodes li {
+    padding: 6px 10px;
+    border: var(--mid) solid var(--ink);
+    animation: node var(--loop) infinite both;
+  }
+
+  .steps {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .steps > li {
+    grid-area: 1 / 1;
+    border: var(--heavy) solid var(--ink);
+    padding: 16px;
+    background: var(--stock);
+    animation: show var(--loop) infinite both;
+  }
+
+  .steps h2 {
+    margin: 0 0 8px;
+    font-size: 20px;
+  }
+
+  .steps p {
+    margin: 8px 0 0;
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+    height: auto;
+    font-family: var(--sans);
+  }
+
+  .box {
+    fill: var(--stock);
+    stroke: var(--ink);
+    stroke-width: 3;
+  }
+
+  .btn {
+    fill: var(--ink);
+  }
+
+  .btn.ghost {
+    fill: var(--stock);
+    stroke: var(--ink);
+    stroke-width: 3;
+  }
+
+  .btn-text {
+    fill: var(--stock);
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  .btn-text.ink {
+    fill: var(--ink);
+  }
+
+  .small {
+    fill: var(--ink);
+    font-size: 17px;
+  }
+
+  .strong {
+    fill: var(--ink);
+    font-size: 20px;
+    font-weight: 800;
+  }
+
+  .tag {
+    fill: var(--signal);
+    font-size: 16px;
+    font-weight: 800;
+  }
+
+  .mono {
+    fill: var(--ink);
+    font-family: var(--mono);
+    font-size: 17px;
+  }
+
+  .wire {
+    stroke: var(--ink);
+    stroke-width: 3;
+    stroke-dasharray: 8 6;
+  }
+
+  .packet {
+    fill: var(--signal);
+  }
+
+  .db {
+    fill: var(--liner);
+    stroke: var(--ink);
+    stroke-width: 3;
+  }
+
+  .db-top {
+    fill: var(--stock);
+    stroke: var(--ink);
+    stroke-width: 3;
+  }
+
+  .meter {
+    fill: var(--carbon);
+  }
+
+  .arrow {
+    fill: var(--ink);
+    stroke: var(--stock);
+    stroke-width: 2;
+  }
+
+  .check {
+    fill: none;
+    stroke: var(--signal);
+    stroke-width: 4;
+  }
+
+  .dropped {
+    opacity: 0.35;
+  }
+
+  .chip {
+    fill: var(--liner);
+    stroke: var(--ink);
+    stroke-width: 2;
+  }
+
+  /* The packet sits in the middle of the wire when nothing moves. */
+  .go-right {
+    transform: translateX(110px);
+  }
+
+  .go-left {
+    transform: translateX(-110px);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .steps > li:nth-child(1),
+    .steps > li:nth-child(1) *,
+    .nodes li:nth-child(1) {
+      animation-delay: 0s;
+    }
+    .steps > li:nth-child(2),
+    .steps > li:nth-child(2) *,
+    .nodes li:nth-child(2) {
+      animation-delay: 3.5s;
+    }
+    .steps > li:nth-child(3),
+    .steps > li:nth-child(3) *,
+    .nodes li:nth-child(3) {
+      animation-delay: 7s;
+    }
+    .steps > li:nth-child(4),
+    .steps > li:nth-child(4) *,
+    .nodes li:nth-child(4) {
+      animation-delay: 10.5s;
+    }
+    .steps > li:nth-child(5),
+    .steps > li:nth-child(5) *,
+    .nodes li:nth-child(5) {
+      animation-delay: 14s;
+    }
+    .steps > li:nth-child(6),
+    .steps > li:nth-child(6) *,
+    .nodes li:nth-child(6) {
+      animation-delay: 17.5s;
+    }
+    .steps > li:nth-child(7),
+    .steps > li:nth-child(7) *,
+    .nodes li:nth-child(7) {
+      animation-delay: 21s;
+    }
+
+    .cursor {
+      animation: cursor var(--loop) infinite both;
+    }
+    .press-button .btn {
+      animation: pressed var(--loop) infinite both;
+    }
+    .go-right {
+      animation: right var(--loop) infinite both;
+    }
+    .go-left {
+      animation: left var(--loop) infinite both;
+    }
+    .meter {
+      animation: busy var(--loop) infinite both;
+    }
+    .dropped {
+      animation: drop var(--loop) infinite both;
+    }
+    .check {
+      animation: tick var(--loop) infinite both;
+    }
+    .chips {
+      animation: carry var(--loop) infinite both;
+    }
+    .doc {
+      animation: rise var(--loop) infinite both;
+    }
+    .actions {
+      animation: appear var(--loop) infinite both;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .steps {
+      display: block;
+    }
+    .steps > li {
+      animation: none;
+      margin-bottom: 16px;
+    }
+    .nodes li {
+      animation: none;
+    }
+  }
+
+  @keyframes show {
+    0% {
+      opacity: 0;
+    }
+    1% {
+      opacity: 1;
+    }
+    13.3% {
+      opacity: 1;
+    }
+    14.28%,
+    100% {
+      opacity: 0;
+    }
+  }
+
+  /* The first frame is the one a step waits in before its turn, so a
+     node is dark only from just after its turn starts. */
+  @keyframes node {
+    0% {
+      background: var(--stock);
+      color: var(--ink);
+    }
+    0.1%,
+    14.2% {
+      background: var(--ink);
+      color: var(--stock);
+    }
+    14.28%,
+    100% {
+      background: var(--stock);
+      color: var(--ink);
+    }
+  }
+
+  @keyframes cursor {
+    0% {
+      transform: translate(90px, 70px);
+    }
+    5%,
+    100% {
+      transform: translate(0, 0);
+    }
+  }
+
+  @keyframes pressed {
+    0%,
+    5.5% {
+      fill: var(--ink);
+    }
+    6%,
+    9% {
+      fill: var(--signal);
+    }
+    10%,
+    100% {
+      fill: var(--ink);
+    }
+  }
+
+  @keyframes right {
+    0%,
+    2% {
+      transform: translateX(0);
+    }
+    11%,
+    100% {
+      transform: translateX(220px);
+    }
+  }
+
+  @keyframes left {
+    0%,
+    2% {
+      transform: translateX(0);
+    }
+    11%,
+    100% {
+      transform: translateX(-220px);
+    }
+  }
+
+  @keyframes busy {
+    0%,
+    4%,
+    8%,
+    12%,
+    100% {
+      opacity: 1;
+    }
+    2%,
+    6%,
+    10% {
+      opacity: 0.25;
+    }
+  }
+
+  @keyframes drop {
+    0%,
+    4% {
+      opacity: 1;
+    }
+    7%,
+    100% {
+      opacity: 0.35;
+    }
+  }
+
+  @keyframes tick {
+    0%,
+    6% {
+      opacity: 0;
+    }
+    8%,
+    100% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes carry {
+    0%,
+    2% {
+      transform: translateX(0);
+      opacity: 1;
+    }
+    10% {
+      transform: translateX(300px);
+      opacity: 1;
+    }
+    12%,
+    100% {
+      transform: translateX(300px);
+      opacity: 0;
+    }
+  }
+
+  @keyframes rise {
+    0% {
+      transform: translateY(20px);
+      opacity: 0;
+    }
+    4%,
+    100% {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+
+  @keyframes appear {
+    0%,
+    6% {
+      opacity: 0;
+    }
+    8%,
+    100% {
+      opacity: 1;
+    }
+  }
+</style>
