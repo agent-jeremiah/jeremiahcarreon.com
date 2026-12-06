@@ -1,0 +1,166 @@
+---
+// Three small buildings that hold data, each signed with its name from
+// the script, stepped down left to right. A pipe slopes down from the top
+// of each one, over the roofs of the others, to the right edge. The pipes
+// fan out, each steeper than the one above it, so an item riding on one
+// clears the one above. A kit object, drawn about its anchor.
+import { OBJECTS } from "./objects";
+import { FLOOR, n } from "../../kit/draw";
+import Plate from "../../kit/Plate.astro";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+  /** Its words: the sign on each building. */
+  slots?: Record<string, string>;
+  layer?: "base" | "over";
+}
+
+const { x, station, label, slots = {}, layer = "base" } = Astro.props;
+// Each building: its left edge, its top, its color, the name on it, and
+// how steep its pipe is.
+const WIDE = 120;
+const buildings = [
+  { left: -190, top: 270, fill: "blue", sign: slots.source1, slope: 0.12 },
+  { left: -60, top: 370, fill: "violet", sign: slots.source2, slope: 0.24 },
+  { left: 70, top: 470, fill: "blue", sign: slots.source3, slope: 0.5 },
+];
+// Each pipe leaves its building's right wall near the top, and slopes
+// down to the right edge.
+const RIGHT = OBJECTS.sources.width - OBJECTS.sources.anchor;
+const pipes = buildings.map((one) => {
+  const x0 = one.left + WIDE;
+  const y0 = one.top + 15;
+  return { x0, y0, y1: y0 + (RIGHT - 11 - x0) * one.slope };
+});
+const lights = ["src-light1", "src-light2", "src-light3"];
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="60" cy="340" rx="300" ry="250" />
+      <ellipse class="shadow" cx="40" cy={FLOOR + 3} rx="260" ry="12" />
+      <g class="lift" data-object="sources">
+        {buildings.map((one, at) => (
+          <g>
+            <rect
+              class="steel"
+              x={one.left - 6}
+              y={one.top - 8}
+              width={WIDE + 12}
+              height="14"
+              rx="4"
+            />
+            <rect
+              class={one.fill}
+              x={one.left}
+              y={one.top}
+              width={WIDE}
+              height={FLOOR - one.top}
+            />
+            <rect
+              class="paper"
+              x={one.left + 4}
+              y={one.top + 14}
+              width={WIDE - 8}
+              height="40"
+              rx="6"
+            />
+            {/* A row of windows that light in turn, and a door. */}
+            {[0, 1].map((column) => (
+              <rect
+                class="yellow"
+                data-part={column === 0 ? lights[at] : undefined}
+                x={one.left + 22 + column * 46}
+                y={one.top + 62}
+                width="30"
+                height="22"
+                rx="4"
+                opacity={column === 0 ? undefined : "0.3"}
+              />
+            ))}
+            <rect
+              class="ground soft"
+              x={one.left + 40}
+              y={FLOOR - 44}
+              width="40"
+              height="44"
+              rx="4"
+            />
+          </g>
+        ))}
+        <g data-part="src-glow">
+          {buildings.map((one) => (
+            <rect
+              class="window-glow"
+              x={one.left + 14}
+              y={one.top + 56}
+              width="92"
+              height="34"
+              rx="8"
+            />
+          ))}
+        </g>
+        {/* The pipes, each from a dark hatch in its wall. */}
+        {pipes.map((one) => (
+          <g>
+            <path
+              class="pipe"
+              d={`M${n(one.x0)} ${n(one.y0)} L${n(RIGHT - 11)} ${n(one.y1)}`}
+            />
+            <rect
+              class="ground"
+              x={one.x0 - 12}
+              y={one.y0 - 16}
+              width="16"
+              height="32"
+              rx="4"
+            />
+          </g>
+        ))}
+        <g data-part="src-hatch">
+          {pipes.map((one) => (
+            <rect
+              class="yellow"
+              x={one.x0 - 10}
+              y={one.y0 - 13}
+              width="8"
+              height="26"
+              rx="3"
+            />
+          ))}
+        </g>
+        <circle class="bad" data-part="src-red" cx="-130" cy="248" r="8" />
+      </g>
+      <Plate label={label} x={60} />
+    </g>
+  </g>
+)}
+{layer === "over" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    {/* The signs' words, apart from the button, so its name stays its own.
+        They lift and dim with the station. */}
+    <g class="station" data-station={station} aria-hidden="true">
+      <g class="lift">
+        {buildings.map((one) => (
+          <text
+            class="source-sign"
+            x={one.left + WIDE / 2}
+            y={one.top + 44}
+            text-anchor="middle"
+          >
+            {one.sign ?? ""}
+          </text>
+        ))}
+      </g>
+    </g>
+  </g>
+)}

@@ -1,0 +1,1643 @@
+{
+  "stations": [
+    {
+      "id": "sources",
+      "label": "Sources"
+    },
+    {
+      "id": "wash",
+      "label": "Cleaning"
+    },
+    {
+      "id": "warehouse",
+      "label": "Warehouse"
+    },
+    {
+      "id": "catalog",
+      "label": "Card catalog"
+    },
+    {
+      "id": "agent",
+      "label": "The chat bot"
+    },
+    {
+      "id": "chat",
+      "label": "Chat"
+    }
+  ],
+  "parts": {
+    "camera": {
+      "dx": 1240,
+      "dy": 430,
+      "s": 2560,
+      "sx": 480
+    },
+    "src-light1": {
+      "o": 0.3
+    },
+    "src-light2": {
+      "o": 0.3
+    },
+    "src-light3": {
+      "o": 0.3
+    },
+    "src-glow": {
+      "o": 0
+    },
+    "src-hatch": {
+      "o": 0
+    },
+    "src-red": {
+      "o": 0
+    },
+    "wash-light": {
+      "o": 0.3
+    },
+    "wash-red": {
+      "o": 0
+    },
+    "wash-glow": {
+      "o": 0
+    },
+    "spray": {
+      "o": 0
+    },
+    "wash-belt": {},
+    "ware-lamp": {
+      "o": 0.3
+    },
+    "ware-glow": {
+      "o": 0
+    },
+    "ware-red": {
+      "o": 0
+    },
+    "cat-drawer1": {},
+    "cat-drawer2": {},
+    "cat-drawer3": {},
+    "cat-card1": {
+      "o": 0
+    },
+    "cat-card2": {
+      "o": 0
+    },
+    "cat-card3": {
+      "o": 0
+    },
+    "cat-lamp": {
+      "o": 0.3
+    },
+    "cat-red": {
+      "o": 0
+    },
+    "pupils": {},
+    "eyes-shut": {
+      "o": 0
+    },
+    "arm": {},
+    "chat-glow": {
+      "o": 0
+    },
+    "chat-lamp": {
+      "o": 0.6
+    },
+    "chat-red": {
+      "o": 0
+    },
+    "chat-ask": {
+      "o": 0,
+      "s": 0.8
+    },
+    "chat-ask2": {
+      "o": 0,
+      "s": 0.8
+    },
+    "chat-answer": {
+      "o": 0,
+      "s": 0.8
+    },
+    "chat-none": {
+      "o": 0,
+      "s": 0.8
+    },
+    "chat-tag1": {},
+    "chat-tag2": {},
+    "job": {
+      "o": 0,
+      "s": 0.5
+    },
+    "question": {
+      "o": 0
+    },
+    "answer": {
+      "o": 0
+    },
+    "crate1-raw": {},
+    "crate1-clean": {
+      "o": 0
+    },
+    "thread1": {
+      "d": 0
+    },
+    "thread1-lit": {
+      "o": 0
+    },
+    "crate2-raw": {},
+    "crate2-clean": {
+      "o": 0
+    },
+    "thread2": {
+      "d": 0
+    },
+    "thread2-lit": {
+      "o": 0
+    },
+    "crate3-raw": {},
+    "crate3-clean": {
+      "o": 0
+    },
+    "thread3": {
+      "d": 0
+    },
+    "thread3-lit": {
+      "o": 0
+    },
+    "crate1": {
+      "dx": 40,
+      "dy": -34,
+      "r": 7,
+      "o": 0,
+      "s": 0.4
+    },
+    "crate2": {
+      "dx": 170,
+      "dy": 71,
+      "r": 13,
+      "o": 0,
+      "s": 0.4
+    },
+    "crate3": {
+      "dx": 300,
+      "dy": 181,
+      "r": 27,
+      "o": 0,
+      "s": 0.4
+    },
+    "card1": {
+      "dx": 950,
+      "dy": 247,
+      "o": 0,
+      "s": 0.4
+    },
+    "card2": {
+      "dx": 1030,
+      "dy": 167,
+      "o": 0,
+      "s": 0.4
+    },
+    "card3": {
+      "dx": 1110,
+      "dy": 87,
+      "o": 0,
+      "s": 0.4
+    },
+    "beacon-red": {
+      "o": 0
+    },
+    "bolt1": {
+      "d": 0,
+      "o": 0
+    },
+    "bolt2": {
+      "d": 0,
+      "o": 0
+    },
+    "bolt3": {
+      "d": 0,
+      "o": 0
+    },
+    "dev-slack": {
+      "dx": 520,
+      "o": 0
+    },
+    "dev-email": {
+      "dx": 520,
+      "o": 0
+    },
+    "dev-text": {
+      "dx": 520,
+      "o": 0
+    },
+    "cable-lit": {
+      "o": 0
+    }
+  },
+  "opening": {
+    "camera": {
+      "dx": 1240,
+      "dy": 430,
+      "s": 2560,
+      "sx": 480
+    }
+  },
+  "steps": [
+    {
+      "id": "sources",
+      "station": "sources",
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 270,
+              "dy": 430,
+              "s": 640,
+              "sx": 480
+            },
+            "src-glow": {
+              "o": 1
+            }
+          },
+          "duration": 600,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "src-light1": {
+              "o": 1
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "src-light1": {
+              "o": 0.3
+            },
+            "src-light2": {
+              "o": 1
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "src-light2": {
+              "o": 0.3
+            },
+            "src-light3": {
+              "o": 1
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "src-light3": {
+              "o": 0.3
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "src-hatch": {
+              "o": 1
+            },
+            "crate1": {
+              "o": 1,
+              "s": 1.1
+            },
+            "crate2": {
+              "o": 1,
+              "s": 1.1
+            },
+            "crate3": {
+              "o": 1,
+              "s": 1.1
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "crate1": {
+              "s": 1
+            },
+            "crate2": {
+              "s": 1
+            },
+            "crate3": {
+              "s": 1
+            }
+          },
+          "duration": 150
+        },
+        {
+          "pose": {
+            "crate1": {
+              "dx": 370,
+              "dy": 5
+            },
+            "crate2": {
+              "dx": 370,
+              "dy": 119
+            },
+            "crate3": {
+              "dx": 370,
+              "dy": 216
+            }
+          },
+          "duration": 700,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "crate1": {
+              "dx": 364
+            },
+            "crate2": {
+              "dx": 364
+            },
+            "crate3": {
+              "dx": 364
+            }
+          },
+          "duration": 120,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "crate1": {
+              "dx": 370,
+              "dy": 5
+            },
+            "crate2": {
+              "dx": 370,
+              "dy": 119
+            },
+            "crate3": {
+              "dx": 370,
+              "dy": 216
+            },
+            "src-hatch": {
+              "o": 0
+            },
+            "src-glow": {
+              "o": 0
+            }
+          },
+          "duration": 130
+        }
+      ],
+      "tape": ["Pulled from three sources."]
+    },
+    {
+      "id": "clean",
+      "station": "wash",
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 820,
+              "dy": 430,
+              "s": 640,
+              "sx": 480
+            },
+            "wash-light": {
+              "o": 1
+            }
+          },
+          "duration": 500,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "crate1": {
+              "dx": 465,
+              "dy": -65,
+              "r": 0
+            },
+            "crate2": {
+              "dx": 435,
+              "dy": 69,
+              "r": 0
+            },
+            "crate3": {
+              "dx": 405,
+              "dy": 186,
+              "r": 0
+            }
+          },
+          "duration": 250,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "crate1": {
+              "dx": 560,
+              "dy": 259
+            },
+            "crate2": {
+              "dx": 500,
+              "dy": 259
+            },
+            "crate3": {
+              "dx": 440,
+              "dy": 259
+            }
+          },
+          "duration": 250,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "spray": {
+              "o": 1
+            },
+            "wash-glow": {
+              "o": 1
+            }
+          },
+          "duration": 250,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "crate1": {
+              "dx": 610,
+              "dy": 259
+            },
+            "crate2": {
+              "dx": 550,
+              "dy": 259
+            },
+            "crate3": {
+              "dx": 490,
+              "dy": 259
+            },
+            "wash-belt": {
+              "dx": -28
+            }
+          },
+          "duration": 225,
+          "ease": "linear"
+        },
+        {
+          "pose": {
+            "wash-belt": {
+              "dx": 0
+            }
+          },
+          "duration": 0
+        },
+        {
+          "pose": {
+            "crate1-raw": {
+              "o": 0
+            },
+            "crate1-clean": {
+              "o": 1
+            },
+            "crate1": {
+              "s": 1.12
+            }
+          },
+          "duration": 120,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "crate1": {
+              "dx": 670,
+              "dy": 259
+            },
+            "crate2": {
+              "dx": 610,
+              "dy": 259
+            },
+            "crate3": {
+              "dx": 550,
+              "dy": 259
+            },
+            "wash-belt": {
+              "dx": -28
+            }
+          },
+          "duration": 270,
+          "ease": "linear"
+        },
+        {
+          "pose": {
+            "wash-belt": {
+              "dx": 0
+            }
+          },
+          "duration": 0
+        },
+        {
+          "pose": {
+            "crate2-raw": {
+              "o": 0
+            },
+            "crate2-clean": {
+              "o": 1
+            },
+            "crate2": {
+              "s": 1.12
+            },
+            "crate1": {
+              "s": 1
+            }
+          },
+          "duration": 120,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "crate1": {
+              "dx": 730,
+              "dy": 259
+            },
+            "crate2": {
+              "dx": 670,
+              "dy": 259
+            },
+            "crate3": {
+              "dx": 610,
+              "dy": 259
+            },
+            "wash-belt": {
+              "dx": -28
+            }
+          },
+          "duration": 270,
+          "ease": "linear"
+        },
+        {
+          "pose": {
+            "wash-belt": {
+              "dx": 0
+            }
+          },
+          "duration": 0
+        },
+        {
+          "pose": {
+            "crate3-raw": {
+              "o": 0
+            },
+            "crate3-clean": {
+              "o": 1
+            },
+            "crate3": {
+              "s": 1.12
+            },
+            "crate2": {
+              "s": 1
+            }
+          },
+          "duration": 120,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "crate1": {
+              "dx": 780,
+              "dy": 259
+            },
+            "crate2": {
+              "dx": 720,
+              "dy": 259
+            },
+            "crate3": {
+              "dx": 660,
+              "dy": 259
+            },
+            "wash-belt": {
+              "dx": -28
+            }
+          },
+          "duration": 225,
+          "ease": "linear"
+        },
+        {
+          "pose": {
+            "wash-belt": {
+              "dx": 0
+            }
+          },
+          "duration": 0
+        },
+        {
+          "pose": {
+            "crate1": {
+              "s": 1
+            },
+            "crate2": {
+              "s": 1
+            },
+            "crate3": {
+              "s": 1
+            },
+            "spray": {
+              "o": 0
+            },
+            "wash-glow": {
+              "o": 0
+            },
+            "wash-light": {
+              "o": 0.3
+            }
+          },
+          "duration": 300
+        }
+      ],
+      "tape": ["Cleaned. One shape."]
+    },
+    {
+      "id": "land",
+      "station": "warehouse",
+      "frames": [
+        {
+          "pose": {
+            "ware-lamp": {
+              "o": 1
+            },
+            "ware-glow": {
+              "o": 1
+            }
+          },
+          "duration": 500,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "crate1": {
+              "s": 0.92
+            },
+            "crate2": {
+              "s": 0.92
+            },
+            "crate3": {
+              "s": 0.92
+            }
+          },
+          "duration": 150,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "crate1": {
+              "s": 1
+            },
+            "crate2": {
+              "s": 1
+            },
+            "crate3": {
+              "s": 1
+            }
+          },
+          "duration": 0
+        },
+        {
+          "pose": {
+            "crate1": {
+              "dx": 865,
+              "dy": 157
+            },
+            "camera": {
+              "dx": 1120,
+              "dy": 430,
+              "s": 640,
+              "sx": 480
+            }
+          },
+          "duration": 400,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "crate1": {
+              "dx": 950,
+              "dy": 247
+            },
+            "crate2": {
+              "dx": 875,
+              "dy": 77
+            }
+          },
+          "duration": 400,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "crate2": {
+              "dx": 1030,
+              "dy": 167
+            },
+            "crate3": {
+              "dx": 885,
+              "dy": -3
+            }
+          },
+          "duration": 400,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "crate3": {
+              "dx": 1110,
+              "dy": 87
+            }
+          },
+          "duration": 400,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "crate1": {
+              "s": 1.08
+            },
+            "crate2": {
+              "s": 1.08
+            },
+            "crate3": {
+              "s": 1.08
+            },
+            "ware-lamp": {
+              "o": 1
+            }
+          },
+          "duration": 150,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "crate1": {
+              "s": 1
+            },
+            "crate2": {
+              "s": 1
+            },
+            "crate3": {
+              "s": 1
+            },
+            "ware-lamp": {
+              "o": 0.3
+            },
+            "ware-glow": {
+              "o": 0
+            }
+          },
+          "duration": 250
+        }
+      ],
+      "tape": ["Loaded into the warehouse."]
+    },
+    {
+      "id": "search",
+      "station": "catalog",
+      "also": ["warehouse"],
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 1360,
+              "dy": 430,
+              "s": 680,
+              "sx": 480
+            },
+            "cat-drawer1": {
+              "dx": -46
+            },
+            "cat-drawer2": {
+              "dx": -46
+            },
+            "cat-drawer3": {
+              "dx": -46
+            },
+            "ware-lamp": {
+              "o": 1
+            }
+          },
+          "duration": 450,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "card1": {
+              "dx": 950,
+              "dy": 197,
+              "o": 1,
+              "s": 1
+            },
+            "card2": {
+              "dx": 1030,
+              "dy": 117,
+              "o": 1,
+              "s": 1
+            },
+            "card3": {
+              "dx": 1110,
+              "dy": 37,
+              "o": 1,
+              "s": 1
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "card1": {
+              "dx": 1130,
+              "dy": 127
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "card1": {
+              "dx": 1310,
+              "dy": 214
+            },
+            "card2": {
+              "dx": 1170,
+              "dy": 47
+            }
+          },
+          "duration": 300,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "card2": {
+              "dx": 1310,
+              "dy": 142
+            },
+            "card3": {
+              "dx": 1210,
+              "dy": -33
+            }
+          },
+          "duration": 300,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "card3": {
+              "dx": 1310,
+              "dy": 70
+            }
+          },
+          "duration": 300,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "card1": {
+              "o": 0,
+              "s": 0.6
+            },
+            "card2": {
+              "o": 0,
+              "s": 0.6
+            },
+            "card3": {
+              "o": 0,
+              "s": 0.6
+            },
+            "cat-card1": {
+              "o": 1
+            },
+            "cat-card2": {
+              "o": 1
+            },
+            "cat-card3": {
+              "o": 1
+            }
+          },
+          "duration": 200,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "cat-drawer1": {
+              "dx": 0
+            },
+            "cat-drawer2": {
+              "dx": 0
+            },
+            "cat-drawer3": {
+              "dx": 0
+            },
+            "ware-lamp": {
+              "o": 0.3
+            },
+            "thread1": {
+              "d": 1
+            },
+            "thread2": {
+              "d": 1
+            },
+            "thread3": {
+              "d": 1
+            }
+          },
+          "duration": 500,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "cat-lamp": {
+              "o": 1
+            }
+          },
+          "duration": 150,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "cat-lamp": {
+              "o": 0.3
+            }
+          },
+          "duration": 150
+        }
+      ],
+      "tape": ["Indexed for search."]
+    },
+    {
+      "id": "ask",
+      "station": "agent",
+      "also": ["chat"],
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 2340,
+              "dy": 420,
+              "s": 640,
+              "sx": 500
+            },
+            "chat-glow": {
+              "o": 1
+            }
+          },
+          "duration": 500,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "chat-ask": {
+              "o": 1,
+              "s": 1
+            },
+            "chat-ask2": {
+              "o": 0
+            },
+            "chat-answer": {
+              "o": 0
+            },
+            "chat-none": {
+              "o": 0
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {},
+          "duration": 400
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 2100,
+              "dy": 45,
+              "o": 0,
+              "s": 0.4
+            },
+            "question": {
+              "o": 1
+            },
+            "answer": {
+              "o": 0
+            }
+          },
+          "duration": 0
+        },
+        {
+          "pose": {
+            "job": {
+              "o": 1,
+              "s": 1
+            },
+            "pupils": {
+              "dx": -14,
+              "dy": -8
+            }
+          },
+          "duration": 250,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 1857.5,
+              "dy": -35
+            },
+            "camera": {
+              "dx": 1830,
+              "dy": 430,
+              "s": 640,
+              "sx": 480
+            }
+          },
+          "duration": 400,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "chat-glow": {
+              "o": 0
+            },
+            "pupils": {
+              "dx": -18,
+              "dy": 6
+            },
+            "job": {
+              "dx": 1615,
+              "dy": 145
+            }
+          },
+          "duration": 400,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "pupils": {
+              "dx": -10,
+              "dy": 2
+            }
+          },
+          "duration": 250,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "pupils": {
+              "dy": 0
+            }
+          },
+          "duration": 250
+        }
+      ],
+      "tape": ["Question in."]
+    },
+    {
+      "id": "answer",
+      "station": "chat",
+      "also": ["catalog", "agent"],
+      "frames": [
+        {
+          "pose": {
+            "camera": {
+              "dx": 1480,
+              "dy": 430,
+              "s": 760,
+              "sx": 480
+            },
+            "pupils": {
+              "dx": -22,
+              "dy": -4
+            }
+          },
+          "duration": 450,
+          "ease": "inOut"
+        },
+        {
+          "pose": {
+            "cat-drawer3": {
+              "dx": -46
+            },
+            "cat-drawer2": {
+              "dx": -46
+            },
+            "cat-lamp": {
+              "o": 1
+            }
+          },
+          "duration": 200,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "card3": {
+              "dx": 1264,
+              "dy": 30,
+              "o": 1,
+              "s": 1
+            },
+            "card2": {
+              "dx": 1264,
+              "dy": 102,
+              "o": 1,
+              "s": 1
+            },
+            "thread3-lit": {
+              "o": 1
+            },
+            "thread2-lit": {
+              "o": 1
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "camera": {
+              "dx": 1710,
+              "dy": 430,
+              "s": 690,
+              "sx": 480
+            },
+            "card3": {
+              "dx": 1439.5,
+              "dy": -30
+            },
+            "card2": {
+              "dx": 1439.5,
+              "dy": 22
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "card3": {
+              "dx": 1615,
+              "dy": 145
+            },
+            "card2": {
+              "dx": 1627,
+              "dy": 133
+            },
+            "cat-drawer3": {
+              "dx": 0
+            },
+            "cat-drawer2": {
+              "dx": 0
+            },
+            "cat-lamp": {
+              "o": 0.3
+            },
+            "arm": {
+              "r": -35
+            }
+          },
+          "duration": 300,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "card3": {
+              "o": 0,
+              "s": 0.6
+            },
+            "card2": {
+              "o": 0,
+              "s": 0.6
+            },
+            "question": {
+              "o": 0
+            },
+            "answer": {
+              "o": 1
+            },
+            "job": {
+              "s": 1.15
+            },
+            "arm": {
+              "r": 0
+            }
+          },
+          "duration": 200,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "job": {
+              "dx": 1822.5,
+              "dy": 65
+            },
+            "camera": {
+              "dx": 2340,
+              "dy": 420,
+              "s": 640,
+              "sx": 500
+            }
+          },
+          "duration": 350,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "pupils": {
+              "dx": 22,
+              "dy": -2
+            },
+            "job": {
+              "dx": 2030,
+              "dy": 155
+            }
+          },
+          "duration": 350,
+          "ease": "in"
+        },
+        {
+          "pose": {
+            "job": {
+              "o": 0,
+              "s": 0.6
+            },
+            "chat-answer": {
+              "o": 1,
+              "s": 1
+            },
+            "chat-glow": {
+              "o": 1
+            }
+          },
+          "duration": 300,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "chat-tag1": {
+              "s": 1.15
+            },
+            "chat-tag2": {
+              "s": 1.15
+            }
+          },
+          "duration": 150,
+          "ease": "out"
+        },
+        {
+          "pose": {
+            "chat-tag1": {
+              "s": 1
+            },
+            "chat-tag2": {
+              "s": 1
+            },
+            "chat-glow": {
+              "o": 0
+            }
+          },
+          "duration": 150
+        }
+      ],
+      "tape": ["Answered from two sources."]
+    }
+  ],
+  "end": [
+    {
+      "pose": {
+        "camera": {
+          "dx": 1240,
+          "dy": 505,
+          "s": 2560,
+          "sx": 300
+        },
+        "cable-lit": {
+          "o": 1
+        }
+      },
+      "duration": 900,
+      "ease": "inOut"
+    }
+  ],
+  "troubles": [
+    {
+      "id": "nothing-on-file",
+      "label": "Nothing on file",
+      "from": "ask",
+      "beats": [
+        {
+          "caption": "Someone asks about suppliers.",
+          "station": "agent",
+          "also": ["chat"],
+          "frames": [
+            {
+              "pose": {
+                "camera": {
+                  "dx": 2340,
+                  "dy": 420,
+                  "s": 640,
+                  "sx": 500
+                },
+                "chat-glow": {
+                  "o": 1
+                }
+              },
+              "duration": 500,
+              "ease": "inOut"
+            },
+            {
+              "pose": {
+                "chat-ask2": {
+                  "o": 1,
+                  "s": 1
+                },
+                "chat-ask": {
+                  "o": 0
+                },
+                "chat-answer": {
+                  "o": 0
+                },
+                "chat-none": {
+                  "o": 0
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {},
+              "duration": 400
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 2100,
+                  "dy": 45,
+                  "o": 0,
+                  "s": 0.4
+                },
+                "question": {
+                  "o": 1
+                },
+                "answer": {
+                  "o": 0
+                }
+              },
+              "duration": 0
+            },
+            {
+              "pose": {
+                "job": {
+                  "o": 1,
+                  "s": 1
+                },
+                "pupils": {
+                  "dx": -14,
+                  "dy": -8
+                }
+              },
+              "duration": 250,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 1857.5,
+                  "dy": -35
+                },
+                "camera": {
+                  "dx": 1830,
+                  "dy": 430,
+                  "s": 640,
+                  "sx": 480
+                }
+              },
+              "duration": 400,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "chat-glow": {
+                  "o": 0
+                },
+                "pupils": {
+                  "dx": -18,
+                  "dy": 6
+                },
+                "job": {
+                  "dx": 1615,
+                  "dy": 145
+                }
+              },
+              "duration": 400,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "pupils": {
+                  "dx": -10,
+                  "dy": 2
+                }
+              },
+              "duration": 250,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "pupils": {
+                  "dy": 0
+                }
+              },
+              "duration": 250
+            }
+          ],
+          "tape": ["Question in: suppliers."]
+        },
+        {
+          "caption": "With no source, it says so. It does not make one up.",
+          "station": "chat",
+          "also": ["catalog", "agent"],
+          "frames": [
+            {
+              "pose": {
+                "camera": {
+                  "dx": 1710,
+                  "dy": 430,
+                  "s": 690,
+                  "sx": 480
+                },
+                "pupils": {
+                  "dx": -22,
+                  "dy": -4
+                }
+              },
+              "duration": 450,
+              "ease": "inOut"
+            },
+            {
+              "pose": {
+                "cat-drawer1": {
+                  "dx": -46
+                },
+                "cat-drawer2": {
+                  "dx": -46
+                },
+                "cat-drawer3": {
+                  "dx": -46
+                },
+                "cat-lamp": {
+                  "o": 1
+                }
+              },
+              "duration": 250,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "pupils": {
+                  "dx": -22,
+                  "dy": 8
+                }
+              },
+              "duration": 250
+            },
+            {
+              "pose": {
+                "pupils": {
+                  "dx": -14,
+                  "dy": 0
+                },
+                "cat-red": {
+                  "o": 1
+                }
+              },
+              "duration": 120
+            },
+            {
+              "pose": {
+                "pupils": {
+                  "dx": 14
+                }
+              },
+              "duration": 120
+            },
+            {
+              "pose": {
+                "pupils": {
+                  "dx": -10
+                }
+              },
+              "duration": 120
+            },
+            {
+              "pose": {
+                "pupils": {
+                  "dx": 10
+                }
+              },
+              "duration": 120
+            },
+            {
+              "pose": {
+                "pupils": {
+                  "dx": 0,
+                  "dy": 0
+                },
+                "cat-drawer1": {
+                  "dx": 0
+                },
+                "cat-drawer2": {
+                  "dx": 0
+                },
+                "cat-drawer3": {
+                  "dx": 0
+                },
+                "cat-lamp": {
+                  "o": 0.3
+                }
+              },
+              "duration": 250
+            },
+            {
+              "pose": {
+                "question": {
+                  "o": 0
+                },
+                "answer": {
+                  "o": 1
+                },
+                "job": {
+                  "s": 1.15
+                }
+              },
+              "duration": 200,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "job": {
+                  "dx": 1822.5,
+                  "dy": 65
+                },
+                "camera": {
+                  "dx": 2340,
+                  "dy": 420,
+                  "s": 640,
+                  "sx": 500
+                }
+              },
+              "duration": 350,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "pupils": {
+                  "dx": 22,
+                  "dy": -2
+                },
+                "job": {
+                  "dx": 2030,
+                  "dy": 155
+                }
+              },
+              "duration": 350,
+              "ease": "in"
+            },
+            {
+              "pose": {
+                "job": {
+                  "o": 0,
+                  "s": 0.6
+                },
+                "chat-none": {
+                  "o": 1,
+                  "s": 1
+                },
+                "chat-glow": {
+                  "o": 1
+                }
+              },
+              "duration": 300,
+              "ease": "out"
+            },
+            {
+              "pose": {
+                "chat-glow": {
+                  "o": 0
+                }
+              },
+              "duration": 150
+            }
+          ],
+          "tape": ["No source on file. Said so."]
+        }
+      ]
+    }
+  ],
+  "sends": {}
+}

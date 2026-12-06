@@ -1,0 +1,74 @@
+---
+// A wide warehouse with its front open, so its shelves show. A kit
+// object, drawn about its anchor. Its racks hold one item on each shelf,
+// bottom to top. A few dim boxes already on the shelves make it a store.
+import { OBJECTS } from "./objects";
+import { FLOOR, n } from "../../kit/draw";
+import Plate from "../../kit/Plate.astro";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+  slots?: Record<string, string>;
+  layer?: "base" | "over";
+}
+
+const { x, station, label, layer = "base" } = Astro.props;
+// Each shelf's top is where an item on it sits.
+const shelves = OBJECTS.warehouse.racks.map((rack) => rack.y + 28);
+const stored = [
+  { x: 40, y: shelves[0] ?? 0 },
+  { x: 100, y: shelves[0] ?? 0 },
+  { x: -100, y: shelves[1] ?? 0 },
+  { x: 70, y: shelves[1] ?? 0 },
+  { x: -60, y: shelves[2] ?? 0 },
+];
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="0" cy="360" rx="270" ry="240" />
+      <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="240" ry="12" />
+      <g class="lift" data-object="warehouse">
+        <path class="violet" d="M-220 306 L0 236 L220 306 Z" />
+        <rect class="blue" x="-200" y="300" width="400" height="300" />
+        <circle class="yellow" data-part="ware-lamp" cx="0" cy="282" r="10" />
+        <circle class="bad" data-part="ware-red" cx="0" cy="282" r="10" />
+        {/* The open front, and the shelves inside it. */}
+        <rect class="ground" x="-168" y="326" width="336" height="274" />
+        <rect
+          class="window-glow"
+          data-part="ware-glow"
+          x="-168"
+          y="326"
+          width="336"
+          height="274"
+        />
+        <rect class="steel dim" x="-152" y="330" width="10" height="270" />
+        <rect class="steel dim" x="142" y="330" width="10" height="270" />
+        {shelves.map((top) => (
+          <rect class="steel" x="-156" y={top} width="312" height="10" rx="3" />
+        ))}
+        {stored.map((one) => (
+          <rect
+            class="steel dim"
+            x={one.x - 22}
+            y={one.y - 40}
+            width="44"
+            height="40"
+            rx="4"
+          />
+        ))}
+      </g>
+      <Plate label={label} />
+    </g>
+  </g>
+)}
