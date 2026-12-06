@@ -1,20 +1,104 @@
-// The link preview: what another app shows when someone pastes this
-// site's address into it. It is a title, a line of text, and one picture.
+// The link preview: what another app shows when someone pastes an address
+// of this site into it. It is a title, a line of text, and one picture.
 //
-// The picture is a photo of the page at /link-preview. `pnpm run print`
-// takes it after the build, with the same browser the tests use.
+// The home page's picture shows the monitor with the title card on it.
+// A job with a scene gets its own picture: the monitor with that job's
+// scene at its best step, the job's name large, and my name small. Every
+// other page uses the home page's picture.
+//
+// Each picture is a photo of a page at /link-preview, made by
+// `pnpm run print` after the build. The monitor's screen on that page is
+// itself a photo, taken first, of the real page at the step named here.
 
-/** The picture: where it is served, the page it is a photo of, and its size. */
-export const picture = {
+import { demo } from "./prior-auth-demo.ts";
+
+/** The size of every picture, in pixels. LinkedIn asks for at least this. */
+export const SIZE = { width: 1200, height: 627 } as const;
+
+/**
+ * The heaviest a picture may be, in bytes. LinkedIn's help page on
+ * sharing says "Max file size: 5 MB". I read that as 5,000,000 bytes,
+ * the smaller of the two ways to read it.
+ */
+export const SIZE_LIMIT = 5_000_000;
+
+/** A job whose scene is drawn, and the step its picture stops at. */
+export interface Shot {
+  job: string;
+  /** The id of the step that shows the job best. */
+  step: string;
+  /** The job's steps, in order, as the player lists them. */
+  steps: readonly { id: string; caption: string }[];
+}
+
+/**
+ * The jobs with a scene. A job joins this list when its scene is drawn.
+ * Until then its page uses the home page's picture.
+ */
+export const SHOTS: readonly Shot[] = [
+  // The letter step: the letter on the desk, with the four fields filled.
+  { job: "prior-authorization", step: "letter", steps: demo.steps },
+];
+
+/** One picture, and how it is made. */
+export interface Picture {
+  /** The job it shows. None: the home page's picture. */
+  job?: string;
+  /** Where the picture is served. */
+  path: string;
+  /** The page the picture is a photo of. */
+  page: string;
+  /** Where the photo of the screen is served, for that page to show. */
+  screen: string;
+  /** The real page the screen is a photo of. */
+  from: string;
+  /** The step the screen stops at, as the player numbers it from 1. */
+  step?: { number: number; caption: string };
+}
+
+const HOME: Picture = {
   path: "/link-preview.png",
   page: "/link-preview",
-  /** In pixels. Apps that show a wide picture ask for about this shape. */
-  width: 1200,
-  height: 630,
-} as const;
+  screen: "/link-preview/screen/home.png",
+  from: "/",
+};
 
-/** The facts the picture shows. */
-export interface PictureFacts {
+function pictureOf(shot: Shot): Picture {
+  const at = shot.steps.findIndex((one) => one.id === shot.step);
+  if (at < 0) {
+    throw new Error(`The scene for ${shot.job} has no step ${shot.step}.`);
+  }
+  const step = shot.steps[at];
+  return {
+    job: shot.job,
+    path: `/link-preview/${shot.job}.png`,
+    page: `/link-preview/${shot.job}`,
+    screen: `/link-preview/screen/${shot.job}.png`,
+    from: `/job/${shot.job}`,
+    step: { number: at + 1, caption: step.caption },
+  };
+}
+
+/** The picture for a job's page, or the home page's when it has no scene. */
+export function pictureFor(
+  job?: string,
+  shots: readonly Shot[] = SHOTS,
+): Picture {
+  const shot = shots.find((one) => one.job === job);
+  return shot === undefined ? HOME : pictureOf(shot);
+}
+
+/** Every picture the print makes: the home page's first, then each job's. */
+export function allPictures(shots: readonly Shot[] = SHOTS): Picture[] {
+  return [HOME, ...shots.map(pictureOf)];
+}
+
+/** Whether a job's scene is drawn, so its page has a picture of its own. */
+export const hasScene = (job: string, shots: readonly Shot[] = SHOTS) =>
+  shots.some((one) => one.job === job);
+
+/** The facts the home page's picture shows. */
+export interface HomeFacts {
   name: string;
   location: string;
   roles: readonly string[];
@@ -23,16 +107,54 @@ export interface PictureFacts {
   host: string;
 }
 
-/** The words that stand in for the picture, for someone who can't see it. */
-export function pictureAlt(facts: PictureFacts): string {
+/** The words that stand in for the home page's picture. */
+export function homeAlt(facts: HomeFacts): string {
   return [
-    "A shipping label.",
-    `From: ${facts.name}.`,
-    facts.location,
+    "A monitor with the site's title card on it.",
+    `${facts.name}.`,
     `Roles: ${facts.roles.join(", ")}.`,
+    facts.location,
     facts.terms,
     facts.host,
   ].join(" ");
+}
+
+/** The facts a job's picture shows. */
+export interface JobFacts {
+  title: string;
+  /** The caption on the screen at the step the picture stops at. */
+  caption: string;
+  name: string;
+  host: string;
+}
+
+/** The words that stand in for a job's picture. */
+export function jobAlt(facts: JobFacts): string {
+  return [
+    `A monitor playing the ${facts.title} scene, at the step where ${lowerFirst(facts.caption)}`,
+    `${facts.title}.`,
+    `${facts.name}.`,
+    facts.host,
+  ].join(" ");
+}
+
+const lowerFirst = (text: string) =>
+  text.charAt(0).toLowerCase() + text.slice(1);
+
+/**
+ * A job page's description: its one line when it has one. Without one, a
+ * job with a scene asks the reader to press play. A job with no scene
+ * can't be played yet, so its words say the scene is being drawn.
+ */
+export function jobDescription(
+  item: { title: string; text?: string },
+  name: string,
+  scene: boolean,
+): string {
+  if (item.text !== undefined) return item.text;
+  return scene
+    ? `${item.title}. Press play and watch it run.`
+    : `${item.title}, one of the jobs ${name} builds. Its scene is being drawn.`;
 }
 
 // Every PNG file starts with these eight bytes.
@@ -48,4 +170,26 @@ export function pngSize(bytes: Uint8Array): { width: number; height: number } {
   if (String.fromCharCode(...bytes.subarray(12, 16)) !== "IHDR") throw refuse;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   return { width: view.getUint32(16), height: view.getUint32(20) };
+}
+
+/** What is wrong with a picture before it is written. Nothing: an empty list. */
+export function pictureProblems(path: string, bytes: Uint8Array): string[] {
+  let size: { width: number; height: number };
+  try {
+    size = pngSize(bytes);
+  } catch {
+    return [`${path} is not a PNG file.`];
+  }
+  const problems: string[] = [];
+  if (size.width !== SIZE.width || size.height !== SIZE.height) {
+    problems.push(
+      `${path} came out ${String(size.width)} by ${String(size.height)} pixels, not ${String(SIZE.width)} by ${String(SIZE.height)}.`,
+    );
+  }
+  if (bytes.length > SIZE_LIMIT) {
+    problems.push(
+      `${path} is ${String(bytes.length)} bytes. LinkedIn takes ${String(SIZE_LIMIT)} at most.`,
+    );
+  }
+  return problems;
 }

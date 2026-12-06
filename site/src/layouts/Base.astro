@@ -1,7 +1,7 @@
 ---
 import "../styles/global.css";
 import { profile } from "../data/profile";
-import { picture, pictureAlt } from "../lib/link-preview";
+import { homeAlt, jobAlt, pictureFor, SIZE } from "../lib/link-preview";
 
 interface Props {
   title: string;
@@ -14,6 +14,8 @@ interface Props {
   bare?: boolean;
   /** A slimmer bar and foot, for a page that has to stay one screen. */
   tight?: boolean;
+  /** The job this page shows, so a link to it shows that job's picture. */
+  job?: { id: string; title: string };
 }
 
 const {
@@ -23,6 +25,7 @@ const {
   structuredData,
   bare = false,
   tight = false,
+  job,
 } = Astro.props;
 
 // The address search engines should file this page under. A page that
@@ -33,26 +36,35 @@ const path = Astro.url.pathname.replace(/\.html$/, "").replace(/\/index$/, "/");
 const canonical = noindex ? undefined : new URL(path, Astro.site);
 
 // What another app shows when this page's address is pasted into it: the
-// page's own title and description, and the site's one picture. A page
-// that asks not to be listed offers none.
+// page's own title and description, and its picture. A job with a scene
+// has a picture of its own. Every other page shows the home page's. A
+// page that asks not to be listed offers none.
+const picture = pictureFor(job?.id);
+const name = `${profile.firstName} ${profile.lastName}`;
 const preview = canonical && {
   url: canonical.href,
   image: new URL(picture.path, Astro.site).href,
-  alt: pictureAlt({
-    name: `${profile.firstName} ${profile.lastName}`,
-    location: profile.location,
-    roles: profile.roles,
-    terms: profile.terms,
-    host: canonical.host,
-  }),
+  alt:
+    job === undefined || picture.step === undefined
+      ? homeAlt({
+          name,
+          location: profile.location,
+          roles: profile.roles,
+          terms: profile.terms,
+          host: canonical.host,
+        })
+      : jobAlt({
+          title: job.title,
+          caption: picture.step.caption,
+          name,
+          host: canonical.host,
+        }),
 };
 
 // The data block is read, never run. Its text goes into the page as is,
 // so a "<" is written as an escape and can't end the block early.
 const dataBlock =
   structuredData && JSON.stringify(structuredData).replaceAll("<", "\\u003c");
-
-const name = `${profile.firstName} ${profile.lastName}`;
 ---
 
 <!doctype html>
@@ -73,8 +85,8 @@ const name = `${profile.firstName} ${profile.lastName}`;
         <meta property="og:url" content={preview.url} />
         <meta property="og:image" content={preview.image} />
         <meta property="og:image:type" content="image/png" />
-        <meta property="og:image:width" content={String(picture.width)} />
-        <meta property="og:image:height" content={String(picture.height)} />
+        <meta property="og:image:width" content={String(SIZE.width)} />
+        <meta property="og:image:height" content={String(SIZE.height)} />
         <meta property="og:image:alt" content={preview.alt} />
         <meta name="twitter:card" content="summary_large_image" />
       </>
