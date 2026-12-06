@@ -12,9 +12,9 @@ export const SWITCHES: Record<string, boolean> = {
   codeView: true,
   // "Copy address" next to "Email me", on the pages that run a script.
   copyAddress: true,
-  // Three lines in About: the work I want, where I work from, and when I
-  // am free. Off until I give the three facts.
-  aboutFacts: false,
+  // Lines in About: the work I want and where I work from, in the words
+  // of the site's data. When I am free shows once data states it.
+  aboutFacts: true,
 };
 
 /** Whether a new thing is on. A switch that is not in the file is off. */

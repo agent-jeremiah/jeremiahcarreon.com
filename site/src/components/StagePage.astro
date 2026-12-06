@@ -8,7 +8,8 @@
 // no scene yet says so, and never shows an empty stage.
 import { buildGroups, type BuildItem } from "../data/build-items";
 import { profile } from "../data/profile";
-import { ABOUT_FACTS, factLines } from "../lib/about-facts";
+import { resume } from "../data/resume";
+import { aboutFacts, factLines } from "../lib/about-facts";
 import { isOn } from "../switches";
 import PriorAuthScene from "./PriorAuthScene.astro";
 
@@ -21,9 +22,12 @@ const drawn = new Set(["prior-authorization"]);
 const hrefOf = (item: BuildItem) =>
   item.id === "prior-authorization" ? "/" : `/job/${item.id}`;
 let number = 0;
-// Three facts I have not given yet. Behind a switch that stays off until
-// I do. An empty one reads as empty, never as a guess.
-const facts = factLines(ABOUT_FACTS, isOn("aboutFacts"));
+// The facts a recruiter asks first, in the words of the site's data. A
+// fact no data states is left out.
+const facts = factLines(
+  aboutFacts({ terms: profile.terms, availability: resume.availability }),
+  isOn("aboutFacts"),
+);
 
 // The headline is the session's placeholder. He has not confirmed it.
 const HEADLINE = "I build software that takes the busywork off your team.";
@@ -106,7 +110,7 @@ const LEAD = "Pick a job. Press play. Watch it run.";
       {facts.length > 0 && (
         <dl class="facts">
           {facts.map((fact) => (
-            <div class:list={["fact", { empty: fact.empty }]}>
+            <div class="fact">
               <dt>{fact.label}</dt>
               <dd>{fact.text}</dd>
             </div>
@@ -310,8 +314,7 @@ const LEAD = "Pick a job. Press play. Watch it run.";
     line-height: 1.55;
   }
 
-  /* The three facts: a label, then my words. An empty one has a dashed
-     edge and quiet words, so it can't pass for a real answer. */
+  /* The facts: a label, then the words. */
   .facts {
     display: grid;
     gap: 8px;
@@ -338,16 +341,6 @@ const LEAD = "Pick a job. Press play. Watch it run.";
     margin: 0;
     color: var(--ink);
     font-size: 16px;
-  }
-
-  .fact.empty {
-    border-style: dashed;
-    border-color: var(--line-strong);
-  }
-
-  .fact.empty dd {
-    color: var(--dim);
-    font-style: italic;
   }
 
   .links {
