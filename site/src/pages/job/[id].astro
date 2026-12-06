@@ -1,0 +1,24 @@
+---
+// Each job's own address, so a link can open the stage on that job.
+import StagePage from "../../components/StagePage.astro";
+import { buildItems, type BuildItem } from "../../data/build-items";
+import { profile } from "../../data/profile";
+import Base from "../../layouts/Base.astro";
+
+export function getStaticPaths() {
+  return buildItems.map((item) => ({
+    params: { id: item.id },
+    props: { item },
+  }));
+}
+
+const { item } = Astro.props as { item: BuildItem };
+const name = `${profile.firstName} ${profile.lastName}`;
+---
+
+<Base
+  title={`${item.title}, ${name}`}
+  description={item.text ?? `${item.title}, one of the jobs ${name} builds.`}
+>
+  <StagePage picked={item} />
+</Base>

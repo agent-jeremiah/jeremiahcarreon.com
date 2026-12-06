@@ -69,10 +69,14 @@ async function open(
   path: string,
   typefaces: string[],
   viewport?: { width: number; height: number },
+  media: "screen" | "print" = "screen",
 ): Promise<Page> {
   const page = await browser.newPage(
     viewport === undefined ? {} : { viewport, deviceScaleFactor: 1 },
   );
+  // The resume is opened as paper from the start. Paper has its own
+  // typeface, and that is the one that has to load.
+  await page.emulateMedia({ media });
   const unanswered: string[] = [];
   await page.route("**/*", async (route) => {
     // What goes on paper, and into the preview picture, is the page as
@@ -131,7 +135,7 @@ for (const path of [picture.page, resumePdf.page]) {
 async function printBoth(): Promise<{ shot: Buffer; pdf: Buffer }> {
   const browser = await chromium.launch();
   try {
-    const preview = await open(browser, picture.page, ["Archivo", "OCR B"], {
+    const preview = await open(browser, picture.page, ["Inter", "Sora"], {
       width: picture.width,
       height: picture.height,
     });
@@ -144,7 +148,13 @@ async function printBoth(): Promise<{ shot: Buffer; pdf: Buffer }> {
 
     // The page's own print styles decide how it looks on paper. The tags
     // and the outline are for a screen reader and for a list of sections.
-    const resume = await open(browser, resumePdf.page, ["Archivo"]);
+    const resume = await open(
+      browser,
+      resumePdf.page,
+      ["Archivo"],
+      undefined,
+      "print",
+    );
     const pdf = await resume.pdf({
       format: "Letter",
       printBackground: true,

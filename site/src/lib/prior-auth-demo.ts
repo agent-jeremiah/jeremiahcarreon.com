@@ -29,8 +29,7 @@ export interface LetterPart {
 }
 
 export const demo = {
-  notice:
-    "Scripted animation with sample data. Not the flow of any real system.",
+  notice: "Scripted demo with sample data. Not the flow of any real system.",
   patient: { id: "1001" },
   record: [
     { key: "name", label: "Patient", value: "Pat Example", keep: true },
@@ -64,43 +63,38 @@ export const demo = {
     { key: "phone", label: "Phone", value: "On file", keep: false },
     { key: "lastVisit", label: "Last visit", value: "2026-11-02", keep: false },
   ] satisfies Field[],
+  // The captions are the mock's, from the design picked on 5 December
+  // 2026.
   steps: [
     {
       id: "press",
       title: "Press the button",
-      caption: "Someone on staff presses Draft prior authorization.",
+      caption: "Staff clicks one button.",
     },
     {
       id: "request",
       title: "Ask the EHR",
-      caption: "The flow sends a request for the patient to the EHR's API.",
-    },
-    {
-      id: "process",
-      title: "The EHR works",
-      caption: "The EHR's server finds the patient's record.",
+      caption: "The request goes to the EHR.",
     },
     {
       id: "answer",
-      title: "The answer comes back",
-      caption: "The API answers with the whole record.",
+      title: "The record comes back",
+      caption: "The patient record comes back.",
     },
     {
       id: "pick",
       title: "Pick the fields",
-      caption:
-        "The flow keeps the patient's details and what was tried first, and leaves the rest.",
-    },
-    {
-      id: "pass",
-      title: "Pass them on",
-      caption: "The fields go to the next step, which writes the letter.",
+      caption: "The agent picks the fields the letter needs.",
     },
     {
       id: "letter",
-      title: "A new letter",
-      caption:
-        "A letter to the health plan, drafted for a person to check and sign.",
+      title: "Draft the letter",
+      caption: "It drafts the letter to the health plan.",
+    },
+    {
+      id: "send",
+      title: "Send it",
+      caption: "The letter goes out by mail, fax, or email.",
     },
   ] satisfies Step[],
   letter: {
