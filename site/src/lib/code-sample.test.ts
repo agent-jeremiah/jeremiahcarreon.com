@@ -87,8 +87,9 @@ describe("a sample's site.json", () => {
 
   test("refuses one with a field missing or of the wrong kind", () => {
     for (const key of Object.keys(good)) {
-      const copy: Record<string, unknown> = { ...good };
-      delete copy[key];
+      const copy = Object.fromEntries(
+        Object.entries(good).filter(([name]) => name !== key),
+      );
       expect(() => parseSite(copy), key).toThrow();
     }
     expect(() => parseSite({ ...good, beta: "no" })).toThrow();
