@@ -10,6 +10,9 @@ export const SWITCHES: Record<string, boolean> = {
   // A second prompt in Build your own, to start from any job's blueprint
   // on the MCP server. Pull request on top of #70.
   blueprintPrompt: true,
+  // A watcher over the line, and "Make it fail": the EHR gives no answer,
+  // and the alert goes out on Slack, email, and text.
+  failingRun: true,
 };
 
 /** Whether a new thing is on. A switch that is not in the file is off. */

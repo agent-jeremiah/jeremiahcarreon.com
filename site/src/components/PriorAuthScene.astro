@@ -10,7 +10,14 @@
 // laptop with an inbox. Each station is a button that goes to its step.
 // Everything sits inside the camera, which moves in on the station at
 // work. A few things move a little at rest.
-import { OUTS, SCREEN, STATIONS, VALUES } from "../jobs/prior-authorization";
+import {
+  ALERT,
+  OUTS,
+  SCREEN,
+  STATIONS,
+  VALUES,
+} from "../jobs/prior-authorization";
+import { isOn } from "../switches";
 import { buildItems } from "../data/build-items";
 import { profile } from "../data/profile";
 import { demo } from "../lib/prior-auth-demo";
@@ -56,6 +63,17 @@ const rows = [
   { width: 70, marked: false },
 ];
 const fields = ["name", "memberId", "medication"] as const;
+
+// The watcher and the failing run, behind their switch.
+const watching = isOn("failingRun");
+// The watcher sits at the top middle of the screen, outside the camera,
+// so it is in view at every step. The alerts land in a row across the
+// middle. Both stay inside what a phone and a split screen show.
+const W = { x: 640, y: 128, width: 320, height: 88 };
+const lights = [1, 2, 3, 4, 5, 6];
+// Where the alert's lines start inside each channel, and how far apart.
+const message = (x: number, y: number, gap = 26) =>
+  ALERT.map((line, at) => ({ line: `${line} `, x, y: y + at * gap }));
 ---
 
 <Stage
@@ -71,6 +89,7 @@ const fields = ["name", "memberId", "medication"] as const;
     limit: NOTE_LIMIT,
     rule: "No AI model reads your note. A simple rule looks for a field's name in it.",
   }}
+  failing={watching}
 >
   <div slot="head" class="now">
     <h2 id="stage-title">{job?.title}</h2>
@@ -692,6 +711,15 @@ const fields = ["name", "memberId", "medication"] as const;
         <text class="at" data-part="atsign" x={D} y="508" text-anchor="middle">
           @
         </text>
+        {/* In a failing run, the job is marked stuck. */}
+        {watching && (
+          <g class="stuck" data-part="stuck">
+            <circle cx={D + 52} cy="452" r="22"></circle>
+            <text x={D + 52} y="462" text-anchor="middle">
+              !
+            </text>
+          </g>
+        )}
         {/* The visitor's note, on the job, once there is one. */}
         <g class="sticky" data-sticky>
           <rect x={D + 60} y="326" width="176" height="52" rx="5"></rect>
@@ -717,6 +745,161 @@ const fields = ["name", "memberId", "medication"] as const;
         </g>
       ))}
     </g>
+
+    {watching && (
+      <>
+        {/*
+            The watcher, outside the camera. A light per step, and a line
+            that says all is well, or what is stuck.
+          */}
+        <g class="watcher" data-watcher>
+          <rect
+            class="alarm"
+            data-part="alarm"
+            x={W.x - 8}
+            y={W.y - 8}
+            width={W.width + 16}
+            height={W.height + 16}
+            rx="22"
+          ></rect>
+          <rect
+            class="panel"
+            x={W.x}
+            y={W.y}
+            width={W.width}
+            height={W.height}
+            rx="16"
+          ></rect>
+          <text class="title" x={W.x + 22} y={W.y + 34}>
+            Watcher
+          </text>
+          {lights.map((at) => (
+            <circle
+              class="light"
+              data-part={`watch${String(at)}`}
+              cx={W.x + 150 + (at - 1) * 28}
+              cy={W.y + 27}
+              r="9"
+            />
+          ))}
+          <text class="ok" data-part="watch-ok" x={W.x + 22} y={W.y + 68}>
+            All steps OK
+          </text>
+          <text class="bad" data-part="watch-stuck" x={W.x + 22} y={W.y + 68}>
+            {ALERT[0]}
+          </text>
+        </g>
+
+        {/* The alert, on three channels at once. */}
+        <rect
+          class="scrim"
+          data-part="scrim"
+          x={SCREEN.x}
+          y={SCREEN.y}
+          width={SCREEN.width}
+          height={SCREEN.height}
+        ></rect>
+        <g class="alert" data-part="alert-slack" data-alert="slack">
+          <rect
+            class="device"
+            x="355"
+            y="300"
+            width="280"
+            height="230"
+            rx="16"
+          ></rect>
+          <rect
+            class="bar slack"
+            x="355"
+            y="300"
+            width="280"
+            height="44"
+            rx="16"
+          ></rect>
+          <rect
+            class="bar slack"
+            x="355"
+            y="322"
+            width="280"
+            height="22"
+          ></rect>
+          <circle class="dot" cx="380" cy="322" r="6"></circle>
+          <circle class="dot" cx="400" cy="322" r="6"></circle>
+          <circle class="dot" cx="420" cy="322" r="6"></circle>
+          <circle class="face" cx="385" cy="380" r="16"></circle>
+          <text class="sender" x="410" y="386">
+            Watcher
+          </text>
+          <text class="msg">
+            {message(375, 424).map((one) => (
+              <tspan x={one.x} y={one.y}>
+                {one.line}
+              </tspan>
+            ))}
+          </text>
+          <text class="label" x="495" y="592" text-anchor="middle">
+            Slack
+          </text>
+        </g>
+        <g class="alert" data-part="alert-email" data-alert="email">
+          <rect
+            class="device"
+            x="675"
+            y="300"
+            width="280"
+            height="230"
+            rx="12"
+          ></rect>
+          <path class="flap" d="M675 312 L815 400 L955 312"></path>
+          <text class="msg">
+            {message(697, 436).map((one) => (
+              <tspan x={one.x} y={one.y}>
+                {one.line}
+              </tspan>
+            ))}
+          </text>
+          <text class="label" x="815" y="592" text-anchor="middle">
+            Email
+          </text>
+        </g>
+        <g class="alert" data-part="alert-text" data-alert="text">
+          <rect
+            class="phone"
+            x="995"
+            y="270"
+            width="250"
+            height="280"
+            rx="32"
+          ></rect>
+          <rect
+            class="notch"
+            x="1080"
+            y="282"
+            width="80"
+            height="12"
+            rx="6"
+          ></rect>
+          <rect
+            class="bubble"
+            x="1012"
+            y="330"
+            width="216"
+            height="104"
+            rx="18"
+          ></rect>
+          <text class="msg small">
+            {message(1024, 360, 24).map((one) => (
+              <tspan x={one.x} y={one.y}>
+                {one.line}
+              </tspan>
+            ))}
+          </text>
+          <text class="label" x="1120" y="592" text-anchor="middle">
+            Text
+          </text>
+        </g>
+      </>
+    )}
   </svg>
 
   <section
@@ -745,6 +928,133 @@ const fields = ["name", "memberId", "medication"] as const;
   svg :global(*) {
     transform-box: fill-box;
     transform-origin: center;
+  }
+
+  /* They lie over the scene, so a click goes through to the stations. */
+  .watcher,
+  .scrim,
+  .alert {
+    pointer-events: none;
+  }
+
+  /* The watcher: a panel at the top of the screen, a light per step. */
+  .watcher .panel {
+    fill: #131a2e;
+    stroke: var(--line-strong);
+    stroke-width: 2;
+  }
+
+  .watcher .title {
+    fill: var(--ink);
+    font: 700 22px var(--head);
+  }
+
+  .watcher .light {
+    fill: var(--good);
+  }
+
+  .watcher .ok,
+  .watcher .bad {
+    font: 600 20px var(--sans);
+  }
+
+  .watcher .ok {
+    fill: var(--good);
+  }
+
+  .watcher .bad {
+    fill: #ff8a7a;
+  }
+
+  .watcher .alarm {
+    fill: none;
+    stroke: #ff6b5a;
+    stroke-width: 6;
+  }
+
+  /* The job, marked stuck. */
+  .stuck circle {
+    fill: #ff6b5a;
+  }
+
+  .stuck text {
+    fill: #fff;
+    font: 800 30px var(--head);
+  }
+
+  /* The alert on three channels, over a dark veil. */
+  .scrim {
+    fill: #070b16;
+  }
+
+  .alert .device,
+  .alert .phone {
+    fill: var(--sheet);
+    stroke: var(--line-strong);
+    stroke-width: 2;
+  }
+
+  .alert .phone {
+    fill: #1c2540;
+  }
+
+  .alert .notch {
+    fill: #0b1020;
+  }
+
+  .alert .bubble {
+    fill: var(--sheet);
+  }
+
+  .alert .bar.slack {
+    fill: #3d2f6b;
+  }
+
+  .alert .dot {
+    fill: rgb(255 255 255 / 55%);
+  }
+
+  .alert .face {
+    fill: var(--accent);
+  }
+
+  .alert .sender {
+    fill: var(--ground);
+    font: 700 19px var(--sans);
+  }
+
+  .alert .flap {
+    fill: none;
+    stroke: #9aa6c8;
+    stroke-width: 3;
+  }
+
+  .alert .msg {
+    fill: var(--ground);
+    font: 600 19px var(--sans);
+  }
+
+  .alert .msg.small {
+    font-size: 16px;
+  }
+
+  .alert .label {
+    fill: var(--ink);
+    font: 700 28px var(--head);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* While the watcher is on alert, its ring pulses. */
+    :global([data-beat="1"]) .watcher .alarm,
+    :global([data-beat="2"]) .watcher .alarm {
+      animation: pulse 1s ease-in-out infinite;
+    }
+  }
+
+  @keyframes pulse {
+    50% {
+      stroke-width: 12;
+    }
   }
 
   /* The job's name and mark, on the bezel. */
@@ -1240,6 +1550,11 @@ const fields = ["name", "memberId", "medication"] as const;
     background: var(--sheet);
     color: var(--ground);
     font-size: 13px;
+  }
+
+  /* At rest, under the title card, the stations' names hide. */
+  :global(.at-start) .label {
+    visibility: hidden;
   }
 
   .letter p {

@@ -4,6 +4,7 @@ import {
   openingPose,
   poseAt,
   poseBetween,
+  poseInFailure,
   transformOf,
   type Pose,
   type Scene,
@@ -188,5 +189,54 @@ describe("how the scene opens", () => {
     const wide: Scene = { ...scene, opening: { sheet: { s: 0.5 } } };
     expect(openingPose(wide).sheet).toMatchObject({ s: 0.5, o: 0.25 });
     expect(openingPose(wide).dot).toEqual(poseAt(scene, 0).dot);
+  });
+});
+
+// A run can fail. A scene names the step that goes wrong, and the beats
+// that play there: what changes, and what the caption says. Then the run
+// goes on from the next step, as if nothing had happened.
+describe("a failing run", () => {
+  const failing: Scene = {
+    ...scene,
+    parts: { ...scene.parts, alarm: { o: 0 } },
+    failure: {
+      at: "two",
+      beats: [
+        { caption: "It stops.", pose: { alarm: { o: 1 } } },
+        {
+          caption: "It is tried again.",
+          pose: { alarm: { o: 0.5 }, sheet: { dx: 9 } },
+        },
+      ],
+    },
+  };
+
+  test("each beat starts from the failing step, with every beat up to it", () => {
+    const first = poseInFailure(failing, 0);
+    expect(first.dot).toEqual(poseAt(failing, 1).dot);
+    expect(first.alarm.o).toBe(1);
+    const second = poseInFailure(failing, 1);
+    expect(second.alarm.o).toBe(0.5);
+    expect(second.sheet.dx).toBe(9);
+    expect(second.dot).toEqual(poseAt(failing, 1).dot);
+  });
+
+  test("the next step goes on clean, with no trace of the beats", () => {
+    expect(poseAt(failing, 2).alarm.o).toBe(0);
+    expect(poseAt(failing, 2).sheet.dx).toBe(0);
+  });
+
+  test("a beat past the last one holds the last one", () => {
+    expect(poseInFailure(failing, 9)).toEqual(poseInFailure(failing, 1));
+  });
+
+  test("a scene with no failing run has no beats", () => {
+    expect(() => poseInFailure(scene, 0)).toThrow();
+  });
+
+  test("a failing run must name a step the scene has", () => {
+    expect(() =>
+      poseInFailure({ ...failing, failure: { at: "nine", beats: [] } }, 0),
+    ).toThrow();
   });
 });
