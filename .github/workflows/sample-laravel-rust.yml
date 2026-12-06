@@ -1,0 +1,71 @@
+# Runs the Laravel Rust sample's two commands, exactly as its site.json
+# lists them. It runs only when the sample or this file changes, so the
+# site's own checks never wait on it.
+#
+# A pull request comes from the agent's fork, so this workflow gets no
+# secrets and a read-only token. It never uses pull_request_target or
+# workflow_run. It publishes nothing.
+name: "Sample: Laravel Rust"
+
+on:
+  pull_request:
+    paths:
+      - samples/laravel-rust/**
+      - .github/workflows/sample-laravel-rust.yml
+  push:
+    branches: [main]
+    paths:
+      - samples/laravel-rust/**
+      - .github/workflows/sample-laravel-rust.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sample-laravel-rust-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  laravel-rust:
+    name: "Sample: Laravel Rust"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: samples/laravel-rust
+    env:
+      # compose.ci.yaml only adds the build cache below. The commands are
+      # the ones site.json prints.
+      COMPOSE_FILE: compose.yaml:compose.ci.yaml
+    steps:
+      # Each action is pinned to a full commit. A tag can be moved. A commit can't.
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A builder that can save its cache to a folder.
+      - name: Set up the image builder
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Keeps the image's build cache between runs, so a small change
+      # doesn't compile every crate again. A change to Cargo.lock starts a
+      # new cache from the newest old one.
+      - name: Keep the build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: samples/laravel-rust/.build-cache
+          key: sample-laravel-rust-${{ hashFiles('samples/laravel-rust/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            sample-laravel-rust-${{ hashFiles('samples/laravel-rust/Cargo.lock') }}-
+            sample-laravel-rust-
+
+      # The first command builds the image from the Dockerfile, on a base
+      # image pinned by digest, with the crates Cargo.lock pins.
+      - name: Run the job, as site.json prints it
+        run: docker compose run --rm sample ./app prior-auth:run
+
+      # The tests include one that checks a fresh run prints each
+      # committed trace exactly.
+      - name: Run the tests, as site.json prints them
+        run: docker compose run --rm sample cargo test --offline
