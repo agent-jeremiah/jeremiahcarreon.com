@@ -7,7 +7,12 @@
 // latest words sit in a bubble right above the box, and the calls to the
 // server wait behind their own button.
 //
-// The talk and the last script are kept in memory only. Nothing goes in
+// In the failure plan, part two of the talk, a question's answers are
+// taps between the chat's words and the box, and a progress line over the
+// box counts the answers. A tap sends its answer's label as the visitor's
+// line, with the tap, so the Worker applies it exactly.
+//
+// The talk, the last script, and the last answers are kept in memory only. Nothing goes in
 // the browser's storage. Every word from the chat is shown as text, never
 // as markup. A message shaped like a key is never sent.
 //
@@ -19,11 +24,17 @@
 import { CHIPS } from "../data/create-chips";
 import {
   ERROR_TEXT,
+  offerable,
   parseEvent,
+  planLine,
   prepareSend,
   settleTalk,
+  tapLine,
+  type Answers,
   type ChatEvent,
+  type Question,
   type TalkEntry,
+  type Tap,
 } from "../lib/create-chat";
 import { readLines } from "../lib/ndjson";
 
@@ -52,12 +63,17 @@ function startChat(page: HTMLElement): void {
   const latest = find("[data-latest]", HTMLElement);
   const more = find("[data-more]", HTMLButtonElement);
   const closeTalk = find("[data-close-talk]", HTMLButtonElement);
+  const plan = find("[data-plan]", HTMLElement);
+  const tapsBox = find("[data-taps]", HTMLElement);
   const chips = [
     ...page.querySelectorAll<HTMLButtonElement>("[data-chips] button"),
   ];
 
   let talk: TalkEntry[] = [];
   let script: Record<string, unknown> | null = null;
+  let answers: Answers | null = null;
+  // The question whose answers are taps now.
+  let asked: Question | undefined;
   let busy = false;
   let shut = false;
   // Scripts are drawn one after another, in the order they come.
@@ -131,6 +147,71 @@ function startChat(page: HTMLElement): void {
     send.disabled = off;
     for (const chip of chips) chip.disabled = off;
     for (const chip of suggest.querySelectorAll("button")) chip.disabled = off;
+    for (const tap of tapsBox.querySelectorAll("button")) tap.disabled = off;
+  };
+
+  /** A button for the taps, with its words as text. */
+  const tapButton = (className: string, label: string, act: () => void) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = className;
+    const words = document.createElement("span");
+    words.className = "tap-label";
+    words.dataset.label = "";
+    words.textContent = label;
+    button.append(words);
+    button.addEventListener("click", act);
+    return button;
+  };
+
+  /**
+   * A question's answers as taps: each answer, the recommended one marked
+   * with its reason, then "Something else", then the rest. No question,
+   * no taps.
+   */
+  const showTaps = (question: Question | undefined) => {
+    asked = question;
+    if (question === undefined) {
+      tapsBox.replaceChildren();
+      tapsBox.hidden = true;
+      return;
+    }
+    const tap = (one: Tap) => () => {
+      void say(tapLine(question, one), one);
+    };
+    const buttons = question.answers.map((one) => {
+      const recommended = one.recommended === true;
+      const button = tapButton(
+        recommended ? "tap recommended" : "tap",
+        one.label,
+        tap({ question: question.id, choice: one.id }),
+      );
+      if (recommended) {
+        const mark = document.createElement("span");
+        mark.className = "tap-mark";
+        mark.dataset.recommended = "";
+        mark.textContent = "Recommended";
+        button.append(" ", mark);
+        if (one.reason !== undefined) {
+          const reason = document.createElement("small");
+          reason.className = "tap-reason";
+          reason.dataset.reason = "";
+          reason.textContent = one.reason;
+          button.append(" ", reason);
+        }
+      }
+      return button;
+    });
+    const other = tapButton("tap", "Something else", () => {
+      message.focus();
+    });
+    const rest = tapButton(
+      "tap-rest",
+      "Use the recommended answer for the rest",
+      tap({ rest: true }),
+    );
+    tapsBox.replaceChildren(...buttons, other, rest);
+    tapsBox.hidden = false;
   };
 
   const offer = (replies: readonly string[]) => {
@@ -155,6 +236,7 @@ function startChat(page: HTMLElement): void {
     closed.hidden = false;
     mine.open = true;
     offer([]);
+    showTaps(undefined);
   };
 
   // The server's tape: a line for each tool call as it starts, and its
@@ -198,9 +280,9 @@ function startChat(page: HTMLElement): void {
       .catch(() => undefined);
   };
 
-  async function say(text: string): Promise<void> {
+  async function say(text: string, tap?: Tap): Promise<void> {
     if (busy || shut) return;
-    const ready = prepareSend(text, talk, script);
+    const ready = prepareSend(text, talk, script, answers, tap);
     if (!ready.send) {
       if (ready.say !== "") {
         message.value = "";
@@ -219,6 +301,11 @@ function startChat(page: HTMLElement): void {
     let reply = "";
     let bubble: HTMLElement | undefined;
     let ended: "done" | "stop" | "error" | undefined;
+    // A question this turn asked, and whether it applied an answer. Set as
+    // the lines come in, so kept in an object the checker does not narrow.
+    const turn: { question?: Question; answered: boolean } = {
+      answered: false,
+    };
     const fail = (words: string) => {
       ended = "error";
       line("note", words);
@@ -245,7 +332,18 @@ function startChat(page: HTMLElement): void {
           draw(event.script, reply);
           break;
         case "suggest":
-          offer(event.replies);
+          offer(offerable(event.replies, turn.question ?? asked));
+          break;
+        case "question":
+          turn.question = event.question;
+          break;
+        case "plan":
+          plan.textContent = planLine(event.answered, event.total);
+          plan.hidden = false;
+          break;
+        case "answers":
+          answers = event.answers;
+          turn.answered = true;
           break;
         case "done":
           ended = "done";
@@ -280,6 +378,12 @@ function startChat(page: HTMLElement): void {
     }
     talk = settleTalk(talk, reply, ended ?? "error");
     if (ended !== "done") offer([]);
+    // Old taps go once they are used or a new question comes. A new
+    // question's taps show once its turn has ended well.
+    const { question } = turn;
+    const used = turn.answered || (tap !== undefined && ended === "done");
+    if (question !== undefined || used) showTaps(undefined);
+    if (question !== undefined && ended === "done") showTaps(question);
     setBusy(false);
     if (typed && !message.disabled) message.focus();
   }

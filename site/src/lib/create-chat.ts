@@ -1,7 +1,8 @@
 // The chat on /create, as data: the lines the chat Worker streams, the
 // request the page sends, and the talk the page keeps. The contract is
-// slice 1's, from direction/14. The page keeps the talk and the last
-// script in memory only. The Worker stores nothing.
+// slice 1's, from direction/14, and slice 1b's for the failure plan. The
+// page keeps the talk, the last script, and the last answers in memory
+// only. The Worker stores nothing.
 
 import { KEY_REFUSAL, looksLikeKey } from "./key-shapes";
 
@@ -13,6 +14,38 @@ export const ERROR_TEXT =
 export const MESSAGE_LIMIT = 2000;
 
 export type Mode = "recorded" | "live";
+
+/** One answer to a question of the failure plan, as the server gives it. */
+export interface Answer {
+  id: string;
+  label: string;
+  recommended?: boolean;
+  reason?: string;
+}
+
+/** A question of the failure plan. "Something else" is the page's own. */
+export interface Question {
+  id: string;
+  step?: string;
+  text: string;
+  answers: Answer[];
+}
+
+/** One question's answer, as the plan so far keeps it. */
+export interface Answered {
+  choice: string;
+  by: "visitor" | "recommended";
+  note?: string;
+}
+
+/** The plan so far, by question id. */
+export type Answers = Record<string, Answered>;
+
+/** What a tap sends: one answer, or the recommended one for the rest. */
+export type Tap = { question: string; choice: string } | { rest: true };
+
+/** The visitor's line in the talk for "Use the recommended answer for the rest". */
+export const REST_LINE = "Use the recommended answer for the rest.";
 
 /** One line of the stream, as the contract names it. */
 export type ChatEvent =
@@ -29,6 +62,9 @@ export type ChatEvent =
     }
   | { type: "script"; script: Record<string, unknown>; link: string }
   | { type: "suggest"; replies: string[] }
+  | { type: "question"; question: Question; answered: number; total: number }
+  | { type: "plan"; answered: number; total: number; complete: boolean }
+  | { type: "answers"; answers: Answers }
   | { type: "done" }
   | { type: "stop"; reason: string; text: string }
   | { type: "error"; text: string };
@@ -42,6 +78,62 @@ export interface TalkEntry {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const isText = (value: unknown): value is string => typeof value === "string";
+const isCount = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0;
+
+/** An answer, with only the fields the contract names. */
+function readAnswer(value: unknown): Answer | undefined {
+  if (!isRecord(value) || !isText(value.id) || !isText(value.label)) {
+    return undefined;
+  }
+  const { recommended, reason } = value;
+  if (recommended !== undefined && typeof recommended !== "boolean") {
+    return undefined;
+  }
+  if (reason !== undefined && !isText(reason)) return undefined;
+  return {
+    id: value.id,
+    label: value.label,
+    ...(recommended === undefined ? {} : { recommended }),
+    ...(reason === undefined ? {} : { reason }),
+  };
+}
+
+/** A question, with only the fields the contract names. */
+function readQuestion(value: unknown): Question | undefined {
+  if (!isRecord(value) || !isText(value.id) || !isText(value.text)) {
+    return undefined;
+  }
+  const { step, answers } = value;
+  if (step !== undefined && !isText(step)) return undefined;
+  if (!Array.isArray(answers) || answers.length === 0) return undefined;
+  const read = answers.map(readAnswer);
+  if (read.some((one) => one === undefined)) return undefined;
+  return {
+    id: value.id,
+    ...(step === undefined ? {} : { step }),
+    text: value.text,
+    answers: read.filter((one) => one !== undefined),
+  };
+}
+
+/** The plan so far, each answer with only the fields the contract names. */
+function readAnswers(value: unknown): Answers | undefined {
+  if (!isRecord(value)) return undefined;
+  const answers: Answers = {};
+  for (const [id, one] of Object.entries(value)) {
+    if (!isRecord(one) || !isText(one.choice)) return undefined;
+    const { by, note } = one;
+    if (by !== "visitor" && by !== "recommended") return undefined;
+    if (note !== undefined && !isText(note)) return undefined;
+    answers[id] = {
+      choice: one.choice,
+      by,
+      ...(note === undefined ? {} : { note }),
+    };
+  }
+  return answers;
+}
 
 /** A line of the stream, read. Nothing for a line the contract doesn't name. */
 export function parseEvent(line: string): ChatEvent | undefined {
@@ -84,6 +176,29 @@ export function parseEvent(line: string): ChatEvent | undefined {
       ? { type, replies }
       : undefined;
   }
+  if (type === "question") {
+    const question = readQuestion(value.question);
+    const { answered, total } = value;
+    return question !== undefined &&
+      isCount(answered) &&
+      isCount(total) &&
+      answered <= total
+      ? { type, question, answered, total }
+      : undefined;
+  }
+  if (type === "plan") {
+    const { answered, total, complete } = value;
+    return isCount(answered) &&
+      isCount(total) &&
+      answered <= total &&
+      typeof complete === "boolean"
+      ? { type, answered, total, complete }
+      : undefined;
+  }
+  if (type === "answers") {
+    const answers = readAnswers(value.answers);
+    return answers === undefined ? undefined : { type, answers };
+  }
   if (type === "done") return { type };
   if (type === "stop") {
     return isText(value.reason) && isText(value.text)
@@ -103,12 +218,17 @@ export type Prepared =
 /**
  * A message, checked before it is sent. Text shaped like a key is held
  * back, and the page says why. Otherwise the message goes last in a new
- * copy of the talk, and the body carries it with the last script.
+ * copy of the talk, and the body carries it with the last script, the
+ * last answers, and the tap, if it was one. A body with no answers yet
+ * leaves them out: the slice 1 Worker takes only talk and script, and the
+ * slice 1b Worker reads none as null.
  */
 export function prepareSend(
   message: string,
   talk: readonly TalkEntry[],
   script: Record<string, unknown> | null,
+  answers: Answers | null = null,
+  tap?: Tap,
 ): Prepared {
   const text = message.trim();
   if (text === "") return { send: false, say: "" };
@@ -117,8 +237,40 @@ export function prepareSend(
   return {
     send: true,
     talk: next,
-    body: JSON.stringify({ talk: next, script }),
+    body: JSON.stringify({
+      talk: next,
+      script,
+      ...(answers === null ? {} : { answers }),
+      ...(tap === undefined ? {} : { tap }),
+    }),
   };
+}
+
+/** The progress line: "Failure plan: 4 of 11". */
+export const planLine = (answered: number, total: number): string =>
+  `Failure plan: ${String(answered)} of ${String(total)}`;
+
+/** The visitor's line in the talk for a tap: the answer's label, or the rest's. */
+export function tapLine(question: Question, tap: Tap): string {
+  if ("rest" in tap) return REST_LINE;
+  return question.answers.find((one) => one.id === tap.choice)?.label ?? "";
+}
+
+/**
+ * The suggested replies worth offering. A reply a tap already holds is
+ * left out: sent as text, it would carry no tap, and the answer would not
+ * be applied.
+ */
+export function offerable(
+  replies: readonly string[],
+  question: Question | undefined,
+): string[] {
+  if (question === undefined) return [...replies];
+  const held = new Set([
+    ...question.answers.map((one) => one.label),
+    REST_LINE,
+  ]);
+  return replies.filter((reply) => !held.has(reply));
 }
 
 /**
