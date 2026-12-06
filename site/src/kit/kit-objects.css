@@ -184,10 +184,11 @@
   stroke: #ff5a5a;
 }
 
-/* The screen brightens as word comes in. A soft light, no outline. */
+/* The screen brightens as word comes in. A soft light, no outline. The
+   player sets a part's opacity, so the light is in the fill's own. */
 [data-shots] .wall-glow {
   fill: #ffffff;
-  opacity: 0.08;
+  fill-opacity: 0.08;
 }
 
 [data-shots] .log-hit {
@@ -201,7 +202,7 @@
 
 [data-shots] .phone-glow {
   fill: #ffffff;
-  opacity: 0.18;
+  fill-opacity: 0.12;
 }
 
 [data-shots] .on-it-tick {
