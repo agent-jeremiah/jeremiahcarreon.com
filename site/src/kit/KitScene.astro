@@ -16,12 +16,17 @@ import StageScript from "../components/StageScript.astro";
 import Alert from "./Alert.astro";
 import Beacon from "./Beacon.astro";
 import Cable from "./Cable.astro";
+import Chutes from "./Chutes.astro";
 import Conveyor from "./Conveyor.astro";
+import CustomerPhone from "./CustomerPhone.astro";
 import Floor from "./Floor.astro";
 import LabelPrinter from "./LabelPrinter.astro";
 import OrderJob from "./OrderJob.astro";
 import PersonDesk from "./PersonDesk.astro";
+import PhotoJob from "./PhotoJob.astro";
+import RobotBench from "./RobotBench.astro";
 import RobotCounter from "./RobotCounter.astro";
+import RuleBook from "./RuleBook.astro";
 import Shelf from "./Shelf.astro";
 import Storefront from "./Storefront.astro";
 import { KIT, SCREEN } from "./kit";
@@ -49,6 +54,10 @@ const DRAWINGS = {
   "label-printer": LabelPrinter,
   conveyor: Conveyor,
   "person-desk": PersonDesk,
+  "customer-phone": CustomerPhone,
+  "robot-bench": RobotBench,
+  "rule-book": RuleBook,
+  chutes: Chutes,
 } as const;
 const drawingOf = (object: string) => {
   if (!Object.hasOwn(DRAWINGS, object)) {
@@ -79,6 +88,8 @@ const steps = script.beats.map((beat) => ({
   title: beat.title,
   caption: beat.caption,
 }));
+// The job's drawing, by its kind: an order ticket, or a stack of photos.
+const JobDrawing = script.job === "photos" ? PhotoJob : OrderJob;
 const names = script.cast.map((one) => one.label.toLowerCase()).join(", ");
 ---
 
@@ -149,7 +160,7 @@ const names = script.cast.map((one) => one.label.toLowerCase()).join(", ");
           slots={script.words}
         />
       ))}
-      <OrderJob x={born.x} y={born.y} words={script.words} />
+      <JobDrawing x={born.x} y={born.y} words={script.words} />
       {cast.map(({ Drawing, ...one }) => (
         <Drawing
           x={one.x}

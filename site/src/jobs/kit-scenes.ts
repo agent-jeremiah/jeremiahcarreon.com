@@ -4,12 +4,15 @@
 
 import type { Script } from "../kit/script";
 import { JOB_ID as EBAY, script as ebay } from "./ebay-store-agent.script";
+import { JOB_ID as RMA, script as rma } from "./rma-photo-review.script";
 
 export const KIT_SCENES: Record<string, Script> = {
   [EBAY]: ebay,
+  [RMA]: rma,
 };
 
 /** Each job's switch, in src/switches.ts. */
 export const KIT_SWITCHES: Record<string, string> = {
   [EBAY]: "ebayStoreScene",
+  [RMA]: "rmaPhotoScene",
 };
