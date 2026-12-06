@@ -1,0 +1,12 @@
+{
+  "language": "PHP",
+  "framework": "Laravel",
+  "beta": false,
+  "flow": "app/Run.php",
+  "files": [
+    { "path": "app/Run.php", "title": "The run" },
+    { "path": "app/Alert.php", "title": "The alert" }
+  ],
+  "run": "docker compose run --rm sample php artisan prior-auth:run",
+  "test": "docker compose run --rm sample php artisan test"
+}

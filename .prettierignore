@@ -9,3 +9,7 @@ docs/design/mocks/
 
 # Kept in the shape GitHub's API returns it, so the two compare cleanly.
 .github/rulesets/
+
+# A recorded run is one JSON line per beat, as each sample prints it.
+trace.json
+trace-fail.json
