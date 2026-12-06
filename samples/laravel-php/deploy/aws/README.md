@@ -11,7 +11,7 @@ This folder is Terraform for the prior authorization sample. It is checked in CI
 - **No queue service.** The sample's run is a queued job on Laravel's database queue, so the queue is the `jobs` table and a job that failed on every try goes to `failed_jobs`, both in the database. The sample's migrations make them.
 - **Two secrets, made empty:** Laravel's `APP_KEY` and the EHR's API key. You fill each in by hand, once.
 - **A repository for the app's image.** A tag can't be moved once pushed.
-- **A container cluster,** with a worker that runs all the time and works the queue (`php artisan queue:work database --json`), a task that runs the migrations before a new version starts, and a task that starts one run, the way the sample's command does. The worker sets no tries of its own: the job's `$tries` and `$backoff` decide.
+- **A container cluster,** with a worker that runs all the time and works the queue (`php artisan queue:work database --json`, the same queue as the worker in the sample's `compose.yaml`, with JSON for the alarm), a task that runs the migrations before a new version starts, and a task that starts one run, the way the sample's command does. The worker sets no tries of its own: the job's `$tries` and `$backoff` decide.
 - **The app's logs,** kept 14 days.
 - **One alarm:** a run failed on every try. The worker prints one JSON line per job, and Laravel marks the last failed try `"status": "failed"`. A filter on the logs counts those lines, and the alarm goes to a topic for alerts. Subscribe a person to the topic by hand.
 - **A web service with ECS Express Mode,** only when `web = true`. The sample has no web pages yet, so it is off.
