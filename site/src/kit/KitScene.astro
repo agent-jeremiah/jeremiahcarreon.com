@@ -16,13 +16,20 @@ import Alert from "./Alert.astro";
 import Beacon from "./Beacon.astro";
 import Cable from "./Cable.astro";
 import Conveyor from "./Conveyor.astro";
+import CountShelf from "./CountShelf.astro";
 import Floor from "./Floor.astro";
+import GearHub from "./GearHub.astro";
 import LabelPrinter from "./LabelPrinter.astro";
+import MarketplaceA from "./MarketplaceA.astro";
+import MarketplaceB from "./MarketplaceB.astro";
+import MarketplaceC from "./MarketplaceC.astro";
 import OrderJob from "./OrderJob.astro";
 import PersonDesk from "./PersonDesk.astro";
 import RobotCounter from "./RobotCounter.astro";
+import SaleJob from "./SaleJob.astro";
 import Shelf from "./Shelf.astro";
 import Storefront from "./Storefront.astro";
+import WaitingTray from "./WaitingTray.astro";
 import { KIT, SCREEN } from "./kit";
 import { layout } from "./script";
 import "./kit.css";
@@ -48,6 +55,12 @@ const DRAWINGS = {
   "label-printer": LabelPrinter,
   conveyor: Conveyor,
   "person-desk": PersonDesk,
+  "count-shelf": CountShelf,
+  "gear-hub": GearHub,
+  "marketplace-a": MarketplaceA,
+  "marketplace-b": MarketplaceB,
+  "marketplace-c": MarketplaceC,
+  "waiting-tray": WaitingTray,
 } as const;
 const drawingOf = (object: string) => {
   if (!Object.hasOwn(DRAWINGS, object)) {
@@ -78,6 +91,8 @@ const steps = script.beats.map((beat) => ({
   title: beat.title,
   caption: beat.caption,
 }));
+// The job's drawing, by its kind: an order ticket, or a sale.
+const JobDrawing = script.job === "sale" ? SaleJob : OrderJob;
 const names = script.cast.map((one) => one.label.toLowerCase()).join(", ");
 ---
 
@@ -148,7 +163,7 @@ const names = script.cast.map((one) => one.label.toLowerCase()).join(", ");
           slots={script.words}
         />
       ))}
-      <OrderJob x={born.x} y={born.y} words={script.words} />
+      <JobDrawing x={born.x} y={born.y} words={script.words} />
       {cast.map(({ Drawing, ...one }) => (
         <Drawing
           x={one.x}
