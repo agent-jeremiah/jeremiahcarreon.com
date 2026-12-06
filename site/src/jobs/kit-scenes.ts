@@ -4,12 +4,15 @@
 
 import type { Script } from "../kit/script";
 import { JOB_ID as EBAY, script as ebay } from "./ebay-store-agent.script";
+import { JOB_ID as SQL, script as sql } from "./sql-reporting.script";
 
 export const KIT_SCENES: Record<string, Script> = {
   [EBAY]: ebay,
+  [SQL]: sql,
 };
 
 /** Each job's switch, in src/switches.ts. */
 export const KIT_SWITCHES: Record<string, string> = {
   [EBAY]: "ebayStoreScene",
+  [SQL]: "sqlReportingScene",
 };

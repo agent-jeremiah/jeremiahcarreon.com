@@ -13,13 +13,18 @@ import { profile } from "../data/profile";
 import { KIT_SCENES } from "../jobs/kit-scenes";
 import Stage from "../components/Stage.astro";
 import Alert from "./Alert.astro";
+import Asker from "./Asker.astro";
 import Beacon from "./Beacon.astro";
 import Cable from "./Cable.astro";
+import Calendar from "./Calendar.astro";
 import Conveyor from "./Conveyor.astro";
+import Database from "./Database.astro";
+import Easel from "./Easel.astro";
 import Floor from "./Floor.astro";
 import LabelPrinter from "./LabelPrinter.astro";
 import OrderJob from "./OrderJob.astro";
 import PersonDesk from "./PersonDesk.astro";
+import ReportJob from "./ReportJob.astro";
 import RobotCounter from "./RobotCounter.astro";
 import Shelf from "./Shelf.astro";
 import Storefront from "./Storefront.astro";
@@ -48,6 +53,10 @@ const DRAWINGS = {
   "label-printer": LabelPrinter,
   conveyor: Conveyor,
   "person-desk": PersonDesk,
+  asker: Asker,
+  database: Database,
+  easel: Easel,
+  calendar: Calendar,
 } as const;
 const drawingOf = (object: string) => {
   if (!Object.hasOwn(DRAWINGS, object)) {
@@ -55,6 +64,9 @@ const drawingOf = (object: string) => {
   }
   return DRAWINGS[object as keyof typeof DRAWINGS];
 };
+
+// The job's drawing, by its kind.
+const Job = script.job === "report" ? ReportJob : OrderJob;
 
 const places = layout(script.cast);
 const cast = places.map((place, at) => ({
@@ -148,7 +160,7 @@ const names = script.cast.map((one) => one.label.toLowerCase()).join(", ");
           slots={script.words}
         />
       ))}
-      <OrderJob x={born.x} y={born.y} words={script.words} />
+      <Job x={born.x} y={born.y} words={script.words} />
       {cast.map(({ Drawing, ...one }) => (
         <Drawing
           x={one.x}
