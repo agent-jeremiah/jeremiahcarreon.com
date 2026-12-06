@@ -4,14 +4,46 @@
   "beta": false,
   "flow": "app/PriorAuth/PriorAuthRun.php",
   "files": [
-    { "path": "app/PriorAuth/PriorAuthRun.php", "title": "The run" },
-    { "path": "app/Notifications/StepStuck.php", "title": "The alert" },
-    { "path": "app/PriorAuth/FakeEhr.php", "title": "The fake EHR" },
+    {
+      "path": "app/PriorAuth/PriorAuthRun.php",
+      "title": "The run"
+    },
+    {
+      "path": "app/Notifications/StepStuck.php",
+      "title": "The alert"
+    },
+    {
+      "path": "app/Policies/PriorAuthorizationPolicy.php",
+      "title": "Who may do it"
+    },
+    {
+      "path": "app/Models/PriorAuthorization.php",
+      "title": "One request for each key"
+    },
+    {
+      "path": "app/Models/LedgerEntry.php",
+      "title": "The ledger"
+    },
+    {
+      "path": "database/migrations/0001_01_01_000003_create_ledger_entries_table.php",
+      "title": "The ledger table"
+    },
+    {
+      "path": "app/PriorAuth/HttpEhr.php",
+      "title": "The EHR call"
+    },
+    {
+      "path": "app/PriorAuth/FakeEhrServer.php",
+      "title": "The fake EHR"
+    },
     {
       "path": "app/PriorAuth/RecordedModelReply.php",
       "title": "The recorded model reply"
     },
-    { "path": "app/PriorAuth/LetterTemplate.php", "title": "The letter" },
+    {
+      "path": "app/PriorAuth/LetterTemplate.php",
+      "title": "The letter"
+    },
     {
       "path": "app/Console/Commands/RunPriorAuth.php",
       "title": "The command"
