@@ -45,7 +45,7 @@ const ITEMS = [
 ];
 
 /** The jobs, past prior authorization, whose scenes are drawn and switched on. */
-const DRAWN = new Set(["ebay-store-agent"]);
+const DRAWN = new Set(["ebay-store-agent", "rest-apis"]);
 
 const CAPTIONS = [
   "Staff clicks one button.",
@@ -453,8 +453,9 @@ test.describe("the drawer", () => {
       ),
     ).toBe(true);
     await expect(folders(page).nth(7).locator("img")).toHaveCount(0);
-    // Every job with a scene has its still, the eBay store agent's too.
-    for (const at of [0, 1]) {
+    // Every job with a scene has its still: the eBay store agent's, and
+    // the REST APIs job's, too.
+    for (const at of [0, 1, 4]) {
       const one = folders(page).nth(at).locator("img[data-still]");
       await one.scrollIntoViewIfNeeded();
       expect(

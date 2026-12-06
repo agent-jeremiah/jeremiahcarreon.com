@@ -103,11 +103,17 @@ describe("the picture for a page", () => {
 });
 
 describe("the jobs with a picture of their own", () => {
-  test("are prior authorization, stopped at the letter step, and the eBay store agent, at the shelf", () => {
+  test("are prior authorization, stopped at the letter step, the eBay store agent, at the shelf, and the REST APIs job, at its shape check", () => {
     expect(SHOTS.map((one) => [one.job, one.step])).toEqual([
       ["prior-authorization", "letter"],
       ["ebay-store-agent", "shelf"],
+      ["rest-apis", "shape"],
     ]);
+    expect(pictureFor("rest-apis")).toMatchObject({
+      path: "/link-preview/rest-apis.png",
+      from: "/job/rest-apis",
+      step: { number: 2, caption: "The API checks its shape." },
+    });
     expect(pictureFor("ebay-store-agent")).toMatchObject({
       path: "/link-preview/ebay-store-agent.png",
       from: "/job/ebay-store-agent",
