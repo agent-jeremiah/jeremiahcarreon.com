@@ -303,7 +303,7 @@ test.describe("the barcode on the receipt", () => {
 });
 
 test.describe("the words next to the receipt", () => {
-  test("say how changes are reviewed in the words at the top of the rules file, on every page that has the label", async ({
+  test("say in one line that an AI coding agent writes most of the code, and leave how changes are reviewed to its own page", async ({
     page,
     request,
   }) => {
@@ -311,14 +311,18 @@ test.describe("the words next to the receipt", () => {
       new URL("../../CLAUDE.md", import.meta.url),
       "utf8",
     ).replace(/\s+/g, " ");
-    expect(rules.split(" ## ")[0]).toContain(REVIEW);
+    expect(rules.split(" ## ")[0]).toContain(
+      "An AI coding agent writes most of the code.",
+    );
     for (const path of await listedPaths(request)) {
       if (path === ONE_LINE) continue;
       await page.goto(path);
       const words = (await foot(page).innerText()).replace(/\s+/g, " ");
       expect(words, path).toContain(
-        `An AI coding agent writes most of the code. ${REVIEW}`,
+        "An AI coding agent writes most of the code.",
       );
+      expect(words, path).not.toContain(REVIEW);
+      expect(words.match(/\bagent\b/gi)?.length, path).toBe(1);
       expect(
         FORBIDDEN.filter((pattern) => pattern.test(words)).map(String),
         path,

@@ -11,23 +11,53 @@ for (const { name, width, height } of widths) {
   test.describe(`home on a ${name}, ${String(width)} pixels wide`, () => {
     test.use({ viewport: { width, height } });
 
-    test("shows who I am, the roles, and how to reach me", async ({ page }) => {
+    test("shows who I am, a summary, and how to reach me", async ({ page }) => {
       await page.goto("/");
       await expect(page).toHaveTitle("Jeremiah Carreon");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(
         "Jeremiah Carreon",
       );
-      await expect(page.getByRole("list", { name: "Roles" })).toHaveText(
-        /Senior full-stack engineer.*Forward deployed engineer.*AI or solutions engineer/s,
-      );
-      await expect(
-        page.getByRole("link", { name: "me@jeremiahcarreon.com" }),
-      ).toHaveAttribute("href", "mailto:me@jeremiahcarreon.com");
       await expect(
         page.getByText(
           "I specialize in systems where mistakes cost real money.",
         ),
       ).toBeVisible();
+      const main = page.getByRole("main");
+      await expect(
+        main.getByRole("link", { name: "me@jeremiahcarreon.com" }),
+      ).toHaveAttribute("href", "mailto:me@jeremiahcarreon.com");
+      await expect(
+        main.getByRole("link", { name: "LinkedIn" }),
+      ).toHaveAttribute("href", "https://www.linkedin.com/in/jeremiah-carreon");
+      await expect(main.getByRole("link", { name: "GitHub" })).toHaveAttribute(
+        "href",
+        "https://github.com/jeremiahcarreon",
+      );
+      await expect(
+        main.getByRole("link", { name: "See the resume" }),
+      ).toHaveAttribute("href", "/resume");
+    });
+
+    test("lists what I build, each with its demo, and for now only the prior authorization flow", async ({
+      page,
+    }) => {
+      await page.goto("/");
+      const section = page.getByRole("region", { name: "What I build" });
+      const items = section.getByRole("listitem");
+      await expect(items).toHaveCount(1);
+      await expect(items.getByRole("heading")).toHaveText([
+        "Prior authorization drafts",
+      ]);
+      await expect(
+        items.first().getByRole("link", { name: "Watch the demo" }),
+      ).toHaveAttribute("href", "/demo/prior-authorization");
+    });
+
+    test("does not talk about the agent that builds the site", async ({
+      page,
+    }) => {
+      await page.goto("/");
+      await expect(page.getByRole("main")).not.toContainText(/\bagent/i);
     });
 
     test("does not scroll sideways", async ({ page }) => {
