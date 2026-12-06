@@ -1,46 +1,67 @@
 import { describe, expect, test } from "vitest";
-import { ABOUT_FACTS, factLines, NOT_GIVEN } from "./about-facts.ts";
+import { profile } from "../data/profile.ts";
+import { resume } from "../data/resume.ts";
+import { aboutFacts, factLines } from "./about-facts.ts";
 
-describe("the three facts in the About section", () => {
-  test("are the three I have not given yet, with no value in any", () => {
-    expect(ABOUT_FACTS.map((fact) => fact.label)).toEqual([
-      "Work I want",
-      "Where I work from",
-      "When I am free",
+describe("the facts in the About section", () => {
+  test("take their words from the site's data, not from this file", () => {
+    expect(
+      aboutFacts({ terms: "Part time.", availability: "Open to travel" }),
+    ).toEqual([
+      { label: "Work I want", value: "Part time." },
+      { label: "Where I work from", value: "Open to travel" },
+      { label: "When I am free" },
     ]);
-    expect(ABOUT_FACTS.every((fact) => fact.value === undefined)).toBe(true);
   });
 
-  test("show nothing at all with the switch off, given or not", () => {
-    expect(factLines(ABOUT_FACTS, false)).toEqual([]);
+  test("today read the terms from the profile and the availability from the resume", () => {
+    expect(
+      aboutFacts({
+        terms: profile.terms,
+        availability: resume.availability,
+      }),
+    ).toEqual([
+      { label: "Work I want", value: "Full time or contract." },
+      { label: "Where I work from", value: "Open to Remote / SoCal Hybrid" },
+      { label: "When I am free" },
+    ]);
+  });
+
+  test("when I am free has no source, so it has no value and is never guessed", () => {
+    const facts = aboutFacts({ terms: "Any.", availability: "Any." });
+    expect(facts.find((one) => one.label === "When I am free")).toEqual({
+      label: "When I am free",
+    });
+  });
+
+  test("a resume with no availability leaves that fact with no value", () => {
+    expect(aboutFacts({ terms: "Any.", availability: undefined })[1]).toEqual({
+      label: "Where I work from",
+    });
+  });
+});
+
+describe("the lines shown", () => {
+  test("are none with the switch off", () => {
     expect(
       factLines([{ label: "Work I want", value: "Some work." }], false),
     ).toEqual([]);
   });
 
-  test("with the switch on, show each one empty until I give it, in words that read as empty", () => {
-    expect(NOT_GIVEN).toBe("Not filled in yet.");
-    expect(factLines(ABOUT_FACTS, true)).toEqual([
-      { label: "Work I want", text: "Not filled in yet.", empty: true },
-      { label: "Where I work from", text: "Not filled in yet.", empty: true },
-      { label: "When I am free", text: "Not filled in yet.", empty: true },
-    ]);
-  });
-
-  test("with the switch on, show my words once I give them, and a blank value still reads as empty", () => {
+  test("with the switch on, are each fact that has a value, in order, and a fact with none is left out", () => {
     expect(
       factLines(
         [
           { label: "A", value: "Given words." },
           { label: "B", value: "   " },
           { label: "C" },
+          { label: "D", value: "More words." },
         ],
         true,
       ),
     ).toEqual([
-      { label: "A", text: "Given words.", empty: false },
-      { label: "B", text: "Not filled in yet.", empty: true },
-      { label: "C", text: "Not filled in yet.", empty: true },
+      { label: "A", text: "Given words." },
+      { label: "D", text: "More words." },
     ]);
   });
 });

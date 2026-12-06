@@ -4,9 +4,9 @@ import { expect, test } from "@playwright/test";
 // script. Many people's browsers do nothing with an email link, so the
 // button puts my address on the clipboard and says so out loud.
 //
-// The three facts in About (the work I want, where I work from, and when
-// I am free) are behind a switch that is off. These tests pin that they
-// do not show.
+// The facts in About come from the site's data: the terms in the profile
+// and the availability in the resume. Their switch is on. "When I am
+// free" has no source, so it does not show.
 
 const address = "me@jeremiahcarreon.com";
 
@@ -112,19 +112,29 @@ test.describe("Copy address", () => {
   }
 });
 
-test.describe("the three facts I have not given yet", () => {
-  test("do not show in About while their switch is off", async ({ page }) => {
+test.describe("the facts in About", () => {
+  test("show the work I want and where I work from, in the words of the site's data", async ({
+    page,
+  }) => {
     await page.goto("/");
     const about = page.getByRole("region", { name: "About" });
-    await expect(about).toBeVisible();
-    await expect(about.locator("dl")).toHaveCount(0);
-    for (const words of [
+    const facts = about.locator("dl > div");
+    await expect(facts).toHaveCount(2);
+    await expect(facts.locator("dt")).toHaveText([
       "Work I want",
       "Where I work from",
-      "When I am free",
-      "Not filled in yet.",
-    ]) {
-      await expect(page.getByText(words)).toHaveCount(0);
-    }
+    ]);
+    await expect(facts.locator("dd")).toHaveText([
+      "Full time or contract.",
+      "Open to Remote / SoCal Hybrid",
+    ]);
+  });
+
+  test("leave out when I am free, which no data states, and show no placeholder", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect(page.getByText("When I am free")).toHaveCount(0);
+    await expect(page.getByText("Not filled in yet.")).toHaveCount(0);
   });
 });
