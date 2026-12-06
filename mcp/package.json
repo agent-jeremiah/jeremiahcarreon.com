@@ -3,13 +3,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "bundle": "node bundle-samples.ts",
+    "bundle": "node bundle-samples.ts && vite build --config scene.vite.config.ts",
     "check": "tsc --noEmit",
-    "test": "node bundle-samples.ts && vitest run"
+    "test": "pnpm run bundle && vitest run"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
     "typescript": "6.0.3",
+    "vite": "8.4.1",
     "vitest": "5.1.2",
     "wrangler": "4.166.0"
   }

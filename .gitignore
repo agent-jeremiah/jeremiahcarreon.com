@@ -16,8 +16,11 @@ Thumbs.db
 .env.*
 !.env.example
 
-# What the MCP server's build reads from the samples. Made fresh each time.
-mcp/src/generated/
+# What the MCP server's build makes: the samples' bundle and the scene
+# format. Made fresh each time. The scene format's declaration is written
+# by hand, so it stays.
+mcp/src/generated/*
+!mcp/src/generated/scene.d.ts
 
 # Installed packages and build output
 node_modules/

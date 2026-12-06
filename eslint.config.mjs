@@ -10,6 +10,9 @@ export default defineConfig(
     // Working files that wrangler leaves while it serves the site.
     "**/.wrangler/",
     "docs/design/mocks/",
+    // What the MCP server's build makes from the site's own code, which is
+    // linted where it is written.
+    "mcp/src/generated/*.js",
   ]),
 
   js.configs.recommended,

@@ -11,7 +11,8 @@
   "observability": { "enabled": false },
   "dependencies_instrumentation": { "enabled": false },
   // Before each deploy, read the samples' files and the drawn scenes from
-  // the repo into src/generated/bundle.json, which the Worker imports.
-  "build": { "command": "node bundle-samples.ts" },
+  // the repo into src/generated/bundle.json, and build the scene format
+  // into src/generated/scene.js. The Worker imports both.
+  "build": { "command": "pnpm run bundle" },
   "alias": { "mcp-bundle": "./src/generated/bundle.json" },
 }
