@@ -18,6 +18,7 @@ import {
 } from "../lib/stage";
 import {
   BOLTS,
+  CRATE_PARTS,
   DEVICES,
   each,
   f,
@@ -52,6 +53,12 @@ export const VERBS = [
   "ask",
   "look",
   "reply",
+  "flow",
+  "clean",
+  "shelve",
+  "index",
+  "chat",
+  "cite",
 ] as const;
 export type Verb = (typeof VERBS)[number];
 
@@ -83,6 +90,8 @@ export interface ScriptBeat {
   take?: number;
   /** For produce: how many of each stock are left at the start. */
   left?: number;
+  /** For chat and cite: the message a window shows. */
+  says?: string;
   /** For press and produce: twice. For pick: a value missing. */
   twice?: boolean;
   missing?: number;
@@ -192,6 +201,36 @@ export function layout(cast: CastMember[]): Place[] {
     };
     left += object.width;
     return place;
+  });
+}
+
+/** Where a thread runs, from an item on its shelf to its card's drawer. */
+export interface Link {
+  shelf: { x: number; y: number };
+  drawer: { x: number; y: number };
+}
+
+/**
+ * Where each item's thread runs: from its shelf, at the side of the item,
+ * to where its drawer ties it. From the first station with shelves and
+ * the first with drawers. None if the cast has no such two.
+ */
+export function linksOf(places: Place[]): Link[] {
+  const kit = (place: Place): KitObject => KIT[place.object];
+  const store = places.find((one) => kit(one).racks !== undefined);
+  const catalog = places.find((one) => kit(one).drawers !== undefined);
+  if (store === undefined || catalog === undefined) return [];
+  const racks = kit(store).racks ?? [];
+  const drawers = kit(catalog).drawers ?? [];
+  return racks.flatMap((rack, at) => {
+    const drawer = drawers.at(at);
+    if (drawer === undefined) return [];
+    return [
+      {
+        shelf: { x: store.x + rack.x + 30, y: rack.y },
+        drawer: { x: catalog.x + drawer.tie.x, y: drawer.tie.y },
+      },
+    ];
   });
 }
 
@@ -885,6 +924,502 @@ export function compile(
     ];
   };
 
+  // The verbs the data warehouse job added. Each reads only the contract,
+  // so any job whose cast has such objects can use them.
+  /** The job's items, such as three crates, and the card that indexes each. */
+  const jobKind: { forms: readonly string[]; items?: readonly string[] } =
+    JOBS[kind];
+  const items = jobKind.items ?? [];
+  const cards = items.map((_, at) => `card${String(at + 1)}`);
+  const threads = items.map((_, at) => `thread${String(at + 1)}`);
+  /** The top of an arc from one place to another. */
+  const topOf = (a: Offset, b: Offset, lift: number): Offset => ({
+    dx: (a.dx + b.dx) / 2,
+    dy: Math.min(a.dy, b.dy) - lift,
+  });
+  /**
+   * Items cross one after another, each on its own arc: as one lands, the
+   * next tops its arc. With one frame more than there are items.
+   */
+  const stagger = (
+    moves: { part: string; from: Offset; dest: Offset }[],
+    lift: number,
+    duration: number,
+  ): Frame[] =>
+    Array.from({ length: moves.length + 1 }, (_, at) => {
+      const pose: Record<string, Change> = {};
+      const landing = moves.at(at - 1);
+      const rising = moves.at(at);
+      if (at > 0 && landing !== undefined) pose[landing.part] = landing.dest;
+      if (at < moves.length && rising !== undefined) {
+        pose[rising.part] = topOf(rising.from, rising.dest, lift);
+      }
+      const ease = at === 0 ? "out" : at === moves.length ? "in" : "inOut";
+      return f(pose, duration, ease);
+    });
+  /** A shot from a station's shelves to the right edge of another. */
+  const shelvesTo = (store: Place, upTo: number, parts: string[]): Change => {
+    const kit = kitOf(store);
+    const xs = (kit.racks ?? [])
+      .filter((_, at) => parts.includes(items[at] ?? ""))
+      .map((rack) => store.x + rack.x);
+    const lo = Math.min(...xs) - 60;
+    return { dx: (lo + upTo) / 2, dy: 430, s: upTo - lo, sx: 480 };
+  };
+  const storeOf = () => places.find((one) => kitOf(one).racks !== undefined);
+
+  /**
+   * flow: the station's windows light, and an item comes out at the top
+   * of each of its lanes and rolls down it.
+   */
+  const flow = (beat: ScriptBeat): Frame[] => {
+    const at = placeOf(beat.at);
+    const kit = kitOf(at);
+    const lanes = kit.lanes ?? [];
+    /** Where an item stops, at the bottom of its lane. */
+    const end = (index: number): Offset => {
+      const one = lanes.at(index);
+      return one === undefined
+        ? { dx: 0, dy: 0 }
+        : to(at.x + one.to.x, one.to.y);
+    };
+    return [
+      f({ camera: shotAt(at), ...kit.states.receiving }, 600, "inOut"),
+      ...(kit.motion?.working ?? []),
+      // Out of the hatch at the top of its pipe, each one pops.
+      f(
+        { ...kit.states.sending, ...each(items, () => ({ o: 1, s: 1.1 })) },
+        300,
+        "out",
+      ),
+      f(
+        each(items, () => ({ s: 1 })),
+        150,
+      ),
+      // Down the pipes they roll, faster as they go.
+      f(each(items, end), 700, "in"),
+      // Each bumps against the end of its pipe, and settles.
+      f(
+        {
+          ...each(items, (index) => ({ dx: end(index).dx - 6 })),
+        },
+        120,
+        "out",
+      ),
+      f(
+        {
+          ...each(items, end),
+          ...restFrom(at, "sending"),
+          ...restFrom(at, "receiving"),
+        },
+        130,
+      ),
+    ];
+  };
+
+  /**
+   * clean: the items drop into line at the station, and ride through it
+   * under its spray. Each takes the clean shape as it passes the middle.
+   */
+  const clean = (beat: ScriptBeat, now: Now): Frame[] => {
+    const at = placeOf(beat.at);
+    const kit = kitOf(at);
+    const queue = kit.queue ?? [];
+    const spot = (index: number, shift: number): Offset => {
+      const one = queue.at(index);
+      return one === undefined
+        ? { dx: 0, dy: 0 }
+        : to(at.x + one.x + shift, one.y);
+    };
+    const row = (shift: number) => each(items, (index) => spot(index, shift));
+    const lifts = [70, 50, 30];
+    const frames: Frame[] = [
+      f({ camera: shotAt(at), ...kit.states.receiving }, 500, "inOut"),
+      // Off the ends of the pipes, and into line on the belt.
+      f(
+        each(items, (index) => ({
+          ...topOf(
+            jobOf(now, items[index] ?? ""),
+            spot(index, 0),
+            lifts[index] ?? 30,
+          ),
+          r: 0,
+        })),
+        250,
+        "out",
+      ),
+      f(row(0), 250, "in"),
+      f(kit.states.working, 250, "out"),
+    ];
+    // The row rides through. Each item changes as it passes the middle.
+    const through = kit.through ?? 0;
+    const passes = queue.map((one) => -one.x).filter((one) => one > 0);
+    let shift = 0;
+    for (const [index, pass] of [...passes, through].entries()) {
+      const ride = Math.round((pass - shift) * 4.5);
+      shift = pass;
+      frames.push(
+        f({ ...row(shift), ...kit.ride }, ride, "linear"),
+        // The marks repeat, so they go back with no jump to see.
+        f(
+          Object.fromEntries(
+            Object.keys(kit.ride ?? {}).map((name) => [
+              name,
+              { dx: kit.parts[name].dx ?? 0 },
+            ]),
+          ),
+          0,
+        ),
+      );
+      const item = items.at(index);
+      if (index < passes.length && item !== undefined) {
+        frames.push(
+          f(
+            {
+              [`${item}-raw`]: { o: 0 },
+              [`${item}-clean`]: { o: 1 },
+              [item]: { s: 1.12 },
+              ...(index > 0 ? { [items[index - 1] ?? ""]: { s: 1 } } : {}),
+            },
+            120,
+            "out",
+          ),
+        );
+      }
+    }
+    frames.push(
+      f(
+        {
+          ...each(items, () => ({ s: 1 })),
+          ...restFrom(at, "working"),
+          ...restFrom(at, "receiving"),
+        },
+        300,
+      ),
+    );
+    return frames;
+  };
+
+  /** shelve: the items cross one after another, each to its own shelf. */
+  const shelve = (beat: ScriptBeat, now: Now): Frame[] => {
+    const at = placeOf(beat.at);
+    const kit = kitOf(at);
+    const racks = kit.racks ?? [];
+    const moves = items.map((part, index) => {
+      const rack = racks.at(index);
+      return {
+        part,
+        from: jobOf(now, part),
+        dest: rack === undefined ? jobOf(now, part) : to(at.x + rack.x, rack.y),
+      };
+    });
+    const arcs = stagger(moves, 90, 400);
+    const firstArc = arcs.at(0);
+    if (firstArc !== undefined) {
+      arcs[0] = { ...firstArc, pose: { ...firstArc.pose, camera: shotAt(at) } };
+    }
+    return [
+      f(kit.states.receiving, 500, "inOut"),
+      // A small crouch before the hop.
+      f(
+        each(items, () => ({ s: 0.92 })),
+        150,
+        "out",
+      ),
+      f(
+        each(items, () => ({ s: 1 })),
+        0,
+      ),
+      ...arcs,
+      // Each settles on its shelf.
+      f(
+        { ...each(items, () => ({ s: 1.08 })), ...kit.states.working },
+        150,
+        "out",
+      ),
+      f(
+        {
+          ...each(items, () => ({ s: 1 })),
+          ...restFrom(at, "working"),
+          ...restFrom(at, "receiving"),
+        },
+        250,
+      ),
+    ];
+  };
+
+  /**
+   * index: a card lifts off each item where it is stored, and crosses into
+   * its drawer at this station. The drawers shut, and a thread draws from
+   * each drawer back to its item's shelf.
+   */
+  const index = (beat: ScriptBeat, now: Now): Frame[] => {
+    const at = placeOf(beat.at);
+    const kit = kitOf(at);
+    const from = placeOf(beat.from);
+    const drawers = kit.drawers ?? [];
+    const lifted = (part: string) => {
+      const here = jobOf(now, part);
+      return { dx: here.dx, dy: here.dy - 50 };
+    };
+    const moves = cards.map((card, at2) => {
+      const drawer = drawers.at(at2);
+      return {
+        part: card,
+        from: lifted(card),
+        dest:
+          drawer === undefined
+            ? lifted(card)
+            : to(at.x + drawer.in.x, drawer.in.y),
+      };
+    });
+    const right = at.left + at.width + 20;
+    return [
+      f(
+        {
+          camera: shelvesTo(from, right, [...items]),
+          ...kit.states.receiving,
+          ...kitOf(from).states.working,
+        },
+        450,
+        "inOut",
+      ),
+      // A card lifts off each item.
+      f(
+        each(cards, (at2) => ({ ...lifted(cards[at2] ?? ""), o: 1, s: 1 })),
+        300,
+        "out",
+      ),
+      ...stagger(moves, 70, 300),
+      // Into its drawer each one goes, and the drawer's label shows it.
+      f(
+        {
+          ...each(cards, () => ({ o: 0, s: 0.6 })),
+          ...each(
+            drawers.map((one) => one.card),
+            () => ({ o: 1 }),
+          ),
+        },
+        200,
+        "in",
+      ),
+      // The drawers shut, and the threads draw back to the shelves.
+      f(
+        {
+          ...restFrom(at, "receiving"),
+          ...restFrom(from, "working"),
+          ...each(threads, () => ({ d: 1 })),
+        },
+        500,
+        "inOut",
+      ),
+      f(kit.states.working, 150, "out"),
+      f(restFrom(at, "working"), 150),
+    ];
+  };
+
+  /**
+   * chat: a window shows a message, such as someone's question. The job
+   * leaves the message, and crosses to the agent, who looks at it.
+   */
+  const chat = (beat: ScriptBeat, now: Now): Frame[] => {
+    const at = placeOf(beat.at);
+    const kit = kitOf(at);
+    const from = placeOf(beat.from);
+    const window = kitOf(from);
+    const says = window.says ?? {};
+    const shown = says[beat.says ?? ""] ?? "";
+    const others = Object.values(says).filter((one) => one !== shown);
+    const out = point(from, "out");
+    const look = kit.watching ?? [];
+    return [
+      f({ camera: shotAt(from), ...window.states.receiving }, 500, "inOut"),
+      f(
+        { [shown]: { o: 1, s: 1 }, ...each(others, () => ({ o: 0 })) },
+        300,
+        "out",
+      ),
+      hold(400),
+      // The question, small, comes out of its bubble.
+      f(
+        { job: { ...out, o: 0, s: 0.4 }, question: { o: 1 }, answer: { o: 0 } },
+        0,
+      ),
+      f({ job: { o: 1, s: 1 }, ...look[0] }, 250, "out"),
+      ...travel(now, "job", out, point(at, "in"), 80, 800, {
+        camera: shotAt(at),
+        with: { ...restFrom(from, "receiving"), ...look[1] },
+      }),
+      f({ ...kit.states.receiving, ...look[2] }, 250, "out"),
+      f(restFrom(at, "receiving"), 250),
+    ];
+  };
+
+  /**
+   * cite: the agent opens a station's drawers for cards on the question.
+   * With cards: their threads light back to the shelves, the cards cross to
+   * the agent, and the answer goes to the window with a tag for each. With
+   * none: the agent finds no card, shakes its head, and the window says so.
+   */
+  const cite = (beat: ScriptBeat, now: Now): Frame[] => {
+    const at = placeOf(beat.at);
+    const kit = kitOf(at);
+    const from = placeOf(beat.from);
+    const shelf = kitOf(from);
+    const via = placeOf(beat.via);
+    const agentKit = kitOf(via);
+    const says = kit.says ?? {};
+    const shown = says[beat.says ?? ""] ?? "";
+    const tags = kit.tags ?? [];
+    const drawers = shelf.drawers ?? [];
+    const take = beat.take ?? 0;
+    const held = jobOf(now);
+    const answer: Frame[] = [
+      ...travel(now, "job", held, point(at, "in"), 80, 700, {
+        camera: shotAt(at),
+        with: { ...agentKit.looks?.right },
+      }),
+      f(
+        {
+          job: { o: 0, s: 0.6 },
+          [shown]: { o: 1, s: 1 },
+          ...kit.states.receiving,
+        },
+        300,
+        "out",
+      ),
+    ];
+    if (take === 0) {
+      const all = drawers.map((one) => one.part);
+      return [
+        f(
+          { camera: pairShot(from, via), ...agentKit.looks?.left },
+          450,
+          "inOut",
+        ),
+        f(
+          { ...each(all, () => ({ dx: -46 })), ...shelf.states.working },
+          250,
+          "out",
+        ),
+        // It looks into each drawer, and finds no card.
+        f({ pupils: { dx: -22, dy: 8 } }, 250),
+        // It shakes its head.
+        f({ pupils: { dx: -14, dy: 0 }, ...shelf.states.failed }, 120),
+        f({ pupils: { dx: 14 } }, 120),
+        f({ pupils: { dx: -10 } }, 120),
+        f({ pupils: { dx: 10 } }, 120),
+        f(
+          {
+            pupils: { dx: 0, dy: 0 },
+            ...each(all, () => ({ dx: 0 })),
+            ...restFrom(from, "working"),
+          },
+          250,
+        ),
+        // What it has is a reply that it has nothing.
+        f(
+          { question: { o: 0 }, answer: { o: 1 }, job: { s: 1.15 } },
+          200,
+          "out",
+        ),
+        ...answer,
+        f(restFrom(at, "receiving"), 150),
+      ];
+    }
+    // The cards nearest the top go first.
+    const picked = [...cards.keys()].reverse().slice(0, take);
+    const pulled = picked.map((one) => cards[one] ?? "");
+    const opened = picked.map((one) => drawers[one]?.part ?? "");
+    const lit = picked.map((one) => `${threads[one] ?? ""}-lit`);
+    const rise = (one: number): Offset => {
+      const drawer = drawers.at(one);
+      return drawer === undefined
+        ? held
+        : to(from.x + drawer.in.x - 46, drawer.in.y - 40);
+    };
+    const store = storeOf();
+    const link =
+      store === undefined
+        ? pairShot(from, via)
+        : shelvesTo(
+            store,
+            via.x + 20,
+            picked.map((one) => items[one] ?? ""),
+          );
+    return [
+      f({ camera: link, ...agentKit.looks?.left }, 450, "inOut"),
+      f(
+        { ...each(opened, () => ({ dx: -46 })), ...shelf.states.working },
+        200,
+        "out",
+      ),
+      // The cards rise out of their drawers, and their threads light.
+      f(
+        {
+          ...Object.fromEntries(
+            picked.map((one) => [
+              cards[one] ?? "",
+              { ...rise(one), o: 1, s: 1 },
+            ]),
+          ),
+          ...each(lit, () => ({ o: 1 })),
+        },
+        300,
+        "out",
+      ),
+      // They cross to the agent, which reaches for them.
+      f(
+        {
+          camera: pairShot(from, via),
+          ...Object.fromEntries(
+            picked.map((one, order) => [
+              cards[one] ?? "",
+              topOf(rise(one), held, 60 + order * 20),
+            ]),
+          ),
+        },
+        300,
+        "out",
+      ),
+      f(
+        {
+          ...Object.fromEntries(
+            picked.map((one, order) => [
+              cards[one] ?? "",
+              { dx: held.dx + order * 12, dy: held.dy - order * 12 },
+            ]),
+          ),
+          ...each(opened, () => ({ dx: 0 })),
+          ...restFrom(from, "working"),
+          ...agentKit.states.working,
+        },
+        300,
+        "in",
+      ),
+      // The cards go into the answer.
+      f(
+        {
+          ...each(pulled, () => ({ o: 0, s: 0.6 })),
+          question: { o: 0 },
+          answer: { o: 1 },
+          job: { s: 1.15 },
+          ...restFrom(via, "working"),
+        },
+        200,
+        "out",
+      ),
+      ...answer,
+      // Its tags pop, one for each card.
+      f(
+        each(tags, () => ({ s: 1.15 })),
+        150,
+        "out",
+      ),
+      f({ ...each(tags, () => ({ s: 1 })), ...restFrom(at, "receiving") }, 150),
+    ];
+  };
+
   /** The frames a beat plays, from its verb. */
   const framesOf = (beat: ScriptBeat, now: Now): Frame[] => {
     if (beat.poses !== undefined) {
@@ -1153,6 +1688,18 @@ export function compile(
         ];
       case "work":
         return blink;
+      case "flow":
+        return flow(beat);
+      case "clean":
+        return clean(beat, now);
+      case "shelve":
+        return shelve(beat, now);
+      case "index":
+        return index(beat, now);
+      case "chat":
+        return chat(beat, now);
+      case "cite":
+        return cite(beat, now);
       default:
         throw new Error(`No verb ${String(beat.verb)}.`);
     }
@@ -1192,22 +1739,54 @@ export function compile(
     }
   };
 
+  /**
+   * Where each crate and its card start: each crate hidden at the top of
+   * its lane, leaning with it, and each card hidden on its crate's shelf.
+   */
+  function crateStarts(): Record<string, Change> {
+    const source = places.find((one) => kitOf(one).lanes !== undefined);
+    const store = storeOf();
+    const lanes = source === undefined ? [] : (kitOf(source).lanes ?? []);
+    const racks = store === undefined ? [] : (kitOf(store).racks ?? []);
+    return {
+      ...each(items, (at) => {
+        const lane = lanes.at(at);
+        return source === undefined || lane === undefined
+          ? { o: 0 }
+          : {
+              ...to(source.x + lane.from.x, lane.from.y),
+              r: lane.tilt,
+              o: 0,
+              s: 0.4,
+            };
+      }),
+      ...each(cards, (at) => {
+        const rack = racks.at(at);
+        return store === undefined || rack === undefined
+          ? { o: 0 }
+          : { ...to(store.x + rack.x, rack.y), o: 0, s: 0.4 };
+      }),
+    };
+  }
+
   // Each part where it sits before the first step: the cast's, and the
   // job's, by its kind.
   const jobParts: Record<string, Change> =
     kind === "ticket"
       ? TICKET_PARTS
-      : {
-          ...JOB_PARTS,
-          plane: { o: 0 },
-          ...each(chipNames, (at) => ({ ...onRecord(at), o: 0 })),
-          ...each(markNames, () => ({ o: 0 })),
-          ...each(blankNames, () => ({ o: 1 })),
-          ...each(LINES, () => ({ d: 0 })),
-          "tag-waiting": { o: 0 },
-          "tag-signed": { o: 0 },
-          signature: { d: 0 },
-        };
+      : kind === "crates"
+        ? { ...CRATE_PARTS, ...crateStarts() }
+        : {
+            ...JOB_PARTS,
+            plane: { o: 0 },
+            ...each(chipNames, (at) => ({ ...onRecord(at), o: 0 })),
+            ...each(markNames, () => ({ o: 0 })),
+            ...each(blankNames, () => ({ o: 1 })),
+            ...each(LINES, () => ({ d: 0 })),
+            "tag-waiting": { o: 0 },
+            "tag-signed": { o: 0 },
+            signature: { d: 0 },
+          };
   const parts: Record<string, Change> = {
     camera: WIDE,
     ...places.reduce<Record<string, Change>>(
@@ -1230,6 +1809,12 @@ export function compile(
     if (beat.verb === "reply" && beat.from !== undefined) return [beat.from];
     if (beat.verb === "deliver" && beat.form !== undefined) {
       return beat.from === undefined ? [] : [beat.from];
+    }
+    if (beat.verb === "index" || beat.verb === "chat") {
+      return beat.from === undefined ? [] : [beat.from];
+    }
+    if (beat.verb === "cite") {
+      return [beat.from, beat.via].filter((one) => one !== undefined);
     }
     return [];
   };
