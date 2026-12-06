@@ -74,12 +74,14 @@ function stepOf(shot: Shot): { number: number; caption: string } {
 
 // The home page's picture shows the robot with its four chips, the
 // "pick" step of the home page's scene. My name is beside the monitor
-// already, so the title card would say it twice.
+// already, so the title card would say it twice. The home page at rest is
+// only a title card, with no player bar, so the screen is photographed on
+// the prior authorization page, which plays the same scene.
 const HOME: Picture = {
   path: "/link-preview.png",
   page: "/link-preview",
   screen: "/link-preview/screen/home.png",
-  from: "/",
+  from: "/job/prior-authorization",
   step: stepOf({ job: "prior-authorization", step: "pick", steps: demo.steps }),
 };
 
