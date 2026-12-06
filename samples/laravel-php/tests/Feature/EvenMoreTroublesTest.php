@@ -173,18 +173,21 @@ class EvenMoreTroublesTest extends TestCase
     public function test_a_timed_run_never_starts_while_the_last_is_still_going(): void
     {
         Notification::fake();
-        config(['prior-auth.schedule' => '0 9 * * 1', 'prior-auth.due' => ['SAMPLE-0001']]);
+        // Here the timer fires every minute.
+        config(['prior-auth.schedule' => '* * * * *', 'prior-auth.due' => ['SAMPLE-0001']]);
         $this->travelTo(Carbon::parse('2026-12-07 09:00'));
 
-        // The first run is slow. While it asks the EHR, a week goes by and
-        // the timer fires again, as if the first were stuck all that time.
+        // The first run is slow. While it asks the EHR, a minute goes by
+        // and the timer fires again.
+        $asked = false;
         $second = null;
         $lockRows = null;
-        $whileAsking = function () use (&$second, &$lockRows): void {
-            if ($second !== null) {
+        $whileAsking = function () use (&$asked, &$second, &$lockRows): void {
+            if ($asked) {
                 return;
             }
-            $this->travel(1)->weeks();
+            $asked = true;
+            $this->travel(1)->minutes();
             $lockRows = DB::table('cache_locks')->count();
             $second = Artisan::call('prior-auth:run-due');
         };
