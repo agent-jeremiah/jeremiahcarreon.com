@@ -4,17 +4,17 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { profile } from "../data/profile";
-import { sampleInfo, type Inputs } from "./blueprints";
+import { FOLDERS } from "../kit/folders";
+import { drawnScenes, sampleInfo, type Inputs } from "./blueprints";
 import { SAMPLES, sampleIds } from "./code-build";
 
 // A scene is drawn when its file is in site/src/jobs, as the MCP server
-// counts it. Tests sit next to them and are not scenes.
+// counts it, or when its job folder there is switched on. The folders come
+// from src/kit/folders.ts, the same list the cabinet reads.
 const sceneFiles = Object.keys(import.meta.glob("../jobs/*.ts"));
 
 export function blueprintInputs(): Inputs {
-  const scenes = sceneFiles
-    .filter((file) => !file.endsWith(".test.ts"))
-    .map((file) => file.replace(/^.*\//, "").replace(/\.ts$/, ""));
+  const scenes = drawnScenes(sceneFiles, FOLDERS);
   const samples = sampleIds().map((name) => ({
     name,
     raw: JSON.parse(

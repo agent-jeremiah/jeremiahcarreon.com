@@ -9,9 +9,10 @@
 //
 // The jobs come from site/src/data/build-items.ts, the same file as the
 // jobs list and the MCP server. A part is ready by the same rules the MCP
-// server uses (pull request 79): a scene is drawn when its file is in
-// site/src/jobs, a sample counts for a job when its site.json names the
-// job, and a sample's deploy files are the ones that put it live.
+// server uses (pull request 79). A scene is drawn when its file is in
+// site/src/jobs, or when its job folder there is switched on. A sample
+// counts for a job when its site.json names the job. A sample's deploy
+// files are the ones that put it live.
 
 export const PARTS = ["watch", "read", "build", "deploy", "operate"] as const;
 export type Part = (typeof PARTS)[number];
@@ -54,6 +55,23 @@ export interface Row {
   id: string;
   title: string;
   cells: Cell[];
+}
+
+/**
+ * The jobs whose scene is drawn: each scene file of its own in src/jobs,
+ * such as prior-authorization.ts, then each job folder whose switch is
+ * on. A test or a script beside a scene file is not a scene.
+ */
+export function drawnScenes(
+  sceneFiles: readonly string[],
+  folders: readonly { id: string; on: boolean }[],
+): string[] {
+  const own = sceneFiles
+    .map((file) => file.slice(file.lastIndexOf("/") + 1))
+    .filter((name) => /^[a-z0-9-]+\.ts$/.test(name))
+    .map((name) => name.slice(0, -".ts".length));
+  const fromKit = folders.filter((job) => job.on).map((job) => job.id);
+  return [...new Set([...own, ...fromKit])];
 }
 
 /** Files that put a sample live: Docker, Compose, Terraform, and the like. */
