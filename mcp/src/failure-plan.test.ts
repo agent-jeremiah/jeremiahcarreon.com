@@ -426,7 +426,7 @@ describe("answer_rest", () => {
 describe("a plan that follows the script", () => {
   test("drops an answer whose step is gone, with its trouble, and keeps the visitor's own troubles", async () => {
     const done = await rest(clinic());
-    const changed = clone(done.script) as {
+    const changed = clone(done.script) as unknown as {
       cast: { id: string }[];
       beats: { id: string; verb: string; at: string }[];
       troubles: { id: string }[];
@@ -442,6 +442,26 @@ describe("a plan that follows the script", () => {
     expect(
       Object.keys(after.answers).every((key) => !key.startsWith("sign-")),
     ).toBe(true);
+  });
+
+  test("change_scene can take out a step that a plan's trouble starts from, and the trouble goes with it", async () => {
+    const done = await rest(clinic());
+    const steps = (done.script.beats as { verb: string }[]).map(
+      (one) => one.verb,
+    );
+    const sign = steps.indexOf("sign");
+    expect(sign).toBeGreaterThan(0);
+    const got = await call("change_scene", {
+      script: done.script,
+      changes: [{ op: "remove", path: `/beats/${String(sign)}` }],
+    });
+    expect(got.isError, got.text).toBe(false);
+    const changed = JSON.parse(got.parts[1] ?? "") as {
+      troubles: { id: string }[];
+    };
+    const ids = changed.troubles.map((one) => one.id);
+    expect(ids.some((one) => one.startsWith("fp-sign-who"))).toBe(false);
+    expect(ids).toContain("missing");
   });
 
   test("keeps nothing: the same call gives the same answer", async () => {
