@@ -65,7 +65,7 @@ const litSpot = (page: Page) =>
       return (line.top - pane.top) / pane.height;
     });
 
-test("Watch and Code are tabs in the screen's top strip, and the code loads only when Code opens", async ({
+test("Watch and Code are tabs in the monitor's title bar, big enough to tap, and the code loads only when Code opens", async ({
   browser,
 }) => {
   const { context, page } = await still(browser);
@@ -73,8 +73,12 @@ test("Watch and Code are tabs in the screen's top strip, and the code loads only
   page.on("request", (request) => asked.push(new URL(request.url()).pathname));
   await page.reload();
   await expect(
-    stage(page).locator(".strip").getByRole("tablist", { name: "View" }),
+    stage(page).locator(".bezel-top").getByRole("tablist", { name: "View" }),
   ).toBeVisible();
+  for (const name of ["Watch", "Code"]) {
+    const box = await tab(page, name).boundingBox();
+    expect(box?.height ?? 0, name).toBeGreaterThanOrEqual(40);
+  }
   await expect(tab(page, "Watch")).toHaveAttribute("aria-selected", "true");
   expect(asked.filter((path) => path.startsWith("/code/"))).toEqual([]);
   await openCode(page);

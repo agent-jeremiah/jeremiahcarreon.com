@@ -355,7 +355,12 @@ export function startStage(
     const reached = (stepId: string) =>
       steps.findIndex((one) => one.id === stepId) <= at;
     for (const reveal of reveals) {
-      reveal.hidden = !reached(reveal.dataset.fromStep ?? "");
+      const until = reveal.dataset.untilStep;
+      const past =
+        until !== undefined &&
+        until !== "" &&
+        steps.findIndex((one) => one.id === until) < at;
+      reveal.hidden = !reached(reveal.dataset.fromStep ?? "") || past;
     }
     if (waysBox !== undefined) waysBox.hidden = at !== last;
     if (back !== undefined) back.disabled = at === 0;
@@ -437,7 +442,17 @@ export function startStage(
     clearTimer();
     playing = false;
     if (!stopped) {
-      playFrames(scene.end ?? []);
+      // On a tall phone screen a wide shot can't be read, so the end keeps
+      // the last close shot, dimmed, with the buttons under the picture.
+      const tall = shown.width / shown.height < TALL;
+      const end = (scene.end ?? []).map((frame) => {
+        if (!tall) return frame;
+        const pose = Object.fromEntries(
+          Object.entries(frame.pose).filter(([name]) => name !== CAMERA),
+        );
+        return { ...frame, pose };
+      });
+      playFrames(end);
       if (caption !== undefined && hooks.end !== undefined) {
         caption.textContent = hooks.end;
       }
@@ -445,6 +460,11 @@ export function startStage(
     root.classList.add("ended");
     root.classList.toggle("stopped", stopped);
     if (endCard !== undefined) endCard.hidden = false;
+    // Once the job is sent, the phone's ways out go. The end card's
+    // buttons are all that is left.
+    if (waysBox !== undefined) waysBox.hidden = true;
+    // The letter can be read again at the end.
+    if (read !== undefined && !stopped) read.hidden = false;
     for (const station of stations) station.classList.remove("working");
     labelPlay();
   };
@@ -517,6 +537,7 @@ export function startStage(
     }
     hideEnd();
     playFrames(frames);
+    if (waysBox !== undefined) waysBox.hidden = true;
     addTape([hooks.sendTape?.[way] ?? ""].filter((line) => line !== ""));
     root.dataset.send = way;
     const said = wayButtons.find((one) => one.dataset.sendButton === way)
@@ -655,6 +676,9 @@ export function startStage(
   const showTape = (open: boolean) => {
     if (tape === undefined || tapeButton === undefined) return;
     tape.hidden = !open;
+    // On a wide screen the tape has its own column, and the scene makes
+    // room for it.
+    root.classList.toggle("taped", open);
     tapeButton.setAttribute("aria-pressed", String(open));
     tapeButton.textContent = open ? "Hide the tape" : "Show the tape";
   };
