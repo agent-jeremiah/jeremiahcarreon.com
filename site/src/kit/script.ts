@@ -1095,7 +1095,8 @@ export function compile(
         300,
         "out",
       ),
-      ...travel(now, "job", outOf, tip, 80, 700, {
+      // A low arc, so the pulse's ring stays clear of the top of the shot.
+      ...travel(now, "job", outOf, tip, 40, 700, {
         camera: shot,
         with: restFrom(from, "sending"),
       }),

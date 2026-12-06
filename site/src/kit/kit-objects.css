@@ -136,3 +136,10 @@
   fill: #ffffff;
   font: 800 32px var(--head);
 }
+
+/* At rest the antenna's tip glints. With reduced motion, it is still. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-shots] .shine {
+    animation: breathe 2.6s ease-in-out infinite;
+  }
+}
