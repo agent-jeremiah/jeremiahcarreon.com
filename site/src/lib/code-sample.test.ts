@@ -37,6 +37,26 @@ describe("step markers", () => {
     });
   });
 
+  test("read trouble marks too, each closed by its own end", () => {
+    expect(
+      stepRanges([
+        "// trouble: sent-twice",
+        "$seen = true;",
+        "// end trouble",
+        "// step: press",
+        "// end step",
+      ]),
+    ).toEqual({
+      "sent-twice": { start: 1, end: 3 },
+      press: { start: 4, end: 5 },
+    });
+  });
+
+  test("a trouble closed as a step, or a step as a trouble, is a mistake", () => {
+    expect(() => stepRanges(["// trouble: x", "// end step"])).toThrow();
+    expect(() => stepRanges(["// step: x", "// end trouble"])).toThrow();
+  });
+
   test("a marker with no end is a mistake", () => {
     expect(() => stepRanges(["// step: press", "$a = 1;"])).toThrow(/press/);
   });

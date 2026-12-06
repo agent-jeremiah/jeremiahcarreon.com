@@ -44,23 +44,25 @@ describe("a sample, read at build time", () => {
       expect(["", "k", "s", "c", "f", "n", "v", "g"]).toContain(kind);
   });
 
-  test("finds the steps in its flow", async () => {
+  test("finds each mark, and the file it is in", async () => {
     const sample = await loadSample(FIXTURE, "demo");
-    expect(sample.steps).toEqual({
-      press: { start: 8, end: 10 },
-      request: { start: 12, end: 14 },
-      watch: { start: 16, end: 22 },
-      alert: { start: 18, end: 20 },
+    expect(sample.marks).toEqual({
+      press: { file: "app/Run.php", start: 8, end: 10 },
+      request: { file: "app/Run.php", start: 12, end: 14 },
+      watch: { file: "app/Run.php", start: 16, end: 22 },
+      alert: { file: "app/Run.php", start: 18, end: 20 },
+      "wrong-person": { file: "app/Alert.php", start: 5, end: 7 },
     });
   });
 
-  test("carries both recorded runs", async () => {
+  test("carries every recorded run, by name", async () => {
     const sample = await loadSample(FIXTURE, "demo");
-    expect(sample.trace[0]).toEqual({
+    expect(Object.keys(sample.traces).sort()).toEqual(["fail", "main"]);
+    expect(sample.traces.main?.[0]).toEqual({
       step: "press",
       data: { patient: "Pat Example" },
     });
-    expect(sample.traceFail.map((beat) => beat.step)).toEqual([
+    expect(sample.traces.fail?.map((beat) => beat.step)).toEqual([
       "press",
       "watch",
       "alert",
@@ -69,7 +71,22 @@ describe("a sample, read at build time", () => {
 });
 
 describe("the samples in the repo", () => {
-  const STEPS = ["press", "request", "answer", "pick", "letter", "send"];
+  const STEPS = [
+    "press",
+    "request",
+    "answer",
+    "pick",
+    "letter",
+    "sign",
+    "send",
+    "watch",
+    "alert",
+    "retry",
+    "ehr-down",
+    "sent-twice",
+    "wrong-person",
+    "missing-field",
+  ];
 
   test("are each a folder of samples/ with a site.json", () => {
     const folders = readdirSync(SAMPLES, { withFileTypes: true })
@@ -78,19 +95,29 @@ describe("the samples in the repo", () => {
     expect(folders.length).toBeGreaterThan(0);
   });
 
-  test("each marks the six steps, the watcher, and the alert in its flow", async () => {
+  test("each marks the seven steps, the watcher, the alert, the retry, and the four troubles", async () => {
     const folders = readdirSync(SAMPLES, { withFileTypes: true }).filter(
       (one) => one.isDirectory(),
     );
     for (const folder of folders) {
       const sample = await loadSample(join(SAMPLES, folder.name), folder.name);
-      for (const step of [...STEPS, "watch", "alert"]) {
-        expect(Object.keys(sample.steps), `${folder.name}: ${step}`).toContain(
+      for (const step of STEPS) {
+        expect(Object.keys(sample.marks), `${folder.name}: ${step}`).toContain(
           step,
         );
       }
-      expect(sample.trace.length, folder.name).toBeGreaterThan(0);
-      expect(sample.traceFail.length, folder.name).toBeGreaterThan(0);
+      for (const run of [
+        "main",
+        "ehr-down",
+        "sent-twice",
+        "wrong-person",
+        "missing-field",
+      ]) {
+        expect(
+          sample.traces[run]?.length,
+          `${folder.name}: ${run}`,
+        ).toBeGreaterThan(0);
+      }
     }
   });
 });
