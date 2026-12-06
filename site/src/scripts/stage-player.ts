@@ -111,7 +111,12 @@ export interface StageHandle {
    * Calls done once it ends: with true if it stopped on its own, or false
    * if a jump or a new run cut it short.
    */
-  preview: (trouble: string, done: (natural: boolean) => void) => void;
+  preview: (
+    trouble: string,
+    done: (natural: boolean) => void,
+    /** About how long it takes, in milliseconds. */
+    ms?: number,
+  ) => void;
 }
 
 export function startStage(
@@ -1053,7 +1058,7 @@ export function startStage(
       if (!Object.hasOwn(shownPoses, CAMERA)) return;
       playFrames([{ pose: { [CAMERA]: camera }, duration, ease: "inOut" }]);
     },
-    preview: (id, done) => {
+    preview: (id, done, ms = PREVIEW) => {
       const chosen = scene.troubles?.find((one) => one.id === id);
       if (chosen === undefined) return;
       // Its own time: the steps before it goes wrong, then its beats.
@@ -1062,7 +1067,7 @@ export function startStage(
         (sum, one) => sum + durationOf(framesOf(one)) + HOLD,
         0,
       );
-      runTrouble(chosen, Math.max(Math.min(1, PREVIEW / own), 1 / FASTEST));
+      runTrouble(chosen, Math.max(Math.min(1, ms / own), 1 / FASTEST));
       previewDone = done;
     },
   };

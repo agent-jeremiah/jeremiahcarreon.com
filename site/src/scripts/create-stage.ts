@@ -221,6 +221,17 @@ export interface DrawWatch {
   ended: () => void;
 }
 
+// The reel of built-in troubles, for the stage on show (direction/21).
+let reelOn: ((ids: readonly string[], total: number) => void) | undefined;
+
+/**
+ * Plays a short reel of built-in troubles, about three seconds each, then
+ * the wide shot. Only troubles the drawn script holds play.
+ */
+export function playReel(ids: readonly string[], total: number): void {
+  reelOn?.(ids, total);
+}
+
 export async function drawScript(
   script: Record<string, unknown>,
   said = "",
@@ -504,6 +515,14 @@ export async function drawScript(
     ? undefined
     : (visitor.troubles ?? []).find((one) => one.id === answered);
   const captions = [answer?.beats[0]?.caption, answer?.beats.at(-1)?.caption];
+  const reelCaption = new Map(
+    (visitor.troubles ?? []).map((one) => [
+      one.id,
+      [...new Set([one.beats[0]?.caption, one.beats.at(-1)?.caption])]
+        .filter((words) => words !== undefined && words !== "")
+        .join(" "),
+    ]),
+  );
   showing = showChange(fresh, handle, {
     first,
     places,
@@ -513,6 +532,7 @@ export async function drawScript(
     ),
     caption: first ? "" : changeCaption(said, change, told),
     ...(watch === undefined ? {} : { watch }),
+    reelCaption,
     ...(answer === undefined
       ? {}
       : {
@@ -556,6 +576,8 @@ const closeOn = (x: number): Change => ({ dx: x, dy: 405, s: 640, sx: 460 });
 const MIDDLE = 424;
 /** How long the change holds before the wide shot comes back. */
 const HOLD = 2000;
+/** Each trouble in the reel of built-in ones takes about this long. */
+const REEL = 3000;
 /** On a phone, the wide shot is drawn at this many pixels a unit. */
 const PHONE_SCALE = 15 / 33;
 /** Room at either end of the cast, in the drawing's units. */
@@ -683,6 +705,8 @@ interface Showing {
   answer?: { trouble: string; caption: string };
   /** Hears each caption while the answer plays, and when it ends. */
   watch?: DrawWatch;
+  /** Each trouble's caption for the reel: its first beat and its last. */
+  reelCaption?: ReadonlyMap<string, string>;
 }
 
 /**
@@ -786,6 +810,36 @@ function showChange(
     sync();
   };
 
+  // The reel of built-in troubles, one after another, then the wide shot.
+  let reelTimer: number | undefined;
+  reelOn = (ids, total) => {
+    const queue = ids.filter((id) => show.reelCaption?.has(id) === true);
+    const next = (at: number) => {
+      const id = queue.at(at);
+      if (id === undefined) {
+        toWide();
+        if (caption !== null) {
+          caption.textContent = `Built in: ${String(total)} with one safe answer. Each one plays in Your failure plan.`;
+        }
+        return;
+      }
+      handle.preview(
+        id,
+        (natural) => {
+          if (!natural) return;
+          if (caption !== null) {
+            caption.textContent = `Built in: ${show.reelCaption?.get(id) ?? ""}`;
+          }
+          reelTimer = window.setTimeout(() => {
+            next(at + 1);
+          }, 700);
+        },
+        REEL,
+      );
+    };
+    next(0);
+  };
+
   const { answer } = show;
   if (answer !== undefined) {
     // Direction/20, fix B: the answer plays, then the wide shot, with the
@@ -868,6 +922,8 @@ function showChange(
 
   return () => {
     window.clearTimeout(timer);
+    window.clearTimeout(reelTimer);
+    reelOn = undefined;
     watch.disconnect();
     shrink();
   };

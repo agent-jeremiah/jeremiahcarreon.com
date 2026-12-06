@@ -91,6 +91,8 @@ function startChat(page: HTMLElement): void {
   // The question whose answers are taps now.
   let asked: Question | undefined;
   let busy = false;
+  // Whether this talk's reel of built-in troubles has played.
+  let reeled = false;
   let shut = false;
   // Scripts are drawn one after another, in the order they come.
   let drawing: Promise<unknown> = Promise.resolve();
@@ -401,6 +403,8 @@ function startChat(page: HTMLElement): void {
       question?: Question;
       answered: boolean;
       folding?: Promise<void>;
+      /** As part two opens, the built-in troubles to play in a reel. */
+      reel?: { ids: string[]; total: number };
     } = {
       answered: false,
     };
@@ -471,7 +475,21 @@ function startChat(page: HTMLElement): void {
         case "plan":
           planOpen.textContent = planLine(event.answered, event.total);
           plan.hidden = false;
-          if (event.sheet !== undefined) sheet.show(event.sheet);
+          if (event.sheet !== undefined) {
+            sheet.show(event.sheet);
+            // Part two opens: a short reel of the built-in ones, one from
+            // each place, three at most (direction/21).
+            if (!reeled && event.answered === 0 && tap === undefined) {
+              reeled = true;
+              turn.reel = {
+                ids: event.sheet.builtIn
+                  .flatMap((group) => group.rows.slice(0, 1))
+                  .slice(0, 3)
+                  .map((row) => `fp-${row.id}`),
+                total: event.builtIn ?? 0,
+              };
+            }
+          }
           break;
         case "answers":
           answers = event.answers;
@@ -542,6 +560,16 @@ function startChat(page: HTMLElement): void {
       }
     }
     setBusy(false);
+    // The reel plays once the script is drawn, while the first call is up.
+    const { reel } = turn;
+    if (reel !== undefined && ended === "done") {
+      drawing = drawing
+        .then(() => import("./create-stage"))
+        .then((stage) => {
+          stage.playReel(reel.ids, reel.total);
+        })
+        .catch(() => undefined);
+    }
     // The rest plays nothing. Its plan opens instead (direction/20, fix B).
     if (tap !== undefined && "rest" in tap && ended === "done") {
       sheet.open(planOpen);
@@ -557,6 +585,7 @@ function startChat(page: HTMLElement): void {
     talk = [];
     script = null;
     answers = null;
+    reeled = false;
     showTaps(undefined);
     plan.hidden = true;
     planOpen.textContent = "";
