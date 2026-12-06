@@ -10,6 +10,9 @@ export const SWITCHES: Record<string, boolean> = {
   // Watch and Code on the screen: the run as code, from a real sample
   // project, with a mark that follows the step.
   codeView: true,
+  // The blueprints page: each job, its five parts, and a mark where a
+  // part is ready.
+  blueprintsPage: true,
 };
 
 /** Whether a new thing is on. A switch that is not in the file is off. */
