@@ -378,6 +378,17 @@ export const kitFor = (job: {
 export const compileJob = <Beat extends ScriptBeat>(job: KitJob<Beat>) =>
   compile(job.script, job);
 
+/** The longest line the tape prints, as the scene format allows. */
+const LINE = 60;
+
+/** A caption as one short tape line: itself, or cut at a word with "...". */
+export function shortLine(caption: string): string {
+  if (caption.length <= LINE) return caption;
+  const room = caption.slice(0, LINE - 3);
+  const cut = room.lastIndexOf(" ");
+  return `${(cut > 0 ? room.slice(0, cut) : room).replace(/[,.]$/, "")}...`;
+}
+
 export function compile<Beat extends ScriptBeat = ScriptBeat>(
   script: Script<NoInfer<Beat>>,
   options: CompileOptions<Beat> = {},
@@ -1318,6 +1329,14 @@ export function compile<Beat extends ScriptBeat = ScriptBeat>(
     const mine = ownOf(beat)?.also;
     return mine === undefined ? baseAlso(beat) : mine(beat, ctx);
   };
+  /**
+   * What a beat prints on the tape. A visitor's beat that names no line
+   * prints a short form of its caption (direction/18, fix 4). The site's
+   * own jobs print only the lines they name.
+   */
+  const tapeOf = (beat: Beat): string[] | undefined =>
+    beat.tape ??
+    (options.visitor === true ? [shortLine(beat.caption)] : undefined);
   const compileBeat = (beat: Beat, now: Now) => {
     check(beat);
     const pose = poseOf(beat, now);
@@ -1349,7 +1368,7 @@ export function compile<Beat extends ScriptBeat = ScriptBeat>(
       ...(also.length === 0 ? {} : { also }),
       ...(pose === undefined ? {} : { pose }),
       frames,
-      tape: beat.tape ?? [],
+      tape: tapeOf(beat) ?? [],
     };
   });
 
@@ -1365,6 +1384,7 @@ export function compile<Beat extends ScriptBeat = ScriptBeat>(
         const { pose, frames, next } = compileBeat(beat, here);
         here = next;
         const also = alsoOf(beat);
+        const tape = tapeOf(beat);
         const lit =
           script.lightEachBeat === true && beat.at !== undefined
             ? { station: beat.at, ...(also.length === 0 ? {} : { also }) }
@@ -1375,7 +1395,7 @@ export function compile<Beat extends ScriptBeat = ScriptBeat>(
           ...(beat.code === undefined ? {} : { code: beat.code }),
           ...(pose === undefined ? {} : { pose }),
           frames,
-          ...(beat.tape === undefined ? {} : { tape: beat.tape }),
+          ...(tape === undefined ? {} : { tape }),
         };
       }),
     };

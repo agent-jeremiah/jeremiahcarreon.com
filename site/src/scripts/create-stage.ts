@@ -13,6 +13,10 @@
 //
 // When a new script comes, the stations that keep their id and object
 // slide from where they stood to their new place, and a new one arrives.
+// The camera goes to the station that changed, and a caption says what
+// changed. Two seconds later the wide shot comes back, with Play. In the
+// wide shot every name is grown until it can be read. On a phone the wide
+// shot opens on the station that changed, and slides under a finger.
 // Every move goes through the browser's animation interface, since the
 // page's policy allows no style written into it.
 
@@ -22,8 +26,16 @@ import {
   layout,
   type CastMember,
   type KitJob,
+  type Place,
   type Script,
 } from "../kit/script";
+import type { Change } from "../lib/stage";
+import {
+  changeCaption,
+  changeOf,
+  panned,
+  plateGrowth,
+} from "../lib/create-change";
 import {
   bornFor,
   cableFor,
@@ -33,7 +45,7 @@ import {
   type Standing,
 } from "../lib/create-place";
 import { fillMarks, hasMark, VALUES, type Filling } from "../lib/create-tokens";
-import { startStage, type StageStep } from "./stage-player";
+import { startStage, type StageHandle, type StageStep } from "./stage-player";
 
 const FOLDERS = import.meta.glob<KitJob>("../jobs/*/job.ts", {
   import: "default",
@@ -184,14 +196,21 @@ const strings = (value: unknown): string[] =>
     ? value.filter((one): one is string => typeof one === "string")
     : [];
 
-// Where each station stood on the stage last time, and how many scripts
-// have been drawn.
+// Where each station stood on the stage last time, the script it was, and
+// how many scripts have been drawn.
 let standing: Standing[] = [];
+let before: Record<string, unknown> | null = null;
 let drawn = 0;
+// The change on show on the stage now, and how to stop it.
+let showing: (() => void) | undefined;
 
-/** Draws a checked script on a fresh stage, and plays it. */
+/**
+ * Draws a checked script on a fresh stage, and plays it. Said is the
+ * chat's reply as it stood when the script came.
+ */
 export async function drawScript(
   script: Record<string, unknown>,
+  said = "",
 ): Promise<void> {
   if (!(pristine instanceof HTMLElement)) return;
   const kitName = typeof script.kit === "string" ? script.kit : undefined;
@@ -411,13 +430,223 @@ export async function drawScript(
     }
   }
 
-  startStage(fresh, scene, steps, {
+  // The end's wide shot frames the cast as the wide shot at rest does,
+  // with room at both ends, higher up, over the end card's buttons.
+  const ends = endShot(places);
+  const end = (scene.end ?? []).map((frame) =>
+    Object.hasOwn(frame.pose, CAMERA)
+      ? { ...frame, pose: { ...frame.pose, [CAMERA]: ends } }
+      : frame,
+  );
+  const handle = startStage(fresh, { ...scene, end }, steps, {
     end: visitor.end ?? "Done. This is a preview with made-up data.",
     ...(visitor.ways === undefined ? {} : { sendTape: visitor.ways }),
   });
-  // The first reply always plays. A later one shows its change in the
+  const change = first ? undefined : changeOf(before, script);
+  before = script;
+  showing?.();
+  showing = showChange(fresh, handle, {
+    first,
+    places,
+    end: ends,
+    focus: places.find((one) => one.id === change?.id),
+    caption: first ? "" : changeCaption(said, change),
+  });
+  // The first reply always plays. A later one shows its change, then the
   // wide shot, and Play runs it.
   if (first) {
     fresh.querySelector<HTMLButtonElement>('[data-action="play"]')?.click();
   }
+}
+
+const CAMERA = "camera";
+/** A close shot of one station, as the engine frames one. */
+const closeOn = (x: number): Change => ({ dx: x, dy: 405, s: 640, sx: 460 });
+/** The middle of the cast and its names, top to bottom. */
+const MIDDLE = 424;
+/** How long the change holds before the wide shot comes back. */
+const HOLD = 2000;
+/** On a phone, the wide shot is drawn at this many pixels a unit. */
+const PHONE_SCALE = 15 / 33;
+/** Room at either end of the cast, in the drawing's units. */
+const EDGE = 60;
+/** A press that moves further than this is a slide, not a click. */
+const DRAG = 6;
+
+/** The cast from end to end, with room for parts past a drawing's width. */
+function castSpan(places: readonly Place[]): { left: number; right: number } {
+  const last = places.at(-1);
+  return {
+    left: (places[0]?.left ?? 0) - EDGE,
+    right: (last === undefined ? 0 : last.left + last.width) + EDGE,
+  };
+}
+
+/** The wide shot at the end: the whole cast, over the end card. */
+function endShot(places: readonly Place[]): Change {
+  const cast = castSpan(places);
+  return {
+    dx: (cast.left + cast.right) / 2,
+    dy: 505,
+    s: cast.right - cast.left,
+    sx: 300,
+  };
+}
+
+interface Showing {
+  first: boolean;
+  places: readonly Place[];
+  end: Change;
+  focus: Place | undefined;
+  caption: string;
+}
+
+/**
+ * The change, shown: the camera goes to it while it arrives, the caption
+ * says what changed, and after the hold the wide shot comes back. Then
+ * the names grow in the wide shots, and on a phone a finger slides the
+ * shot. Returns how to stop it all, for the next script.
+ */
+function showChange(
+  root: HTMLElement,
+  handle: StageHandle,
+  show: Showing,
+): () => void {
+  const phone = window.matchMedia("(max-width: 860px)").matches;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const sceneBox = root.querySelector<HTMLElement>("[data-scene]");
+  const caption = root.querySelector("[data-caption]");
+  const cast = castSpan(show.places);
+  // The wide shot at rest: the whole cast, in the middle top to bottom.
+  const wide: Change = {
+    dx: (cast.left + cast.right) / 2,
+    dy: MIDDLE,
+    s: cast.right - cast.left,
+    sx: 480,
+  };
+  /** Pixels a unit, for a shot on the scene as it is now. */
+  const scaleOf = (shot: Change) => {
+    const box = sceneBox?.getBoundingClientRect();
+    if (box === undefined || box.width === 0) return 1;
+    return Math.min(box.width / (shot.s ?? 1), box.height / (shot.sx ?? 1));
+  };
+
+  // The names, grown in a wide shot until they can be read.
+  let grown: Animation[] = [];
+  const shrink = () => {
+    for (const one of grown) one.cancel();
+    grown = [];
+  };
+  const grow = (shot: Change) => {
+    shrink();
+    const size = plateGrowth(scaleOf(shot), phone ? 1 : 0.667);
+    for (const plate of root.querySelectorAll("[data-cast] .nameplate")) {
+      grown.push(
+        plate.animate([{ transform: `scale(${String(size)})` }], {
+          duration: 0,
+          fill: "forwards",
+        }),
+      );
+    }
+  };
+
+  // The phone's wide shot: a strip at a size that reads, that a finger
+  // slides sideways.
+  let strip: Change | undefined;
+  const stripAt = (x: number): Change => {
+    const box = sceneBox?.getBoundingClientRect();
+    const s = (box?.width ?? 340) / PHONE_SCALE;
+    const sx = (box?.height ?? 250) / PHONE_SCALE;
+    return { dx: panned(x, 0, PHONE_SCALE, s, cast), dy: MIDDLE, s, sx };
+  };
+
+  let wideNow = show.first;
+  const sync = () => {
+    const resting =
+      root.classList.contains("at-start") &&
+      root.classList.contains("redrawn") &&
+      wideNow;
+    if (root.classList.contains("ended") && !phone) grow(show.end);
+    else if (resting && !phone) grow(wide);
+    else shrink();
+    if (!resting) strip = undefined;
+  };
+  const watch = new MutationObserver(sync);
+  watch.observe(root, { attributes: true, attributeFilter: ["class"] });
+
+  const toWide = () => {
+    root.classList.remove("changing");
+    wideNow = true;
+    if (phone) {
+      strip = stripAt(show.focus?.x ?? show.places.at(0)?.x ?? 0);
+      handle.shoot(strip, reduce ? 0 : 900);
+    } else {
+      handle.shoot(wide, reduce ? 0 : 900);
+    }
+    sync();
+  };
+
+  let timer: number | undefined;
+  if (!show.first) {
+    if (caption !== null && show.caption !== "") {
+      caption.textContent = show.caption;
+    }
+    if (show.focus === undefined) {
+      toWide();
+    } else {
+      root.classList.add("changing");
+      handle.shoot(closeOn(show.focus.x), reduce ? 0 : 600);
+      timer = window.setTimeout(toWide, (reduce ? 0 : 950) + HOLD);
+      // Play before the hold is over goes straight on.
+      root
+        .querySelector('[data-action="play"]')
+        ?.addEventListener("click", () => {
+          window.clearTimeout(timer);
+          root.classList.remove("changing");
+        });
+    }
+  }
+
+  // A finger on the phone's wide shot slides it. A slide is never a swipe
+  // to another step, and never a click on a station.
+  let down: { x: number; middle: number } | undefined;
+  let slid = false;
+  const onDown = (event: PointerEvent) => {
+    slid = false;
+    down =
+      strip === undefined
+        ? undefined
+        : { x: event.clientX, middle: strip.dx ?? 0 };
+  };
+  const onMove = (event: PointerEvent) => {
+    if (down === undefined || strip === undefined) return;
+    const moved = event.clientX - down.x;
+    if (Math.abs(moved) > DRAG) slid = true;
+    if (!slid) return;
+    strip = {
+      ...strip,
+      dx: panned(down.middle, moved, PHONE_SCALE, strip.s ?? 1, cast),
+    };
+    handle.shoot(strip, 0);
+  };
+  const onUp = (event: PointerEvent) => {
+    if (down !== undefined && slid) event.stopPropagation();
+    down = undefined;
+  };
+  const onClick = (event: MouseEvent) => {
+    if (!slid) return;
+    slid = false;
+    event.stopPropagation();
+    event.preventDefault();
+  };
+  sceneBox?.addEventListener("pointerdown", onDown);
+  sceneBox?.addEventListener("pointermove", onMove);
+  root.addEventListener("pointerup", onUp, true);
+  root.addEventListener("click", onClick, true);
+
+  return () => {
+    window.clearTimeout(timer);
+    watch.disconnect();
+    shrink();
+  };
 }

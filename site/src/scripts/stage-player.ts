@@ -82,12 +82,21 @@ function parseAt(spec: string) {
   return { corner, x, y, s };
 }
 
+/** What a page may do with a stage once it has started. */
+export interface StageHandle {
+  /**
+   * Moves the camera to a shot, over a time, from where it is now. The
+   * run does not start, and Play goes on from that shot.
+   */
+  shoot: (camera: Partial<Pose>, duration: number) => void;
+}
+
 export function startStage(
   root: HTMLElement,
   scene: Scene,
   steps: StageStep[],
   hooks: StageHooks = {},
-): void {
+): StageHandle {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const last = steps.length - 1;
   const parts = new Map<string, Element>();
@@ -962,4 +971,11 @@ export function startStage(
   ) {
     root.querySelector<HTMLElement>(`[data-view="${askedView}"]`)?.click();
   }
+
+  return {
+    shoot: (camera, duration) => {
+      if (!Object.hasOwn(shownPoses, CAMERA)) return;
+      playFrames([{ pose: { [CAMERA]: camera }, duration, ease: "inOut" }]);
+    },
+  };
 }
