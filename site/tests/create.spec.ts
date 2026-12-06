@@ -1236,6 +1236,90 @@ test.describe("the failure plan", () => {
     );
   });
 
+  // Direction/20, fix D: "It could go out twice" ran sixteen seconds of
+  // the normal run before anything happened, and the last frame was too
+  // close, with two "Play again" buttons.
+  test("a trouble starts one beat before it goes wrong", async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await toFirstQuestion(page, ["plan-rest"]);
+    await taps(page).getByRole("button", { name: REST }).click();
+    await expect(progress(page)).toHaveText("Failure plan: 3 of 3");
+    await expect(stage(page).locator("[data-trouble]")).toHaveCount(3);
+    // Every step the stage shows from here on, in order.
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      Object.assign(window, { seen });
+      new MutationObserver((changes) => {
+        for (const change of changes) {
+          const one = change.target;
+          if (!(one instanceof HTMLElement)) continue;
+          if (!one.matches("[data-create-stage]")) continue;
+          const step = one.dataset.step ?? "";
+          if (seen.at(-1) !== step) seen.push(step);
+        }
+      }).observe(document.body, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["data-step"],
+      });
+    });
+    await progress(page).getByRole("button").click();
+    // No one signs the letter: it goes wrong at "sign", the sixth step.
+    await rowOf(page, "No one signs the letter")
+      .getByRole("button", { name: "Play" })
+      .click();
+    await expect(stage(page)).toHaveAttribute(
+      "data-trouble",
+      "fp-sign-slow-6",
+      { timeout: 30_000 },
+    );
+    const seen = await page.evaluate(
+      () => (window as unknown as { seen: string[] }).seen,
+    );
+    expect(seen).toEqual(["draft", "sign"]);
+  });
+
+  test("a trouble's last frame has everything it touches in view, over the caption bar, and one Play again, in the bar", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await toFirstQuestion(page, ["plan-rest"]);
+    await taps(page).getByRole("button", { name: REST }).click();
+    await expect(progress(page)).toHaveText("Failure plan: 3 of 3");
+    await expect(stage(page).locator("[data-trouble]")).toHaveCount(3);
+    await progress(page).getByRole("button").click();
+    await rowOf(page, "No one signs the letter")
+      .getByRole("button", { name: "Play" })
+      .click();
+    // The trouble stops the run.
+    await expect(stage(page)).toHaveClass(/stopped/, { timeout: 60_000 });
+    // Its beats are at the letter and the agent. Both are in the picture,
+    // name and all, and none runs under the caption bar.
+    const picture = await boxOf(scene(page));
+    const bar = await boxOf(stage(page).locator("[data-caption]"));
+    for (const id of ["letter", "agent"]) {
+      const place = await boxOf(stage(page).locator(`[data-place="${id}"]`));
+      expect(place.x, id).toBeGreaterThanOrEqual(picture.x - 1);
+      expect(place.x + place.width, id).toBeLessThanOrEqual(
+        picture.x + picture.width + 1,
+      );
+      expect(place.y, id).toBeGreaterThanOrEqual(picture.y - 1);
+      expect(place.y + place.height, id).toBeLessThanOrEqual(
+        Math.min(bar.y, picture.y + picture.height) + 1,
+      );
+    }
+    const again = stage(page).getByRole("button", { name: "Play again" });
+    await expect(again).toHaveCount(1);
+    await expect(
+      stage(page).locator(".player-bar").getByRole("button", {
+        name: "Play again",
+      }),
+    ).toBeVisible();
+  });
+
   test("the plan line opens Your failure plan, at the top, with its heading in view, grouped by where it happens", async ({
     page,
   }) => {
