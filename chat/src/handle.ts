@@ -3,13 +3,14 @@
 //
 // GET /api/chat says the mode. POST /api/chat takes one turn of a talk and
 // answers with a stream of lines, one JSON object each. The page keeps the
-// talk and the script. This side stores nothing a visitor typed, and logs
-// nothing at all.
+// talk, the script, and the failure plan's answers. This side stores
+// nothing a visitor typed, and logs nothing at all.
 //
-// Before a turn runs, it holds, in order: a key in the talk, the
-// message's length, the talk's turns, the caller's turns this hour, and
-// the day's dollars. If the counter fails, the turn stops. It never runs
-// uncapped.
+// Before a turn runs, it holds, in order: a key in the talk, the script,
+// the answers, or the tap, the message's length, the talk's turns, the
+// caller's turns this hour, and the day's dollars. A tap is a turn like
+// any other, so it counts toward each. If the counter fails, the turn
+// stops. It never runs uncapped.
 
 import { KEY_REFUSAL, looksLikeKey } from "../../site/src/lib/key-shapes.ts";
 import type { ChatConfig } from "./config.ts";
@@ -21,9 +22,12 @@ import {
   CounterDown,
   DaySpent,
   runTurn,
+  type Answer,
+  type Answers,
   type Entry,
   type Line,
-  type Script,
+  type Tap,
+  type Turn,
 } from "./turn.ts";
 
 export interface ChatDeps {
@@ -119,13 +123,85 @@ async function readLimited(
   return new TextDecoder().decode(bytes);
 }
 
-/** A turn's request, checked: the talk and the script, or why not. */
+/** A question's or an answer's id, as the server's catalog writes them. */
+const ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+const isId = (value: unknown): value is string =>
+  typeof value === "string" && ID.test(value);
+
+const FIELDS = ["talk", "script", "answers", "tap"];
+
+/** The failure plan's answers, checked: the plan so far, or why not. */
+function readAnswers(
+  value: unknown,
+  config: ChatConfig,
+): { answers: Answers } | { problem: string } {
+  const problem = {
+    problem:
+      "answers must map each question's id to its choice, who chose it, and an optional short note.",
+  };
+  if (!isRecord(value)) return problem;
+  const entries = Object.entries(value);
+  if (entries.length > config.planAnswers) {
+    return { problem: "answers holds more than a plan can." };
+  }
+  // Kept as pairs and made own properties at the end, so an id such as
+  // __proto__ is only a key.
+  const answers: [string, Answer][] = [];
+  for (const [id, answer] of entries) {
+    if (
+      !isId(id) ||
+      !isRecord(answer) ||
+      Object.keys(answer).some(
+        (key) => key !== "choice" && key !== "by" && key !== "note",
+      ) ||
+      !isId(answer.choice) ||
+      (answer.by !== "visitor" && answer.by !== "recommended")
+    ) {
+      return problem;
+    }
+    const { note } = answer;
+    if (note === undefined) {
+      answers.push([id, { choice: answer.choice, by: answer.by }]);
+      continue;
+    }
+    if (
+      typeof note !== "string" ||
+      Array.from(note).length > config.noteChars
+    ) {
+      return problem;
+    }
+    answers.push([id, { choice: answer.choice, by: answer.by, note }]);
+  }
+  return { answers: Object.fromEntries(answers) };
+}
+
+/** A tap, checked: one answer, or the rest, or why not. */
+function readTap(value: unknown): Tap | { problem: string } {
+  const problem = {
+    problem: "tap must be a question's id and a choice's id, or rest: true.",
+  };
+  if (!isRecord(value)) return problem;
+  const keys = Object.keys(value).sort().join(" ");
+  if (keys === "rest") return value.rest === true ? { rest: true } : problem;
+  if (
+    keys === "choice question" &&
+    isId(value.question) &&
+    isId(value.choice)
+  ) {
+    return { question: value.question, choice: value.choice };
+  }
+  return problem;
+}
+
+/** A turn's request, checked: the talk, the script, the plan, or why not. */
 function readTurn(
   body: unknown,
-): { talk: Entry[]; script: Script | null } | { problem: string } {
+  config: ChatConfig,
+): Turn | { problem: string } {
   if (!isRecord(body)) return { problem: "Send one JSON object." };
-  if (Object.keys(body).some((key) => key !== "talk" && key !== "script")) {
-    return { problem: "Send only talk and script." };
+  if (Object.keys(body).some((key) => !FIELDS.includes(key))) {
+    return { problem: "Send only talk, script, answers, and tap." };
   }
   const { talk, script = null } = body;
   if (!Array.isArray(talk) || talk.length === 0) {
@@ -152,7 +228,22 @@ function readTurn(
   if (script !== null && !isRecord(script)) {
     return { problem: "script must be an object or null." };
   }
-  return { talk: entries, script };
+  let answers: Answers | null = null;
+  if (body.answers !== undefined && body.answers !== null) {
+    const read = readAnswers(body.answers, config);
+    if ("problem" in read) return read;
+    answers = read.answers;
+  }
+  let tap: Tap | null = null;
+  if (body.tap !== undefined) {
+    const read = readTap(body.tap);
+    if ("problem" in read) return read;
+    if (script === null) {
+      return { problem: "A tap needs the script it answers for." };
+    }
+    tap = read;
+  }
+  return { talk: entries, script, answers, tap };
 }
 
 const clients = new WeakMap<Transport, Map<string, McpClient>>();
@@ -171,17 +262,20 @@ export function clientFor(transport: Transport, endpoint: string): McpClient {
 
 /** The caps held before a turn, in order. The stop's reason, or null to go on. */
 async function capBefore(
-  talk: readonly Entry[],
-  script: Script | null,
+  turn: Turn,
   request: Request,
   deps: ChatDeps,
 ): Promise<StopReason | null> {
   const { config, counter } = deps;
+  const { talk, script, answers, tap } = turn;
   const newest = talk.at(-1)?.text ?? "";
+  // The answers and the tap are held to the same check as the script.
   if (
     looksLikeKey(newest) ||
     talk.some((entry) => looksLikeKey(entry.text)) ||
-    (script !== null && looksLikeKey(JSON.stringify(script)))
+    (script !== null && looksLikeKey(JSON.stringify(script))) ||
+    (answers !== null && looksLikeKey(JSON.stringify(answers))) ||
+    (tap !== null && looksLikeKey(JSON.stringify(tap)))
   ) {
     return "secret";
   }
@@ -211,8 +305,7 @@ async function capBefore(
 
 /** One turn, as a stream of lines. */
 function stream(
-  talk: Entry[],
-  script: Script | null,
+  turn: Turn,
   request: Request,
   deps: ChatDeps,
 ): ReadableStream<Uint8Array> {
@@ -235,18 +328,19 @@ function stream(
       };
       const run = async () => {
         emit({ type: "start", mode: deps.config.mode });
-        const capped = await capBefore(talk, script, request, deps);
+        const capped = await capBefore(turn, request, deps);
         if (capped !== null) {
           stop(capped);
           return;
         }
-        if (talk.filter((entry) => entry.role === "visitor").length === 1) {
+        if (
+          turn.talk.filter((entry) => entry.role === "visitor").length === 1
+        ) {
           events.talkStarted();
         }
         try {
           await runTurn(
-            talk,
-            script,
+            turn,
             {
               client: clientFor(deps.transport, deps.config.mcpEndpoint),
               driver: deps.driver,
@@ -304,9 +398,9 @@ export async function handleChat(
   } catch {
     return refuse(400, "The body is not JSON.");
   }
-  const read = readTurn(body);
+  const read = readTurn(body, deps.config);
   if ("problem" in read) return refuse(400, read.problem);
-  return new Response(stream(read.talk, read.script, request, deps), {
+  return new Response(stream(read, request, deps), {
     status: 200,
     headers: {
       "content-type": "application/x-ndjson; charset=utf-8",

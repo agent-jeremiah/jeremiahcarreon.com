@@ -8,6 +8,12 @@
 // sends only changes, with change_scene, and the Worker fills in the
 // script it carries (direction/17, rule 1). The page carries the script
 // between turns, so the Worker stores nothing.
+//
+// Part two, the failure plan, works the same way. The server keeps no
+// state, so the Worker carries the plan's answers beside the script, and
+// fills both into each catalog tool. A tap on the page is applied here,
+// by the Worker, before the model is called. The model only asks the next
+// question, and it reads each catalog tool's first part, which is short.
 
 import { decodeScript } from "../../mcp/src/generated/scene.js";
 import type { ChatConfig } from "./config.ts";
@@ -33,6 +39,28 @@ export interface Entry {
   text: string;
 }
 
+/** One answer of the failure plan, as the server gives it. */
+export interface Answer {
+  choice: string;
+  by: "visitor" | "recommended";
+  /** The visitor's own words, when they typed. */
+  note?: string;
+}
+
+/** The failure plan so far, by question id. */
+export type Answers = Record<string, Answer>;
+
+/** A tap on the page: one answer, or the recommended one for the rest. */
+export type Tap = { question: string; choice: string } | { rest: true };
+
+/** A turn's request, checked. */
+export interface Turn {
+  talk: Entry[];
+  script: Script | null;
+  answers: Answers | null;
+  tap: Tap | null;
+}
+
 /** One line of the stream. */
 export type Line =
   | { type: "start"; mode: "recorded" | "live" }
@@ -47,6 +75,14 @@ export type Line =
       note: string;
     }
   | { type: "script"; script: Script; link: string }
+  | {
+      type: "question";
+      question: Record<string, unknown>;
+      answered: number;
+      total: number;
+    }
+  | { type: "plan"; answered: number; total: number; complete: boolean }
+  | { type: "answers"; answers: Answers }
   | { type: "suggest"; replies: string[] }
   | { type: "done" }
   | { type: "stop"; reason: StopReason; text: string }
@@ -66,6 +102,20 @@ export const NOTHING_DRAWN =
 /** What the model is told when the server does not answer. */
 export const SERVER_SILENT =
   "The server did not answer. Tell the visitor the drawing could not be checked this time.";
+
+/** What the model is told with the visitor's message when a tap was applied. */
+export const TAP_APPLIED =
+  "The visitor tapped an answer, and it is recorded. The server said:";
+
+/** What the model is told with the visitor's message when a tap was not. */
+export const TAP_REFUSED =
+  "The visitor tapped an answer, but the server did not take it. The server said:";
+
+/** The catalog's tools, whose second part is the plan as JSON. */
+const PLAN_TOOLS = ["next_question", "answer_question", "answer_rest"];
+
+/** The catalog's tools that apply an answer. */
+const ANSWER_TOOLS = ["answer_question", "answer_rest"];
 
 /** What the model is told after a script is drawn, in place of its link. */
 const DRAWN = "The visitor sees it drawn now.";
@@ -176,6 +226,7 @@ export function prepared(
 export function messagesFor(
   talk: readonly Entry[],
   script: Script | null,
+  told: string | null = null,
 ): ModelMessage[] {
   const start = talk.findIndex((entry) => entry.role === "visitor");
   const messages: { role: "user" | "assistant"; content: string }[] = [];
@@ -186,17 +237,18 @@ export function messagesFor(
     else messages.push({ role, content: entry.text });
   }
   const newest = messages.at(-1);
-  if (script === null || newest === undefined) return messages;
-  return [
-    ...messages.slice(0, -1),
-    {
-      role: newest.role,
-      content: [
-        { type: "text", text: newest.content },
-        { type: "text", text: `${DRAWN_NOW}\n${JSON.stringify(script)}` },
-      ],
-    },
-  ];
+  if ((script === null && told === null) || newest === undefined) {
+    return messages;
+  }
+  const content: Block[] = [{ type: "text", text: newest.content }];
+  if (told !== null) content.push({ type: "text", text: told });
+  if (script !== null) {
+    content.push({
+      type: "text",
+      text: `${DRAWN_NOW}\n${JSON.stringify(script)}`,
+    });
+  }
+  return [...messages.slice(0, -1), { role: newest.role, content }];
 }
 
 /** The tape's note: the server's first sentence, or a count of problems. */
@@ -237,6 +289,62 @@ function drawnFrom(
   return isRecord(script) ? { script, link } : null;
 }
 
+/** A catalog tool's second part: the failure plan, as the server gives it. */
+interface PlanPart {
+  complete: boolean;
+  answered: number;
+  total: number;
+  question?: Record<string, unknown>;
+  script?: Script;
+  answers?: Answers;
+  link?: string;
+}
+
+const isCount = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0;
+
+/** The plan from a catalog tool's answer, or null if it is not one. */
+export function planFrom(parts: readonly string[]): PlanPart | null {
+  let plan: unknown;
+  try {
+    plan = JSON.parse(parts[1] ?? "");
+  } catch {
+    return null;
+  }
+  if (
+    !isRecord(plan) ||
+    typeof plan.complete !== "boolean" ||
+    !isCount(plan.answered) ||
+    !isCount(plan.total)
+  ) {
+    return null;
+  }
+  const { question, script, answers, link } = plan;
+  return {
+    complete: plan.complete,
+    answered: plan.answered,
+    total: plan.total,
+    ...(isRecord(question) && typeof question.id === "string"
+      ? { question }
+      : {}),
+    ...(isRecord(script) ? { script } : {}),
+    ...(isRecord(answers) ? { answers: answers as Answers } : {}),
+    ...(typeof link === "string" && /^https:\/\/\S+#scene=/.test(link)
+      ? { link }
+      : {}),
+  };
+}
+
+/** The tape's note for a catalog tool: counts only, never the visitor's words. */
+function planNote(tool: string, plan: PlanPart): string {
+  const of = `${String(plan.answered)} of ${String(plan.total)}`;
+  if (ANSWER_TOOLS.includes(tool)) {
+    return `Recorded. The failure plan is ${of}.`;
+  }
+  if (plan.complete) return "The failure plan is complete.";
+  return `Question ${String(plan.answered + 1)} of ${String(plan.total)}.`;
+}
+
 export interface TurnDeps {
   client: McpClient;
   driver: Driver;
@@ -255,19 +363,111 @@ export class DaySpent extends Error {}
 /** The counter failed inside a turn, so the turn can't go on capped. */
 export class CounterDown extends Error {}
 
-/** One turn: the model and its tool calls, until it answers in words. */
+/**
+ * One turn: a tap, if the visitor tapped, then the model and its tool
+ * calls, until it answers in words.
+ */
 export async function runTurn(
-  talk: readonly Entry[],
-  given: Script | null,
+  turn: Turn,
   deps: TurnDeps,
   emit: (line: Line) => void,
 ): Promise<void> {
   const { client, driver, counter, events, config } = deps;
   const ready = await prepared(client, config);
-  const messages = messagesFor(talk, given);
-  let carried = given;
-  // Changed inside runTool, so kept in one object the loop reads fresh.
+  // What the Worker carries through the turn. Each tool's answer moves it on.
+  const carried: { script: Script | null; answers: Answers } = {
+    script: turn.script,
+    answers: turn.answers ?? {},
+  };
+  // Changed inside serve, so kept in objects the loop reads fresh. The
+  // open question is shown as taps, and the last one in a turn wins.
+  const open: { asked: Extract<Line, { type: "question" }> | null } = {
+    asked: null,
+  };
   const spent = { calls: 0, told: false };
+
+  /**
+   * Runs one server tool, with its lines on the tape, and moves on what the
+   * Worker carries. It gives what the model may read, or null if the
+   * server did not answer.
+   */
+  async function serve(
+    tool: string,
+    args: Record<string, unknown>,
+  ): Promise<{ ok: boolean; read: string } | null> {
+    spent.calls += 1;
+    const call = `c${String(spent.calls)}`;
+    emit({ type: "tool", phase: "start", call, tool });
+    let answer: { ok: boolean; parts: string[] } | null;
+    try {
+      answer = await client.call(tool, args);
+    } catch {
+      answer = null;
+    }
+    if (answer === null) {
+      emit({
+        type: "tool",
+        phase: "end",
+        call,
+        tool,
+        ok: false,
+        note: "The server did not answer.",
+      });
+      events.toolCall(tool, "failed");
+      return null;
+    }
+    const { ok, parts } = answer;
+    const plan = ok && PLAN_TOOLS.includes(tool) ? planFrom(parts) : null;
+    const drawn = ok && plan === null ? drawnFrom(tool, parts) : null;
+    emit({
+      type: "tool",
+      phase: "end",
+      call,
+      tool,
+      ok,
+      note: plan === null ? noteFor(ok, parts) : planNote(tool, plan),
+    });
+    events.toolCall(tool, ok ? "fine" : "refused");
+    if (drawn !== null) {
+      carried.script = drawn.script;
+      emit({ type: "script", script: drawn.script, link: drawn.link });
+      // The model wrote the script, or sees it with the next message. The
+      // link and the changed script would only cost it tokens to read.
+      return { ok, read: `${noteFor(true, parts)} ${DRAWN}` };
+    }
+    if (plan === null) return { ok, read: parts.join("\n\n") };
+    if (ANSWER_TOOLS.includes(tool)) {
+      if (plan.script !== undefined && plan.link !== undefined) {
+        carried.script = plan.script;
+        emit({ type: "script", script: plan.script, link: plan.link });
+      }
+      if (plan.answers !== undefined) {
+        carried.answers = plan.answers;
+        emit({ type: "answers", answers: plan.answers });
+      }
+      // A question answered in this turn is no longer open.
+      if (tool === "answer_rest" || open.asked?.question.id === args.question) {
+        open.asked = null;
+      }
+    } else if (plan.question !== undefined && !plan.complete) {
+      open.asked = {
+        type: "question",
+        question: plan.question,
+        answered: plan.answered,
+        total: plan.total,
+      };
+    } else {
+      open.asked = null;
+    }
+    emit({
+      type: "plan",
+      answered: plan.answered,
+      total: plan.total,
+      complete: plan.complete,
+    });
+    // Part 1 only. Part 2 is the Worker's, and the model needs none of it.
+    return { ok, read: parts[0] ?? "" };
+  }
 
   async function runTool(use: Extract<Block, { type: "tool_use" }>) {
     const result = (content: string, isError = false): Block => ({
@@ -289,49 +489,34 @@ export async function runTurn(
       ? { ...use.input }
       : {};
     if (filled.includes("script")) {
-      if (carried === null) return result(NOTHING_DRAWN, true);
-      args.script = carried;
+      if (carried.script === null) return result(NOTHING_DRAWN, true);
+      args.script = carried.script;
     }
-    spent.calls += 1;
-    const call = `c${String(spent.calls)}`;
-    emit({ type: "tool", phase: "start", call, tool: use.name });
-    let answer: { ok: boolean; parts: string[] } | null;
-    try {
-      answer = await client.call(use.name, args);
-    } catch {
-      answer = null;
-    }
-    if (answer === null) {
-      emit({
-        type: "tool",
-        phase: "end",
-        call,
-        tool: use.name,
-        ok: false,
-        note: "The server did not answer.",
-      });
-      events.toolCall(use.name, "failed");
-      return result(SERVER_SILENT, true);
-    }
-    const drawn = answer.ok ? drawnFrom(use.name, answer.parts) : null;
-    emit({
-      type: "tool",
-      phase: "end",
-      call,
-      tool: use.name,
-      ok: answer.ok,
-      note: noteFor(answer.ok, answer.parts),
-    });
-    events.toolCall(use.name, answer.ok ? "fine" : "refused");
-    if (drawn !== null) {
-      carried = drawn.script;
-      emit({ type: "script", script: drawn.script, link: drawn.link });
-      // The model wrote the script, or sees it with the next message. The
-      // link and the changed script would only cost it tokens to read.
-      return result(`${noteFor(true, answer.parts)} ${DRAWN}`);
-    }
-    return result(answer.parts.join("\n\n"), !answer.ok);
+    if (filled.includes("answers")) args.answers = carried.answers;
+    const served = await serve(use.name, args);
+    if (served === null) return result(SERVER_SILENT, true);
+    return result(served.read, !served.ok);
   }
+
+  // A tap is applied by the Worker, exactly, before the model is called.
+  let told: string | null = null;
+  if (turn.tap !== null && carried.script !== null) {
+    const base = { script: carried.script, answers: carried.answers };
+    const served =
+      "rest" in turn.tap
+        ? await serve("answer_rest", base)
+        : await serve("answer_question", {
+            ...base,
+            question: turn.tap.question,
+            choice: turn.tap.choice,
+          });
+    told =
+      served === null
+        ? `${TAP_REFUSED}\nThe server did not answer.`
+        : `${served.ok ? TAP_APPLIED : TAP_REFUSED}\n${served.read}`;
+  }
+
+  const messages = messagesFor(turn.talk, carried.script, told);
 
   for (;;) {
     const request: ModelCall = {
@@ -358,6 +543,7 @@ export async function runTurn(
         block.type === "tool_use",
     );
     if (reply.stopReason !== "tool_use" || uses.length === 0 || spent.told) {
+      if (open.asked !== null) emit(open.asked);
       const next = driver.next?.(request) ?? null;
       if (next !== null) emit({ type: "suggest", replies: [next] });
       emit({ type: "done" });

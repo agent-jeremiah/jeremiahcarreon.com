@@ -23,6 +23,10 @@ export interface ChatConfig {
   dayDollars: number;
   /** The largest body a turn may send, in bytes. */
   bodyBytes: number;
+  /** The most answers a failure plan the page sends may hold. */
+  planAnswers: number;
+  /** The most characters in an answer's note, the visitor's own words. */
+  noteChars: number;
   /** The server's tools the model is handed, in this order. */
   tools: readonly string[];
   /** For each tool, the arguments the Worker fills and the model never sees. */
@@ -41,10 +45,24 @@ export const CONFIG: ChatConfig = {
   requestsPerHour: 60,
   dayDollars: 2,
   bodyBytes: 64 * 1024,
-  tools: ["check_scene", "change_scene"],
+  planAnswers: 200,
+  noteChars: 200,
+  tools: [
+    "check_scene",
+    "change_scene",
+    "next_question",
+    "answer_question",
+    "answer_rest",
+  ],
   // Rule 1 of direction/17: the model writes a whole script once. After
-  // that it sends only changes, and the Worker adds the script it carries.
-  filled: { change_scene: ["script"] },
+  // that it sends only what is new, and the Worker adds the script and the
+  // answers it carries.
+  filled: {
+    change_scene: ["script"],
+    next_question: ["script", "answers"],
+    answer_question: ["script", "answers"],
+    answer_rest: ["script", "answers"],
+  },
   mcpEndpoint: "https://mcp.jeremiahcarreon.com/mcp",
 };
 
