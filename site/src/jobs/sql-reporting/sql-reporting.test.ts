@@ -1,9 +1,11 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { buildItems } from "../data/build-items";
-import { FLOOR, JOBS, KIT } from "../kit/kit";
-import { compile, layout } from "../kit/script";
+import { buildItems } from "../../data/build-items";
+import { FOLDERS, stillOf } from "../../kit/folders";
+import { FLOOR, KIT as SHARED, type KitObject } from "../../kit/kit";
+import { compileJob, kitFor, layout, VERBS } from "../../kit/script";
+import { pictureFor } from "../../lib/link-preview";
 import {
   durationOf,
   HOLD,
@@ -12,10 +14,11 @@ import {
   troubleOf,
   type Frame,
   type Pose,
-} from "../lib/stage";
-import { isOn } from "../switches";
-import { KIT_SCENES } from "./kit-scenes";
-import { JOB_ID, script } from "./sql-reporting.script";
+} from "../../lib/stage";
+import { SWITCHES } from "../../switches";
+import job from "./job";
+import { KINDS, OBJECTS } from "./objects";
+import { JOB_ID, script } from "./script";
 
 // SQL reporting, as a script: the storyboard in direction/02, section
 // "08. SQL reporting". A suggested scene. He has not described this job
@@ -27,7 +30,13 @@ import { JOB_ID, script } from "./sql-reporting.script";
 // envelope, and the envelope flies off. This job has no AI in it, so it
 // has no robot. "Break it" has a slow query, fixed with an index.
 
-const scene = compile(script);
+const scene = compileJob(job);
+/** The full kit for its script: the shared kit, and its own objects. */
+const KIT = kitFor(job);
+const objectOf = (name: string): KitObject => {
+  if (!Object.hasOwn(KIT, name)) throw new Error(`The kit has no ${name}.`);
+  return KIT[name];
+};
 const ids = scene.steps.map((step) => step.id);
 const index = (id: string) => ids.indexOf(id);
 const pose = (id: string) => poseAt(scene, index(id));
@@ -40,7 +49,7 @@ const part = (poses: Record<string, Pose>, name: string): Pose => {
 };
 const framesOf = (id: string): Frame[] =>
   scene.steps.find((step) => step.id === id)?.frames ?? [];
-const places = layout(script.cast);
+const places = layout(script.cast, KIT);
 const placeOf = (id: string) => {
   const place = places.find((one) => one.id === id);
   if (place === undefined) throw new Error(`No station ${id}.`);
@@ -48,16 +57,16 @@ const placeOf = (id: string) => {
 };
 /** Where the job is drawn: at the person's way in, their mouth. */
 const BORN = {
-  x: placeOf("person").x + KIT.asker.points.in.x,
-  y: KIT.asker.points.in.y,
+  x: placeOf("person").x + OBJECTS.asker.points.in.x,
+  y: OBJECTS.asker.points.in.y,
 };
 const worldX = (poses: Record<string, Pose>, name = "job") =>
   BORN.x + part(poses, name).dx;
 const worldY = (poses: Record<string, Pose>, name = "job") =>
   BORN.y + part(poses, name).dy;
-const DATABASE = KIT.database;
-const EASEL = KIT.easel;
-const ROWS = JOBS.report.rows;
+const DATABASE = OBJECTS.database;
+const EASEL = OBJECTS.easel;
+const ROWS = KINDS.report.rows;
 const BARS = EASEL.plots;
 /** The parts that travel: the job, the table's rows, the hand, and its tab. */
 const TRAVELLERS = [
@@ -121,11 +130,56 @@ describe("the job", () => {
     expect(JOB_ID).toBe("sql-reporting");
     const item = buildItems.find((one) => one.id === JOB_ID);
     expect(item?.title).toBe("SQL reporting");
-    expect(KIT_SCENES[JOB_ID]).toBe(script);
+    expect(job.id).toBe(JOB_ID);
+    expect(job.script).toBe(script);
+    // The build finds it in its own folder.
+    expect(FOLDERS).toContain(job);
   });
 
-  test("its switch is on", () => {
-    expect(isOn("sqlReportingScene")).toBe(true);
+  test("its switch is on, and it is in its own folder, not in src/switches.ts", () => {
+    expect(job.on).toBe(true);
+    expect(Object.hasOwn(SWITCHES, "sqlReportingScene")).toBe(false);
+  });
+
+  test("compiles to the scene it was before it moved into its own folder, value for value", () => {
+    // Frozen from the scene-sql branch at c81cc41, before the job folders.
+    const before = JSON.parse(
+      readFileSync(join(import.meta.dirname, "scene.before.json"), "utf8"),
+    ) as unknown;
+    expect(JSON.parse(JSON.stringify(scene)) as unknown).toEqual(before);
+  });
+
+  test("its folder holds the objects, the job kind, and the verbs only it uses", () => {
+    expect(Object.keys(job.objects ?? {}).sort()).toEqual(
+      ["asker", "calendar", "database", "easel"].sort(),
+    );
+    for (const name of Object.keys(job.objects ?? {})) {
+      expect(Object.keys(SHARED), name).not.toContain(name);
+    }
+    expect(Object.keys(job.kinds ?? {})).toEqual(["report"]);
+    expect(script.job).toBe("report");
+    // Fold, answer, and add are its own verbs. It changes three shared
+    // verbs for its own objects: fill at the easel's bars, send off from
+    // the easel, and wait at the database whose lights crawl.
+    expect(Object.keys(job.verbs ?? {}).sort()).toEqual(
+      ["add", "answer", "fill", "fold", "send", "wait"].sort(),
+    );
+    for (const verb of ["fold", "answer", "add"]) {
+      expect(VERBS, verb).not.toContain(verb);
+    }
+  });
+
+  test("its link preview picture stops at the chart, step 4", () => {
+    expect(job.preview).toBe("chart");
+    expect(pictureFor(JOB_ID)).toMatchObject({
+      path: "/link-preview/sql-reporting.png",
+      from: "/job/sql-reporting",
+      step: { number: 4, caption: "The table becomes a chart." },
+    });
+  });
+
+  test("its still is the one in its folder", () => {
+    expect(stillOf(JOB_ID)).toMatch(/sql-reporting\/still\.webp$/);
   });
 
   test("says it is a scripted demo with sample data, and how it ends", () => {
@@ -212,13 +266,13 @@ describe("the cast", () => {
 
   test("each object it adds is in the kit with the whole contract, and has its own drawing", () => {
     for (const [id, file] of Object.entries(NEW_OBJECTS)) {
-      const object = KIT[id as keyof typeof KIT];
+      const object = objectOf(id);
       expect(object, id).toBeDefined();
       expect(object.width, id).toBeGreaterThan(0);
       expect(object.anchor, id).toBeGreaterThan(0);
       expect(object.anchor, id).toBeLessThan(object.width);
-      expect("height" in object && object.height > 0, id).toBe(true);
-      expect("shot" in object, id).toBe(true);
+      expect(object.height ?? 0, id).toBeGreaterThan(0);
+      expect(object.shot, id).toBeDefined();
       expect(Object.keys(object.points).sort(), id).toEqual(["in", "out"]);
       expect(Object.keys(object.states).sort(), id).toEqual(
         ["dimmed", "failed", "receiving", "rest", "sending", "working"].sort(),
@@ -241,26 +295,23 @@ describe("the cast", () => {
       }
       expect(object.line.length, id).toBeGreaterThan(20);
       expect(Array.isArray(object.slots), id).toBe(true);
-      expect(
-        existsSync(join(import.meta.dirname, "..", "kit", `${file}.astro`)),
-        file,
-      ).toBe(true);
+      expect(existsSync(join(import.meta.dirname, `${file}.astro`)), file).toBe(
+        true,
+      );
     }
   });
 
   test("the job is a report, with its own drawing and its forms", () => {
     expect(script.job).toBe("report");
-    expect(JOBS.report.forms).toEqual([
+    expect(KINDS.report.forms).toEqual([
       "question",
       "query",
       "table",
       "chart",
       "envelope",
     ]);
-    expect(JOBS.report.line.length).toBeGreaterThan(20);
-    expect(
-      existsSync(join(import.meta.dirname, "..", "kit", "ReportJob.astro")),
-    ).toBe(true);
+    expect(KINDS.report.line.length).toBeGreaterThan(20);
+    expect(existsSync(join(import.meta.dirname, "ReportJob.astro"))).toBe(true);
   });
 
   test("the table has three rows, and the easel three bars, one for each", () => {
@@ -351,8 +402,8 @@ describe("the main run", () => {
     expect(part(pose("ask"), "job").o).toBe(1);
     expect(part(pose("ask"), "question").o).toBe(1);
     const person = placeOf("person");
-    expect(worldX(pose("ask"))).toBe(person.x + KIT.asker.points.out.x);
-    expect(worldY(pose("ask"))).toBe(KIT.asker.points.out.y);
+    expect(worldX(pose("ask"))).toBe(person.x + OBJECTS.asker.points.out.x);
+    expect(worldY(pose("ask"))).toBe(OBJECTS.asker.points.out.y);
   });
 
   test("2. the bubble folds where it is, opens as the query card, and its three lines show in turn", () => {
@@ -540,8 +591,7 @@ describe("the motion", () => {
         bottom: camera.dy + camera.sx / 2,
       };
       const place = placeOf(beat.station);
-      const object = KIT[place.object];
-      const height = "height" in object ? object.height : 0;
+      const height = objectOf(place.object).height ?? 0;
       expect(box.left, beat.name).toBeLessThanOrEqual(place.left + 10);
       expect(box.right, beat.name).toBeGreaterThanOrEqual(
         place.left + place.width - 10,

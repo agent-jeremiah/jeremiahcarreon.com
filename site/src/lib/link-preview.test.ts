@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { buildItems } from "../data/build-items.ts";
+import { FOLDERS } from "../kit/folders.ts";
 import {
   allPictures,
   hasScene,
@@ -14,6 +15,7 @@ import {
   SIZE_LIMIT,
   type Shot,
 } from "./link-preview.ts";
+import { pictureFromPage } from "./preview-file.ts";
 
 const facts = {
   name: "Jeremiah Carreon",
@@ -103,22 +105,13 @@ describe("the picture for a page", () => {
 });
 
 describe("the jobs with a picture of their own", () => {
-  test("are prior authorization, stopped at the letter step, the eBay store agent, at the shelf, and SQL reporting, at its chart", () => {
+  test("are prior authorization, stopped at the letter step, then each job folder that is switched on, at the step it names", () => {
     expect(SHOTS.map((one) => [one.job, one.step])).toEqual([
       ["prior-authorization", "letter"],
-      ["ebay-store-agent", "shelf"],
-      ["sql-reporting", "chart"],
+      ...FOLDERS.filter((job) => job.on).map((job) => [job.id, job.preview]),
     ]);
-    expect(pictureFor("sql-reporting")).toMatchObject({
-      path: "/link-preview/sql-reporting.png",
-      from: "/job/sql-reporting",
-      step: { number: 4, caption: "The table becomes a chart." },
-    });
-    expect(pictureFor("ebay-store-agent")).toMatchObject({
-      path: "/link-preview/ebay-store-agent.png",
-      from: "/job/ebay-store-agent",
-      step: { number: 2, caption: "The agent checks the shelf." },
-    });
+    // The eBay store agent's own unit test checks its step by name.
+    expect(SHOTS.map((one) => one.job)).toContain("ebay-store-agent");
     expect(pictureFor("prior-authorization").step).toEqual({
       number: 5,
       caption: "It drafts the letter to the health plan.",
@@ -128,6 +121,74 @@ describe("the jobs with a picture of their own", () => {
   test("are each a job the site lists", () => {
     const ids = buildItems.map((item) => item.id);
     for (const one of SHOTS) expect(ids).toContain(one.job);
+  });
+});
+
+describe("a picture's facts, as the print reads them from its built page", () => {
+  const page = (attributes: string) =>
+    `<!doctype html><html><body><main class="card" ${attributes}><h1>Hi</h1></main></body></html>`;
+
+  test("are where it goes, its screen, the page that screen is a photo of, and the step it stops at", () => {
+    expect(
+      pictureFromPage(
+        "/link-preview/alpha",
+        page(
+          'data-picture data-path="/link-preview/alpha.png" data-screen="/link-preview/screen/alpha.png" data-from="/job/alpha" data-step="2" data-caption="The second thing happens."',
+        ),
+      ),
+    ).toEqual({
+      path: "/link-preview/alpha.png",
+      page: "/link-preview/alpha",
+      screen: "/link-preview/screen/alpha.png",
+      from: "/job/alpha",
+      step: { number: 2, caption: "The second thing happens." },
+    });
+  });
+
+  test("read a caption the page had to write with escapes, as its words", () => {
+    const facts = pictureFromPage(
+      "/link-preview/alpha",
+      page(
+        'data-picture data-path="/link-preview/alpha.png" data-screen="/s.png" data-from="/job/alpha" data-step="1" data-caption="It&#39;s &quot;done&quot; &amp; &lt;fine&gt;."',
+      ),
+    );
+    expect(facts.step?.caption).toBe(`It's "done" & <fine>.`);
+  });
+
+  test("are refused when the page has none, or a step that is not a number", () => {
+    expect(() => pictureFromPage("/link-preview/alpha", page(""))).toThrow(
+      "The page /link-preview/alpha says nothing about its picture.",
+    );
+    expect(() =>
+      pictureFromPage(
+        "/link-preview/alpha",
+        page(
+          'data-picture data-path="/a.png" data-screen="/s.png" data-from="/job/alpha" data-step="two" data-caption="x"',
+        ),
+      ),
+    ).toThrow("The page /link-preview/alpha says nothing about its picture.");
+  });
+
+  test("agree with the list the build makes", () => {
+    // What a preview page writes comes from allPictures(). Read back, it
+    // is the same picture.
+    for (const one of allPictures()) {
+      const attributes = [
+        "data-picture",
+        `data-path="${one.path}"`,
+        `data-screen="${one.screen}"`,
+        `data-from="${one.from}"`,
+        `data-step="${String(one.step?.number)}"`,
+        `data-caption="${one.step?.caption ?? ""}"`,
+      ].join(" ");
+      expect(pictureFromPage(one.page, page(attributes))).toEqual({
+        path: one.path,
+        page: one.page,
+        screen: one.screen,
+        from: one.from,
+        step: one.step,
+      });
+    }
   });
 });
 

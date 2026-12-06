@@ -6,9 +6,10 @@ import {
   type BrowserContext,
   type Page,
 } from "@playwright/test";
-import { script } from "../src/jobs/sql-reporting.script";
-import { compile } from "../src/kit/script";
-import { durationOf, HOLD, troubleOf } from "../src/lib/stage";
+import { compileJob } from "../../kit/script";
+import { durationOf, HOLD, troubleOf } from "../../lib/stage";
+import job from "./job";
+import { script } from "./script";
 
 // The SQL reporting page plays its scene: a suggested scene from
 // direction/02. He has not described this job yet. It is drawn by the
@@ -17,7 +18,7 @@ import { durationOf, HOLD, troubleOf } from "../src/lib/stage";
 // time, so a test can step through the run beat by beat.
 
 const PATH = "/job/sql-reporting";
-const scene = compile(script);
+const scene = compileJob(job);
 const CAPTIONS = script.beats.map((beat) => beat.caption);
 const WIDE = { width: 1280, height: 900 };
 const PHONE = { width: 390, height: 844 };
@@ -349,6 +350,28 @@ test.describe("the SQL reporting page", () => {
     await expect(list.first()).toContainText(CAPTIONS[0] ?? "");
     await expect(stage(page).getByRole("button")).toHaveCount(0);
     await context.close();
+  });
+});
+
+test.describe("the SQL reporting link preview", () => {
+  // Moved here from tests/link-preview.spec.ts, which now finds each job's
+  // picture from the job folders.
+  test("its page names its own picture, with words that say what it shows", async ({
+    page,
+  }) => {
+    await page.goto(PATH);
+    const tag = (name: string) =>
+      page
+        .locator(`meta[property="${name}"], meta[name="${name}"]`)
+        .evaluateAll((tags) =>
+          tags.map((item) => item.getAttribute("content")),
+        );
+    expect(await tag("og:image")).toEqual([
+      "https://jeremiahcarreon.com/link-preview/sql-reporting.png",
+    ]);
+    expect(await tag("og:image:alt")).toEqual([
+      "A monitor playing the SQL reporting scene, at the step where the table becomes a chart. SQL reporting. Jeremiah Carreon. jeremiahcarreon.com",
+    ]);
   });
 });
 

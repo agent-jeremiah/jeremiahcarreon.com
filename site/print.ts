@@ -10,6 +10,9 @@
 // that shows the job best. The second is of the picture's own page under
 // /link-preview, which shows that first photo in a drawn monitor. Both
 // photos are written, so the second page can be opened and compared.
+// Which pictures there are, and each one's step, the print reads from
+// those built pages. It runs under Node, where the build's list of job
+// folders can't be read.
 // The PDF is the page at /resume, printed on US Letter. All of it is made
 // with the same browser the tests use. CI runs this after the build and
 // before the browser tests, so the tests see the files a visitor would
@@ -28,6 +31,7 @@
 import {
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   statSync,
   writeFileSync,
@@ -35,11 +39,11 @@ import {
 import { extname, join, normalize, sep } from "node:path";
 import { chromium, type Browser, type Page } from "@playwright/test";
 import {
-  allPictures,
+  pictureFromPage,
   pictureProblems,
   SIZE,
   type Picture,
-} from "./src/lib/link-preview.ts";
+} from "./src/lib/preview-file.ts";
 import { readPdf } from "./src/lib/pdf.ts";
 import { pdfProblems, resumePdf } from "./src/lib/resume-pdf.ts";
 
@@ -168,12 +172,28 @@ async function open(
   return page;
 }
 
-const pictures = allPictures();
-
-for (const path of [...pictures.map((one) => one.page), resumePdf.page]) {
+for (const path of ["/link-preview", resumePdf.page]) {
   if (!existsSync(join(built, `${path}.html`))) {
     stop("The built site is not there. Run `pnpm run build` first.");
   }
+}
+
+// The home page's picture is a photo of /link-preview. Each job's is a
+// photo of its page in /link-preview/. The build makes one for each job
+// with a scene.
+const jobPages = existsSync(join(built, "link-preview"))
+  ? readdirSync(join(built, "link-preview"))
+      .filter((name) => name.endsWith(".html"))
+      .sort()
+      .map((name) => `/link-preview/${name.slice(0, -".html".length)}`)
+  : [];
+let pictures: Picture[];
+try {
+  pictures = ["/link-preview", ...jobPages].map((page) =>
+    pictureFromPage(page, readFileSync(join(built, `${page}.html`), "utf8")),
+  );
+} catch (error) {
+  stop(error instanceof Error ? error.message : String(error));
 }
 
 // The screen is photographed on a wide screen, where it is about 16 by 9,
