@@ -1,7 +1,8 @@
 ---
 // The agent: the site's robot at its table, with its review tray and
 // its flag. A kit object.
-import { A, FLOOR, n, RECORD_LINE, shift } from "./draw";
+import { A, FLOOR, RECORD_LINE, shift } from "./draw";
+import RobotBody from "./RobotBody.astro";
 
 interface Props {
   /** The x of its station's middle. */
@@ -30,63 +31,7 @@ const lines = [100, 84, 92, 70, 60];
       ry="12"
     ></ellipse>
     <g class="lift" data-object="worker">
-      <rect class="steel" x={A + 38} y="222" width="5" height="40"></rect>
-      <circle class="bulb" cx={A + 40} cy="216" r="11"></circle>
-      <rect
-        class="yellow"
-        x={A - 20}
-        y="258"
-        width="120"
-        height="88"
-        rx="26"
-      ></rect>
-      <rect
-        class="ground"
-        x={A - 7}
-        y="280"
-        width="94"
-        height="46"
-        rx="20"
-      ></rect>
-      <g data-part="pupils">
-        <g class="blink">
-          <circle class="paper" cx={A + 18} cy="303" r="11"></circle>
-          <circle class="paper" cx={A + 62} cy="303" r="11"></circle>
-        </g>
-      </g>
-      <g data-part="eyes-shut">
-        <rect
-          class="paper"
-          x={A + 6}
-          y="300"
-          width="24"
-          height="6"
-          rx="3"
-        ></rect>
-        <rect
-          class="paper"
-          x={A + 50}
-          y="300"
-          width="24"
-          height="6"
-          rx="3"
-        ></rect>
-      </g>
-      <rect class="steel" x={A + 30} y="345" width="20" height="12"></rect>
-      <rect
-        class="yellow"
-        x={A - 15}
-        y="354"
-        width="110"
-        height="116"
-        rx="22"
-      ></rect>
-      <circle class="chest" cx={A + 40} cy="398" r="7"></circle>
-      <path class="limb" d={`M${n(A + 92)} 380 L${n(A + 110)} 440`}></path>
-      <g data-part="arm">
-        <rect class="pivot" x={A - 72} y="320" width="120" height="120"></rect>
-        <path class="limb" d={`M${n(A - 12)} 380 L${n(A - 52)} 436`}></path>
-      </g>
+      <RobotBody />
       <rect
         class="steel"
         x={A - 180}

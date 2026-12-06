@@ -1,0 +1,95 @@
+---
+// The job as an order ticket, in all its forms: a ticket, a parcel with
+// the ticket on it and room for a label, a pulse of light, a buyer's
+// question, the reply, and a refund with a coin on it. Each form is a part
+// inside the job, drawn about its middle. And a second ticket, for when
+// two buyers want the same box, with the bubble that tells it no.
+import { n } from "./draw";
+
+interface Props {
+  /** Where it is born: the first station's way in. */
+  x: number;
+  y: number;
+  /** Its words, by slot. */
+  words?: Record<string, string>;
+}
+
+const { x, y, words = {} } = Astro.props;
+const at = `translate(${n(x)} ${n(y)})`;
+const question =
+  "M-40 -38 H40 a16 16 0 0 1 16 16 V14 a16 16 0 0 1 -16 16 H-14 L-34 48 L-30 30 H-40 a16 16 0 0 1 -16 -16 V-22 a16 16 0 0 1 16 -16 Z";
+const answer =
+  "M40 -38 H-40 a16 16 0 0 0 -16 16 V14 a16 16 0 0 0 16 16 H14 L34 48 L30 30 H40 a16 16 0 0 0 16 -16 V-22 a16 16 0 0 0 -16 -16 Z";
+---
+
+<g transform={at} aria-hidden="true">
+  {/* The second ticket, and what it is told. */}
+  <g class="job" data-part="job2">
+    <rect class="paper" x="-50" y="-32" width="100" height="64" rx="6"></rect>
+    <rect class="yellow" x="-50" y="-32" width="100" height="16" rx="6"></rect>
+    <rect class="ink" x="-36" y="-4" width="56" height="8" rx="4"></rect>
+    <rect class="ink soft" x="-36" y="12" width="40" height="8" rx="4"></rect>
+    <g data-part="sold-out">
+      <rect class="bad" x="-84" y="-100" width="168" height="52" rx="16"></rect>
+      <path class="bad" d="M-12 -50 L0 -36 L12 -50 Z"></path>
+      <text class="bubble-word" x="0" y="-64" text-anchor="middle">
+        {words["sold-out"] ?? ""}
+      </text>
+    </g>
+  </g>
+
+  {/* The job: one thing the eye can follow, in each of its forms. */}
+  <g class="job" data-part="job">
+    <g data-part="ticket">
+      <rect class="paper" x="-50" y="-32" width="100" height="64" rx="6"></rect>
+      <rect
+        class="yellow"
+        x="-50"
+        y="-32"
+        width="100"
+        height="16"
+        rx="6"
+      ></rect>
+      <rect class="ink" x="-36" y="-4" width="56" height="8" rx="4"></rect>
+      <rect class="ink soft" x="-36" y="12" width="40" height="8" rx="4"></rect>
+    </g>
+    <g data-part="parcel">
+      <rect class="coral" x="-36" y="-29" width="72" height="58" rx="5"></rect>
+      <rect class="box-tape" x="-6" y="-29" width="12" height="58"></rect>
+      <rect class="paper" x="-32" y="-23" width="34" height="22" rx="3"></rect>
+      <rect class="yellow" x="-32" y="-23" width="34" height="6" rx="3"></rect>
+      <g data-part="parcel-label">
+        <rect class="paper" x="4" y="-2" width="30" height="26" rx="3"></rect>
+        <rect class="ink" x="9" y="4" width="20" height="5" rx="2"></rect>
+        <rect class="ink soft" x="9" y="13" width="14" height="5" rx="2"></rect>
+      </g>
+    </g>
+    <g data-part="pulse">
+      <circle class="pulse-ring" cx="0" cy="0" r="32"></circle>
+      <circle class="yellow" cx="0" cy="0" r="18"></circle>
+    </g>
+    <g data-part="bubble">
+      <path class="paper" d={question}></path>
+      <text class="bubble-mark" x="0" y="12" text-anchor="middle">
+        ?
+      </text>
+    </g>
+    <g data-part="reply">
+      <path class="blue" d={answer}></path>
+      <rect class="paper" x="-36" y="-20" width="72" height="8" rx="4"></rect>
+      <rect class="paper" x="-36" y="-4" width="56" height="8" rx="4"></rect>
+      <rect class="paper" x="-36" y="12" width="64" height="8" rx="4"></rect>
+    </g>
+    <g data-part="refund">
+      <path class="paper" d={question}></path>
+      <circle class="yellow" cx="0" cy="-4" r="22"></circle>
+      <text class="coin-mark" x="0" y="6" text-anchor="middle">
+        $
+      </text>
+      <g data-part="stamped">
+        <circle class="stamp-ring" cx="30" cy="-20" r="22"></circle>
+        <path class="stamp-tick" d="M19 -20 l8 8 l14 -15"></path>
+      </g>
+    </g>
+  </g>
+</g>

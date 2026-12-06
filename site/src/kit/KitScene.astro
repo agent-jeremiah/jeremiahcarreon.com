@@ -1,0 +1,266 @@
+---
+// The general scene renderer: it draws any job's script from the kit. It
+// stands the cast along the floor with layout(), draws each one's kit
+// object where it stands, then the job, the beacon, and the alert if the
+// script has one. The player in scripts/kit-stage.ts compiles the same
+// script and plays it. Prior authorization keeps its own drawing, in
+// components/PriorAuthScene.astro.
+//
+// Paint order: the floor and the cable, each object, the job, then what
+// an object draws over the job, such as a hand that stamps it.
+import type { BuildItem } from "../data/build-items";
+import { profile } from "../data/profile";
+import { KIT_SCENES } from "../jobs/kit-scenes";
+import Stage from "../components/Stage.astro";
+import Alert from "./Alert.astro";
+import Beacon from "./Beacon.astro";
+import Cable from "./Cable.astro";
+import Conveyor from "./Conveyor.astro";
+import Floor from "./Floor.astro";
+import LabelPrinter from "./LabelPrinter.astro";
+import OrderJob from "./OrderJob.astro";
+import PersonDesk from "./PersonDesk.astro";
+import RobotCounter from "./RobotCounter.astro";
+import Shelf from "./Shelf.astro";
+import Storefront from "./Storefront.astro";
+import { KIT, SCREEN } from "./kit";
+import { layout } from "./script";
+import "./kit.css";
+import "./kit-objects.css";
+
+interface Props {
+  job: BuildItem;
+  /** The page's one top heading, on the title card. */
+  headline: string;
+}
+
+const { job, headline } = Astro.props;
+const script = KIT_SCENES[job.id];
+if (script === undefined) throw new Error(`No script for ${job.id}.`);
+
+// The kit objects this renderer can draw, by their names in the kit.
+// Prior authorization's objects are drawn for one station each, by its
+// own page, so they are not here yet.
+const DRAWINGS = {
+  storefront: Storefront,
+  shelf: Shelf,
+  "robot-counter": RobotCounter,
+  "label-printer": LabelPrinter,
+  conveyor: Conveyor,
+  "person-desk": PersonDesk,
+} as const;
+const drawingOf = (object: string) => {
+  if (!Object.hasOwn(DRAWINGS, object)) {
+    throw new Error(`The renderer cannot draw ${object} yet.`);
+  }
+  return DRAWINGS[object as keyof typeof DRAWINGS];
+};
+
+const places = layout(script.cast);
+const cast = places.map((place, at) => ({
+  ...place,
+  label: script.cast[at]?.label ?? "",
+  Drawing: drawingOf(place.object),
+}));
+const first = places[0];
+const last = places.at(-1);
+if (first === undefined || last === undefined) {
+  throw new Error(`The cast of ${job.id} is empty.`);
+}
+const born = {
+  x: first.x + KIT[first.object].points.in.x,
+  y: KIT[first.object].points.in.y,
+};
+const right = last.left + last.width;
+const n = (value: number) => String(value);
+const steps = script.beats.map((beat) => ({
+  id: beat.id,
+  title: beat.title,
+  caption: beat.caption,
+}));
+const names = script.cast.map((one) => one.label.toLowerCase()).join(", ");
+---
+
+<Stage
+  steps={steps}
+  notice={script.notice ?? "Scripted demo with sample data."}
+  end={script.end ?? "Done. This is a demo."}
+  troubles={(script.troubles ?? []).map((one) => ({
+    id: one.id,
+    label: one.label,
+  }))}
+>
+  <div slot="head" class="now">
+    <h2 id="stage-title">{job.title}</h2>
+    {job.production && <span class="mark">In production</span>}
+  </div>
+
+  <div slot="title" class="card">
+    <p class="who">
+      {profile.firstName} {profile.lastName}
+    </p>
+    <h1 id="headline">{headline}</h1>
+    {job.text && <p class="lead">{job.text}</p>}
+    <p class="go">
+      <button
+        type="button"
+        class="big-play"
+        data-action="start"
+        aria-label="Play the demo"
+        data-live-only
+        hidden
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M8 5v14l11-7z"></path>
+        </svg>
+        <span>Play</span>
+      </button>
+    </p>
+  </div>
+
+  <svg
+    slot="scene"
+    viewBox={`${n(SCREEN.x)} ${n(SCREEN.y)} ${n(SCREEN.width)} ${n(SCREEN.height)}`}
+    role="group"
+    aria-label={`The machine: ${names}. Each is a button that goes to its step.`}
+    preserveAspectRatio="xMidYMid slice"
+    data-shots
+  >
+    <defs>
+      <radialGradient id="spot" cx="0.5" cy="0.5" r="0.5">
+        <stop offset="0" stop-color="#FFC83D" stop-opacity="0.32"></stop>
+        <stop offset="1" stop-color="#FFC83D" stop-opacity="0"></stop>
+      </radialGradient>
+      <radialGradient id="shade" cx="0.5" cy="0.5" r="0.5">
+        <stop offset="0" stop-color="#000000" stop-opacity="0.45"></stop>
+        <stop offset="1" stop-color="#000000" stop-opacity="0"></stop>
+      </radialGradient>
+    </defs>
+
+    <g class="camera" data-part="camera">
+      <Floor />
+      <Cable start={first.left + 60} end={right - 40} lit={right - 40} />
+      {cast.map(({ Drawing, ...one }) => (
+        <Drawing
+          x={one.x}
+          station={one.id}
+          label={one.label}
+          slots={script.words}
+        />
+      ))}
+      <OrderJob x={born.x} y={born.y} words={script.words} />
+      {cast.map(({ Drawing, ...one }) => (
+        <Drawing
+          x={one.x}
+          station={one.id}
+          label={one.label}
+          slots={script.words}
+          layer="over"
+        />
+      ))}
+    </g>
+
+    <Beacon />
+    {script.alert && <Alert message={script.alert} />}
+  </svg>
+</Stage>
+
+<script>
+  import "../scripts/kit-stage";
+</script>
+
+<style>
+  /* The job's name and mark, on the bezel. */
+  .now {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 16px;
+  }
+
+  .now h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 800;
+  }
+
+  .mark {
+    color: var(--good);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  /* The title card. */
+  .card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    max-width: 44em;
+  }
+
+  .who {
+    margin: 0;
+    color: var(--accent);
+    font: 600 clamp(13px, 1.4vw, 17px) var(--head);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .card h1 {
+    margin: 0;
+    font-size: clamp(24px, 4.2vw, 54px);
+    font-weight: 800;
+    line-height: 1.06;
+    letter-spacing: -0.03em;
+  }
+
+  .lead {
+    margin: 0;
+    color: var(--quiet);
+    font-size: clamp(14px, 1.6vw, 19px);
+  }
+
+  .go {
+    min-height: 62px;
+    margin: 0;
+  }
+
+  .big-play:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 56px;
+    margin-top: 6px;
+    padding: 0 30px 0 22px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--ground);
+    font: 700 19px var(--sans);
+    cursor: pointer;
+  }
+
+  .big-play svg {
+    width: 26px;
+    height: 26px;
+    fill: currentColor;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .big-play {
+      animation: beckon 1.8s var(--ease) infinite;
+    }
+  }
+
+  @keyframes beckon {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 var(--accent-soft);
+    }
+    50% {
+      box-shadow: 0 0 0 12px rgb(255 200 61 / 0%);
+    }
+  }
+</style>
