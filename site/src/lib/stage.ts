@@ -46,6 +46,25 @@ export interface Frame {
   duration?: number;
 }
 
+/** One beat of a failing run: what changes, and what the caption says. */
+export interface Beat {
+  caption: string;
+  pose: Record<string, Change>;
+  /** How long a part waits before it moves, in milliseconds. */
+  delays?: Record<string, number>;
+}
+
+/**
+ * A run where one step goes wrong, is caught, and recovers. The run plays
+ * up to the step, then its beats, one after another, then goes on from
+ * the next step as if nothing had happened.
+ */
+export interface Failure {
+  /** The step that goes wrong. */
+  at: string;
+  beats: Beat[];
+}
+
 export interface Scene {
   stations: Station[];
   /** Each part, and where it sits before the first step. */
@@ -55,6 +74,8 @@ export interface Scene {
   sends: Record<string, Frame[]>;
   /** How the scene opens, before the first Play: changes on top of the first step. */
   opening?: Record<string, Change>;
+  /** A run that fails, if the job has one. */
+  failure?: Failure;
 }
 
 const REST: Pose = { dx: 0, dy: 0, s: 1, sx: 1, r: 0, o: 1, d: 1 };
@@ -80,6 +101,28 @@ export function openingPose(scene: Scene): Record<string, Pose> {
   const poses = poseAt(scene, 0);
   for (const [name, change] of Object.entries(scene.opening ?? {})) {
     poses[name] = { ...(poses[name] ?? REST), ...change };
+  }
+  return poses;
+}
+
+/**
+ * Where every part sits at a beat of the failing run: the failing step,
+ * and every beat up to this one. A beat past the last holds the last.
+ */
+export function poseInFailure(
+  scene: Scene,
+  beat: number,
+): Record<string, Pose> {
+  const failure = scene.failure;
+  if (failure === undefined) throw new Error("This scene has no failing run.");
+  const index = scene.steps.findIndex((step) => step.id === failure.at);
+  if (index < 0) throw new Error(`This scene has no step ${failure.at}.`);
+  const poses = poseAt(scene, index);
+  const upTo = Math.min(Math.max(beat, 0), failure.beats.length - 1);
+  for (const one of failure.beats.slice(0, upTo + 1)) {
+    for (const [name, change] of Object.entries(one.pose)) {
+      poses[name] = { ...(poses[name] ?? REST), ...change };
+    }
   }
   return poses;
 }

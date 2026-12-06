@@ -27,9 +27,11 @@ interface Props {
   sendsFrom?: string;
   /** Offer a note and a run again from a named step. */
   rerun?: { limit: number; rule: string };
+  /** Offer "Make it fail", for a job whose scene has a failing run. */
+  failing?: boolean;
 }
 
-const { steps, notice, sends, sendsFrom, rerun } = Astro.props;
+const { steps, notice, sends, sendsFrom, rerun, failing } = Astro.props;
 // The ways out show at the last step, when they can be pressed.
 const lastStep = steps.at(-1)?.id;
 ---
@@ -143,6 +145,11 @@ const lastStep = steps.at(-1)?.id;
       <button type="button" class="ghost small" data-action="next">
         Next
       </button>
+      {failing && (
+        <button type="button" class="ghost small" data-action="fail">
+          Make it fail
+        </button>
+      )}
       <div class="track-wrap">
         <input
           class="timeline"

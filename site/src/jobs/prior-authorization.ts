@@ -117,6 +117,26 @@ const values = <T>(change: (at: number) => T) =>
     change,
   );
 
+/**
+ * The watcher's lights, one per step. Each lights as the job reaches its
+ * step, so the watcher shows each step passing.
+ */
+const WATCH = ["watch1", "watch2", "watch3", "watch4", "watch5", "watch6"];
+const light = (step: number) => ({ [WATCH[step] ?? ""]: { o: 1 } });
+
+/** The three channels an alert goes out on. */
+const ALERTS = ["alert-slack", "alert-email", "alert-text"] as const;
+
+/**
+ * The alert, the same on each channel, one line at a time. It names the
+ * stuck step by its title, and says no number.
+ */
+export const ALERT = [
+  "Stuck: Ask the EHR.",
+  "No answer from the EHR.",
+  "Trying again.",
+] as const;
+
 /** Back to the letter, whole and unsent, before a way out plays. */
 const reset: Frame = {
   pose: {
@@ -154,6 +174,15 @@ export const scene: Scene & {
     page: { o: 0 },
     printout: { o: 0 },
     wire: { o: 0 },
+    // The watcher. Its lights are dim until the job reaches their step.
+    ...each(WATCH, () => ({ o: 0.25 })),
+    "watch-ok": { o: 1 },
+    "watch-stuck": { o: 0 },
+    alarm: { o: 0 },
+    // The failing run's parts. None shows on a normal run.
+    stuck: { o: 0 },
+    scrim: { o: 0 },
+    ...each(ALERTS, () => ({ o: 0, dy: -30 })),
   },
   // Before the first Play, the whole machine is in view.
   opening: { camera: WIDE },
@@ -162,6 +191,7 @@ export const scene: Scene & {
       id: "press",
       station: "desk",
       pose: {
+        ...light(0),
         job: { dy: RIDE.desk },
         slip: { o: 1 },
         camera: focus(STATIONS.desk),
@@ -171,6 +201,7 @@ export const scene: Scene & {
       id: "request",
       station: "ehr",
       pose: {
+        ...light(1),
         job: { dx: from("ehr"), dy: RIDE.ehr },
         camera: focus(STATIONS.ehr, 1.6, 420),
       },
@@ -179,6 +210,7 @@ export const scene: Scene & {
       id: "answer",
       station: "agent",
       pose: {
+        ...light(2),
         job: { dx: from("agent"), dy: RIDE.agent },
         slip: { o: 0 },
         record: { o: 1 },
@@ -191,6 +223,7 @@ export const scene: Scene & {
       id: "pick",
       station: "agent",
       pose: {
+        ...light(3),
         marks: { o: 1 },
         ...values(() => ({ o: 1, dx: 175, dy: -12 })),
         camera: focus(STATIONS.agent, 1.85, 480),
@@ -203,6 +236,7 @@ export const scene: Scene & {
       id: "letter",
       station: "letter",
       pose: {
+        ...light(4),
         job: { dx: from("letter"), dy: RIDE.letter },
         record: { o: 0 },
         marks: { o: 0 },
@@ -231,6 +265,7 @@ export const scene: Scene & {
       id: "send",
       station: "out",
       pose: {
+        ...light(5),
         job: { dx: from("out"), dy: RIDE.out },
         letterform: { o: 0, s: 0.4 },
         envelope: { o: 1 },
@@ -241,6 +276,47 @@ export const scene: Scene & {
       delays: { envelope: 150, job: 450, flag: 1200 },
     },
   ],
+  // From his word on 6 December 2026: monitoring, with alerts on
+  // different channels. The EHR gives no answer. The watcher catches it,
+  // one alert lands on Slack, email, and text, and the step is tried
+  // again and works.
+  failure: {
+    at: "request",
+    beats: [
+      {
+        caption: "The EHR gives no answer.",
+        pose: { stuck: { o: 1 }, job: { r: -6 } },
+      },
+      {
+        caption: "The watcher sees the step is stuck.",
+        pose: {
+          alarm: { o: 1 },
+          "watch-ok": { o: 0 },
+          "watch-stuck": { o: 1 },
+        },
+      },
+      {
+        caption: "An alert goes out on Slack, email, and text.",
+        pose: {
+          scrim: { o: 0.72 },
+          ...each(ALERTS, () => ({ o: 1, dy: 0 })),
+        },
+        delays: each(ALERTS, (at) => 150 + at * 220),
+      },
+      {
+        caption: "The step is tried again, and the EHR answers.",
+        pose: {
+          scrim: { o: 0 },
+          ...each(ALERTS, () => ({ o: 0, dy: -30 })),
+          stuck: { o: 0 },
+          alarm: { o: 0 },
+          "watch-ok": { o: 1 },
+          "watch-stuck": { o: 0 },
+          job: { r: 0 },
+        },
+      },
+    ],
+  },
   sends: {
     // The letter folds into an envelope, the envelope rides to the
     // mailbox and drops in, and the flag goes up.

@@ -3,7 +3,11 @@
 // off, without unpicking the rest. Each pull request that adds a thing
 // adds its switch to this file, with a line on what it turns on.
 
-export const SWITCHES: Record<string, boolean> = {};
+export const SWITCHES: Record<string, boolean> = {
+  // A watcher over the line, and "Make it fail": the EHR gives no answer,
+  // and the alert goes out on Slack, email, and text.
+  failingRun: true,
+};
 
 /** Whether a new thing is on. A switch that is not in the file is off. */
 export const isOn = (name: string): boolean =>

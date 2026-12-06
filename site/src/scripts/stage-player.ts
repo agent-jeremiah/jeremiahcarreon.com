@@ -17,6 +17,7 @@ import {
   openingPose,
   poseAt,
   poseBetween,
+  poseInFailure,
   transformOf,
   type MoveFrame,
   type Pose,
@@ -97,6 +98,8 @@ export function startStage(
   const next = find(root, '[data-action="next"]', HTMLButtonElement);
   const retry = find(root, '[data-action="retry"]', HTMLButtonElement);
   const again = find(root, '[data-action="again"]', HTMLButtonElement);
+  // Plays the job's failing run, if it has one.
+  const fail = find(root, '[data-action="fail"]', HTMLButtonElement);
   const note = find(root, "[data-note-input]", HTMLInputElement);
   const from = find(root, "[data-from]", HTMLSelectElement);
   const timeline = find(root, "[data-timeline]", HTMLInputElement);
@@ -108,6 +111,12 @@ export function startStage(
   let playing = false;
   let started = false;
   let timer: number | undefined;
+  // In a failing run: the step that goes wrong, its beats, and the beat
+  // on screen. Not in one, the beat is -1.
+  const beats = scene.failure?.beats ?? [];
+  const failAt = steps.findIndex((one) => one.id === scene.failure?.at);
+  let failing = false;
+  let beat = -1;
 
   /** Moves each named part through its keyframes, from where it is now. */
   const animate = (
@@ -223,13 +232,37 @@ export function startStage(
     );
   };
 
+  /** Leaves a failing run. The next step on screen is clean. */
+  const leaveFailure = () => {
+    failing = false;
+    beat = -1;
+    delete root.dataset.beat;
+  };
+
   const halt = () => {
     window.clearTimeout(timer);
     timer = undefined;
     playing = false;
+    leaveFailure();
+  };
+
+  /** Puts a beat of the failing run on screen, with its caption. */
+  const showBeat = (index: number) => {
+    beat = index;
+    root.dataset.beat = String(index);
+    if (caption !== undefined)
+      caption.textContent = beats[index]?.caption ?? "";
+    place(poseInFailure(scene, index), "step", beats[index]?.delays ?? {});
   };
 
   const tick = () => {
+    // At the step that goes wrong, its beats play first, one per tick.
+    if (failing && at === failAt && beat < beats.length - 1) {
+      showBeat(beat + 1);
+      timer = window.setTimeout(tick, STEP);
+      return;
+    }
+    if (failing && beat >= 0) leaveFailure();
     if (at >= last) {
       halt();
       labelPlay();
@@ -292,6 +325,14 @@ export function startStage(
     go();
   };
 
+  /** A run from the start where one step goes wrong, and recovers. */
+  const failRun = () => {
+    halt();
+    show(0, false);
+    failing = true;
+    go();
+  };
+
   const toggle = () => {
     if (playing) {
       halt();
@@ -330,6 +371,7 @@ export function startStage(
   retry?.addEventListener("click", () => {
     start(steps[0]?.id ?? "");
   });
+  fail?.addEventListener("click", failRun);
   again?.addEventListener("click", () => {
     start(from?.value ?? steps.at(0)?.id ?? "");
   });
