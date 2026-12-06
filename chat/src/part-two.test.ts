@@ -186,7 +186,7 @@ describe("a tap never calls the model", () => {
 interface Row {
   id: string;
   trouble: string;
-  question: Question;
+  question: Question & { kind?: "call" | "safeguard" };
   chosen?: { choice: string; label: string; by: string };
 }
 interface Sheet {
@@ -256,7 +256,10 @@ describe("the sheet's rows", () => {
     const script = sketchOf("clinic-referrals");
     const first = (await planCall("next_question", { script, answers: {} }))
       .plan;
-    const later = (await planRows(script)).at(-1);
+    // The plan's last call: a safe one is built in, never tapped.
+    const later = (await planRows(script))
+      .filter((one) => one.question.kind === "call")
+      .at(-1);
     const choice = later?.question.answers[0];
     if (later === undefined || choice === undefined) {
       throw new Error("No later question.");
@@ -342,7 +345,7 @@ describe("two hundred tap paths through each plan", () => {
       for (let path = 0; path < 200; path += 1) {
         let script = start;
         let answers: Answers = {};
-        let shown = opening.question as Question;
+        let shown = opening.question;
         let given = 0;
         for (;;) {
           const rest = random() < 0.1;
@@ -522,6 +525,9 @@ describe("entering part two", () => {
   });
 
   test("the opening says the server's counts in plain words", () => {
+    expect(planOpening(18, 18, 0)).toBe(
+      "I found 18 things that can go wrong with this. 18 have one safe answer, so I built those in. You can watch each one. None need your call.",
+    );
     expect(planOpening(25, 16, 9)).toBe(
       "I found 25 things that can go wrong with this. 16 have one safe answer, so I built those in. You can watch each one. 9 need your call.",
     );

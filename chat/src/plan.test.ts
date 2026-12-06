@@ -621,7 +621,9 @@ describe("the counted question", () => {
     const said = ofType(lines, "text")
       .map((line) => line.text as string)
       .join("");
-    expect(said).toContain(`There are ${String(plan.total)} questions.`);
+    expect(said).toContain(
+      `${String(plan.total)} ${plan.total === 1 ? "needs" : "need"} your call.`,
+    );
     expect(ofType(lines, "plan")[0]?.total).toBe(plan.total);
   });
 });
@@ -819,6 +821,13 @@ describe("the recorded talks, against the real server", () => {
           .map((line) => String(line.text))
           .join(""),
       ).toContain(planOpening(counted.found, counted.builtIn, counted.total));
+      // A plan whose every trouble is built in has nothing to ask, and is
+      // complete from the start (direction/21).
+      if (counted.total === 0) {
+        expect(page.question).toBeNull();
+        expect(ofType(right, "plan")[0]).toMatchObject({ complete: true });
+        return;
+      }
       expect(page.question).not.toBeNull();
 
       // A tap on the recommended answer, then the rest, as a visitor might.
