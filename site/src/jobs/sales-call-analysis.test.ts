@@ -401,12 +401,12 @@ describe("the motion", () => {
         let now = { ...part(beat.start, name), ...beat.pose?.[name] };
         const frames = beat.frames;
         for (let at = 0; at < frames.length; at += 1) {
-          const frame = frames[at];
+          const frame = frames.at(at);
           if (frame === undefined) continue;
           const next = { ...now, ...frame.pose[name] };
           if (Math.abs(next.dx - now.dx) >= 40 && now.o > 0 && next.o > 0) {
             // The first half of a crossing: the next frame lands it.
-            const after = frames[at + 1];
+            const after = frames.at(at + 1);
             const end = { ...next, ...after?.pose[name] };
             expect(Math.sign(end.dx - next.dx), beat.name).toBe(
               Math.sign(next.dx - now.dx),
