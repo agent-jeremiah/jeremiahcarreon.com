@@ -1352,6 +1352,31 @@ test.describe("a talk under way", () => {
     expect(scrolls ? fits : true).toBe(true);
   });
 
+  test("wide: the talk never runs over the box, and its last line stays in view as the room under it grows", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await answer(page, ["long", "first"]);
+    await page.goto("/create");
+    await say(page, "We fax referral letters by hand.");
+    await expect(log(page)).toContainText("Who signs the letter");
+    await say(page, CHIPS[0].text);
+    // The reply offers a reply chip, so the room under the talk grows.
+    await expect(page.locator("[data-suggest] button")).toBeVisible();
+    const talk = await boxOf(log(page));
+    const dock = await boxOf(page.locator("[data-dock]"));
+    expect(talk.y + talk.height).toBeLessThanOrEqual(dock.y);
+    expect(talk.height).toBeGreaterThanOrEqual(160);
+    // The last line is in view, at the foot of the talk.
+    await expect
+      .poll(() =>
+        log(page).evaluate(
+          (one) => one.scrollTop + one.clientHeight >= one.scrollHeight - 2,
+        ),
+      )
+      .toBe(true);
+  });
+
   test("the strip of calls has its heading, and the look of the paper tape", async ({
     page,
   }) => {

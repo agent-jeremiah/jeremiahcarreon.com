@@ -115,6 +115,11 @@ function startChat(page: HTMLElement): void {
     return one;
   };
 
+  // When the talk's room changes, its last line stays in view.
+  new ResizeObserver(() => {
+    log.scrollTop = log.scrollHeight;
+  }).observe(log);
+
   // "More" opens the whole talk as a sheet. Close, or Escape, shuts it.
   const showTalk = (open: boolean) => {
     page.classList.toggle("talk-open", open);
