@@ -101,6 +101,21 @@ describe("a sample's site.json", () => {
     }
   });
 
+  test("may name the recorded run a trouble plays, by the run's own name", () => {
+    expect(parseSite({ ...good, runs: { "ehr-slow": "fail" } })).toEqual({
+      ...good,
+      runs: { "ehr-slow": "fail" },
+    });
+    for (const runs of [
+      { "ehr-slow": 7 },
+      { "../x": "fail" },
+      { "ehr-slow": "../x" },
+      [],
+    ]) {
+      expect(() => parseSite({ ...good, runs })).toThrow();
+    }
+  });
+
   test("refuses a flow that is not one of its files", () => {
     expect(() => parseSite({ ...good, flow: "app/Other.php" })).toThrow();
   });

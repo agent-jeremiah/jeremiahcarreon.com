@@ -176,7 +176,28 @@ test("on a phone, the pane shows at least twelve lines, under the player bar", a
   await context.close();
 });
 
-test("the EHR is down: the lines light the trouble, the alert, and the retry, then the run", async ({
+test("the EHR is slow: the lines light the trouble, the alert, and the retry, then the run", async ({
+  browser,
+}) => {
+  const { context, page } = await still(browser);
+  await openCode(page);
+  await stage(page).locator('[data-player-bar] [data-action="break"]').click();
+  await stage(page)
+    .locator("[data-tray]")
+    .getByRole("button", { name: "The EHR is slow" })
+    .click();
+  await page.clock.runFor(stepTime(0));
+  await expect(lit(page).first()).toContainText("step: request");
+  await page.clock.runFor(beatTime("ehr-slow", 0));
+  await expect(lit(page).first()).toContainText("step: alert");
+  await page.clock.runFor(beatTime("ehr-slow", 1));
+  await expect(lit(page).first()).toContainText("step: retry");
+  await page.clock.runFor(beatTime("ehr-slow", 2));
+  await expect(lit(page).first()).toContainText("step: answer");
+  await context.close();
+});
+
+test("the EHR is down: the lines light the request, the alert, the retry, and then the part that stops the run", async ({
   browser,
 }) => {
   const { context, page } = await still(browser);
@@ -187,13 +208,13 @@ test("the EHR is down: the lines light the trouble, the alert, and the retry, th
     .getByRole("button", { name: "The EHR is down" })
     .click();
   await page.clock.runFor(stepTime(0));
-  await expect(lit(page).first()).toContainText("trouble: ehr-down");
+  await expect(lit(page).first()).toContainText("step: request");
   await page.clock.runFor(beatTime("ehr-down", 0));
   await expect(lit(page).first()).toContainText("step: alert");
   await page.clock.runFor(beatTime("ehr-down", 1));
   await expect(lit(page).first()).toContainText("step: retry");
   await page.clock.runFor(beatTime("ehr-down", 2));
-  await expect(lit(page).first()).toContainText("step: answer");
+  await expect(lit(page).first()).toContainText("trouble: ehr-down");
   await context.close();
 });
 

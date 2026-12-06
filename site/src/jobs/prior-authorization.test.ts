@@ -12,6 +12,7 @@ import {
 } from "../lib/stage";
 import {
   ALERT,
+  STOPPED,
   CHIPS,
   scene,
   SEND_TAPE,
@@ -202,8 +203,8 @@ describe("the camera", () => {
   });
 });
 
-describe("the four troubles", () => {
-  test("are the four claims, each a button", () => {
+describe("the five troubles", () => {
+  test("are the five claims, each a button", () => {
     expect(
       (scene.troubles ?? []).map((one) => [
         one.id,
@@ -212,7 +213,9 @@ describe("the four troubles", () => {
         one.goOn,
       ]),
     ).toEqual([
-      ["ehr-down", "The EHR is down", "request", "answer"],
+      // From direction/11: two troubles, not one bent to fit the other.
+      ["ehr-slow", "The EHR is slow", "request", "answer"],
+      ["ehr-down", "The EHR is down", "request", undefined],
       ["sent-twice", "Sent twice", "press", "answer"],
       ["wrong-person", "The wrong person", "press", undefined],
       ["missing-field", "A field is missing", "pick", undefined],
@@ -222,10 +225,16 @@ describe("the four troubles", () => {
   test("say what happens, beat by beat", () => {
     const captions = (id: string) =>
       troubleOf(scene, id).beats.map((beat) => beat.caption);
-    expect(captions("ehr-down")).toEqual([
+    expect(captions("ehr-slow")).toEqual([
       "The EHR gives no answer.",
       "The watcher sees it and sends the alert.",
       "It tries again, and the EHR answers.",
+    ]);
+    expect(captions("ehr-down")).toEqual([
+      "The EHR gives no answer.",
+      "The watcher sees it and sends the alert.",
+      "It tries again. Still no answer.",
+      "It stops and tells a person. It does not keep trying forever.",
     ]);
     expect(captions("sent-twice")).toEqual([
       "The same request arrives twice.",
@@ -244,10 +253,16 @@ describe("the four troubles", () => {
   test("print on the tape, adding lines and never changing one", () => {
     const tape = (id: string) =>
       troubleOf(scene, id).beats.flatMap((beat) => beat.tape ?? []);
-    expect(tape("ehr-down")).toEqual([
+    expect(tape("ehr-slow")).toEqual([
       "No answer.",
       "Alert sent: Slack, email, text.",
       "Tried again.",
+    ]);
+    expect(tape("ehr-down")).toEqual([
+      "No answer.",
+      "Alert sent: Slack, email, text.",
+      "Tried again. No answer.",
+      "Stopped. A person was told.",
     ]);
     expect(tape("sent-twice")).toEqual([
       "Request made.",
@@ -271,21 +286,56 @@ describe("the four troubles", () => {
     }
   });
 
-  test("the EHR is down: the beacon turns, the alert lands on three devices, and it all clears in nine seconds or less", () => {
-    const trouble = troubleOf(scene, "ehr-down");
+  test("the EHR is slow: the beacon turns, the alert lands on three devices, and it all clears in nine seconds or less", () => {
+    const trouble = troubleOf(scene, "ehr-slow");
     const time = trouble.beats.reduce(
       (sum, beat) => sum + durationOf(beat.frames ?? []) + HOLD,
       0,
     );
     expect(time).toBeLessThanOrEqual(9000);
-    const alert = poseInTrouble(scene, "ehr-down", 1);
+    const alert = poseInTrouble(scene, "ehr-slow", 1);
     expect(part(alert, "beacon-red").o).toBe(1);
     for (const device of ["dev-slack", "dev-email", "dev-text"]) {
       expect(part(alert, device).o, device).toBe(1);
     }
-    const stuck = poseInTrouble(scene, "ehr-down", 0);
+    const stuck = poseInTrouble(scene, "ehr-slow", 0);
     expect(part(stuck, "drawer1").dx).toBe(0);
     expect(part(stuck, "stuck").o).toBe(1);
+  });
+
+  test("the EHR is down: the second try fails too, the ring fills again and stays red, the slip stays out, a second alert goes out, and the beacon stays red", () => {
+    const retry = poseInTrouble(scene, "ehr-down", 2);
+    expect(part(retry, "ring-fill").d).toBe(1);
+    expect(part(retry, "ring-red").o).toBe(1);
+    expect(part(retry, "stuck").o).toBe(1);
+    // The slip stays outside the drawer, where it waited.
+    expect(part(retry, "job").o).toBe(1);
+    expect(part(retry, "job")).toEqual(
+      part(poseInTrouble(scene, "ehr-down", 0), "job"),
+    );
+    const stopped = poseInTrouble(scene, "ehr-down", 3);
+    expect(part(stopped, "beacon-red").o).toBe(1);
+    expect(part(stopped, "ring-red").o).toBe(1);
+    for (const device of ["dev-slack", "dev-email", "dev-text"]) {
+      expect(part(stopped, device).o, device).toBe(1);
+      // The second alert's words cover the first's.
+      expect(part(stopped, device.replace("dev-", "then-")).o, device).toBe(1);
+    }
+    // The first alert does not show the second's words.
+    const first = poseInTrouble(scene, "ehr-down", 1);
+    expect(part(first, "then-slack").o).toBe(0);
+  });
+
+  test("the second alert says a person needs to finish it, and says no number", () => {
+    expect(STOPPED).toEqual([
+      "Stopped: Ask the EHR.",
+      "A person needs",
+      "to finish it.",
+    ]);
+    expect(STOPPED.join(" ")).toBe(
+      "Stopped: Ask the EHR. A person needs to finish it.",
+    );
+    expect(STOPPED.join(" ")).not.toMatch(/[0-9]/);
   });
 
   test("the alert names the stuck step, and says no number", () => {

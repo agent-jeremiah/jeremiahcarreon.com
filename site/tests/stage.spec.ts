@@ -803,11 +803,11 @@ test.describe("the ledger tape", () => {
       "Asked the EHR.",
       "Got the record.",
     ]);
-    await breakIt(page, "ehr-down");
+    await breakIt(page, "ehr-slow");
     await page.clock.runFor(stepTime(0) + 100);
     const before = await tape(page);
     for (let beat = 0; beat < 3; beat += 1) {
-      await page.clock.runFor(beatTime("ehr-down", beat));
+      await page.clock.runFor(beatTime("ehr-slow", beat));
     }
     const after = await tape(page);
     expect(after.slice(0, before.length)).toEqual(before);
@@ -964,6 +964,7 @@ test.describe("Break it", () => {
       "true",
     );
     await expect(tray.getByRole("button")).toHaveText([
+      "The EHR is slow",
       "The EHR is down",
       "Sent twice",
       "The wrong person",
@@ -975,15 +976,15 @@ test.describe("Break it", () => {
     await context.close();
   });
 
-  test("the EHR is down: the beacon turns, the alert lands on three devices, it tries again, and the run goes on", async ({
+  test("the EHR is slow: the beacon turns, the alert lands on three devices, it tries again, and the run goes on", async ({
     browser,
   }) => {
     const { context, page } = await still(browser);
-    await breakIt(page, "ehr-down");
+    await breakIt(page, "ehr-slow");
     await page.clock.runFor(stepTime(0));
     await expect(caption(page)).toHaveText("The EHR gives no answer.");
     expect(await opacity(page, "stuck")).toBe(1);
-    await page.clock.runFor(beatTime("ehr-down", 0));
+    await page.clock.runFor(beatTime("ehr-slow", 0));
     await expect(caption(page)).toHaveText(
       "The watcher sees it and sends the alert.",
     );
@@ -1000,14 +1001,63 @@ test.describe("Break it", () => {
         "Stuck: Ask the EHR. Trying again.",
       );
     }
-    await page.clock.runFor(beatTime("ehr-down", 1));
+    await page.clock.runFor(beatTime("ehr-slow", 1));
     await expect(caption(page)).toHaveText(
       "It tries again, and the EHR answers.",
     );
-    await page.clock.runFor(beatTime("ehr-down", 2));
+    await page.clock.runFor(beatTime("ehr-slow", 2));
     await expect(caption(page)).toHaveText(CAPTIONS[2] ?? "");
     expect(await opacity(page, "beacon-red")).toBe(0);
     expect(await opacity(page, "dev-slack")).toBe(0);
+    await context.close();
+  });
+
+  // From direction/11: the second try fails too, a second alert says a
+  // person needs to finish it, and the run stops.
+  test("the EHR is down: it tries again with no answer, a second alert says a person must finish it, and it stops with Play again", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await breakIt(page, "ehr-down");
+    await page.clock.runFor(stepTime(0));
+    await expect(caption(page)).toHaveText("The EHR gives no answer.");
+    await page.clock.runFor(beatTime("ehr-down", 0));
+    await expect(caption(page)).toHaveText(
+      "The watcher sees it and sends the alert.",
+    );
+    await page.clock.runFor(beatTime("ehr-down", 1));
+    await expect(caption(page)).toHaveText("It tries again. Still no answer.");
+    expect(await opacity(page, "ring-red")).toBe(1);
+    expect(await opacity(page, "stuck")).toBe(1);
+    await page.clock.runFor(beatTime("ehr-down", 2));
+    await expect(caption(page)).toHaveText(
+      "It stops and tells a person. It does not keep trying forever.",
+    );
+    expect(await opacity(page, "beacon-red")).toBe(1);
+    for (const way of ["slack", "email", "text"] as const) {
+      expect(await opacity(page, `dev-${way}`), way).toBe(1);
+      expect(await opacity(page, `then-${way}`), way).toBe(1);
+      await expect(
+        stage(page).locator(`[data-alert="${way}"]`),
+        way,
+      ).toContainText("Stopped: Ask the EHR. A person needs to finish it.");
+    }
+    expect(await tape(page)).toEqual([
+      "Request made.",
+      "No answer.",
+      "Alert sent: Slack, email, text.",
+      "Tried again. No answer.",
+      "Stopped. A person was told.",
+    ]);
+    await page.clock.runFor(beatTime("ehr-down", 3));
+    await expect(stage(page)).toHaveClass(/stopped/);
+    await expect(
+      stage(page)
+        .locator("[data-end-card]")
+        .getByRole("button", { name: "Play again" }),
+    ).toBeVisible();
+    // The beacon stays red when the run stops.
+    expect(await opacity(page, "beacon-red")).toBe(1);
     await context.close();
   });
 
@@ -1074,8 +1124,8 @@ test.describe("Break it", () => {
 
   test("a jump during a trouble leaves it, clean", async ({ browser }) => {
     const { context, page } = await still(browser);
-    await breakIt(page, "ehr-down");
-    await page.clock.runFor(stepTime(0) + beatTime("ehr-down", 0));
+    await breakIt(page, "ehr-slow");
+    await page.clock.runFor(stepTime(0) + beatTime("ehr-slow", 0));
     expect(await opacity(page, "dev-email")).toBe(1);
     await dots(page).nth(3).click();
     await expect(caption(page)).toHaveText(CAPTIONS[3] ?? "");
@@ -1734,8 +1784,8 @@ test.describe("the second pass, fixed", () => {
     browser,
   }) => {
     const { context, page } = await still(browser);
-    await breakIt(page, "ehr-down");
-    await page.clock.runFor(stepTime(0) + beatTime("ehr-down", 0));
+    await breakIt(page, "ehr-slow");
+    await page.clock.runFor(stepTime(0) + beatTime("ehr-slow", 0));
     const picture = await scenePicture(page);
     const slip = await boxOf(page, '[data-part="slip"]');
     for (const way of ["slack", "email", "text"]) {

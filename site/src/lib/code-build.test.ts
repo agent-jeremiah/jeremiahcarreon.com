@@ -70,6 +70,27 @@ describe("a sample, read at build time", () => {
   });
 });
 
+describe("a run named for a trouble in site.json", () => {
+  // From direction/11: "The EHR is slow" plays the sample's run with
+  // --fail-at=request. The sample's site.json says so, and the trouble's
+  // Logs and values come from that run.
+  test("is that recorded run, under the trouble's name", async () => {
+    const sample = await loadSample(
+      join(SAMPLES, "laravel-php"),
+      "laravel-php",
+    );
+    expect(sample.traces["ehr-slow"]).toEqual(sample.traces.fail);
+    const steps = sample.traces["ehr-slow"].map((beat) => beat.step);
+    expect(steps).toContain("retry");
+    // It recovers: the retry gets an answer, and the run goes on.
+    expect(
+      sample.traces["ehr-slow"].find((beat) => beat.step === "retry")?.data
+        .result,
+    ).toBe("answered");
+    expect(steps).toContain("send");
+  });
+});
+
 describe("the samples in the repo", () => {
   const STEPS = [
     "press",
@@ -108,6 +129,7 @@ describe("the samples in the repo", () => {
       }
       for (const run of [
         "main",
+        "ehr-slow",
         "ehr-down",
         "sent-twice",
         "wrong-person",
