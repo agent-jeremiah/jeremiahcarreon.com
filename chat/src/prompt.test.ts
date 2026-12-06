@@ -17,6 +17,10 @@ describe("the chat's rules", () => {
     ],
     ["after that, change_scene only", /change it with change_scene only/],
     [
+      "the thing the work is about, in the visitor's word",
+      /set thing to the one word the visitor uses for what the work is about/,
+    ],
+    [
       "each change comes with its caption, in the visitor's own words",
       /With each change_scene, send caption: one short line in the visitor's own words that says what changed/,
     ],

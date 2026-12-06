@@ -127,6 +127,7 @@ describe("the format is the script's", () => {
         "end",
         "lightEachBeat",
         "timer",
+        "thing",
         "beats",
         "troubles",
         "ways",
@@ -210,6 +211,23 @@ describe("the format is the script's", () => {
     expect(problemsOf(long)).toContain("/timer: must be at most 60 characters");
     const empty = { ...example(), timer: "" };
     expect(problemsOf(empty)).toContain("/timer: must not be empty");
+  });
+
+  // Direction/21: the thing the work is about, in the visitor's own word,
+  // such as referral, order, or invoice. The failure plan's questions use it.
+  test("says what the work is about, in one or two words of the visitor's own", () => {
+    expect(checkScript({ ...example(), thing: "referral" })).toEqual({
+      ok: true,
+    });
+    expect(checkScript({ ...example(), thing: "purchase order" })).toEqual({
+      ok: true,
+    });
+    expect(problemsOf({ ...example(), thing: "" })).toContain(
+      "/thing: must not be empty",
+    );
+    expect(problemsOf({ ...example(), thing: "x".repeat(31) })).toContain(
+      "/thing: must be at most 30 characters",
+    );
   });
 
   // Raised from 24 in slice 1d: with no cap on questions (direction/16),

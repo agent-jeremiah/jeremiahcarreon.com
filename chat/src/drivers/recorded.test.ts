@@ -359,6 +359,28 @@ describe("a recording's changes", () => {
   );
 });
 
+// Direction/21: the chat sets the thing the work is about with the first
+// sketch, in the visitor's own word.
+describe("a recording's first sketch", () => {
+  test.each([
+    ["clinic-referrals", "referral"],
+    ["store-orders", "order"],
+    ["office-invoices", "invoice"],
+  ])("%s names what the work is about: %s", (id, thing) => {
+    const recording = RECORDINGS.find((one) => one.id === id);
+    const sketch = recording?.turns[0]?.replies
+      .flatMap((reply) => reply.content)
+      .find(
+        (block) => block.type === "tool_use" && block.name === "check_scene",
+      );
+    expect(
+      (sketch as { input?: { script?: { thing?: string } } } | undefined)?.input
+        ?.script?.thing,
+    ).toBe(thing);
+    expect(recording?.turns[0]?.visitor.toLowerCase()).toContain(thing);
+  });
+});
+
 describe("the driver for a config", () => {
   test("is recorded when the config says so", () => {
     expect(driverFor({ mode: "recorded" }, { recordings: FIXTURES }).mode).toBe(

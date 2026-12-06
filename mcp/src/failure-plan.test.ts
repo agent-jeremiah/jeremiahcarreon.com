@@ -443,6 +443,44 @@ describe("next_question", () => {
 // Direction/20, fix C: one sheet, "Your failure plan". next_question gives
 // the whole plan back, for the page to read, in its second part. The model
 // never reads that part.
+// Direction/21, "Words in the questions".
+describe("the words in the questions", () => {
+  const texts = async (script: unknown) =>
+    rowsOf(await next(script)).map((one) => one.question.text);
+
+  test.each(["clinic-referrals", "store-orders", "office-invoices"])(
+    "%s: no question names a place twice",
+    async (talk) => {
+      const script = clone(sketchOf(talk));
+      const labels = (script.cast as { label: string }[]).map(
+        (one) => one.label,
+      );
+      for (const text of await texts(script)) {
+        for (const label of labels) {
+          expect(text.split(label).length - 1, text).toBeLessThanOrEqual(1);
+        }
+        expect(text).not.toMatch(/agent at The agent/);
+      }
+    },
+  );
+
+  test("a question about the work names the visitor's thing, with a or an", async () => {
+    const said = await texts({ ...clinic(), thing: "referral" });
+    expect(said).toContain(
+      "The same referral is started twice. What should happen?",
+    );
+    expect(said.join(" ")).toContain("a referral");
+    const invoices = await texts({ ...clinic(), thing: "invoice" });
+    expect(invoices.join(" ")).toContain("an invoice");
+    // With none, it is the job.
+    const plain = clinic();
+    delete (plain as { thing?: string }).thing;
+    expect(await texts(plain)).toContain(
+      "The same job is started twice. What should happen?",
+    );
+  });
+});
+
 describe("the whole plan, for the sheet", () => {
   // Direction/21: two parts. "Your calls", in the plan's order, and
   // "Built in", grouped by where it happens.
