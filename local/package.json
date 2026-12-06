@@ -11,6 +11,7 @@
     "chat": "workspace:*",
     "mcp": "workspace:*",
     "typescript": "6.0.3",
+    "vite": "8.4.1",
     "vitest": "5.1.2"
   }
 }
