@@ -326,7 +326,8 @@ describe("the model sends only changes", () => {
       properties: Record<string, unknown>;
       required: string[];
     };
-    expect(Object.keys(change.properties)).toEqual(["changes"]);
+    // Direction/20, fix B: the change's caption, in the visitor's words.
+    expect(Object.keys(change.properties)).toEqual(["caption", "changes"]);
     expect(change.required).toEqual(["changes"]);
     const check = tools[0]?.input_schema as {
       properties: Record<string, unknown>;

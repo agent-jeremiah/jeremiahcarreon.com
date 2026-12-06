@@ -211,6 +211,7 @@ let showing: (() => void) | undefined;
 export async function drawScript(
   script: Record<string, unknown>,
   said = "",
+  told = "",
 ): Promise<void> {
   if (!(pristine instanceof HTMLElement)) return;
   const kitName = typeof script.kit === "string" ? script.kit : undefined;
@@ -450,7 +451,7 @@ export async function drawScript(
     places,
     end: ends,
     focus: places.find((one) => one.id === change?.id),
-    caption: first ? "" : changeCaption(said, change),
+    caption: first ? "" : changeCaption(said, change, told),
   });
   // The first reply always plays. A later one shows its change, then the
   // wide shot, and Play runs it.

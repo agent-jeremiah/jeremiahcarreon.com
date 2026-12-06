@@ -46,7 +46,13 @@ export type Line =
       ok: boolean;
       note: string;
     }
-  | { type: "script"; script: Script; link: string }
+  | {
+      type: "script";
+      script: Script;
+      link: string;
+      /** A change's caption, in the visitor's words, as the model sent it. */
+      caption?: string;
+    }
   | { type: "suggest"; replies: string[] }
   | { type: "done" }
   | { type: "stop"; reason: StopReason; text: string }
@@ -325,7 +331,17 @@ export async function runTurn(
     events.toolCall(use.name, answer.ok ? "fine" : "refused");
     if (drawn !== null) {
       carried = drawn.script;
-      emit({ type: "script", script: drawn.script, link: drawn.link });
+      // The server took the caption, so it is words with no key in them.
+      const caption =
+        use.name === "change_scene" && typeof args.caption === "string"
+          ? args.caption.trim()
+          : "";
+      emit({
+        type: "script",
+        script: drawn.script,
+        link: drawn.link,
+        ...(caption === "" ? {} : { caption }),
+      });
       // The model wrote the script, or sees it with the next message. The
       // link and the changed script would only cost it tokens to read.
       return result(`${noteFor(true, answer.parts)} ${DRAWN}`);

@@ -148,6 +148,7 @@
               "id": "toolu_rec_002",
               "name": "change_scene",
               "input": {
+                "caption": "Now the doctor's mark starts it",
                 "changes": [
                   {
                     "op": "replace",
@@ -191,6 +192,7 @@
               "id": "toolu_rec_003",
               "name": "change_scene",
               "input": {
+                "caption": "Now a nurse reads it, and the doctor signs it",
                 "changes": [
                   {
                     "op": "replace",

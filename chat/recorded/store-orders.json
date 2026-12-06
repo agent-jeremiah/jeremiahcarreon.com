@@ -151,6 +151,7 @@
               "id": "toolu_rec_005",
               "name": "change_scene",
               "input": {
+                "caption": "Added: a manager looks at orders over 500 dollars",
                 "changes": [
                   {
                     "op": "add",

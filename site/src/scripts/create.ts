@@ -216,11 +216,11 @@ function startChat(page: HTMLElement): void {
   };
 
   /** Draws a script, with the chat's reply as it stands when it came. */
-  const draw = (next: Record<string, unknown>, said: string) => {
+  const draw = (next: Record<string, unknown>, said: string, told = "") => {
     drew = true;
     drawing = drawing
       .then(() => import("./create-stage"))
-      .then((stage) => stage.drawScript(next, said))
+      .then((stage) => stage.drawScript(next, said, told))
       .catch(() => undefined);
   };
 
@@ -269,7 +269,7 @@ function startChat(page: HTMLElement): void {
           break;
         case "script":
           script = event.script;
-          draw(event.script, reply);
+          draw(event.script, reply, event.caption);
           break;
         case "suggest":
           offer(event.replies);
