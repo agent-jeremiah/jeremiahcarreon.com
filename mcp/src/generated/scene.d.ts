@@ -8,7 +8,7 @@
 export interface KitLines {
   kit: string;
   title: string;
-  objects: { object: string; line: string; once?: true }[];
+  objects: { object: string; line: string }[];
   kinds: { kind: string; line: string; forms: string[] }[];
   verbs: { verb: string; line: string }[];
 }

@@ -130,11 +130,10 @@ const kitNamed = (name: unknown) => FOLDER_KITS.find((one) => one.kit === name);
 export const KITS = ALL_KITS.map((kit) => ({
   kit: kit.kit,
   title: kit.title,
-  objects: Object.entries(kit.objects).map(([object, one]) =>
-    one.once === true
-      ? { object, line: one.line, once: true }
-      : { object, line: one.line },
-  ),
+  objects: Object.entries(kit.objects).map(([object, one]) => ({
+    object,
+    line: one.line,
+  })),
   kinds: Object.entries(kit.kinds).map(([kind, one]) => ({
     kind,
     line: one.line,
@@ -218,7 +217,7 @@ const member = {
       type: "string",
       enum: ALL_OBJECTS,
       description:
-        "The kit object that plays it: from the shared kit, or from the script's kit.",
+        "The kit object that plays it: from the shared kit, or from the script's kit. Each object may stand once in a scene.",
     },
     label: words(60, "The words under it."),
   },
@@ -621,12 +620,12 @@ function kitCheck(script: Record<string, unknown>, out: string[]) {
     const path = `/cast/${String(index)}/object`;
     fits(one.object, "objects", path);
     if (typeof one.object !== "string") continue;
-    if (entry(SHARED_KIT.objects, one.object)?.once === true) {
-      if (seen.has(one.object)) {
-        out.push(`${path}: ${one.object} may stand once in a scene`);
-      }
-      seen.add(one.object);
+    // The player finds each part by its name alone, and two of one object
+    // would share every name.
+    if (seen.has(one.object)) {
+      out.push(`${path}: ${one.object} may stand once in a scene`);
     }
+    seen.add(one.object);
   }
   const verbs = [
     ...records(script.beats).map(

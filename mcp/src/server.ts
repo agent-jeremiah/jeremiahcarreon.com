@@ -341,7 +341,7 @@ const SCENE_REFUSED =
 const SCENE_FORMAT = [
   "The script format for a scene as a JSON Schema, then the kits, then a worked example, each as JSON.",
   "A script says who is on stage and what happens. The cast is a list of stations, left to right, each played by a kit object. Each beat has a caption, the station it happens at, and one verb. The stage turns each verb into motion. Troubles are runs where something goes wrong. A script has no poses and no pixels.",
-  "A script draws from the shared kit, and from at most one job's kit, which it names in kit. That kit's objects, kinds of job, and verbs join the shared ones. Each verb's line says which beat fields it reads. An object marked once may stand once in a scene.",
+  "A script draws from the shared kit, and from at most one job's kit, which it names in kit. That kit's objects, kinds of job, and verbs join the shared ones. Each verb's line says which beat fields it reads. Each object may stand once in a scene.",
   "Use sample data only, never a key or a patient's details. Then call check_scene with the script.",
 ].join(" ");
 
