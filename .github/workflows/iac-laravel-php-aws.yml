@@ -3,7 +3,9 @@
 # provider. Nothing is ever applied. No AWS key exists anywhere, and this
 # workflow asks for none. It runs on a pull request that changes that
 # folder or this file, so the site's own checks never wait on it. It does
-# not run on a push. tools/deploy-workflow.test.ts holds which may.
+# not run on a push. tools/deploy-workflow.test.ts holds which may. Its
+# name does not start with "sample-", because that name is kept for the
+# workflow that runs a sample's own commands.
 #
 # A pull request comes from the agent's fork, so this workflow gets no
 # secrets and a read-only token. It never uses pull_request_target or
@@ -14,13 +16,13 @@ on:
   pull_request:
     paths:
       - samples/laravel-php/deploy/**
-      - .github/workflows/sample-laravel-php-aws.yml
+      - .github/workflows/iac-laravel-php-aws.yml
 
 permissions:
   contents: read
 
 concurrency:
-  group: sample-laravel-php-aws-${{ github.ref }}
+  group: iac-laravel-php-aws-${{ github.ref }}
   cancel-in-progress: true
 
 env:
