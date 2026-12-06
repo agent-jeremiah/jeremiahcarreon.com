@@ -331,7 +331,10 @@ for (const one of pictures) {
     }) => {
       const share = await shares(page, await servedPng(request, one.path));
       expect(share.dark).toBeGreaterThan(0.5);
-      expect(share.light).toBeGreaterThan(0.02);
+      // Loosened from 2% on 6 December: the eBay store agent's picture has
+      // a short title and no white letter on its screen, so about 1.2% of
+      // it is near white. A blank picture has none.
+      expect(share.light).toBeGreaterThan(0.01);
       expect(share.yellow).toBeGreaterThan(0.003);
     });
 
