@@ -98,3 +98,69 @@ test.describe("/create with the real chat Worker", () => {
     });
   }
 });
+
+// Direction/20, fix H: "The clinic says it faxes. The stage shows Mail,
+// Fax, and Email." And "Referral letter" ran into "Mail". Each talk's first
+// sketch is drawn, played to its end, and read on the wide end shot.
+test.describe("what the first sketch draws", () => {
+  for (const chip of CHIPS) {
+    test(`${chip.trade}: no two names overlap, and the way out shows only the ways it said`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const recording = RECORDINGS.find((one) => one.id === chip.id);
+      if (recording === undefined) throw new Error(`No recording ${chip.id}.`);
+      await withTheRealChat(page);
+      await page.goto("/create");
+      await page.getByRole("button", { name: chip.text }).click();
+      const stage = page.locator("[data-create-stage]");
+      await expect(stage).toHaveClass(/ended/, { timeout: 60_000 });
+      // Each name plate that shows, as the screen draws it.
+      const plates = await stage
+        .locator("[data-shots] .nameplate")
+        .evaluateAll((all) =>
+          all
+            .map((one) => {
+              const box = one.getBoundingClientRect();
+              const shown =
+                box.width > 0 &&
+                getComputedStyle(one).visibility !== "hidden" &&
+                one.closest("[hidden]") === null;
+              return {
+                name: (one.textContent as string | null)?.trim() ?? "",
+                left: box.left,
+                right: box.right,
+                top: box.top,
+                bottom: box.bottom,
+                shown,
+              };
+            })
+            .filter((one) => one.shown),
+        );
+      expect(plates.length).toBeGreaterThan(2);
+      for (const [index, one] of plates.entries()) {
+        for (const other of plates.slice(index + 1)) {
+          const across = one.left < other.right && other.left < one.right;
+          const down = one.top < other.bottom && other.top < one.bottom;
+          expect(across && down, `${one.name} and ${other.name}`).toBe(false);
+        }
+      }
+      // The way out: only the ways the sketch sends by.
+      const sketch = recording.turns[0]?.replies
+        .flatMap((reply) => reply.content)
+        .find(
+          (block) => block.type === "tool_use" && block.name === "check_scene",
+        ) as
+        { input: { script: { ways?: Record<string, string> } } } | undefined;
+      const said = Object.keys(sketch?.input.script.ways ?? {});
+      const ways = stage.locator("[data-shots] .way[data-send]");
+      if ((await ways.count()) > 0) {
+        expect(
+          await ways.evaluateAll((all) =>
+            all.map((one) => one.getAttribute("data-send")),
+          ),
+        ).toEqual(["mail", "fax", "email"].filter((one) => said.includes(one)));
+      }
+    });
+  }
+});
