@@ -25,9 +25,6 @@ const pages = readdirSync(built, { recursive: true, encoding: "utf8" })
   })
   .sort();
 
-// The one page with no bar at the top.
-const BARE = new Set(["/link-preview"]);
-
 /** The headers under one path in a _headers file. */
 function headersFor(path: string): Map<string, string> {
   const found = new Map<string, string>();
