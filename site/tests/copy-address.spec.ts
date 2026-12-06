@@ -187,14 +187,12 @@ test.describe("the facts' place on the badge", () => {
       expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width + 1);
       // Every word in them is at least 12 pixels tall, and dark on the
       // badge's white, the way the rest of the badge is printed.
-      const looks = await facts
-        .locator("dt, dd")
-        .evaluateAll((all) =>
-          all.map((one) => ({
-            size: Number.parseFloat(getComputedStyle(one).fontSize),
-            color: getComputedStyle(one).color,
-          })),
-        );
+      const looks = await facts.locator("dt, dd").evaluateAll((all) =>
+        all.map((one) => ({
+          size: Number.parseFloat(getComputedStyle(one).fontSize),
+          color: getComputedStyle(one).color,
+        })),
+      );
       expect(looks).toHaveLength(4);
       for (const look of looks) {
         expect(look.size).toBeGreaterThanOrEqual(12);
