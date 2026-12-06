@@ -129,3 +129,23 @@ test("does not scroll sideways on the narrowest phones, 320 pixels wide", async 
     await context.close();
   }
 });
+
+// The end of the demo: the visitor can build their own, with their own
+// agent and the MCP server on this domain. A prompt is printed, and no
+// command, because every command the site prints has to run in CI.
+test("ends with Build your own: the server's address and a first prompt to hand to Claude", async ({
+  page,
+}) => {
+  await page.goto(PATH);
+  const block = page.getByRole("region", { name: "Build your own" });
+  await expect(
+    block.getByText("https://mcp.jeremiahcarreon.com/mcp", { exact: true }),
+  ).toBeVisible();
+  await expect(block.locator("[data-prompt]")).toHaveText(
+    "Use the MCP server at https://mcp.jeremiahcarreon.com/mcp. Call its build_prior_authorization tool with step 1, then walk me through building my own prior authorization flow, one step at a time.",
+  );
+  await expect(block).toContainText(
+    "It has no login, keeps nothing, and never asks for a key or patient data.",
+  );
+  await expect(block).not.toContainText(/\b(curl|npx|wget|claude mcp)\b/);
+});
