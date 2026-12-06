@@ -15,6 +15,8 @@ const LEFT_OUT = new Set<string>([
   "/link-preview",
   "/link-preview/[id]",
   "/demo/prior-authorization",
+  // The drawings /create fetches for a job's kit.
+  "/create/kit/[id]",
 ]);
 
 function toPath(file: string): string {
@@ -37,6 +39,10 @@ export const GET: APIRoute = ({ site }) => {
           ? ["/blueprints"]
           : []
         : [path],
+    )
+    // So is /create.
+    .flatMap((path) =>
+      path === "/[create]" ? (isOn("createPage") ? ["/create"] : []) : [path],
     )
     .filter((path) => !LEFT_OUT.has(path))
     .sort()

@@ -44,6 +44,11 @@ export const SWITCHES: Record<string, boolean> = {
   // the tab icon is its head, and it nods at the end of a run and wipes
   // its brow after a trouble.
   robotFace: true,
+  // /create: a chat draws a visitor's chore as a workflow on the stage,
+  // and "Create your own time saving workflow" leads there from the home
+  // page and each job's page. Direction/14, slice 1. Off, the page and
+  // its drawings are not built, and nothing leads there.
+  createPage: true,
 };
 
 /** Whether a new thing is on. A switch that is not in the file is off. */

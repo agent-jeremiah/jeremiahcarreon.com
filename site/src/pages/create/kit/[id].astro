@@ -1,0 +1,128 @@
+---
+// One job folder's kit, drawn for /create: each of its own objects, the
+// job in its own kind, and its own beacon and alert if it has them. Each
+// drawing is in a <template>, with marks where a station's label and the
+// script's words go, as src/components/CreateKit.astro does for the
+// shared kit. /create fetches this page only when a script the chat draws
+// names this folder as its kit. It is not a page for people, so search
+// engines are asked to leave it out, and the sitemap does too.
+//
+// The job's drawing is made where the job is born in the folder's own
+// script, and with the folder's own cast, as its own page draws it. The
+// page moves it to where a visitor's script's job is born. A drawing that
+// depends on where the cast stands, such as the data warehouse's threads
+// between shelf and drawer, keeps the folder's own places.
+import type { AstroComponentFactory } from "astro/runtime/server/index.js";
+import Base from "../../../layouts/Base.astro";
+import { buildItems } from "../../../data/build-items";
+import { FOLDERS } from "../../../kit/job-folders";
+import { kitFor, layout, type KitJob } from "../../../kit/script";
+import { bornFor } from "../../../lib/create-place";
+import { ALERT, LABEL, STATION, WORDS } from "../../../lib/create-tokens";
+import { isOn } from "../../../switches";
+import "../../../kit/kit.css";
+import "../../../kit/kit-objects.css";
+
+export function getStaticPaths() {
+  if (!isOn("createPage")) return [];
+  return FOLDERS.filter((job) => job.on).map((job) => ({
+    params: { id: job.id },
+    props: { job },
+  }));
+}
+
+/** What a job folder's drawings.ts gives. */
+interface Drawings {
+  objects?: Record<string, AstroComponentFactory>;
+  job?: AstroComponentFactory;
+  beacon?: AstroComponentFactory;
+  alert?: AstroComponentFactory;
+}
+const FOLDER_DRAWINGS = import.meta.glob<Drawings>(
+  "../../../jobs/*/drawings.ts",
+  { eager: true },
+);
+
+const { job } = Astro.props as { job: KitJob };
+const drawings: Drawings =
+  FOLDER_DRAWINGS[`../../../jobs/${job.id}/drawings.ts`] ?? {};
+const own = Object.keys(job.objects ?? {});
+const objects = own.map((name) => {
+  const Drawing = drawings.objects?.[name];
+  if (Drawing === undefined) {
+    throw new Error(`The folder of ${job.id} has no drawing of ${name}.`);
+  }
+  return { name, Drawing };
+});
+const JobDrawing = drawings.job;
+if (JobDrawing === undefined) {
+  throw new Error(`The folder of ${job.id} has no drawing of the job.`);
+}
+const BeaconDrawing = drawings.beacon;
+const AlertDrawing = drawings.alert;
+const places = layout(job.script.cast, kitFor(job));
+const born = bornFor(places, kitFor(job));
+const kinds = Object.keys(job.kinds ?? {}).join(" ");
+const title = buildItems.find((item) => item.id === job.id)?.title ?? job.id;
+---
+
+<Base
+  title={`Drawings for /create: ${title}`}
+  description={`The drawings /create uses for a workflow drawn from the kit of ${title}.`}
+  noindex
+  bare
+>
+  <main class="wrap">
+    <h1>Drawings for /create</h1>
+    <p>
+      This page holds the drawings of one job's kit. The chat on /create uses
+      them.
+    </p>
+    <div hidden data-create-kit={job.id}>
+      {objects.map(({ name, Drawing }) => (
+        <>
+          <template data-object={name} data-layer="base">
+            <svg>
+              <Drawing x={0} station={STATION} label={LABEL} slots={WORDS} />
+            </svg>
+          </template>
+          <template data-object={name} data-layer="over">
+            <svg>
+              <Drawing
+                x={0}
+                station={STATION}
+                label={LABEL}
+                slots={WORDS}
+                layer="over"
+              />
+            </svg>
+          </template>
+        </>
+      ))}
+      <template
+        data-job={job.id}
+        data-kinds={kinds}
+        data-born-x={String(born.x)}
+        data-born-y={String(born.y)}
+      >
+        <svg>
+          <JobDrawing x={born.x} y={born.y} words={WORDS} places={places} />
+        </svg>
+      </template>
+      {BeaconDrawing && (
+        <template data-beacon={job.id}>
+          <svg>
+            <BeaconDrawing />
+          </svg>
+        </template>
+      )}
+      {AlertDrawing && (
+        <template data-alert={job.id}>
+          <svg>
+            <AlertDrawing message={ALERT} />
+          </svg>
+        </template>
+      )}
+    </div>
+  </main>
+</Base>

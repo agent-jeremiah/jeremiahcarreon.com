@@ -1,0 +1,255 @@
+// The chat on /create. It asks the chat Worker for its mode, sends each
+// message with the talk so far and the last script, and reads the reply as
+// it streams in: the chat's words, a line on the server's tape for each
+// tool call, a script to draw, and replies to offer. One reply at a time.
+//
+// The talk and the last script are kept in memory only. Nothing goes in
+// the browser's storage. Every word from the chat is shown as text, never
+// as markup. A message shaped like a key is never sent.
+//
+// The stage's engine, its player, and the kit's drawings load only once
+// the first script comes, in create-stage.ts, so the page starts small.
+
+import "./copy-address";
+import { CHIPS } from "../data/create-chips";
+import {
+  ERROR_TEXT,
+  parseEvent,
+  prepareSend,
+  settleTalk,
+  type ChatEvent,
+  type TalkEntry,
+} from "../lib/create-chat";
+import { readLines } from "../lib/ndjson";
+
+const ENDPOINT = "/api/chat";
+
+const page = document.querySelector<HTMLElement>("[data-create]");
+if (page !== null) startChat(page);
+
+function startChat(page: HTMLElement): void {
+  const find = <T extends Element>(selector: string, kind: new () => T) => {
+    const found = page.querySelector(selector);
+    if (!(found instanceof kind)) throw new Error(`No ${selector}.`);
+    return found;
+  };
+  const log = find("[data-log]", HTMLElement);
+  const form = find("[data-box]", HTMLFormElement);
+  const message = find("[data-message]", HTMLTextAreaElement);
+  const send = find("[data-send]", HTMLButtonElement);
+  const closed = find("[data-closed]", HTMLElement);
+  const recorded = find("[data-recorded]", HTMLElement);
+  const suggest = find("[data-suggest]", HTMLElement);
+  const mine = find("[data-mine]", HTMLDetailsElement);
+  const tape = find("[data-tool-lines]", HTMLElement);
+  const chips = [
+    ...page.querySelectorAll<HTMLButtonElement>("[data-chips] button"),
+  ];
+
+  let talk: TalkEntry[] = [];
+  let script: Record<string, unknown> | null = null;
+  let busy = false;
+  let shut = false;
+  // Scripts are drawn one after another, in the order they come.
+  let drawing: Promise<unknown> = Promise.resolve();
+
+  const showMode = (mode: string) => {
+    recorded.hidden = mode !== "recorded";
+  };
+  void fetch(ENDPOINT, { headers: { accept: "application/json" } })
+    .then(async (response) =>
+      response.ok ? ((await response.json()) as unknown) : undefined,
+    )
+    .then((body) => {
+      if (typeof body === "object" && body !== null && "mode" in body) {
+        showMode(String(body.mode));
+      }
+    })
+    .catch(() => undefined);
+
+  /** A line in the talk, as text. */
+  const line = (kind: "from-chat" | "from-visitor" | "note", text = "") => {
+    const one = document.createElement("p");
+    one.className = `msg ${kind}`;
+    one.textContent = text;
+    log.append(one);
+    log.scrollTop = log.scrollHeight;
+    return one;
+  };
+
+  const setBusy = (now: boolean) => {
+    busy = now;
+    log.setAttribute("aria-busy", String(now));
+    const off = now || shut;
+    message.disabled = off;
+    send.disabled = off;
+    for (const chip of chips) chip.disabled = off;
+    for (const chip of suggest.querySelectorAll("button")) chip.disabled = off;
+  };
+
+  const offer = (replies: readonly string[]) => {
+    suggest.replaceChildren(
+      ...replies.map((reply) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.textContent = reply;
+        chip.addEventListener("click", () => {
+          void say(reply);
+        });
+        return chip;
+      }),
+    );
+    suggest.hidden = replies.length === 0;
+  };
+
+  /** The day's money is spent: the box closes, politely, until tomorrow. */
+  const closeForToday = () => {
+    shut = true;
+    send.hidden = true;
+    closed.hidden = false;
+    mine.open = true;
+    offer([]);
+  };
+
+  // The server's tape: a line for each tool call as it starts, and its
+  // note once it ends.
+  const calls = new Map<string, HTMLLIElement>();
+  const toolLine = (event: Extract<ChatEvent, { type: "tool" }>) => {
+    if (event.phase === "start") {
+      const item = document.createElement("li");
+      const name = document.createElement("span");
+      name.className = "tool";
+      name.textContent = event.tool;
+      item.append(name);
+      tape.append(item);
+      tape.scrollTop = tape.scrollHeight;
+      calls.set(event.call, item);
+      return;
+    }
+    let item = calls.get(event.call);
+    if (item === undefined) {
+      toolLine({
+        type: "tool",
+        phase: "start",
+        call: event.call,
+        tool: event.tool,
+      });
+      item = calls.get(event.call);
+    }
+    const note = document.createElement("span");
+    note.className = "note";
+    note.textContent = event.note;
+    item?.append(" ", note);
+    item?.classList.toggle("failed", !event.ok);
+    calls.delete(event.call);
+  };
+
+  const draw = (next: Record<string, unknown>) => {
+    drawing = drawing
+      .then(() => import("./create-stage"))
+      .then((stage) => stage.drawScript(next))
+      .catch(() => undefined);
+  };
+
+  async function say(text: string): Promise<void> {
+    if (busy || shut) return;
+    const ready = prepareSend(text, talk, script);
+    if (!ready.send) {
+      if (ready.say !== "") {
+        message.value = "";
+        line("note", ready.say);
+      }
+      return;
+    }
+    // The box gets focus back after the reply only if it had it.
+    const typed = document.activeElement === message;
+    message.value = "";
+    offer([]);
+    line("from-visitor", ready.talk.at(-1)?.text ?? "");
+    talk = ready.talk;
+    setBusy(true);
+
+    let reply = "";
+    let bubble: HTMLElement | undefined;
+    let ended: "done" | "stop" | "error" | undefined;
+    const fail = (words: string) => {
+      ended = "error";
+      line("note", words);
+    };
+    const handle = (event: ChatEvent | undefined) => {
+      if (event === undefined || ended !== undefined) return;
+      switch (event.type) {
+        case "start":
+          showMode(event.mode);
+          break;
+        case "text":
+          bubble ??= line("from-chat");
+          // A text node: the words as they are, never markup.
+          bubble.append(event.text);
+          reply += event.text;
+          log.scrollTop = log.scrollHeight;
+          break;
+        case "tool":
+          toolLine(event);
+          break;
+        case "script":
+          script = event.script;
+          draw(event.script);
+          break;
+        case "suggest":
+          offer(event.replies);
+          break;
+        case "done":
+          ended = "done";
+          break;
+        case "stop":
+          ended = "stop";
+          line("note", event.text);
+          if (event.reason === "day") closeForToday();
+          break;
+        case "error":
+          fail(event.text);
+          break;
+      }
+    };
+
+    try {
+      const response = await fetch(ENDPOINT, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: ready.body,
+      });
+      if (!response.ok || response.body === null) {
+        fail(ERROR_TEXT);
+      } else {
+        await readLines(response.body, (one) => {
+          handle(parseEvent(one));
+        });
+        if (ended === undefined) fail(ERROR_TEXT);
+      }
+    } catch {
+      if (ended === undefined) fail(ERROR_TEXT);
+    }
+    talk = settleTalk(talk, reply, ended ?? "error");
+    if (ended !== "done") offer([]);
+    setBusy(false);
+    if (typed && !message.disabled) message.focus();
+  }
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void say(message.value);
+  });
+  // Enter sends. Shift and Enter make a new line.
+  message.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+    event.preventDefault();
+    form.requestSubmit();
+  });
+  for (const chip of chips) {
+    chip.addEventListener("click", () => {
+      const chosen = CHIPS.find((one) => one.id === chip.dataset.chip);
+      if (chosen !== undefined) void say(chosen.text);
+    });
+  }
+}
