@@ -16,6 +16,9 @@ export const SWITCHES: Record<string, boolean> = {
   // Present mode: a Present button on the monitor's strip fills the screen
   // with the monitor, for a call. Direction/10, item 1.
   presentMode: true,
+  // A link to an exact moment: the address names a step, a trouble, and a
+  // view, and Copy link in the bar copies it. Direction/10, item 2.
+  momentLink: true,
 };
 
 /** Whether a new thing is on. A switch that is not in the file is off. */

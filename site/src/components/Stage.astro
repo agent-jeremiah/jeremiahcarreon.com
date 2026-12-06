@@ -315,6 +315,11 @@ const {
         >
           Show the tape
         </button>
+        {isOn("momentLink") && (
+          <button type="button" class="ghost small" data-action="copy-link">
+            Copy link
+          </button>
+        )}
       </span>
     </div>
   </div>
@@ -1155,7 +1160,7 @@ const {
 
     .more {
       order: 6;
-      flex-wrap: nowrap;
+      flex-wrap: wrap;
       gap: 4px;
     }
 

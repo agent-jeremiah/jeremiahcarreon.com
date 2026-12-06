@@ -22,6 +22,7 @@ import {
   openingPose,
   poseAt,
   poseBetween,
+  poseInTrouble,
   shot,
   transformOf,
   type Frame,
@@ -530,6 +531,31 @@ export function startStage(
     tapeUpTo(at);
   };
 
+  /**
+   * A beat of a trouble, put on screen and stopped there, as a link to it
+   * opens. Play goes on from it, to the trouble's next beat.
+   */
+  const openBeat = (chosen: Trouble, index: number) => {
+    halt();
+    hideEnd();
+    closeSheets();
+    started = true;
+    const from = steps.findIndex((one) => one.id === chosen.from);
+    mark(from);
+    trouble = chosen;
+    beat = index;
+    root.dataset.trouble = chosen.id;
+    root.dataset.beat = String(index);
+    const one = chosen.beats.at(index);
+    if (one?.code !== undefined) root.dataset.code = one.code;
+    if (one?.station !== undefined) light([one.station, ...(one.also ?? [])]);
+    if (caption !== undefined) caption.textContent = one?.caption ?? "";
+    tapeUpTo(from - 1);
+    for (const each of chosen.beats.slice(0, index + 1)) addTape(each.tape);
+    place(poseInTrouble(scene, chosen.id, index), "settle");
+    labelPlay();
+  };
+
   /** Plays one way out. From any step, it first goes to the last. */
   const sendBy = (way: string) => {
     const frames = (scene.sends[way] as Frame[] | undefined) ?? [];
@@ -650,6 +676,35 @@ export function startStage(
     .querySelector('[data-action="see-code"]')
     ?.addEventListener("click", () => {
       root.querySelector<HTMLElement>('[data-view="code"]')?.click();
+    });
+  // Copy link: the address of what is on screen now. In a trouble, the
+  // step is the trouble's own beat, from 1.
+  root
+    .querySelector('[data-action="copy-link"]')
+    ?.addEventListener("click", () => {
+      const params = new URLSearchParams();
+      const troubleId = root.dataset.trouble;
+      const beatNow = root.dataset.beat;
+      if (troubleId !== undefined && beatNow !== undefined) {
+        params.set("trouble", troubleId);
+        params.set("step", String(Number(beatNow) + 1));
+      } else {
+        params.set("step", String(at + 1));
+      }
+      if (root.classList.contains("coding")) params.set("view", "code");
+      const job = root.dataset.stageJob ?? "";
+      const link = `${window.location.origin}/job/${job}?${params.toString()}`;
+      const say = (words: string) => {
+        if (status !== undefined) status.textContent = words;
+      };
+      navigator.clipboard.writeText(link).then(
+        () => {
+          say("Link copied.");
+        },
+        () => {
+          say(`Copy this link: ${link}`);
+        },
+      );
     });
   root.querySelector('[data-action="again"]')?.addEventListener("click", () => {
     const step = from?.value ?? steps.at(0)?.id ?? "";
@@ -811,4 +866,24 @@ export function startStage(
   layout();
   place(shownPoses, "now");
   if (sceneBox !== undefined) new ResizeObserver(layout).observe(sceneBox);
+
+  // An address can name a moment: ?step=3, or ?trouble=sent-twice&step=2,
+  // with view=code. The page opens there, stopped. An address that names
+  // no real moment is left alone, and the page opens at rest.
+  const moment = new URLSearchParams(window.location.search);
+  const asked = moment.get("step") ?? "";
+  const number = /^[1-9][0-9]*$/.test(asked) ? Number(asked) : 0;
+  const troubleId = moment.get("trouble");
+  if (troubleId === null) {
+    if (number >= 1 && number <= steps.length) jump(number - 1);
+  } else {
+    const chosen = scene.troubles?.find((one) => one.id === troubleId);
+    // A step past the trouble's last beat holds its last beat.
+    if (chosen !== undefined && number >= 1) {
+      openBeat(chosen, Math.min(number, chosen.beats.length) - 1);
+    }
+  }
+  if (moment.get("view") === "code") {
+    root.querySelector<HTMLElement>('[data-view="code"]')?.click();
+  }
 }
