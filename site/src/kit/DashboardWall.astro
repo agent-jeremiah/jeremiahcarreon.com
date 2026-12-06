@@ -1,0 +1,155 @@
+---
+// A dashboard on a stand: three dials and a line graph on one screen. A
+// kit object, drawn about its anchor. The wires from the station before
+// it come in at its left edge and drop into the dials. Its face can give
+// way to a log strip, a paper tape of lines where one lights. The dials
+// show shapes, not readings: there is no number on them.
+import { KIT, WIRE } from "./kit";
+import { FLOOR, n } from "./draw";
+import Plate from "./Plate.astro";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+  /** Its words: the line in the log that lights. */
+  slots?: Record<string, string>;
+  layer?: "base" | "over";
+}
+
+const { x, station, label, slots = {}, layer = "base" } = Astro.props;
+const wall = KIT["dashboard-wall"];
+const { r, lines, graph, spike } = wall.gauges;
+const { face, strip, hit, line } = wall.log;
+const left = -wall.anchor;
+const BAND = r - 9;
+
+/** A point on a dial's band, at an angle from straight up. */
+const at = (cx: number, cy: number, degrees: number) => {
+  const a = (degrees * Math.PI) / 180;
+  return `${(cx + BAND * Math.sin(a)).toFixed(1)} ${(cy - BAND * Math.cos(a)).toFixed(1)}`;
+};
+/** A dial's band from one angle to another. */
+const band = (cx: number, cy: number, from: number, to: number) =>
+  `M${at(cx, cy, from)} A${n(BAND)} ${n(BAND)} 0 ${to - from > 180 ? 1 : 0} 1 ${at(cx, cy, to)}`;
+/** A wire: in from the left edge, across, and down into a dial. */
+const wire = (gx: number, gy: number) =>
+  `M${n(left)} ${n(gy - WIRE.lift)} H${n(gx - r - WIRE.drop)} L${n(gx - r)} ${n(gy)}`;
+// The graph: a calm line, and the spike that rises off its end.
+const GRAPH =
+  "M-50 470 L-20 456 L10 462 L40 444 L70 452 L100 436 L130 446 L160 432";
+const SPIKE = "M160 432 L172 360 L182 292";
+const LOG_LINES = [
+  { y: 290, width: 250 },
+  { y: 335, width: 300 },
+  { y: 380, width: 210 },
+  { y: 465, width: 280 },
+  { y: 505, width: 190 },
+];
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="0" cy="350" rx="290" ry="250" />
+      <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="170" ry="12" />
+      <g class="lift" data-object="dashboard-wall">
+        <circle class="good" data-part="wall-lamp" cx="0" cy="211" r="8" />
+        <circle class="bad" data-part="wall-red" cx="0" cy="211" r="8" />
+        <rect class="steel dim" x="-12" y="546" width="24" height="46" />
+        <rect class="steel" x="-90" y="590" width="180" height="10" rx="4" />
+        <rect class="ink" x="-205" y="222" width="410" height="326" rx="16" />
+        <rect class="ground" x="-193" y="234" width="386" height="302" rx="8" />
+        <rect
+          class="wall-glow"
+          data-part="wall-glow"
+          x="-193"
+          y="234"
+          width="386"
+          height="302"
+          rx="8"
+        />
+        {lines.map((gauge) => (
+          <path class="wire-line" d={wire(gauge.x, gauge.y)} />
+        ))}
+        <g data-part={face}>
+          {lines.map((gauge) => (
+            <g>
+              <circle class="ink" cx={gauge.x} cy={gauge.y} r={r} />
+              <path class="dial-good" d={band(gauge.x, gauge.y, -120, 20)} />
+              <path class="dial-warn" d={band(gauge.x, gauge.y, 26, 50)} />
+              <path class="dial-bad" d={band(gauge.x, gauge.y, 56, 120)} />
+              <circle
+                class="dial-ring"
+                data-part={gauge.red}
+                cx={gauge.x}
+                cy={gauge.y}
+                r={r + 6}
+              />
+              <g data-part={gauge.needle}>
+                <circle class="pivot" cx={gauge.x} cy={gauge.y} r="30" />
+                <path
+                  class="needle"
+                  d={`M${n(gauge.x)} ${n(gauge.y + 6)} V${n(gauge.y - 28)}`}
+                />
+              </g>
+              <circle class="steel" cx={gauge.x} cy={gauge.y} r="7" />
+            </g>
+          ))}
+          <path class="axis" d="M-60 262 V500 H180" />
+          <path class="graph" data-part={graph} d={GRAPH} pathLength="1" />
+          <path
+            class="graph bad-line"
+            data-part={spike}
+            d={SPIKE}
+            pathLength="1"
+          />
+        </g>
+        <g data-part={strip}>
+          <rect
+            class="paper"
+            x="-182"
+            y="250"
+            width="364"
+            height="276"
+            rx="6"
+          />
+          {LOG_LINES.map((one) => (
+            <rect
+              class="ink soft"
+              x={line.x + 20}
+              y={one.y - 5}
+              width={one.width}
+              height="10"
+              rx="5"
+            />
+          ))}
+          <rect
+            class="log-hit"
+            data-part={hit}
+            x="-176"
+            y={line.y - 22}
+            width="352"
+            height="44"
+            rx="6"
+          />
+          <text
+            aria-hidden="true"
+            class="log-text"
+            x={line.x + 22}
+            y={line.y + 10}
+          >
+            {slots.cause ?? ""}
+          </text>
+        </g>
+      </g>
+      <Plate label={label} />
+    </g>
+  </g>
+)}

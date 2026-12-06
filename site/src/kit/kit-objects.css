@@ -91,3 +91,187 @@
 [data-kit-scene].stopped [data-shots] .name {
   opacity: 0;
 }
+
+/* Monitoring and observability: the rack of services, the dashboard
+   wall, the phone of the person on call, and the heartbeat. */
+[data-shots] .rack-box {
+  fill: #7c5cff;
+}
+
+[data-shots] .rack-letter {
+  fill: #ffffff;
+  font: 800 34px var(--head);
+}
+
+[data-shots] .wire-line {
+  fill: none;
+  stroke: #aeb6cc;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.55;
+}
+
+[data-shots] .beat-halo {
+  fill: #7fe0b0;
+  opacity: 0.25;
+}
+
+[data-shots] .pulse-soft {
+  fill: #ffffff;
+  opacity: 0.35;
+}
+
+[data-shots] .pulse-halo {
+  fill: #ffc83d;
+  opacity: 0.35;
+}
+
+[data-shots] .alarm-halo {
+  fill: #ff5a5a;
+  opacity: 0.35;
+}
+
+[data-shots] .dial-good,
+[data-shots] .dial-warn,
+[data-shots] .dial-bad {
+  fill: none;
+  stroke-width: 9;
+}
+
+[data-shots] .dial-good {
+  stroke: #7fe0b0;
+}
+
+[data-shots] .dial-warn {
+  stroke: #ffc83d;
+}
+
+[data-shots] .dial-bad {
+  stroke: #ff5a5a;
+}
+
+[data-shots] .dial-ring {
+  fill: none;
+  stroke: #ff5a5a;
+  stroke-width: 6;
+}
+
+[data-shots] .needle {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+[data-shots] .axis {
+  fill: none;
+  stroke: #aeb6cc;
+  stroke-width: 3;
+  opacity: 0.4;
+}
+
+[data-shots] .graph {
+  fill: none;
+  stroke: #7fe0b0;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+}
+
+[data-shots] .graph.bad-line {
+  stroke: #ff5a5a;
+}
+
+[data-shots] .wall-glow {
+  fill: none;
+  stroke: #ffc83d;
+  stroke-width: 6;
+  opacity: 0.6;
+}
+
+[data-shots] .log-hit {
+  fill: #ffc83d;
+}
+
+[data-shots] .log-text {
+  fill: #0b1020;
+  font: 700 28px var(--sans);
+}
+
+[data-shots] .phone-glow {
+  fill: #ffffff;
+  opacity: 0.18;
+}
+
+[data-shots] .on-it-tick {
+  fill: none;
+  stroke: #0b1020;
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+[data-shots] .on-it-text {
+  fill: #0b1020;
+  font: 800 34px var(--head);
+}
+
+[data-shots] .tap-ring {
+  fill: none;
+  stroke: #ffc83d;
+  stroke-width: 5;
+}
+
+[data-shots] .finger-line {
+  fill: none;
+  stroke: #aeb6cc;
+  stroke-width: 20;
+  stroke-linecap: round;
+}
+
+/* The beacon's amber light: someone has taken the alert. */
+[data-shots] .beacon-amber {
+  fill: #ffc83d;
+}
+
+[data-shots] .amber-halo {
+  fill: #ffc83d;
+  opacity: 0.3;
+}
+
+/* On a phone an alert device's two lines would be under 14 pixels, the
+   least any word in a scene may be. So there the devices show their
+   shape and their name, and the caption says where the alert went. */
+@media (max-width: 860px) {
+  [data-kit-scene] [data-shots] .alert-text {
+    opacity: 0;
+  }
+}
+
+/* At rest each service's light beats, twice and then a pause. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-shots] .heartbeat {
+    animation: heartbeat 1.6s ease-in-out infinite;
+  }
+  [data-shots] .pulse-halo,
+  [data-shots] .alarm-halo {
+    animation: glow 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes heartbeat {
+  0%,
+  40%,
+  100% {
+    transform: scale(1);
+  }
+  10%,
+  30% {
+    transform: scale(1.3);
+  }
+  20% {
+    transform: scale(1.05);
+  }
+}
