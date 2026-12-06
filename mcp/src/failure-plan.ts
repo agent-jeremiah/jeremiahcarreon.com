@@ -102,8 +102,11 @@ export function questionsFor(script: Record<string, unknown>): Question[] {
     }
   };
 
+  // The start's questions are about where the work comes from: the first
+  // step's own station, or the one its job comes from, if that one starts it.
   const first = beats[0];
-  if (first?.at !== undefined) ask("start", 0, first.at);
+  const startAt = roleOf(first?.from) === "start" ? first?.from : first?.at;
+  if (startAt !== undefined) ask("start", 0, startAt);
   const readFrom = new Set<string>();
   const agents = new Set<string>();
   let signed = false;
@@ -266,15 +269,24 @@ export function withPlan(
  * plan's own troubles go with it. The visitor's own troubles are never
  * touched here.
  */
-export function pruned(script: Record<string, unknown>): Record<string, unknown> {
+export function pruned(
+  script: Record<string, unknown>,
+): Record<string, unknown> {
   if (!Array.isArray(script.troubles)) return script;
   const steps = new Set(records<Beat>(script.beats).map((one) => one.id));
   const troubles = (script.troubles as unknown[]).filter((one) => {
-    if (!isRecord(one) || typeof one.id !== "string" || !one.id.startsWith("fp-")) {
+    if (
+      !isRecord(one) ||
+      typeof one.id !== "string" ||
+      !one.id.startsWith("fp-")
+    ) {
       return true;
     }
     const goOn = one.goOn;
-    return steps.has(one.from as string) && (goOn === undefined || steps.has(goOn as string));
+    return (
+      steps.has(one.from as string) &&
+      (goOn === undefined || steps.has(goOn as string))
+    );
   });
   const changed: Record<string, unknown> = { ...script };
   if (troubles.length === 0) delete changed.troubles;
