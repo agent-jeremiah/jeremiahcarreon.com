@@ -140,7 +140,7 @@
                   {
                     "op": "replace",
                     "path": "/beats/4/caption",
-                    "value": "The office manager approves it, or the director if it is over 1000 dollars."
+                    "value": "Over 1,000 dollars, the director approves. Under that, the office manager."
                   }
                 ]
               }
