@@ -251,7 +251,7 @@
           "content": [
             {
               "type": "text",
-              "text": "Now let's plan for what can go wrong. There are 11 questions. Each takes a tap.\n\nSay the doctor's note sends the same referral twice. What should happen?"
+              "text": "Now let's plan for what can go wrong. There are 17 questions. Each takes a tap.\n\nSay the doctor's note sends the same referral twice. What should happen?"
             }
           ],
           "stop_reason": "end_turn"
