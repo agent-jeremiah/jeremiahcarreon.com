@@ -4,9 +4,9 @@
 // of each one, over the roofs of the others, to the right edge. The pipes
 // fan out, each steeper than the one above it, so an item riding on one
 // clears the one above. A kit object, drawn about its anchor.
-import { KIT } from "./kit";
-import { FLOOR, n } from "./draw";
-import Plate from "./Plate.astro";
+import { OBJECTS } from "./objects";
+import { FLOOR, n } from "../../kit/draw";
+import Plate from "../../kit/Plate.astro";
 
 interface Props {
   x: number;
@@ -28,7 +28,7 @@ const buildings = [
 ];
 // Each pipe leaves its building's right wall near the top, and slopes
 // down to the right edge.
-const RIGHT = KIT.sources.width - KIT.sources.anchor;
+const RIGHT = OBJECTS.sources.width - OBJECTS.sources.anchor;
 const pipes = buildings.map((one) => {
   const x0 = one.left + WIDE;
   const y0 = one.top + 15;

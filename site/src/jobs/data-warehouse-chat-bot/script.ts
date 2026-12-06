@@ -1,14 +1,15 @@
 // Data warehouse pipelines and a company chat bot, as a script: who is on
 // stage, and what happens. A suggested scene from the storyboard in
-// direction/02. He has not described this job yet. The kit and the verbs
-// that turn it into motion are in src/kit/. src/kit/KitScene.astro draws
-// it.
+// direction/02. He has not described this job yet. The shared kit and
+// verbs are in src/kit/. Its own objects and verbs are in this folder.
+// src/kit/KitScene.astro draws it, with this folder's drawings.
 //
 // This job never ran in production. No word here may say or hint that it
 // did. Sample data only. No real warehouse, chat product, or brand. The
 // three crates and the two tags are counts the visitor can see.
 
-import type { Script } from "../kit/script";
+import type { Script } from "../../kit/script";
+import type { WarehouseBeat } from "./verbs";
 
 /** The job's id, the one the site already uses for it in build-items.ts. */
 export const JOB_ID = "data-warehouse-chat-bot";
@@ -123,4 +124,4 @@ export const script = {
       ],
     },
   ],
-} as const satisfies Script;
+} as const satisfies Script<WarehouseBeat>;

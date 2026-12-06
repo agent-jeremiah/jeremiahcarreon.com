@@ -6,43 +6,29 @@ import {
   type BrowserContext,
   type Page,
 } from "@playwright/test";
-import { script } from "../src/jobs/data-warehouse-chat-bot.script";
-import { compile } from "../src/kit/script";
-import { durationOf, HOLD, troubleOf } from "../src/lib/stage";
+import { compileJob } from "../../kit/script";
+import { durationOf, HOLD, troubleOf } from "../../lib/stage";
+import job from "./job";
+import { script } from "./script";
 
-// The data warehouse and chat bot page plays its scene: a suggested scene
-// from direction/02. He has not described this job yet. It is drawn by
-// the general renderer, src/kit/KitScene.astro, from its script. With
-// reduced motion each move lands at once, and the page's clock stands in
-// for time, so a test can step through the run beat by beat.
-//
-// This job never ran in production. Nothing on its page may say or hint
-// that it did.
+// The eBay store agent's page plays its scene: a suggested scene from
+// direction/02. He has not described this job yet. It is drawn by the
+// general renderer, src/kit/KitScene.astro, from its script. With reduced
+// motion each move lands at once, and the page's clock stands in for
+// time, so a test can step through the run beat by beat.
 
-const PATH = "/job/data-warehouse-chat-bot";
-const scene = compile(script);
+const PATH = "/job/ebay-store-agent";
+const scene = compileJob(job);
 const CAPTIONS = script.beats.map((beat) => beat.caption);
-const TROUBLE = "nothing-on-file";
+const TROUBLE = "two-buyers";
 const WIDE = { width: 1280, height: 900 };
 const PHONE = { width: 390, height: 844 };
 const AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-/** Words that would say or hint that this job ran in production. */
-const PRODUCTION =
-  /production|shipped|deployed|\blive\b|\bin use\b|\bused by\b|\bour team\b|\bour company\b/i;
 
 const stepTime = (index: number) =>
   durationOf(scene.steps[index]?.frames ?? []) + HOLD;
 const beatTime = (index: number) =>
   durationOf(troubleOf(scene, TROUBLE).beats[index]?.frames ?? []) + HOLD;
-/** A trouble plays the run's beats before the one it starts at, first. */
-const leadTime = () => {
-  const from = scene.steps.findIndex(
-    (step) => step.id === troubleOf(scene, TROUBLE).from,
-  );
-  return scene.steps
-    .slice(0, from)
-    .reduce((sum, _, index) => sum + stepTime(index), 0);
-};
 
 const stage = (page: Page) => page.locator("[data-stage]");
 const caption = (page: Page) => page.locator("[data-caption]");
@@ -55,21 +41,8 @@ const opacity = (page: Page, part: string) =>
   stage(page)
     .locator(`[data-part="${part}"]`)
     .evaluate((one) => Number(getComputedStyle(one).opacity));
-/** How much of a drawn line is not drawn yet: 1 for none of it, 0 for all. */
-const undrawn = (page: Page, part: string) =>
-  stage(page)
-    .locator(`[data-part="${part}"]`)
-    .evaluate((one) =>
-      Number.parseFloat(getComputedStyle(one).strokeDashoffset),
-    );
 const tape = (page: Page) =>
   stage(page).locator("[data-tape-lines] li").allTextContents();
-/** The words drawn in a part of the scene, line by line, as one sentence. */
-const said = (page: Page, part: string) =>
-  stage(page)
-    .locator(`[data-part="${part}"] text`)
-    .allTextContents()
-    .then((lines) => lines.map((one) => one.trim()).join(" "));
 
 async function still(
   browser: Browser,
@@ -89,9 +62,8 @@ async function breakIt(page: Page): Promise<void> {
   await barButton(page, "Break it").click();
   await stage(page)
     .locator("[data-tray]")
-    .getByRole("button", { name: "Nothing on file", exact: true })
+    .getByRole("button", { name: "Two buyers, one box", exact: true })
     .click();
-  await page.clock.runFor(leadTime());
 }
 
 /** The drawn object each station is, by its station's id. */
@@ -176,60 +148,25 @@ async function stationWhole(page: Page, station: string): Promise<boolean> {
   );
 }
 
-test.describe("the data warehouse and chat bot page", () => {
-  test('shows its scene on the stage, not "being drawn", with the line that says it is scripted', async ({
+test.describe("the eBay store agent's page", () => {
+  test('shows its scene on the stage, not "Scene coming", with the line that says it is scripted', async ({
     page,
   }) => {
     await page.goto(PATH);
     await expect(stage(page).getByRole("heading", { level: 2 })).toHaveText(
-      "Data warehouse pipelines and a company chat bot",
+      "eBay store agent",
     );
-    await expect(stage(page)).not.toContainText("being drawn");
+    await expect(stage(page)).not.toContainText("Scene coming");
     await expect(barButton(page, "Play")).toBeVisible();
     await expect(
       stage(page).getByText(script.notice, { exact: true }),
     ).toBeVisible();
     await expect(
-      page.locator('[data-stage-job="data-warehouse-chat-bot"] [data-scene]'),
+      page.locator('[data-stage-job="ebay-store-agent"] [data-scene]'),
     ).toHaveCount(1);
   });
 
-  test("says nothing anywhere on its page or in its link preview that hints it ran in production", async ({
-    browser,
-  }) => {
-    const { context, page } = await still(browser);
-    // No mark, on the stage or on its folder.
-    await expect(
-      stage(page).getByText("In production", { exact: true }),
-    ).toHaveCount(0);
-    const folder = page.locator(
-      '[data-folder][data-id="data-warehouse-chat-bot"]',
-    );
-    await expect(folder).toHaveCount(1);
-    await expect(folder).not.toContainText(PRODUCTION);
-    // Not in the words that stand for the page or its picture.
-    expect(await page.title()).not.toMatch(PRODUCTION);
-    const tags = await page
-      .locator("meta[content]")
-      .evaluateAll((all) =>
-        all.map((one) => one.getAttribute("content") ?? ""),
-      );
-    for (const one of tags) expect(one, one).not.toMatch(PRODUCTION);
-    // Not on the stage, at rest, at every beat, at the end, or in Break it.
-    await expect(stage(page)).not.toContainText(PRODUCTION);
-    await barButton(page, "Play").click();
-    for (let index = 0; index < CAPTIONS.length; index += 1) {
-      await page.clock.runFor(stepTime(index));
-      await expect(stage(page)).not.toContainText(PRODUCTION);
-    }
-    await expect(caption(page)).toHaveText(script.end);
-    await breakIt(page);
-    await page.clock.runFor(beatTime(0) + beatTime(1));
-    await expect(stage(page)).not.toContainText(PRODUCTION);
-    await context.close();
-  });
-
-  test("plays the six beats in turn, then the end card says no real data moved", async ({
+  test("plays the six beats in turn, then the end card says nothing was sold", async ({
     browser,
   }) => {
     const { context, page } = await still(browser);
@@ -260,24 +197,6 @@ test.describe("the data warehouse and chat bot page", () => {
     await context.close();
   });
 
-  test("the buildings are signed, and the question and the answer's tags are the script's words", async ({
-    browser,
-  }) => {
-    const { context, page } = await still(browser);
-    for (const name of ["Sales", "Orders", "Support"]) {
-      await expect(
-        stage(page).locator("[data-scene] text", { hasText: name }).first(),
-      ).toBeAttached();
-    }
-    await dots(page).nth(5).click();
-    expect(await said(page, "chat-ask")).toBe(script.words.ask);
-    expect(await opacity(page, "chat-ask")).toBe(1);
-    expect(await opacity(page, "chat-answer")).toBe(1);
-    expect(await said(page, "chat-tag1")).toBe("Support");
-    expect(await said(page, "chat-tag2")).toBe("Orders");
-    await context.close();
-  });
-
   test("steps: Next, Back, and the dots move one beat, and stop at the ends", async ({
     browser,
   }) => {
@@ -290,24 +209,18 @@ test.describe("the data warehouse and chat bot page", () => {
     await expect(caption(page)).toHaveText(CAPTIONS[1] ?? "");
     await barButton(page, "Back").click();
     await expect(label).toHaveText("Step 1 of 6");
-    // Before the search beat no thread is drawn. At it, each card's thread
-    // is drawn all the way to its shelf.
-    await dots(page).nth(2).click();
-    for (const thread of ["thread1", "thread2", "thread3"]) {
-      expect(await undrawn(page, thread), thread).toBe(1);
-    }
     await dots(page).nth(3).click();
     await expect(caption(page)).toHaveText(CAPTIONS[3] ?? "");
-    for (const thread of ["thread1", "thread2", "thread3"]) {
-      expect(await undrawn(page, thread), thread).toBe(0);
-      expect(await opacity(page, thread), thread).toBeGreaterThan(0);
-    }
     await dots(page).last().click();
     await expect(barButton(page, "Next")).toBeDisabled();
+    // At the listing beat, the window shows one box fewer.
+    await dots(page).nth(3).click();
+    expect(await opacity(page, "win4")).toBe(0);
+    expect(await opacity(page, "win3")).toBe(1);
     await context.close();
   });
 
-  test("Break it plays nothing on file: no card is found, the answer says so, and it stops", async ({
+  test("Break it plays two buyers, one box: one sells, the other is told it is sold out, and it stops", async ({
     browser,
   }) => {
     const { context, page } = await still(browser);
@@ -315,25 +228,24 @@ test.describe("the data warehouse and chat bot page", () => {
     const captions = troubleOf(scene, TROUBLE).beats.map((one) => one.caption);
     for (const [index, line] of captions.entries()) {
       await expect(caption(page), String(index)).toHaveText(line);
+      if (index === 0) expect(await opacity(page, "job2")).toBe(1);
       await page.clock.runFor(beatTime(index));
     }
-    await expect(caption(page)).toHaveText(
-      "With no source, it says so. It does not make one up.",
-    );
-    expect(await opacity(page, "chat-none")).toBe(1);
-    expect(await said(page, "chat-none")).toBe("I don't have that.");
-    expect(await said(page, "chat-ask2")).toBe(script.words.ask2);
-    expect(await opacity(page, "chat-answer")).toBe(0);
+    await expect(caption(page)).toHaveText("The last one sells once.");
+    expect(await opacity(page, "sold-out")).toBe(1);
+    expect(await opacity(page, "sold-out-sign")).toBe(1);
+    for (const box of ["win1", "win2", "win3", "win4"]) {
+      expect(await opacity(page, box), box).toBe(0);
+    }
     await expect(
       stage(page).locator("[data-end-card]").getByRole("button", {
         name: "Play again",
       }),
     ).toBeVisible();
-    // The run's first four beats play first, then the trouble's two.
     expect(await tape(page)).toEqual([
-      ...script.beats.slice(0, 4).flatMap((one) => one.tape),
-      "Question in: suppliers.",
-      "No source on file. Said so.",
+      "Two orders, one box.",
+      "Sold to the first order.",
+      "Second order: sold out.",
     ]);
     await expect(
       stage(page).getByText(script.notice, { exact: true }),
@@ -370,7 +282,29 @@ test.describe("the data warehouse and chat bot page", () => {
   });
 });
 
-test.describe("the data warehouse and chat bot scene, on every screen", () => {
+test.describe("the eBay store agent's link preview", () => {
+  // Moved here from tests/link-preview.spec.ts, which now finds each job's
+  // picture from the job folders.
+  test("its page names its own picture, with words that say what it shows", async ({
+    page,
+  }) => {
+    await page.goto(PATH);
+    const tag = (name: string) =>
+      page
+        .locator(`meta[property="${name}"], meta[name="${name}"]`)
+        .evaluateAll((tags) =>
+          tags.map((item) => item.getAttribute("content")),
+        );
+    expect(await tag("og:image")).toEqual([
+      "https://jeremiahcarreon.com/link-preview/ebay-store-agent.png",
+    ]);
+    expect(await tag("og:image:alt")).toEqual([
+      "A monitor playing the eBay store agent scene, at the step where the agent checks the shelf. eBay store agent. Jeremiah Carreon. jeremiahcarreon.com",
+    ]);
+  });
+});
+
+test.describe("the eBay store agent's scene, on every screen", () => {
   for (const size of [WIDE, PHONE]) {
     test(`at ${String(size.width)} wide, the station at work is whole and no word is cut by the edge, at every beat`, async ({
       browser,
@@ -414,7 +348,7 @@ test.describe("the data warehouse and chat bot scene, on every screen", () => {
       }
     }
     await breakIt(page);
-    for (let index = 0; index < 2; index += 1) {
+    for (let index = 0; index < 3; index += 1) {
       await page.clock.runFor(beatTime(index) - HOLD);
       for (const word of await wordSizes(page)) {
         expect(
@@ -454,7 +388,7 @@ test.describe("the data warehouse and chat bot scene, on every screen", () => {
   });
 });
 
-test.describe("the data warehouse and chat bot page, for every visitor", () => {
+test.describe("the eBay store agent's page, for every visitor", () => {
   test("passes the accessibility rules for WCAG 2.2 AA at rest", async ({
     page,
   }) => {

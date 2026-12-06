@@ -2,9 +2,9 @@
 // A wide warehouse with its front open, so its shelves show. A kit
 // object, drawn about its anchor. Its racks hold one item on each shelf,
 // bottom to top. A few dim boxes already on the shelves make it a store.
-import { KIT } from "./kit";
-import { FLOOR, n } from "./draw";
-import Plate from "./Plate.astro";
+import { OBJECTS } from "./objects";
+import { FLOOR, n } from "../../kit/draw";
+import Plate from "../../kit/Plate.astro";
 
 interface Props {
   x: number;
@@ -16,7 +16,7 @@ interface Props {
 
 const { x, station, label, layer = "base" } = Astro.props;
 // Each shelf's top is where an item on it sits.
-const shelves = KIT.warehouse.racks.map((rack) => rack.y + 28);
+const shelves = OBJECTS.warehouse.racks.map((rack) => rack.y + 28);
 const stored = [
   { x: 40, y: shelves[0] ?? 0 },
   { x: 100, y: shelves[0] ?? 0 },

@@ -1,9 +1,11 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { buildItems } from "../data/build-items";
-import { FLOOR, JOBS, KIT } from "../kit/kit";
-import { compile, layout, linksOf } from "../kit/script";
+import { buildItems } from "../../data/build-items";
+import { FOLDERS, stillOf } from "../../kit/folders";
+import { FLOOR, KIT as SHARED } from "../../kit/kit";
+import { compileJob, kitFor, layout, VERBS } from "../../kit/script";
+import { pictureFor } from "../../lib/link-preview";
 import {
   durationOf,
   HOLD,
@@ -12,10 +14,11 @@ import {
   troubleOf,
   type Frame,
   type Pose,
-} from "../lib/stage";
-import { isOn } from "../switches";
-import { JOB_ID, script } from "./data-warehouse-chat-bot.script";
-import { KIT_SCENES } from "./kit-scenes";
+} from "../../lib/stage";
+import { SWITCHES } from "../../switches";
+import job from "./job";
+import { KINDS, linksOf, OBJECTS } from "./objects";
+import { JOB_ID, script } from "./script";
 
 // Data warehouse pipelines and a company chat bot, as a script: the
 // storyboard in direction/02, section "09". A suggested scene. He has not
@@ -29,7 +32,9 @@ import { KIT_SCENES } from "./kit-scenes";
 // This job never ran in production. Nothing in it may say or hint that it
 // did.
 
-const scene = compile(script);
+const scene = compileJob(job);
+/** The full kit for its script: the shared kit, and its own objects. */
+const KIT = { ...SHARED, ...OBJECTS };
 const ids = scene.steps.map((step) => step.id);
 const index = (id: string) => ids.indexOf(id);
 const pose = (id: string) => poseAt(scene, index(id));
@@ -42,7 +47,7 @@ const part = (poses: Record<string, Pose>, name: string): Pose => {
 };
 const framesOf = (id: string): Frame[] =>
   scene.steps.find((step) => step.id === id)?.frames ?? [];
-const places = layout(script.cast);
+const places = layout(script.cast, KIT);
 const placeOf = (id: string) => {
   const place = places.find((one) => one.id === id);
   if (place === undefined) throw new Error(`No station ${id}.`);
@@ -103,6 +108,8 @@ const allWords = () => [
   ...Object.values(script.words),
 ];
 
+// Each object it added, and its drawing. All five are only its own, so
+// they are in its own folder.
 const NEW_OBJECTS = {
   sources: "Sources",
   "wash-arch": "WashArch",
@@ -119,7 +126,10 @@ describe("the job", () => {
     expect(item?.text).toBe(
       "ETL into Databricks or Snowflake, and a chat bot that answers from that data.",
     );
-    expect(KIT_SCENES[JOB_ID]).toBe(script);
+    expect(job.id).toBe(JOB_ID);
+    expect(job.script).toBe(script);
+    // The build finds it in its own folder.
+    expect(FOLDERS).toContain(job);
   });
 
   test("never ran in production, so its folder has no mark", () => {
@@ -127,8 +137,54 @@ describe("the job", () => {
     expect(item?.production).toBe(false);
   });
 
-  test("its switch is on", () => {
-    expect(isOn("dataWarehouseScene")).toBe(true);
+  test("its switch is on, and it is in its own folder, not in src/switches.ts", () => {
+    expect(job.on).toBe(true);
+    expect(Object.hasOwn(SWITCHES, "dataWarehouseScene")).toBe(false);
+  });
+
+  test("compiles to the scene it was before it moved into its own folder, value for value", () => {
+    // Frozen from the scene-warehouse branch at 82ea044, before the job
+    // folders.
+    const before = JSON.parse(
+      readFileSync(join(import.meta.dirname, "scene.before.json"), "utf8"),
+    ) as unknown;
+    expect(JSON.parse(JSON.stringify(scene)) as unknown).toEqual(before);
+  });
+
+  test("its folder holds the objects, the job kind, and the verbs only it uses", () => {
+    expect(Object.keys(job.objects ?? {}).sort()).toEqual(
+      Object.keys(NEW_OBJECTS).sort(),
+    );
+    // The robot at its counter stays shared: the eBay store agent uses it
+    // too.
+    expect(Object.keys(SHARED)).toContain("robot-counter");
+    for (const name of Object.keys(job.objects ?? {})) {
+      expect(Object.keys(SHARED), name).not.toContain(name);
+    }
+    expect(Object.keys(job.kinds ?? {})).toEqual(["crates"]);
+    // Its six verbs are its own. It changes no shared verb.
+    expect(Object.keys(job.verbs ?? {}).sort()).toEqual(
+      ["chat", "cite", "clean", "flow", "index", "shelve"].sort(),
+    );
+    for (const verb of Object.keys(job.verbs ?? {})) {
+      expect(VERBS, verb).not.toContain(verb);
+    }
+  });
+
+  test("its link preview picture stops at the answer, step 6", () => {
+    expect(job.preview).toBe("answer");
+    expect(pictureFor(JOB_ID)).toMatchObject({
+      path: "/link-preview/data-warehouse-chat-bot.png",
+      from: "/job/data-warehouse-chat-bot",
+      step: {
+        number: 6,
+        caption: "It answers, and shows where the answer came from.",
+      },
+    });
+  });
+
+  test("its still is the one in its folder", () => {
+    expect(stillOf(JOB_ID)).toMatch(/data-warehouse-chat-bot\/still\.webp$/);
   });
 
   test("says it is a scripted demo with sample data, and how it ends", () => {
@@ -214,20 +270,17 @@ describe("the cast", () => {
       }
       expect(object.line.length, id).toBeGreaterThan(20);
       expect(Array.isArray(object.slots), id).toBe(true);
-      expect(
-        existsSync(join(import.meta.dirname, "..", "kit", `${file}.astro`)),
-        file,
-      ).toBe(true);
+      expect(existsSync(join(import.meta.dirname, `${file}.astro`)), file).toBe(
+        true,
+      );
     }
   });
 
   test("the job is a new kind, crates, with three items, a question, and an answer", () => {
     expect(script.job).toBe("crates");
-    expect(JOBS.crates.forms).toEqual(["question", "answer"]);
-    expect(JOBS.crates.items).toEqual(CRATES);
-    expect(
-      existsSync(join(import.meta.dirname, "..", "kit", "CrateJob.astro")),
-    ).toBe(true);
+    expect(KINDS.crates.forms).toEqual(["question", "answer"]);
+    expect(KINDS.crates.items).toEqual(CRATES);
+    expect(existsSync(join(import.meta.dirname, "CrateJob.astro"))).toBe(true);
   });
 
   test("each card's thread runs from its shelf in the warehouse to its drawer in the catalog", () => {
@@ -541,8 +594,7 @@ describe("the motion", () => {
         bottom: camera.dy + camera.sx / 2,
       };
       const place = placeOf(beat.station);
-      const object = KIT[place.object];
-      const height = "height" in object ? object.height : 0;
+      const height = kitFor(job)[place.object].height ?? 0;
       expect(box.left, beat.name).toBeLessThanOrEqual(place.left + 10);
       expect(box.right, beat.name).toBeGreaterThanOrEqual(
         place.left + place.width - 10,

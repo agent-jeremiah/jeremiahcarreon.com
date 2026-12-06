@@ -1,0 +1,40 @@
+/* The eBay store agent's own look: the classes only its drawings use, in
+   the one palette, with no outlines. Scoped by [data-shots], like the
+   kit's. The look its drawings share with other jobs is in
+   src/kit/kit-objects.css. */
+
+[data-shots] .box-glow {
+  fill: none;
+  stroke: #ffc83d;
+  stroke-width: 6;
+}
+
+[data-shots] .stamp-ring {
+  fill: none;
+  stroke: #ff6b4a;
+  stroke-width: 5;
+}
+
+[data-shots] .stamp-tick {
+  fill: none;
+  stroke: #ff6b4a;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Words in the scene, at least 14 pixels tall on a phone. */
+[data-shots] .sign-text {
+  font: 700 28px var(--sans);
+  fill: #0b1020;
+}
+
+[data-shots] .coin-mark {
+  fill: #0b1020;
+  font: 800 28px var(--head);
+}
+
+[data-shots] .bay-text {
+  fill: #ffffff;
+  font: 800 36px var(--head);
+}

@@ -3,9 +3,9 @@
 // drawn about its anchor. Each drawer slides out to the left to take a
 // card or give one, and the card in its label shows it holds one. Drawer
 // one is the bottom one, so each lines up with its item's shelf.
-import { KIT } from "./kit";
-import { FLOOR, n } from "./draw";
-import Plate from "./Plate.astro";
+import { OBJECTS } from "./objects";
+import { FLOOR, n } from "../../kit/draw";
+import Plate from "../../kit/Plate.astro";
 
 interface Props {
   x: number;
@@ -16,7 +16,7 @@ interface Props {
 }
 
 const { x, station, label, layer = "base" } = Astro.props;
-const drawers = KIT["card-catalog"].drawers.map((one) => ({
+const drawers = OBJECTS["card-catalog"].drawers.map((one) => ({
   part: one.part,
   card: one.card,
   middle: one.tie.y,

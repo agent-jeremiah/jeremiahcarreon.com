@@ -6,8 +6,9 @@
 // a lit copy over it. The question and its answer are the job's two
 // forms. Everything is drawn at the first station's way in. The verbs
 // move each part to where it goes.
-import { n } from "./draw";
-import { linksOf, type Place } from "./script";
+import { n } from "../../kit/draw";
+import type { Place } from "../../kit/script";
+import { linksOf } from "./objects";
 
 interface Props {
   /** Where it is born: the first station's way in. */
