@@ -127,6 +127,10 @@ test("Deploy: draws the eight parts once each, and the lines, with the laptop co
   await expect(deploy).toContainText(
     "Nothing here has been applied to a real account by this site.",
   );
+  // Where the Terraform is checked instead, in one line.
+  await expect(deploy).toContainText(
+    "CI checks this Terraform on every change: its format, that it is valid, and its tests against a stand-in for AWS.",
+  );
 });
 
 test("Deploy: the part the beat uses lights", async ({ page }) => {
