@@ -5,3 +5,5 @@ import "./drawer";
 import "./stages";
 import "./present";
 import "./panels";
+// "Copy address" in the bar. Every page with the cabinet offers it.
+import "./copy-address";
