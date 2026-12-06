@@ -1371,6 +1371,66 @@ test.describe("the failure plan", () => {
     ).toEqual([]);
   });
 
+  // Direction/23, fix 4: after the rest the caption said "Changed:
+  // Patient records". Nothing changed there.
+  test("after the rest, the caption says how many troubles are planned for", async ({
+    page,
+  }) => {
+    await toFirstQuestion(page, ["plan-rest"]);
+    await taps(page).getByRole("button", { name: REST }).click();
+    await expect(progress(page)).toHaveText("Your calls: 3 of 3");
+    await expect(stage(page).locator("[data-caption]")).toHaveText(
+      "4 troubles planned for.",
+    );
+  });
+
+  // Direction/23, fix 5: the stop shot showed half of a neighbour, its tag
+  // cut off. Fix 2: on a phone, the cast sat small in a corner.
+  for (const [where, width, height] of [
+    ["wide", 1440, 900],
+    ["phone", 390, 844],
+  ] as const) {
+    test(`${where}: a trouble's last frame shows each name whole, or not at all, at a size that reads`, async ({
+      page,
+    }) => {
+      test.setTimeout(90_000);
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await toFirstQuestion(page, ["plan-rest"]);
+      await taps(page).getByRole("button", { name: REST }).click();
+      await expect(sheet(page)).toBeVisible();
+      await rowOf(page, "No one signs the letter")
+        .getByRole("button", { name: "Play" })
+        .click();
+      await expect(stage(page)).toHaveClass(/stopped/, { timeout: 60_000 });
+      const picture = await boxOf(scene(page));
+      const plates = await stage(page)
+        .locator("[data-shots] .nameplate rect.plate")
+        .evaluateAll((all) =>
+          all.map((one) => {
+            const box = one.getBoundingClientRect();
+            return { left: box.left, right: box.right, height: box.height };
+          }),
+        );
+      let whole = 0;
+      for (const plate of plates) {
+        const inside =
+          plate.left >= picture.x - 1 &&
+          plate.right <= picture.x + picture.width + 1;
+        const outside =
+          plate.right <= picture.x + 1 ||
+          plate.left >= picture.x + picture.width - 1;
+        expect(inside || outside, JSON.stringify(plate)).toBe(true);
+        if (inside) {
+          whole += 1;
+          // A name that can be read: its plate at least 20 pixels tall.
+          expect(plate.height).toBeGreaterThanOrEqual(20);
+        }
+      }
+      expect(whole).toBeGreaterThan(0);
+    });
+  }
+
   test("a trouble starts one beat before it goes wrong", async ({ page }) => {
     test.setTimeout(90_000);
     await page.emulateMedia({ reducedMotion: "reduce" });
