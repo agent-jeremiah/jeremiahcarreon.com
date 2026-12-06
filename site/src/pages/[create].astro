@@ -120,13 +120,25 @@ const n = (value: number) => String(value);
           <code>{SERVER}</code>
         </p>
       </div>
+      <!-- One line under the box for each mode. On a phone it is one line
+           of print, so the same things are said in fewer words. -->
       <p class="under" data-live>
-        You are talking to an AI model. This site does not store what you type.
-        The model provider handles it under its own policy.
+        <span class="full">
+          You are talking to an AI model. This site does not store what you
+          type. The model provider handles it under its own policy.
+        </span>
+        <span class="short">
+          An AI model replies. This site stores nothing you type.
+        </span>
       </p>
       <p class="under" data-recorded hidden>
-        These replies are recorded. No model is answering. This site does not
-        store what you type.
+        <span class="full">
+          These replies are recorded. No model is answering. This site does not
+          store what you type.
+        </span>
+        <span class="short">
+          Recorded replies, no model. Nothing you type is stored.
+        </span>
       </p>
     </div>
 
@@ -457,6 +469,11 @@ const n = (value: number) => String(value);
     margin: 0;
     color: var(--quiet);
     font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .under .short {
+    display: none;
   }
 
   .closed p {
@@ -979,6 +996,14 @@ const n = (value: number) => String(value);
 
     .under {
       font-size: 12px;
+    }
+
+    .under .full {
+      display: none;
+    }
+
+    .under .short {
+      display: inline;
     }
 
     .dock {
