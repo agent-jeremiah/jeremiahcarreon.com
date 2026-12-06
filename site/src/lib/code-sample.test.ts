@@ -146,6 +146,23 @@ describe("a recorded run's trace", () => {
     ]);
   });
 
+  test("keeps each row's short message, for the Logs tab", () => {
+    expect(
+      parseTrace(
+        '{"step":"request","message":"The EHR answered.","data":{"result":"answered"}}',
+      ),
+    ).toEqual([
+      {
+        step: "request",
+        message: "The EHR answered.",
+        data: { result: "answered" },
+      },
+    ]);
+    expect(() =>
+      parseTrace('{"step":"press","message":7,"data":{}}'),
+    ).toThrow();
+  });
+
   test("takes only plain words as values", () => {
     expect(() => parseTrace('{"step":"press","data":{"n":1}}')).toThrow();
     expect(() => parseTrace('{"data":{}}')).toThrow();
