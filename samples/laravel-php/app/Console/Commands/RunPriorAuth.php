@@ -58,6 +58,8 @@ class RunPriorAuth extends Command
         $this->callSilently('migrate', ['--force' => true]);
         $staff = User::create(['name' => 'Sample Staff', 'role' => 'staff']);
         $prescriber = User::create(['name' => 'Sample Prescriber', 'role' => 'prescriber']);
+        // Someone in charge, who hears the alerts that go to that role.
+        User::create(['name' => 'Sample Manager', 'role' => config('prior-auth.in_charge_role')]);
         $before = LedgerEntry::max('id') ?? 0;
 
         $ehr->answerNormally();
@@ -74,7 +76,9 @@ class RunPriorAuth extends Command
 
         $key = (string) Str::uuid();
         $auth = PriorAuthRun::press($staff, self::MEMBER, $key);
-        $worker->drain();
+        // The command plays the clock too. It skips ahead through each wait
+        // between tries, instead of sleeping through it.
+        $worker->drainWithoutWaiting();
         $auth->refresh();
 
         if ($auth->status === 'drafted') {

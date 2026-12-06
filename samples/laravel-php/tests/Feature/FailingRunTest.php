@@ -2,11 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\PriorAuthorization;
+use App\Models\User;
 use App\Notifications\StepStuck;
 use App\PriorAuth\PriorAuthRun;
 use App\PriorAuth\Send\FakeFax;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -65,11 +66,17 @@ class FailingRunTest extends TestCase
 
     public function test_the_job_sets_its_own_tries_and_backoff(): void
     {
-        $job = new \ReflectionClass(PriorAuthRun::class);
+        $this->assertTrue((new \ReflectionClass(PriorAuthRun::class))->implementsInterface(\Illuminate\Contracts\Queue\ShouldQueue::class));
 
-        $this->assertTrue($job->implementsInterface(\Illuminate\Contracts\Queue\ShouldQueue::class));
-        $this->assertSame(2, $job->getProperty('tries')->getDefaultValue());
-        $this->assertNotEmpty($job->getProperty('backoff')->getDefaultValue());
+        // The job takes them from config, where the failure plan sets them.
+        $job = new PriorAuthRun(new PriorAuthorization);
+        $this->assertSame(3, $job->tries);
+        $this->assertSame([120, 480], $job->backoff);
+
+        config(['prior-auth.retry.ehr' => ['tries' => 5, 'wait_seconds' => [300, 600, 1200, 1500]]]);
+        $job = new PriorAuthRun(new PriorAuthorization);
+        $this->assertSame(5, $job->tries);
+        $this->assertSame([300, 600, 1200, 1500], $job->backoff);
     }
 
     public function test_after_the_retry_the_job_is_the_same_job_a_normal_run_does(): void
@@ -87,12 +94,16 @@ class FailingRunTest extends TestCase
     public function test_one_alert_goes_out_on_slack_mail_and_text_with_the_same_message(): void
     {
         Notification::fake();
+        // All three ways at once. The plan offers fewer, and SettingsTest
+        // runs each set it offers.
+        config(['prior-auth.alerts.by' => ['slack', 'mail', 'vonage']]);
         $this->beats(self::FAIL);
 
-        Notification::assertSentOnDemandTimes(StepStuck::class, 1);
-        Notification::assertSentOnDemand(
+        Notification::assertSentTimes(StepStuck::class, 1);
+        Notification::assertSentTo(
+            User::where('role', config('prior-auth.in_charge_role'))->sole(),
             StepStuck::class,
-            function (StepStuck $alert, array $channels, AnonymousNotifiable $staff): bool {
+            function (StepStuck $alert, array $channels, User $staff): bool {
                 $this->assertSame(['slack', 'mail', 'vonage'], $channels);
 
                 $slack = $alert->toSlack($staff)->toArray()['text'];
@@ -115,8 +126,10 @@ class FailingRunTest extends TestCase
         Notification::fake();
         $alert = $this->dataOf($this->beats(self::FAIL), 'alert');
 
-        $this->assertSame('slack, mail, vonage', $alert['channels']);
-        Notification::assertSentOnDemand(
+        $this->assertSame('mail, vonage', $alert['channels']);
+        $this->assertSame(config('prior-auth.in_charge_role'), $alert['to']);
+        Notification::assertSentTo(
+            User::where('role', config('prior-auth.in_charge_role'))->sole(),
             StepStuck::class,
             fn (StepStuck $sent) => $sent->message() === $alert['message'],
         );

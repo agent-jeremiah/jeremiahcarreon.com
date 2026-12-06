@@ -6,6 +6,7 @@ use App\Models\LedgerEntry;
 use App\Models\Letter;
 use App\Models\PriorAuthorization;
 use App\Models\User;
+use App\Notifications\SignerSaidNo;
 use App\Notifications\StepStuck;
 use App\PriorAuth\Send\LetterBounced;
 use App\PriorAuth\Send\LetterSender;
@@ -18,7 +19,6 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Notification;
 use InvalidArgumentException;
 use LogicException;
 use Throwable;
@@ -41,12 +41,16 @@ final class PriorAuthRun implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    // The queue runs this job up to twice. After a failed try it waits the
-    // backoff, in seconds, and then runs it again. The wait is short so the
-    // sample runs fast. A real system would wait longer.
-    public $tries = 2;
+    // How often the queue may run this job, and how long it waits between
+    // runs. Both come from prior-auth.retry in config. The records system
+    // and the model each have their own tries and waits there, and when a
+    // try fails, tryAgainLater() uses the ones for the part that failed.
+    // $tries is the most either part may use, so the queue never stops the
+    // job before that part's last try. Any other failure waits as the
+    // records system does.
+    public $tries;
 
-    public $backoff = [1];
+    public $backoff;
 
     /**
      * The reasons a prescriber may give for saying no. A short fixed list,
@@ -59,6 +63,9 @@ final class PriorAuthRun implements ShouldQueue
 
     public function __construct(public PriorAuthorization $priorAuthorization)
     {
+        $retry = config('prior-auth.retry');
+        $this->tries = max($retry['ehr']['tries'], $retry['model']['tries']);
+        $this->backoff = $retry['ehr']['wait_seconds'];
     }
 
     public static function press(?User $user, string $member, string $key): PriorAuthorization
@@ -102,6 +109,8 @@ final class PriorAuthRun implements ShouldQueue
             $record = $ehr->patient($auth->member);
         } catch (EhrTimedOut $noAnswer) {
             $this->noAnswer($ehr, $noAnswer);
+
+            return;
         } catch (EhrRefusedAccess) {
             $this->refusedAccess($ehr);
 
@@ -125,8 +134,9 @@ final class PriorAuthRun implements ShouldQueue
         // end step
 
         // step: retry
-        // This is the queue's second try at the job, set up by $tries and
-        // $backoff above. No retry is written by hand.
+        // This is a later try at the job. The queue ran it again after the
+        // wait set in prior-auth.retry. Nothing here calls the EHR again by
+        // hand.
         if ($this->attempts() > 1) {
             $auth->log('retry', ['step' => 'request', 'result' => 'answered'], 'The queue tried again, and the EHR answered.');
         }
@@ -146,6 +156,8 @@ final class PriorAuthRun implements ShouldQueue
             $fields = static::askModel($model, $record);
         } catch (ModelDown $down) {
             $this->modelDown($model, $down);
+
+            return;
         } catch (ModelRefused) {
             $this->modelRefused($model);
 
@@ -200,7 +212,8 @@ final class PriorAuthRun implements ShouldQueue
         // an unsigned one is never sent, and neither is one for a place not
         // on the list. Each way is a fake that records the letter. Nothing
         // leaves the machine. A busy line, or an EHR with no answer for the
-        // copy, goes on the queue to be tried again later.
+        // copy, goes on the queue to be tried again after the first wait in
+        // prior-auth.retry.send. This try is the first of its tries.
         $letter = $auth->letter;
         if ($auth->status === 'declined' || $letter?->state === 'declined') {
             throw new LetterDeclined('A declined letter is never sent.');
@@ -213,8 +226,7 @@ final class PriorAuthRun implements ShouldQueue
             static::deliver($auth);
         } catch (LineBusy|EhrTimedOut) {
             $auth->update(['status' => 'waiting_to_send']);
-            $later = new SendLetter($auth);
-            dispatch($later->delay($later->backoff[0]));
+            dispatch((new SendLetter($auth))->delay(config('prior-auth.retry.send.wait_seconds')[0]));
         }
         // end step
     }
@@ -291,10 +303,13 @@ final class PriorAuthRun implements ShouldQueue
         $stopped = new StepStuck('send', 'The email bounced.', willRetry: false);
         $auth->update(['status' => 'failed']);
         $auth->log('watch', ['step' => $stopped->step, 'state' => 'stopped', 'reason' => $stopped->reason], 'The send step stopped. The email bounced.');
-        static::tellStaff($auth, $stopped, 'Staff were told a person needs to finish it.');
+        Alerts::send($auth, $stopped, 'A person needs to finish it.');
     }
 
-    /** A prescriber says no. The letter stops here and is never sent. */
+    /**
+     * A prescriber says no. The letter stops here and is never sent. The
+     * people sign_no_tells names are told, by the ways in alerts.by.
+     */
     public static function decline(PriorAuthorization $auth, ?User $user, string $why): void
     {
         // Only the people who may sign may say no.
@@ -312,6 +327,7 @@ final class PriorAuthRun implements ShouldQueue
         $letter->update(['state' => 'declined', 'signed_by' => null]);
         $auth->update(['status' => 'declined']);
         $auth->log('sign', ['by' => $user->role, 'state' => 'declined', 'reason' => $why], 'A prescriber said no. The letter will never be sent.');
+        Alerts::send($auth, new SignerSaidNo($why), 'The letter will never be sent.', config('prior-auth.sign_no_tells'));
     }
 
     /**
@@ -394,12 +410,28 @@ final class PriorAuthRun implements ShouldQueue
             : $auth->log('retry', ['step' => 'request', ...$result], $message);
     }
 
-    /** Send one alert to staff on Slack, mail, and text, and add its row. */
-    public static function tellStaff(PriorAuthorization $auth, StepStuck $alert, string $message): void
+    /** True when this is the last try the plan allows for this part: 'ehr' or 'model'. */
+    private function lastTry(string $part): bool
     {
-        $staff = Notification::routes(config('prior-auth.alerts'));
-        $staff->notify($alert);
-        $auth->log('alert', ['channels' => implode(', ', $alert->via($staff)), 'message' => $alert->message()], $message);
+        return $this->attempts() >= config("prior-auth.retry.{$part}.tries");
+    }
+
+    /**
+     * After a failed try at one part, the records system or the model, put
+     * the job back on the queue for the wait prior-auth.retry sets for that
+     * part. The first wait follows the first try, and so on. On the part's
+     * last try, stop instead. The queue then runs failed() below.
+     */
+    private function tryAgainLater(string $part, Throwable $why): void
+    {
+        if ($this->lastTry($part)) {
+            $this->fail($why);
+
+            return;
+        }
+
+        $waits = config("prior-auth.retry.{$part}.wait_seconds");
+        $this->release($waits[min($this->attempts(), count($waits)) - 1]);
     }
 
     /**
@@ -427,22 +459,22 @@ final class PriorAuthRun implements ShouldQueue
         $this->logAsk($ehr, ['result' => 'answer in the wrong shape', 'state' => 'needs review'], 'The EHR answered in a shape the job does not read. A person needs to review it.');
     }
 
-    /** The model gave no answer. Mark the step stuck, tell staff, and let the queue try again. */
-    private function modelDown(ModelReply $model, ModelDown $down): never
+    /** The model gave no answer. Mark the step stuck, tell a person, and let the queue try again. */
+    private function modelDown(ModelReply $model, ModelDown $down): void
     {
         $auth = $this->priorAuthorization;
         $auth->log('pick', ['source' => $model->name(), 'result' => 'no answer'], 'The model gave no answer.');
 
-        if ($this->attempts() < $this->tries) {
+        if (! $this->lastTry('model')) {
             $stuck = new StepStuck('pick', 'The model gave no answer.');
             $auth->update(['status' => 'stuck']);
             $auth->log('watch', ['step' => $stuck->step, 'state' => 'stuck', 'reason' => $stuck->reason], 'The pick step is stuck.');
-            static::tellStaff($auth, $stuck, 'Staff were alerted on Slack, mail, and text.');
+            Alerts::send($auth, $stuck, 'The job is trying again.');
         }
 
-        // The queue catches this, waits the backoff, and runs the job again.
-        // After the last try it calls failed() below.
-        throw $down;
+        // The queue runs the job again after the wait in prior-auth.retry.model.
+        // After the last try it runs failed() below.
+        $this->tryAgainLater('model', $down);
     }
 
     /** The model would not answer. Asking again won't change that, so a person must look. */
@@ -454,7 +486,7 @@ final class PriorAuthRun implements ShouldQueue
 
         $stopped = new StepStuck('pick', 'The model would not answer.', willRetry: false);
         $auth->log('watch', ['step' => $stopped->step, 'state' => 'needs review', 'reason' => $stopped->reason], 'The pick step stopped. The model would not answer.');
-        static::tellStaff($auth, $stopped, 'Staff were told a person needs to finish it.');
+        Alerts::send($auth, $stopped, 'A person needs to finish it.');
     }
 
     /** Asking the model would cost more than the limit. It was not asked, and a person must decide. */
@@ -466,7 +498,7 @@ final class PriorAuthRun implements ShouldQueue
 
         $stopped = new StepStuck('pick', 'Asking the model would cost more than the limit.', willRetry: false);
         $auth->log('watch', ['step' => $stopped->step, 'state' => 'stopped', 'reason' => $stopped->reason], 'The pick step stopped. The cost was over the limit.');
-        static::tellStaff($auth, $stopped, 'Staff were told a person needs to finish it.');
+        Alerts::send($auth, $stopped, 'A person needs to finish it.');
     }
 
     /** The EHR turned the job's pass away. Trying again won't fix a pass, so a person must renew it. */
@@ -478,7 +510,7 @@ final class PriorAuthRun implements ShouldQueue
         $stopped = new StepStuck('request', 'The EHR turned the pass away.', willRetry: false, ask: 'A person must renew the pass.');
         $auth->update(['status' => 'needs_access']);
         $auth->log('watch', ['step' => $stopped->step, 'state' => 'needs access', 'reason' => $stopped->reason], 'The request step stopped. The pass must be renewed.');
-        static::tellStaff($auth, $stopped, 'Staff were told a person must renew the pass.');
+        Alerts::send($auth, $stopped, 'A person must renew the pass.');
     }
 
     /**
@@ -496,7 +528,7 @@ final class PriorAuthRun implements ShouldQueue
             $stopped = new StepStuck('request', 'The EHR asked the job to wait longer than the limit.', willRetry: false);
             $auth->update(['status' => 'failed']);
             $auth->log('watch', ['step' => $stopped->step, 'state' => 'stopped', 'reason' => $stopped->reason], 'The request step stopped. The wait was too long.');
-            static::tellStaff($auth, $stopped, 'Staff were told a person needs to finish it.');
+            Alerts::send($auth, $stopped, 'A person needs to finish it.');
 
             return;
         }
@@ -517,8 +549,8 @@ final class PriorAuthRun implements ShouldQueue
         $this->logAsk($ehr, ['result' => $result, 'state' => 'needs review'], $message);
     }
 
-    /** The EHR gave no answer. Mark the step stuck, tell staff, and let the queue try again. */
-    private function noAnswer(Ehr $ehr, EhrTimedOut $noAnswer): never
+    /** The EHR gave no answer. Mark the step stuck, tell a person, and let the queue try again. */
+    private function noAnswer(Ehr $ehr, EhrTimedOut $noAnswer): void
     {
         $auth = $this->priorAuthorization;
         $first = $this->attempts() === 1;
@@ -526,7 +558,7 @@ final class PriorAuthRun implements ShouldQueue
             ? $auth->log('request', ['ehr' => $ehr->name(), 'member' => $auth->member, 'result' => 'no answer'], 'The EHR gave no answer in time.')
             : $auth->log('retry', ['step' => 'request', 'result' => 'no answer'], 'The queue tried again, and the EHR gave no answer.');
 
-        if ($this->attempts() < $this->tries) {
+        if (! $this->lastTry('ehr')) {
             // step: watch
             // The watch catches a step with no answer and marks it stuck.
             $stuck = new StepStuck('request', 'The EHR gave no answer.');
@@ -535,16 +567,15 @@ final class PriorAuthRun implements ShouldQueue
             // end step
 
             // step: alert
-            // One alert goes to staff on Slack, mail, and text at once.
-            $staff = Notification::routes(config('prior-auth.alerts'));
-            $staff->notify($stuck);
-            $auth->log('alert', ['channels' => implode(', ', $stuck->via($staff)), 'message' => $stuck->message()], 'Staff were alerted on Slack, mail, and text.');
+            // One alert goes to the people prior-auth.alerts.to names, by
+            // each way prior-auth.alerts.by names, at once.
+            Alerts::send($auth, $stuck, 'The job is trying again.');
             // end step
         }
 
-        // The queue catches this, waits the backoff, and runs the job again.
-        // After the last try it calls failed() below.
-        throw $noAnswer;
+        // The queue runs the job again after the wait in prior-auth.retry.ehr.
+        // After the last try it runs failed() below.
+        $this->tryAgainLater('ehr', $noAnswer);
     }
 
     /** A field the letter needs is not in the record. A person must look. */
@@ -566,29 +597,26 @@ final class PriorAuthRun implements ShouldQueue
     public function failed(Throwable $exception): void
     {
         // The model stayed down on every try. It is told apart from the
-        // EHR, so staff hear which step stopped.
+        // EHR, so a person hears which step stopped.
         if ($exception instanceof ModelDown) {
             $stopped = new StepStuck('pick', 'The model gave no answer on any try.', willRetry: false);
             $this->priorAuthorization->update(['status' => 'failed']);
             $this->priorAuthorization->log('watch', ['step' => $stopped->step, 'state' => 'stopped', 'reason' => $stopped->reason], 'The pick step failed on every try. The job stopped.');
-            static::tellStaff($this->priorAuthorization, $stopped, 'Staff were told a person needs to finish it.');
+            Alerts::send($this->priorAuthorization, $stopped, 'A person needs to finish it.');
 
             return;
         }
 
         // trouble: ehr-down
         // Every try timed out. The job stops, says so in the ledger, and
-        // tells staff that a person needs to finish it.
+        // tells the people the plan names that a person needs to finish it.
         $auth = $this->priorAuthorization;
         $stopped = $exception instanceof EhrTimedOut
             ? new StepStuck('request', 'The EHR gave no answer on any try.', willRetry: false)
             : new StepStuck('request', 'The EHR call failed.', willRetry: false);
         $auth->update(['status' => 'failed']);
         $auth->log('watch', ['step' => $stopped->step, 'state' => 'stopped', 'reason' => $stopped->reason], 'The request step failed on every try. The job stopped.');
-
-        $staff = Notification::routes(config('prior-auth.alerts'));
-        $staff->notify($stopped);
-        $auth->log('alert', ['channels' => implode(', ', $stopped->via($staff)), 'message' => $stopped->message()], 'Staff were told a person needs to finish it.');
+        Alerts::send($auth, $stopped, 'A person needs to finish it.');
         // end trouble
     }
 }

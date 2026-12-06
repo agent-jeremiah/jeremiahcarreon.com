@@ -1,7 +1,7 @@
 {"step":"press","message":"Staff started a prior authorization for one patient.","data":{"member":"SAMPLE-0001","by":"staff"}}
 {"step":"request","message":"The EHR gave no answer in time.","data":{"ehr":"Sample EHR","member":"SAMPLE-0001","result":"no answer"}}
 {"step":"watch","message":"The request step is stuck.","data":{"step":"request","state":"stuck","reason":"The EHR gave no answer."}}
-{"step":"alert","message":"Staff were alerted on Slack, mail, and text.","data":{"channels":"slack, mail, vonage","message":"Prior authorization is stuck at the request step. The EHR gave no answer. The job is trying the step again."}}
+{"step":"alert","message":"The manager was told by email and text. The job is trying again.","data":{"to":"manager","channels":"mail, vonage","message":"Prior authorization is stuck at the request step. The EHR gave no answer. The job is trying the step again."}}
 {"step":"retry","message":"The queue tried again, and the EHR answered.","data":{"step":"request","result":"answered"}}
 {"step":"answer","message":"The patient's record came back.","data":{"patient":"Pat Example","member":"SAMPLE-0001","plan":"Sample Health Plan","plan_takes":"fax","condition":"Condition X","requested":"Medication A","tried":"Medication B and Medication C","allergies":"None listed","clinic":"Sample Clinic"}}
 {"step":"pick","message":"The recorded model reply picked the fields for the letter.","data":{"source":"recorded model reply","fields":"patient, member, plan, condition, requested, tried","patient":"Pat Example","member":"SAMPLE-0001","plan":"Sample Health Plan","condition":"Condition X","requested":"Medication A","tried":"Medication B and Medication C"}}

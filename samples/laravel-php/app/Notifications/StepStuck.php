@@ -8,9 +8,11 @@ use Illuminate\Notifications\Notification;
 use Illuminate\Notifications\Slack\SlackMessage;
 
 /**
- * The alert staff get when a step of the job is stuck. One notification
- * goes out on three channels at once: Slack, mail, and text. Vonage is the
- * text (SMS) channel that Laravel's docs name.
+ * The alert people get when a step of the job is stuck or stopped. One
+ * notification goes out by each way in prior-auth.alerts.by at once: mail
+ * for email, Vonage for text, and Slack for chat. Vonage is the text (SMS)
+ * channel that Laravel's docs name. Who gets it is set by alerts.to. See
+ * App\PriorAuth\Alerts.
  *
  * Each channel carries the same short message. It names the step and
  * never the patient, because Slack and text are not the place for health
@@ -27,10 +29,15 @@ class StepStuck extends Notification
     ) {
     }
 
-    /** @return list<string> */
+    /**
+     * The ways it goes, from config. The failure plan offers email, text,
+     * chat, or email and text.
+     *
+     * @return list<string>
+     */
     public function via(object $notifiable): array
     {
-        return ['slack', 'mail', 'vonage'];
+        return config('prior-auth.alerts.by');
     }
 
     public function message(): string

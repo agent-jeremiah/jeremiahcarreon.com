@@ -32,7 +32,7 @@ class AlertTest extends TestCase
         // Short enough for one text message.
         $this->assertLessThanOrEqual(160, strlen($alert->message()));
 
-        $this->assertSame(['slack', 'mail', 'vonage'], $alert->via($staff));
+        $this->assertSame(['mail', 'vonage'], $alert->via($staff));
         $this->assertSame($alert->message(), $alert->toSlack($staff)->toArray()['text']);
         $this->assertSame([$alert->message()], $alert->toMail($staff)->introLines);
         $this->assertSame($alert->message(), $alert->toVonage($staff)->content);
@@ -63,6 +63,7 @@ class AlertTest extends TestCase
         // No Notification::fake() here. This is the alert as the run
         // command sends it. Each channel writes to a local outbox, and
         // nothing is set up to leave the machine.
+        config(['prior-auth.alerts.by' => ['slack', 'mail', 'vonage']]);
         Artisan::call('prior-auth:run', ['--fail-at' => 'request']);
 
         $outbox = app(Outbox::class);

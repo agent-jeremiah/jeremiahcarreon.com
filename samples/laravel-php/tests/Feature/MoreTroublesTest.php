@@ -23,7 +23,6 @@ use App\PriorAuth\Send\FakeMail;
 use App\PriorAuth\Worker;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Queue\WorkerOptions;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -89,6 +88,7 @@ class MoreTroublesTest extends TestCase
     public function test_when_the_ehr_turns_the_pass_away_the_job_stops_and_asks_a_person_to_renew_it(): void
     {
         Notification::fake();
+        $inCharge = $this->inCharge();
         app(FakeEhrServer::class)->refuseAccess();
 
         $auth = $this->startAndRun();
@@ -102,11 +102,12 @@ class MoreTroublesTest extends TestCase
         $this->assertSame('pass turned away', $this->lastData($auth, 'request')['result']);
         $this->assertSame('needs access', $this->lastData($auth, 'watch')['state']);
 
-        Notification::assertSentOnDemandTimes(StepStuck::class, 1);
-        Notification::assertSentOnDemand(
+        Notification::assertSentTimes(StepStuck::class, 1);
+        Notification::assertSentTo(
+            $inCharge,
             StepStuck::class,
-            function (StepStuck $alert, array $channels, AnonymousNotifiable $staff): bool {
-                $this->assertSame(['slack', 'mail', 'vonage'], $channels);
+            function (StepStuck $alert, array $channels, User $staff): bool {
+                $this->assertSame(['mail', 'vonage'], $channels);
                 $this->assertStringContainsString('request step', $alert->message());
                 $this->assertStringContainsString('turned the pass away', $alert->message());
                 $this->assertStringContainsString('renew', $alert->message());
@@ -167,6 +168,7 @@ class MoreTroublesTest extends TestCase
     public function test_a_wait_longer_than_the_limit_stops_the_job_and_tells_a_person(): void
     {
         Notification::fake();
+        $inCharge = $this->inCharge();
         $this->assertIsInt(config('prior-auth.ehr.max_wait_seconds'));
         config(['prior-auth.ehr.max_wait_seconds' => 60]);
         app(FakeEhrServer::class)->askToWait(61);
@@ -181,8 +183,8 @@ class MoreTroublesTest extends TestCase
         $this->assertSame('asked to wait too long', $this->lastData($auth, 'request')['result']);
         $this->assertSame('stopped', $this->lastData($auth, 'watch')['state']);
 
-        Notification::assertSentOnDemandTimes(StepStuck::class, 1);
-        Notification::assertSentOnDemand(StepStuck::class, function (StepStuck $alert): bool {
+        Notification::assertSentTimes(StepStuck::class, 1);
+        Notification::assertSentTo($inCharge, StepStuck::class, function (StepStuck $alert): bool {
             $this->assertFalse($alert->willRetry);
             $this->assertStringContainsString('wait longer than', $alert->message());
             $this->assertStringContainsString('A person needs to finish it.', $alert->message());
@@ -251,6 +253,7 @@ class MoreTroublesTest extends TestCase
     public function test_a_letter_unsigned_past_its_time_is_marked_overdue_and_a_person_hears(): void
     {
         Notification::fake();
+        $inCharge = $this->inCharge();
         $auth = $this->startAndRun();
         $this->assertSame('drafted', $auth->status);
 
@@ -263,11 +266,12 @@ class MoreTroublesTest extends TestCase
         $this->assertSame(['press', 'request', 'answer', 'pick', 'letter', 'sign', 'alert'], $this->ledgerSteps($auth));
         $this->assertSame('overdue', $this->lastData($auth, 'sign')['state']);
 
-        Notification::assertSentOnDemandTimes(SignatureOverdue::class, 1);
-        Notification::assertSentOnDemand(
+        Notification::assertSentTimes(SignatureOverdue::class, 1);
+        Notification::assertSentTo(
+            $inCharge,
             SignatureOverdue::class,
-            function (SignatureOverdue $alert, array $channels, AnonymousNotifiable $staff): bool {
-                $this->assertSame(['slack', 'mail', 'vonage'], $channels);
+            function (SignatureOverdue $alert, array $channels, User $staff): bool {
+                $this->assertSame(['mail', 'vonage'], $channels);
                 $this->assertStringContainsString('sign step', $alert->message());
                 $this->assertDoesNotMatchRegularExpression('/\d/', $alert->message());
                 $this->assertNoPatientIn($alert->message());
@@ -282,7 +286,7 @@ class MoreTroublesTest extends TestCase
 
         // A second check finds nothing new to say.
         Artisan::call('prior-auth:check-signatures');
-        Notification::assertSentOnDemandTimes(SignatureOverdue::class, 1);
+        Notification::assertSentTimes(SignatureOverdue::class, 1);
 
         // The check runs on its own, every hour, by Laravel's scheduler.
         Artisan::call('schedule:list');

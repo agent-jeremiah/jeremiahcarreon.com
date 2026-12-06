@@ -38,7 +38,7 @@ The sample runs whole in one process, with a database in memory, so it needs not
 - a Postgres form of the ledger's two triggers (below)
 - a way to start one run against the real database and queue: today `prior-auth:run` sets up its own data and fakes and works the queue itself
 - a real EHR client in place of the fake, with its address from the environment and its key from `EHR_API_KEY`
-- real Slack, mail, and text settings for the staff alert, which today goes to a local outbox
+- real Slack, mail, and text settings for the alerts, which today go to a local outbox
 
 ### The ledger on Postgres
 

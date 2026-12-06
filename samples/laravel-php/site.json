@@ -18,6 +18,14 @@
       "title": "The overdue alert"
     },
     {
+      "path": "app/Notifications/SignerSaidNo.php",
+      "title": "The alert when a signer says no"
+    },
+    {
+      "path": "app/PriorAuth/Alerts.php",
+      "title": "Who hears an alert"
+    },
+    {
       "path": "app/Policies/PriorAuthorizationPolicy.php",
       "title": "Who may do it"
     },

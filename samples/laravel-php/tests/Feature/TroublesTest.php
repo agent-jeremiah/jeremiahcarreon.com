@@ -43,18 +43,24 @@ class TroublesTest extends TestCase
         Notification::fake();
         $beats = $this->beats(['--trouble' => 'ehr-down']);
 
+        // Three tries, the plan's default. Stuck after each of the first
+        // two, and stopped after the last.
+        $this->assertSame(3, config('prior-auth.retry.ehr.tries'));
         $this->assertSame(
-            ['press', 'request', 'watch', 'alert', 'retry', 'watch', 'alert'],
+            ['press', 'request', 'watch', 'alert', 'retry', 'watch', 'alert', 'retry', 'watch', 'alert'],
             $this->steps($beats),
         );
-        $this->assertSame(['step' => 'request', 'result' => 'no answer'], $this->dataOf($beats, 'retry'));
-        $this->assertSame('stopped', $this->allDataOf($beats, 'watch')[1]['state']);
-        $this->assertStringContainsString('A person needs to finish it.', $this->allDataOf($beats, 'alert')[1]['message']);
+        $this->assertSame(
+            [['step' => 'request', 'result' => 'no answer'], ['step' => 'request', 'result' => 'no answer']],
+            $this->allDataOf($beats, 'retry'),
+        );
+        $this->assertSame(['stuck', 'stuck', 'stopped'], array_column($this->allDataOf($beats, 'watch'), 'state'));
+        $this->assertStringContainsString('A person needs to finish it.', $this->allDataOf($beats, 'alert')[2]['message']);
 
         $this->assertSame('failed', PriorAuthorization::sole()->status);
         $this->assertSame(1, DB::table('failed_jobs')->count());
         $this->assertSame(0, Letter::count());
-        Notification::assertSentOnDemandTimes(StepStuck::class, 2);
+        Notification::assertSentTimes(StepStuck::class, 3);
     }
 
     public function test_no_answer_is_a_timeout_from_the_http_client_and_never_a_null(): void

@@ -24,7 +24,6 @@ use Illuminate\Console\Scheduling\Event as ScheduledEvent;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
-use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Queue\WorkerOptions;
 use Illuminate\Support\Carbon;
@@ -47,12 +46,29 @@ class EvenMoreTroublesTest extends TestCase
     use RefreshDatabase;
     use RunsTheJob;
 
+    /** Someone in charge, who hears the alerts. */
+    private User $inCharge;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->inCharge = $this->inCharge();
+    }
+
     private function startAndRun(?User $user = null): PriorAuthorization
     {
         $auth = PriorAuthRun::press($user ?? $this->staff(), 'SAMPLE-0001', (string) Str::uuid());
-        app(Worker::class)->drain();
+        // The plan's waits between tries are minutes long. The clock skips
+        // ahead through them.
+        app(Worker::class)->drainWithoutWaiting();
 
         return $auth->fresh();
+    }
+
+    /** Moves the clock to the second the next job on the queue is due. */
+    private function travelToNextJob(): void
+    {
+        $this->travelTo(Carbon::createFromTimestamp((int) DB::table('jobs')->min('available_at')));
     }
 
     /** A letter drafted and signed, ready to send. */
@@ -130,14 +146,15 @@ class EvenMoreTroublesTest extends TestCase
         }
     }
 
-    /** The alert went out once, on all three channels, said it stopped at this step, and named no patient. */
+    /** The alert went out once, to the role in charge by the plan's ways, said it stopped at this step, and named no patient. */
     private function assertOneStopAlert(string $step, string $says): void
     {
-        Notification::assertSentOnDemandTimes(StepStuck::class, 1);
-        Notification::assertSentOnDemand(
+        Notification::assertSentTimes(StepStuck::class, 1);
+        Notification::assertSentTo(
+            $this->inCharge,
             StepStuck::class,
-            function (StepStuck $alert, array $channels, AnonymousNotifiable $staff) use ($step, $says): bool {
-                $this->assertSame(['slack', 'mail', 'vonage'], $channels);
+            function (StepStuck $alert, array $channels, User $staff) use ($step, $says): bool {
+                $this->assertSame(['mail', 'vonage'], $channels);
                 $this->assertFalse($alert->willRetry);
                 $this->assertStringContainsString("stopped at the {$step} step", $alert->message());
                 $this->assertStringContainsString($says, $alert->message());
@@ -356,24 +373,28 @@ class EvenMoreTroublesTest extends TestCase
 
         $auth = $this->startAndRun();
 
-        // The queue ran the same job again, with the job's own tries.
-        $this->assertSame([[PriorAuthRun::class, 1], [PriorAuthRun::class, 2]], $tries);
-        $this->assertCount(2, $model->handed);
+        // The queue ran the same job again, with the plan's three tries.
+        $this->assertSame(3, config('prior-auth.retry.model.tries'));
+        $this->assertSame([[PriorAuthRun::class, 1], [PriorAuthRun::class, 2], [PriorAuthRun::class, 3]], $tries);
+        $this->assertCount(3, $model->handed);
         $this->assertSame('failed', $auth->status);
         $this->assertSame(0, Letter::count());
         $this->assertSame(0, DB::table('jobs')->count());
         $this->assertSame(1, DB::table('failed_jobs')->count());
         $this->assertSame(
-            ['press', 'request', 'answer', 'pick', 'watch', 'alert', 'retry', 'answer', 'pick', 'watch', 'alert'],
+            ['press', 'request', 'answer', 'pick', 'watch', 'alert', 'retry', 'answer', 'pick', 'watch', 'alert', 'retry', 'answer', 'pick', 'watch', 'alert'],
             $this->ledgerSteps($auth),
         );
-        $this->assertSame([['source' => 'fake model', 'result' => 'no answer'], ['source' => 'fake model', 'result' => 'no answer']], $this->allData($auth, 'pick'));
-        $this->assertSame(['stuck', 'stopped'], array_column($this->allData($auth, 'watch'), 'state'));
-        $this->assertSame(['pick', 'pick'], array_column($this->allData($auth, 'watch'), 'step'));
+        $this->assertSame(array_fill(0, 3, ['source' => 'fake model', 'result' => 'no answer']), $this->allData($auth, 'pick'));
+        $this->assertSame(['stuck', 'stuck', 'stopped'], array_column($this->allData($auth, 'watch'), 'state'));
+        $this->assertSame(['pick', 'pick', 'pick'], array_column($this->allData($auth, 'watch'), 'step'));
 
-        // Staff hear twice: it is trying again, then a person must finish it.
-        Notification::assertSentOnDemandTimes(StepStuck::class, 2);
-        [$trying, $stopped] = array_column($this->allData($auth, 'alert'), 'message');
+        // A person hears three times: it is trying again, twice, then a
+        // person must finish it.
+        Notification::assertSentTimes(StepStuck::class, 3);
+        Notification::assertSentToTimes($this->inCharge, StepStuck::class, 3);
+        [$trying, $again, $stopped] = array_column($this->allData($auth, 'alert'), 'message');
+        $this->assertSame($trying, $again);
         $this->assertStringContainsString('stuck at the pick step', $trying);
         $this->assertStringContainsString('trying the step again', $trying);
         $this->assertStringContainsString('stopped at the pick step', $stopped);
@@ -474,11 +495,11 @@ class EvenMoreTroublesTest extends TestCase
         Notification::fake();
         $this->freezeTime();
         $auth = $this->signedLetter();
-        $job = new \ReflectionClass(SendLetter::class);
-        $tries = $job->getProperty('tries')->getDefaultValue();
-        $backoff = $job->getProperty('backoff')->getDefaultValue();
-        $this->assertGreaterThan(1, $tries);
-        $this->assertNotEmpty($backoff);
+        // The plan's default: three tries, the send itself and two from
+        // the queue, with a wait before each of the two.
+        $this->assertSame(3, config('prior-auth.retry.send.tries'));
+        $waits = config('prior-auth.retry.send.wait_seconds');
+        $this->assertCount(2, $waits);
 
         // Busy now, and on the first try from the queue.
         app(FakeFax::class)->lineBusy(2);
@@ -489,22 +510,22 @@ class EvenMoreTroublesTest extends TestCase
         $this->assertSame(['by' => 'fax', 'to' => 'Sample Health Plan', 'result' => 'line busy'], $this->lastData($auth, 'send'));
         $queued = DB::table('jobs')->sole();
         $this->assertSame(SendLetter::class, json_decode($queued->payload, true)['displayName']);
-        $this->assertSame(now()->getTimestamp() + $backoff[0], (int) $queued->available_at);
+        $this->assertSame(now()->getTimestamp() + $waits[0], (int) $queued->available_at);
 
         // Not before the wait is over.
         $this->workOnce();
         $this->assertSame([], app(FakeFax::class)->sent);
 
-        // Busy again. The queue puts it back for the job's own backoff.
-        $this->travel($backoff[0])->seconds();
+        // Busy again. The queue puts it back for the next wait.
+        $this->travel($waits[0])->seconds();
         $this->workOnce();
         $this->assertSame([], app(FakeFax::class)->sent);
         $queued = DB::table('jobs')->sole();
         $this->assertSame(1, (int) $queued->attempts);
-        $this->assertSame(now()->getTimestamp() + $backoff[0], (int) $queued->available_at);
+        $this->assertSame(now()->getTimestamp() + $waits[1], (int) $queued->available_at);
 
-        // Then the line is free, and the letter goes, once.
-        $this->travel($backoff[0])->seconds();
+        // Then the line is free, and the letter goes, once, on the last try.
+        $this->travel($waits[1])->seconds();
         $this->workOnce();
         $this->assertCount(1, app(FakeFax::class)->sent);
         $this->assertSame('sent', $auth->fresh()->status);
@@ -591,7 +612,7 @@ class EvenMoreTroublesTest extends TestCase
         // Nothing went out yet, so a prescriber may still say no.
         PriorAuthRun::decline($auth->fresh(), $this->prescriber(), 'not needed');
 
-        $this->travel(1)->minutes();
+        $this->travelToNextJob();
         $this->workOnce();
 
         $this->assertNothingWasSent();
@@ -624,13 +645,13 @@ class EvenMoreTroublesTest extends TestCase
 
         // The queue tries again until its tries are used up.
         for ($i = 0; $i < 10 && DB::table('jobs')->count() > 0; $i++) {
-            $this->travel(1)->minutes();
+            $this->travelToNextJob();
             $this->workOnce();
         }
 
         // Every try was for the copy only. The plan got the letter once.
-        $tries = (new \ReflectionClass(SendLetter::class))->getProperty('tries')->getDefaultValue();
-        $this->assertSame(1 + $tries, $filings());
+        // The first try was the send itself.
+        $this->assertSame(config('prior-auth.retry.send.tries'), $filings());
         $this->assertCount(1, app(FakeFax::class)->sent);
         $this->assertSame([], app(FakeEhrServer::class)->filed);
         $this->assertCount(1, array_filter($this->allData($auth, 'send'), fn (array $row) => $row['by'] === 'fax'));
@@ -656,7 +677,7 @@ class EvenMoreTroublesTest extends TestCase
         $this->assertCount(1, app(FakeFax::class)->sent);
         $this->assertSame([], app(FakeEhrServer::class)->filed);
 
-        $this->travel(1)->minutes();
+        $this->travelToNextJob();
         $this->workOnce();
 
         // The later try filed the copy and sent nothing else.

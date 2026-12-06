@@ -8,9 +8,9 @@ use Illuminate\Notifications\Notification;
 use Illuminate\Notifications\Slack\SlackMessage;
 
 /**
- * The alert staff get when a drafted letter has waited past its time for
- * a signature. It goes out on the same three channels as StepStuck: Slack,
- * mail, and text.
+ * The alert people get when a drafted letter has waited past its time for
+ * a signature. It goes to the same people, by the same ways, as StepStuck:
+ * prior-auth.alerts.to and prior-auth.alerts.by.
  *
  * Like that alert, it names the step and never the patient.
  */
@@ -19,7 +19,7 @@ class SignatureOverdue extends Notification
     /** @return list<string> */
     public function via(object $notifiable): array
     {
-        return ['slack', 'mail', 'vonage'];
+        return config('prior-auth.alerts.by');
     }
 
     public function message(): string

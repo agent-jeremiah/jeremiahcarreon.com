@@ -135,6 +135,6 @@ class NormalRunTest extends TestCase
         $this->beats();
 
         Notification::assertNothingSent();
-        Notification::assertSentOnDemandTimes(StepStuck::class, 0);
+        Notification::assertSentTimes(StepStuck::class, 0);
     }
 }
