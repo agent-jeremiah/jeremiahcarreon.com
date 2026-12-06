@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { STATIONS } from "../src/jobs/prior-authorization";
 
 // The home page is a stage. The design the owner picked on 5 December
 // 2026: a headline, his nine items as channels, and a stage that plays a
@@ -323,10 +324,12 @@ test.describe("the stage's controls", () => {
     await expect(caption(page)).toHaveText(CAPTIONS[1] ?? "");
     await page.keyboard.press("ArrowLeft");
     await expect(caption(page)).toHaveText(CAPTIONS[0] ?? "");
+    // The note box is on the screen at the letter.
+    await dots(page).nth(4).click();
     const note = page.getByLabel("Add a note for the next run");
     await note.fill("abc");
-    await note.press("ArrowRight");
-    await expect(caption(page)).toHaveText(CAPTIONS[0] ?? "");
+    await note.press("ArrowLeft");
+    await expect(caption(page)).toHaveText(CAPTIONS[4] ?? "");
   });
 
   test("a swipe on the scene moves one step, and a short drag does nothing", async ({
@@ -437,6 +440,7 @@ test.describe("the letter, and its three ways out", () => {
 
   test("a note goes in as text, never as markup", async ({ page }) => {
     await open(page);
+    await dots(page).nth(4).click();
     const note = '<img src="x" alt="planted">';
     await page.getByLabel("Add a note for the next run").fill(note);
     await page.getByLabel("Run again from").selectOption({ label: "Send it" });
@@ -451,6 +455,7 @@ test.describe("the letter, and its three ways out", () => {
     page,
   }) => {
     await open(page);
+    await dots(page).nth(4).click();
     await expect(
       stage(page).getByText(
         "Scripted demo with sample data. Not the flow of any real system.",
@@ -735,15 +740,17 @@ test.describe("the camera, the job, and the machine as the control", () => {
       input.value = "1.5";
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    // Half way from the EHR to the agent: 220 to 440 units along.
-    expect(await jobX()).toBeCloseTo(330, 0);
+    // Half way from the EHR to the agent.
+    const ehr = STATIONS.ehr - STATIONS.desk;
+    const agent = STATIONS.agent - STATIONS.desk;
+    expect(await jobX()).toBeCloseTo((ehr + agent) / 2, 0);
     await timeline.evaluate((input: HTMLInputElement) => {
       input.value = "2.4";
       input.dispatchEvent(new Event("input", { bubbles: true }));
       input.dispatchEvent(new Event("change", { bubbles: true }));
     });
     await expect(caption(page)).toHaveText(CAPTIONS[2] ?? "");
-    expect(await jobX()).toBeCloseTo(440, 0);
+    expect(await jobX()).toBeCloseTo(agent, 0);
     await expect(timeline).toHaveValue("2");
     await context.close();
   });
@@ -796,5 +803,150 @@ test.describe("the camera, the job, and the machine as the control", () => {
     await expect(sticky).toBeVisible();
     await expect(sticky).toContainText("skip the diagnosis");
     await expect(caption(page)).toHaveText(CAPTIONS[3] ?? "");
+  });
+});
+
+// The stage is a screen: the owner's idea, with his yes on 6 December
+// 2026. A monitor the full width of the page, about 16 by 9. A title card
+// before Play. A slim player bar. The scene fills the screen, drawn with
+// big, real objects. Mail, Fax, Email, and the note appear inside it, at
+// the letter.
+test.describe("the screen", () => {
+  const screen = (page: Page) => stage(page).locator("[data-screen]");
+  const boxOf = async (page: Page, selector: string) => {
+    const box = await page.locator(selector).first().boundingBox();
+    if (box === null) throw new Error(`${selector} has no box.`);
+    return box;
+  };
+  const inside = (
+    inner: { x: number; y: number; width: number; height: number },
+    outer: { x: number; y: number; width: number; height: number },
+  ) =>
+    inner.x >= outer.x - 1 &&
+    inner.y >= outer.y - 1 &&
+    inner.x + inner.width <= outer.x + outer.width + 1 &&
+    inner.y + inner.height <= outer.y + outer.height + 1;
+
+  test("is the full width of the page, and about 16 by 9", async ({ page }) => {
+    await page.goto("/");
+    const box = await boxOf(page, "[data-screen]");
+    const column = await boxOf(page, "main");
+    expect(box.width / box.height).toBeGreaterThan(1.7);
+    expect(box.width / box.height).toBeLessThan(1.85);
+    expect(box.width).toBeGreaterThan(column.width * 0.85);
+  });
+
+  test("shows a title card before Play: my name, the page's one heading, and one big Play", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ reducedMotion: "reduce" });
+    const page = await context.newPage();
+    await page.goto("/");
+    const card = screen(page).locator("[data-title-card]");
+    await expect(card).toBeVisible();
+    await expect(card.getByRole("heading", { level: 1 })).toHaveText(
+      "I build software that takes the busywork off your team.",
+    );
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    await expect(card).toContainText("Jeremiah Carreon");
+    await card.getByRole("button", { name: "Play the demo" }).click();
+    await expect(card).toHaveCSS("opacity", "0");
+    await expect(button(page, "Pause")).toBeVisible();
+    await context.close();
+  });
+
+  test("a jump also takes the title card away", async ({ browser }) => {
+    const context = await browser.newContext({ reducedMotion: "reduce" });
+    const page = await context.newPage();
+    await page.goto("/");
+    await dots(page).nth(2).click();
+    await expect(screen(page).locator("[data-title-card]")).toHaveCSS(
+      "opacity",
+      "0",
+    );
+    await context.close();
+  });
+
+  test("the caption is a subtitle on the screen, and the scripted line stays on it", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const box = await boxOf(page, "[data-screen]");
+    expect(inside(await boxOf(page, "[data-caption]"), box)).toBe(true);
+    expect(inside(await boxOf(page, "[data-stage] .notice"), box)).toBe(true);
+  });
+
+  test("the player bar holds Play, Back, Next, and the timeline, under the picture", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const bar = stage(page).locator("[data-player-bar]");
+    for (const name of ["Play", "Back", "Next"]) {
+      await expect(
+        bar.getByRole("button", { name, exact: true }),
+      ).toBeVisible();
+    }
+    await expect(bar.getByRole("slider", { name: "Timeline" })).toBeVisible();
+    const screenBox = await boxOf(page, "[data-screen]");
+    const barBox = await boxOf(page, "[data-player-bar]");
+    expect(barBox.y).toBeGreaterThanOrEqual(screenBox.y + screenBox.height - 1);
+  });
+
+  test("Mail, Fax, Email, and the note are on the screen at the letter, and not before", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ reducedMotion: "reduce" });
+    const page = await context.newPage();
+    await page.goto("/");
+    const panel = stage(page).locator("[data-send-panel]");
+    for (const at of [0, 1, 2, 3]) {
+      await dots(page).nth(at).click();
+      await expect(panel, String(at)).toBeHidden();
+    }
+    for (const at of [4, 5]) {
+      await dots(page).nth(at).click();
+      await expect(panel, String(at)).toBeVisible();
+      expect(
+        inside(
+          await boxOf(page, "[data-send-panel]"),
+          await boxOf(page, "[data-screen]"),
+        ),
+        String(at),
+      ).toBe(true);
+    }
+    await context.close();
+  });
+
+  test("the scene is drawn with big, real objects, not icon tiles", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const screenBox = await boxOf(page, "[data-screen]");
+    for (const object of [
+      "desk",
+      "cabinet",
+      "worker",
+      "writing-desk",
+      "mailbox",
+      "fax",
+      "inbox",
+    ]) {
+      const box = await boxOf(page, `[data-object="${object}"]`);
+      expect(box.width, object).toBeGreaterThan(screenBox.width * 0.05);
+      expect(box.height, object).toBeGreaterThan(screenBox.height * 0.12);
+    }
+    await expect(stage(page).locator(".tile")).toHaveCount(0);
+  });
+
+  test("it moves a little even at rest", async ({ page }) => {
+    await page.goto("/");
+    const moving = await screen(page).evaluate((box) =>
+      box
+        .getAnimations({ subtree: true })
+        .some(
+          (one) => one instanceof CSSAnimation && one.playState === "running",
+        ),
+    );
+    expect(moving).toBe(true);
   });
 });
