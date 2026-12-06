@@ -305,19 +305,14 @@ describe("the recordings the Worker plays", () => {
     if (files.length > 0) expect(RECORDINGS).toEqual(readRecordings(folder));
   });
 
-  // The three real recordings are agent-jeremiah's, and land in
-  // chat/recorded/ when he merges. Until then the folder is empty, and
-  // there is nothing to hold the chips against.
-  test.skipIf(files.length === 0)(
-    "start with the chips' words exactly, one for each chip",
-    () => {
-      for (const chip of CHIPS) {
-        const recording = RECORDINGS.find((one) => one.id === chip.id);
-        expect(recording?.chip, chip.id).toBe(chip.text);
-        expect(recording?.turns[0]?.visitor).toBe(chip.text);
-        expect(recording?.trade).toBe(chip.trade);
-      }
-      expect(RECORDINGS).toHaveLength(CHIPS.length);
-    },
-  );
+  // The three real recordings, one for each chip under the box.
+  test("start with the chips' words exactly, one for each chip", () => {
+    for (const chip of CHIPS) {
+      const recording = RECORDINGS.find((one) => one.id === chip.id);
+      expect(recording?.chip, chip.id).toBe(chip.text);
+      expect(recording?.turns[0]?.visitor).toBe(chip.text);
+      expect(recording?.trade).toBe(chip.trade);
+    }
+    expect(RECORDINGS).toHaveLength(CHIPS.length);
+  });
 });
