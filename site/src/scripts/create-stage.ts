@@ -459,6 +459,24 @@ export async function drawScript(
   }
 }
 
+/**
+ * Puts the stage back as the page opened, for Start over: the run stops,
+ * any change on show ends, and the empty desk comes back.
+ */
+export function resetStage(): void {
+  showing?.();
+  showing = undefined;
+  standing = [];
+  before = null;
+  drawn = 0;
+  const old = holderNow();
+  if (old === null || !(pristine instanceof HTMLElement)) return;
+  if (old.classList.contains("playing")) {
+    old.querySelector<HTMLButtonElement>('[data-action="play"]')?.click();
+  }
+  old.replaceWith(pristine.cloneNode(true));
+}
+
 const CAMERA = "camera";
 /** A close shot of one station, as the engine frames one. */
 const closeOn = (x: number): Change => ({ dx: x, dy: 405, s: 640, sx: 460 });
@@ -561,7 +579,19 @@ function showChange(
   };
 
   let wideNow = show.first;
+  let timer: number | undefined;
   const sync = () => {
+    // A run that starts, by Play or by a trouble from Break it, ends the
+    // change on show. The wide shot must not cut in on it.
+    // A class removed that is not there still writes the attribute, and
+    // this would hear itself, so it checks first.
+    if (
+      !root.classList.contains("at-start") &&
+      root.classList.contains("changing")
+    ) {
+      window.clearTimeout(timer);
+      root.classList.remove("changing");
+    }
     const resting =
       root.classList.contains("at-start") &&
       root.classList.contains("redrawn") &&
@@ -586,7 +616,6 @@ function showChange(
     sync();
   };
 
-  let timer: number | undefined;
   if (!show.first) {
     if (caption !== null && show.caption !== "") {
       caption.textContent = show.caption;
@@ -597,13 +626,6 @@ function showChange(
       root.classList.add("changing");
       handle.shoot(closeOn(show.focus.x), reduce ? 0 : 600);
       timer = window.setTimeout(toWide, (reduce ? 0 : 950) + HOLD);
-      // Play before the hold is over goes straight on.
-      root
-        .querySelector('[data-action="play"]')
-        ?.addEventListener("click", () => {
-          window.clearTimeout(timer);
-          root.classList.remove("changing");
-        });
     }
   }
 
