@@ -1,0 +1,27 @@
+---
+// A person's hand, holding a pen, that signs.
+import { L, n, shift } from "./draw";
+
+interface Props {
+  /** The x of its station's middle. */
+  x: number;
+}
+
+const { x } = Astro.props;
+---
+
+<g transform={shift(x, L)}>
+  {/* The hand that signs. */}
+  <g class="hand" data-part="hand2">
+    <path class="pen-body" d={`M${n(L - 52)} 452 l46 -62`}></path>
+    <path
+      class="skin"
+      d={`M${n(L - 22)} 392 q0 -24 24 -26 h12 q24 0 24 26 v20 q0 20 -22 20 h-16 q-22 0 -22 -20 Z`}
+    ></path>
+    <path
+      class="skin"
+      d={`M${n(L - 22)} 400 q-14 4 -14 16 q2 10 12 6 l10 -8 Z`}
+    ></path>
+    <rect class="cuff" x={L - 18} y="430" width="54" height="14" rx="6"></rect>
+  </g>
+</g>

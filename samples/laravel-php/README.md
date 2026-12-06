@@ -1,0 +1,61 @@
+# Prior authorization sample in Laravel
+
+This is a small Laravel app that does one job. Staff press one button for one patient. The app asks the EHR for the patient's record, picks the fields the letter needs, and drafts a prior authorization letter. A prescriber signs it, and the app sends it to the plan.
+
+Everything here is invented sample data. The EHR, the fax, the mail, and the email are fakes that record what they would do. The pick is a recorded model reply, read from `data/recorded-pick.json`. No model is called and no API key is used. The container has no network, and the sample needs no account.
+
+## What it shows
+
+- **Who may do it.** A policy says staff may start a prior authorization and only a prescriber may sign. A guest is refused before the EHR is asked.
+- **Sent twice.** Each press carries an idempotency key. A second press with the same key gets the first result back and starts nothing.
+- **The ledger.** Every step adds one row with a short message. Rows are never changed or deleted. The model refuses, and so does the table. The trace is built from the rows.
+- **A person signs.** The letter is drafted, then signed. An unsigned letter is never sent.
+- **A missing field.** If the record lacks a field the letter needs, the run stops in "needs review" and no letter is drafted.
+- **The queue.** The run is a queued job. When the EHR gives no answer, staff get one alert on Slack, mail, and text, and the queue tries the job again with the job's own tries and backoff.
+- **The EHR call.** The EHR is asked through Laravel's HTTP client, with a timeout. "No answer" is that timeout.
+
+In this sample the three alert channels write to a local outbox, and nothing is sent. The database is SQLite in memory, so each run starts empty.
+
+## Run it
+
+You need Docker. From this folder:
+
+```sh
+docker compose run --rm sample php artisan prior-auth:run
+```
+
+It prints one JSON line for each row the run added to the ledger. Two options change the run:
+
+- `--fail-at=request`: the EHR gives no answer on the first try.
+- `--trouble=ehr-down`, `sent-twice`, `wrong-person`, or `missing-field`: one of the four troubles.
+
+## Test it
+
+```sh
+docker compose run --rm sample php artisan test
+```
+
+The first command builds the image. The code is copied into the image, so after you change a file, run `docker compose build` before you run it again.
+
+The tests use the database queue driver and Laravel's real worker. The sync driver runs a job once and has no retry, so it can't show the job's own tries and backoff.
+
+## Where things are
+
+- `app/PriorAuth/PriorAuthRun.php`: the job, step by step. Each step is marked with a `// step:` comment for the site's code view. Two troubles are marked there with `// trouble:`.
+- `app/Policies/PriorAuthorizationPolicy.php`: who may start and who may sign.
+- `app/Models/PriorAuthorization.php`: one request for each idempotency key.
+- `app/Models/LedgerEntry.php` and `database/migrations/`: the ledger and its table.
+- `app/PriorAuth/HttpEhr.php` and `app/PriorAuth/FakeEhrServer.php`: the EHR call and the fake at the other end.
+- `app/Notifications/StepStuck.php`: the alert, one notification on three channels.
+- `app/Console/Commands/RunPriorAuth.php`: the command that plays the people and prints the trace.
+- `data/`: the sample patient record, the recorded model reply, and the letter template.
+- `trace.json`, `trace-fail.json`, and one `trace-<trouble>.json` for each trouble. A test checks that a fresh run prints each exactly.
+- `site.json`: what the site's code view shows.
+
+## Changing the packages
+
+Composer runs in Docker too. After `composer update`, a script takes the package authors' email addresses out of `composer.lock`.
+
+```sh
+docker run --rm -v "$PWD":/app -w /app composer:2.11.3@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365 update
+```

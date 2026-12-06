@@ -1,0 +1,118 @@
+---
+// The records cabinet: three drawers, three lights, a clock ring, and a
+// stamp arm for a request that comes twice. A kit object.
+import { E, FLOOR, n, shift } from "./draw";
+
+interface Props {
+  /** The x of its station's middle. */
+  x: number;
+}
+
+const { x } = Astro.props;
+const drawers = [305, 405, 505].map((top) => ({ top, middle: top + 45 }));
+---
+
+<g transform={shift(x, E)}>
+  {/* The EHR: a violet records cabinet, three drawers, three lights. */}
+  <g
+    class="station"
+    data-station="ehr"
+    role="button"
+    tabindex="0"
+    aria-label="The EHR: go to its step"
+  >
+    <ellipse class="spot" cx={E} cy="320" rx="200" ry="240"></ellipse>
+    <ellipse class="shadow" cx={E} cy={FLOOR + 3} rx="120" ry="12"></ellipse>
+    <g class="lift" data-object="cabinet">
+      <rect
+        class="violet"
+        x={E - 80}
+        y="290"
+        width="160"
+        height="310"
+        rx="14"
+      ></rect>
+      {drawers.map((drawer, at) => (
+        <>
+          <rect
+            class="ground"
+            x={E - 68}
+            y={drawer.top}
+            width="136"
+            height="88"
+            rx="6"
+          />
+          <g data-part={`drawer${String(at + 1)}`}>
+            <rect
+              class="violet"
+              x={E - 68}
+              y={drawer.top}
+              width="136"
+              height="88"
+              rx="6"
+            />
+            <rect
+              class="sheen"
+              x={E - 68}
+              y={drawer.top}
+              width="136"
+              height="88"
+              rx="6"
+            />
+            <rect
+              class="steel"
+              x={E - 20}
+              y={drawer.middle - 5}
+              width="40"
+              height="10"
+              rx="5"
+            />
+          </g>
+        </>
+      ))}
+      {[-40, 0, 40].map((offset, at) => (
+        <circle
+          class="good"
+          data-part={`light${String(at + 1)}`}
+          cx={E + offset}
+          cy="276"
+          r="9"
+        />
+      ))}
+      {/* A ring that fills like a clock while the EHR is asked. */}
+      <circle
+        class="ring-track"
+        data-part="ring-track"
+        cx={E}
+        cy="226"
+        r="24"
+      ></circle>
+      <path
+        class="ring-fill"
+        data-part="ring-fill"
+        pathLength="1"
+        d={`M${n(E)} 202 a24 24 0 1 1 -0.01 0`}
+      ></path>
+      <circle
+        class="ring-red"
+        data-part="ring-red"
+        cx={E}
+        cy="226"
+        r="24"
+      ></circle>
+    </g>
+    {/* The stamp arm, for a request that arrives twice. */}
+    <g data-part="stamp">
+      <rect class="pivot" x={E + 30} y="140" width="120" height="120"></rect>
+      <path class="stamp-arm" d={`M${n(E + 90)} 200 L${n(E + 38)} 246`}></path>
+      <rect
+        class="coral"
+        x={E + 20}
+        y="240"
+        width="36"
+        height="16"
+        rx="4"
+      ></rect>
+    </g>
+  </g>
+</g>

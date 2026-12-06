@@ -1,0 +1,3 @@
+{"step":"press","data":{"patient":"Pat Example"}}
+{"step":"watch","data":{"stuck":"Ask the EHR"}}
+{"step":"alert","data":{"channels":"slack, mail, text"}}

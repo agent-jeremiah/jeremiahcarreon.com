@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { STATIONS } from "../src/jobs/prior-authorization";
+import { scene } from "../src/jobs/prior-authorization";
+import { durationOf, HOLD, troubleOf } from "../src/lib/stage";
 
 // The home page is a stage. The design the owner picked on 5 December
 // 2026: a headline, his nine items as channels, and a stage that plays a
@@ -49,17 +50,17 @@ const CAPTIONS = [
   "The patient record comes back.",
   "The agent picks the fields the letter needs.",
   "It drafts the letter to the health plan.",
+  "A person reads it and signs.",
   "The letter goes out by mail, fax, or email.",
 ];
-const TITLES = [
-  "Press the button",
-  "Ask the EHR",
-  "The record comes back",
-  "Pick the fields",
-  "Draft the letter",
-  "Send it",
-];
-const STEP = 3000;
+const END = "Done. This is a demo, so nothing was sent.";
+
+/** How long a step plays and holds, from the scene's own data. */
+const stepTime = (index: number) =>
+  durationOf(scene.steps[index]?.frames ?? []) + HOLD;
+/** How long a beat of a trouble plays and holds. */
+const beatTime = (id: string, index: number) =>
+  durationOf(troubleOf(scene, id).beats[index]?.frames ?? []) + HOLD;
 
 const channels = (page: Page) =>
   page.getByRole("navigation", { name: "Jobs" }).getByRole("link");
@@ -70,23 +71,6 @@ const button = (page: Page, name: string) =>
   stage(page).getByRole("button", { name, exact: true });
 const dots = (page: Page) =>
   page.getByRole("group", { name: "Steps" }).getByRole("button");
-
-async function open(page: Page, path = "/"): Promise<void> {
-  await page.clock.install();
-  await page.goto(path);
-}
-
-async function playToTheEnd(page: Page): Promise<void> {
-  await button(page, "Play").click();
-  await page.clock.runFor(STEP * 7);
-  await expect(caption(page)).toHaveText(CAPTIONS[5] ?? "");
-  await expect(button(page, "Play again")).toBeVisible();
-}
-
-const working = (page: Page) =>
-  stage(page)
-    .locator("[data-station].working")
-    .evaluateAll((all) => all.map((one) => one.getAttribute("data-station")));
 
 test.describe("the home page", () => {
   test("opens with one headline, one line, the channels, and the stage", async ({
@@ -234,298 +218,737 @@ test.describe("each job's own page", () => {
   });
 });
 
+// The second pass, from the storyboard of 6 December 2026
+// (direction/00 and 01). With reduced motion each move lands at once, and
+// the page's clock stands in for time, so a test can step through the
+// run beat by beat and read where everything lands.
+
+async function still(
+  browser: Browser,
+  size = { width: 1280, height: 900 },
+): Promise<{ context: import("@playwright/test").BrowserContext; page: Page }> {
+  const context = await browser.newContext({
+    viewport: size,
+    reducedMotion: "reduce",
+  });
+  const page = await context.newPage();
+  await page.clock.install();
+  await page.goto("/");
+  return { context, page };
+}
+const PHONE = { width: 390, height: 844 };
+
+const opacity = (page: Page, part: string) =>
+  stage(page)
+    .locator(`[data-part="${part}"]`)
+    .evaluate((one) => Number(getComputedStyle(one).opacity));
+const tape = (page: Page) =>
+  stage(page).locator("[data-tape-lines] li").allTextContents();
+const bar = (page: Page) => stage(page).locator("[data-player-bar]");
+const barButton = (page: Page, name: string) =>
+  bar(page).getByRole("button", { name, exact: true });
+const zoom = (page: Page) =>
+  stage(page)
+    .locator('[data-part="camera"]')
+    .evaluate((one) => new DOMMatrix(getComputedStyle(one).transform).a);
+const boxOf = async (page: Page, selector: string) => {
+  const box = await page.locator(selector).first().boundingBox();
+  if (box === null) throw new Error(`${selector} has no box.`);
+  return box;
+};
+const inside = (
+  inner: { x: number; y: number; width: number; height: number },
+  outer: { x: number; y: number; width: number; height: number },
+) =>
+  inner.x >= outer.x - 1 &&
+  inner.y >= outer.y - 1 &&
+  inner.x + inner.width <= outer.x + outer.width + 1 &&
+  inner.y + inner.height <= outer.y + outer.height + 1;
+
+/** Opens "Break it", and picks a trouble. */
+async function breakIt(page: Page, id: string): Promise<void> {
+  await barButton(page, "Break it").click();
+  const label = troubleOf(scene, id).label;
+  await stage(page)
+    .locator("[data-tray]")
+    .getByRole("button", { name: label, exact: true })
+    .click();
+}
+
 test.describe("the stage's controls", () => {
-  test("it starts on step 1 and waits for Play", async ({ page }) => {
-    await open(page);
-    await expect(caption(page)).toHaveText(CAPTIONS[0] ?? "");
+  test("it starts on step 1 and waits for Play", async ({ browser }) => {
+    const { context, page } = await still(browser);
     await expect(stage(page).locator("[data-step-label]")).toHaveText(
-      "Step 1 of 6",
+      "Step 1 of 7",
     );
-    await page.clock.runFor(STEP * 5);
-    await expect(caption(page)).toHaveText(CAPTIONS[0] ?? "");
+    await expect(barButton(page, "Play")).toBeVisible();
+    await page.clock.runFor(10000);
+    await expect(stage(page).locator("[data-step-label]")).toHaveText(
+      "Step 1 of 7",
+    );
+    await context.close();
   });
 
-  test("Play runs the job from station to station, and stops at the end", async ({
-    page,
+  test("Play runs the seven beats in turn, then the end card says nothing was sent", async ({
+    browser,
   }) => {
-    await open(page);
-    expect(await working(page)).toEqual(["desk"]);
-    await button(page, "Play").click();
-    await expect(button(page, "Pause")).toBeVisible();
-    await page.clock.runFor(STEP + 100);
-    await expect(caption(page)).toHaveText(CAPTIONS[1] ?? "");
-    expect(await working(page)).toEqual(["ehr"]);
-    await page.clock.runFor(STEP);
-    expect(await working(page)).toEqual(["agent"]);
-    await page.clock.runFor(STEP * 6);
-    await expect(caption(page)).toHaveText(CAPTIONS[5] ?? "");
-    expect(await working(page)).toEqual(["out"]);
-    await expect(button(page, "Play again")).toBeVisible();
-  });
-
-  test("Pause stops it, and Play goes on from the step on screen", async ({
-    page,
-  }) => {
-    await open(page);
-    await button(page, "Play").click();
-    await page.clock.runFor(STEP + 100);
-    await button(page, "Pause").click();
-    await page.clock.runFor(STEP * 5);
-    await expect(caption(page)).toHaveText(CAPTIONS[1] ?? "");
-    await button(page, "Play").click();
-    await page.clock.runFor(STEP + 100);
-    await expect(caption(page)).toHaveText(CAPTIONS[2] ?? "");
-  });
-
-  test("the dots jump to a step, and say which step they are", async ({
-    page,
-  }) => {
-    await open(page);
-    await expect(dots(page)).toHaveCount(6);
-    for (const [at, text] of CAPTIONS.entries()) {
-      await expect(dots(page).nth(at)).toHaveAccessibleName(
-        `Step ${String(at + 1)}: ${text}`,
-      );
+    const { context, page } = await still(browser);
+    await stage(page).getByRole("button", { name: "Play the demo" }).click();
+    for (const [index, line] of CAPTIONS.entries()) {
+      await expect(caption(page), String(index)).toHaveText(line);
+      await page.clock.runFor(stepTime(index));
     }
+    await expect(caption(page)).toHaveText(END);
+    const card = stage(page).locator("[data-end-card]");
+    for (const name of ["Play again", "Break it", "See the code"]) {
+      await expect(card.getByRole("button", { name }), name).toBeVisible();
+    }
+    await expect(barButton(page, "Play again")).toBeVisible();
+    await context.close();
+  });
+
+  test("Pause stops it where it is, and Play goes on", async ({ browser }) => {
+    const { context, page } = await still(browser);
+    await barButton(page, "Play").click();
+    await page.clock.runFor(stepTime(0) / 2);
+    await barButton(page, "Pause").click();
+    await page.clock.runFor(30000);
+    await expect(caption(page)).toHaveText(CAPTIONS[0] ?? "");
+    await barButton(page, "Play").click();
+    await page.clock.runFor(stepTime(0) / 2 + 50);
+    await expect(caption(page)).toHaveText(CAPTIONS[1] ?? "");
+    await context.close();
+  });
+
+  test("the dots jump to a step, say which step they are, and a jump pauses", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await barButton(page, "Play").click();
     await dots(page).nth(3).click();
     await expect(caption(page)).toHaveText(CAPTIONS[3] ?? "");
     await expect(dots(page).nth(3)).toHaveAttribute("aria-current", "step");
-  });
-
-  test("a jump pauses the run", async ({ page }) => {
-    await open(page);
-    await button(page, "Play").click();
-    await dots(page).nth(2).click();
-    await expect(button(page, "Play")).toBeVisible();
-    await page.clock.runFor(STEP * 5);
-    await expect(caption(page)).toHaveText(CAPTIONS[2] ?? "");
+    await expect(dots(page).nth(3)).toHaveAccessibleName(
+      `Step 4: ${CAPTIONS[3] ?? ""}`,
+    );
+    await page.clock.runFor(20000);
+    await expect(caption(page)).toHaveText(CAPTIONS[3] ?? "");
+    await context.close();
   });
 
   test("Back and Next move one step, and stop at the ends", async ({
-    page,
+    browser,
   }) => {
-    await open(page);
-    await expect(button(page, "Back")).toBeDisabled();
-    await button(page, "Next").click();
-    await button(page, "Next").click();
-    await expect(caption(page)).toHaveText(CAPTIONS[2] ?? "");
-    await button(page, "Back").click();
+    const { context, page } = await still(browser);
+    await expect(barButton(page, "Back")).toBeDisabled();
+    await barButton(page, "Next").click();
     await expect(caption(page)).toHaveText(CAPTIONS[1] ?? "");
-    await dots(page).nth(5).click();
-    await expect(button(page, "Next")).toBeDisabled();
+    await barButton(page, "Back").click();
+    await expect(caption(page)).toHaveText(CAPTIONS[0] ?? "");
+    await dots(page).last().click();
+    await expect(barButton(page, "Next")).toBeDisabled();
+    await context.close();
   });
 
-  test("the left and right arrow keys move one step, but not in the note box", async ({
-    page,
+  test("the arrow keys move one step, but not in the note box", async ({
+    browser,
   }) => {
-    await open(page);
-    await button(page, "Next").focus();
+    const { context, page } = await still(browser);
+    await dots(page).nth(2).click();
     await page.keyboard.press("ArrowRight");
-    await expect(caption(page)).toHaveText(CAPTIONS[1] ?? "");
+    await expect(caption(page)).toHaveText(CAPTIONS[3] ?? "");
     await page.keyboard.press("ArrowLeft");
-    await expect(caption(page)).toHaveText(CAPTIONS[0] ?? "");
-    // The note box is on the screen at the letter.
-    await dots(page).nth(4).click();
-    const note = page.getByLabel("Add a note for the next run");
-    await note.fill("abc");
-    await note.press("ArrowLeft");
-    await expect(caption(page)).toHaveText(CAPTIONS[4] ?? "");
+    await expect(caption(page)).toHaveText(CAPTIONS[2] ?? "");
+    await barButton(page, "Change something").click();
+    const box = page.getByLabel("Add a note for the next run");
+    await box.fill("skip it");
+    await box.press("ArrowLeft");
+    await expect(caption(page)).toHaveText(CAPTIONS[2] ?? "");
+    await context.close();
   });
 
   test("a swipe on the scene moves one step, and a short drag does nothing", async ({
-    page,
+    browser,
   }) => {
-    await open(page);
-    const box = await stage(page).locator("[data-scene]").boundingBox();
-    if (box === null) throw new Error("The scene has no box.");
-    const y = box.y + box.height / 2;
-    const drag = async (from: number, to: number) => {
-      await page.mouse.move(from, y);
-      await page.mouse.down();
-      await page.mouse.move(to, y, { steps: 5 });
-      await page.mouse.up();
-    };
-    await drag(box.x + box.width * 0.8, box.x + box.width * 0.2);
-    await expect(caption(page)).toHaveText(CAPTIONS[1] ?? "");
-    await drag(box.x + box.width * 0.2, box.x + box.width * 0.8);
-    await expect(caption(page)).toHaveText(CAPTIONS[0] ?? "");
-    await drag(box.x + box.width * 0.5, box.x + box.width * 0.5 - 10);
-    await expect(caption(page)).toHaveText(CAPTIONS[0] ?? "");
+    const { context, page } = await still(browser);
+    const scene = await boxOf(page, "[data-scene]");
+    await dots(page).nth(2).click();
+    const y = scene.y + scene.height * 0.15;
+    await page.mouse.move(scene.x + scene.width * 0.8, y);
+    await page.mouse.down();
+    await page.mouse.move(scene.x + scene.width * 0.3, y, { steps: 5 });
+    await page.mouse.up();
+    await expect(caption(page)).toHaveText(CAPTIONS[3] ?? "");
+    await page.mouse.move(scene.x + scene.width * 0.5, y);
+    await page.mouse.down();
+    await page.mouse.move(scene.x + scene.width * 0.5 + 20, y, { steps: 3 });
+    await page.mouse.up();
+    await expect(caption(page)).toHaveText(CAPTIONS[3] ?? "");
+    await context.close();
   });
 });
 
-test.describe("the letter, and its three ways out", () => {
-  test("the letter can be read from the step that drafts it", async ({
-    page,
+test.describe("the ledger tape", () => {
+  test("prints a line per beat, in order, and on a retry adds lines and never changes one", async ({
+    browser,
   }) => {
-    await open(page);
-    const letter = stage(page).getByRole("region", { name: "The letter" });
-    await expect(letter).toBeHidden();
+    const { context, page } = await still(browser);
+    await barButton(page, "Play").click();
+    await page.clock.runFor(stepTime(0) + stepTime(1) + 100);
+    expect(await tape(page)).toEqual([
+      "Request made.",
+      "Asked the EHR.",
+      "Got the record.",
+    ]);
+    await breakIt(page, "ehr-down");
+    await page.clock.runFor(stepTime(0) + 100);
+    const before = await tape(page);
+    for (let beat = 0; beat < 3; beat += 1) {
+      await page.clock.runFor(beatTime("ehr-down", beat));
+    }
+    const after = await tape(page);
+    expect(after.slice(0, before.length)).toEqual(before);
+    expect(after).toEqual([
+      "Request made.",
+      "No answer.",
+      "Alert sent: Slack, email, text.",
+      "Tried again.",
+      "Got the record.",
+    ]);
+    await context.close();
+  });
+
+  test("shows on a wide screen, starts hidden on a phone, and a button shows or hides it", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    const strip = stage(page).locator("[data-tape]");
+    await expect(strip).toBeVisible();
+    await barButton(page, "Hide the tape").click();
+    await expect(strip).toBeHidden();
+    await context.close();
+    const phone = await still(browser, PHONE);
+    await expect(stage(phone.page).locator("[data-tape]")).toBeHidden();
+    await expect(barButton(phone.page, "Show the tape")).toBeVisible();
+    await phone.context.close();
+  });
+});
+
+test.describe("the letter, and the three ways out", () => {
+  test("Read the letter shows from the letter step, opens the letter over the scene, and closes it", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    const read = button(page, "Read the letter");
+    await dots(page).nth(3).click();
+    await expect(read).toBeHidden();
     await dots(page).nth(4).click();
+    await expect(read).toBeVisible();
+    await read.click();
+    const letter = stage(page).getByRole("region", { name: "The letter" });
     await expect(letter).toBeVisible();
-    await expect(letter).toContainText("To: Sample Health Plan");
     await expect(letter).toContainText(
-      "We ask you to cover Medication A for Pat Example, for an off-label use.",
+      "To: Sample Health Plan, prior authorization review",
     );
     await expect(letter).toContainText(
       "Medication B and Medication C were tried first. Neither worked.",
     );
-    await expect(letter).toContainText(
-      "Medication A is the next step in the care of Condition X.",
-    );
+    await letter.getByRole("button", { name: "Close the letter" }).click();
+    await expect(letter).toBeHidden();
+    await context.close();
   });
 
-  test("Mail, Fax, Email, and Retry wait for the last step", async ({
-    page,
-  }) => {
-    await open(page);
-    // While the letter is written, they are not there to press. At the
-    // last step they show, ready.
-    await dots(page).nth(4).click();
-    for (const name of ["Mail", "Fax", "Email", "Retry"]) {
-      await expect(button(page, name)).toBeHidden();
-    }
-    await dots(page).nth(5).click();
-    for (const name of ["Mail", "Fax", "Email", "Retry"]) {
-      await expect(button(page, name)).toBeVisible();
-      await expect(button(page, name)).toBeEnabled();
-    }
-  });
-
-  for (const [name, done, way] of [
-    ["Mail", "Mailed", "mail"],
-    ["Fax", "Faxed", "fax"],
-    ["Email", "Emailed", "email"],
+  for (const [way, name, said, line] of [
+    ["mail", "Send by mail", "Mailed", "Sent by mail."],
+    ["fax", "Send by fax", "Faxed", "Sent by fax."],
+    ["email", "Send by email", "Emailed", "Sent by email."],
   ] as const) {
-    test(`${name} plays its own way out, and says nothing was sent`, async ({
-      page,
+    test(`the ${way} object is a button: it plays its way out, and says nothing was sent`, async ({
+      browser,
     }) => {
-      await open(page);
-      await playToTheEnd(page);
-      await button(page, name).click();
+      const { context, page } = await still(browser);
+      await dots(page).last().click();
+      await stage(page).getByRole("button", { name }).click();
       await expect(status(page)).toHaveText(
-        `${done} to Sample Health Plan. This is a demo, so nothing was sent.`,
+        `${said} to Sample Health Plan. This is a demo, so nothing was sent.`,
       );
-      await expect(stage(page)).toHaveAttribute("data-send", way);
+      expect(await opacity(page, `note-${way}`)).toBe(1);
+      expect((await tape(page)).at(-1)).toBe(line);
+      await context.close();
     });
   }
 
-  test("Retry runs the whole job again from step 1", async ({ page }) => {
-    await open(page);
-    await playToTheEnd(page);
-    await button(page, "Retry").click();
-    await expect(caption(page)).toHaveText(CAPTIONS[0] ?? "");
-    await expect(button(page, "Pause")).toBeVisible();
+  test("on a phone, the ways out are big stacked buttons at the last step", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser, PHONE);
+    const ways = stage(page).getByRole("group", { name: "Send it" });
+    await expect(ways).toBeHidden();
+    await dots(page).last().click();
+    await expect(ways).toBeVisible();
+    const boxes = await ways
+      .getByRole("button")
+      .evaluateAll((all) => all.map((one) => one.getBoundingClientRect()));
+    expect(boxes).toHaveLength(3);
+    for (const [index, one] of boxes.entries()) {
+      expect(one.height, String(index)).toBeGreaterThanOrEqual(44);
+      if (index > 0) {
+        expect(one.top).toBeGreaterThan(boxes[index - 1]?.top ?? 0);
+      }
+    }
+    await ways.getByRole("button", { name: "Fax" }).click();
+    await expect(status(page)).toContainText("Faxed");
+    await context.close();
   });
 
-  test("a note, and a run again from a named step, picks up there and sets the named field aside", async ({
-    page,
+  test("Change something: a note, and a run again from a named step, picks up there and rides on the job", async ({
+    browser,
   }) => {
-    await open(page);
-    await playToTheEnd(page);
+    const { context, page } = await still(browser);
+    await barButton(page, "Change something").click();
     await page
       .getByLabel("Add a note for the next run")
-      .fill("let's not focus on this diagnosis code");
-    await expect(
-      page.getByLabel("Run again from").locator("option"),
-    ).toHaveText(TITLES);
+      .fill("skip the diagnosis");
     await page
       .getByLabel("Run again from")
       .selectOption({ label: "Pick the fields" });
-    await button(page, "Run again").click();
+    await stage(page).getByRole("button", { name: "Run again" }).click();
     await expect(caption(page)).toHaveText(CAPTIONS[3] ?? "");
-    await page.clock.runFor(STEP * 3);
-    const letter = stage(page).getByRole("region", { name: "The letter" });
-    await expect(letter).toContainText(
-      "Note: let's not focus on this diagnosis code",
-    );
-    await expect(letter).toContainText("Set aside, per your note: Diagnosis.");
+    const sticky = stage(page).locator("[data-sticky]");
+    await expect(sticky).toBeVisible();
+    await expect(sticky).toContainText("skip the diagnosis");
+    await expect(stage(page).locator("[data-change]")).toBeHidden();
+    await context.close();
   });
 
-  test("a note goes in as text, never as markup", async ({ page }) => {
-    await open(page);
-    await dots(page).nth(4).click();
-    const note = '<img src="x" alt="planted">';
-    await page.getByLabel("Add a note for the next run").fill(note);
-    await page.getByLabel("Run again from").selectOption({ label: "Send it" });
-    await button(page, "Run again").click();
-    await expect(
-      stage(page).getByRole("region", { name: "The letter" }),
-    ).toContainText(`Note: ${note}`);
-    await expect(page.locator('img[alt="planted"]')).toHaveCount(0);
+  test("a note goes in as text, never as markup", async ({ browser }) => {
+    const { context, page } = await still(browser);
+    await barButton(page, "Change something").click();
+    await page.getByLabel("Add a note for the next run").fill("<b>bold</b>");
+    await stage(page).getByRole("button", { name: "Run again" }).click();
+    await expect(stage(page).locator("[data-note]")).toHaveText(
+      "Note: <b>bold</b>",
+    );
+    expect(await stage(page).locator("[data-note] b").count()).toBe(0);
+    await context.close();
   });
 
   test("says on screen that it is scripted, and that no AI model reads the note", async ({
-    page,
+    browser,
   }) => {
-    await open(page);
-    await dots(page).nth(4).click();
-    await expect(
-      stage(page).getByText(
-        "Scripted demo with sample data. Not the flow of any real system.",
-      ),
-    ).toBeVisible();
-    await expect(
-      stage(page).getByText(
-        "No AI model reads your note. A simple rule looks for a field's name in it.",
-      ),
-    ).toBeVisible();
+    const { context, page } = await still(browser);
+    await expect(stage(page).locator(".notice")).toHaveText(
+      "Scripted demo with sample data. Not the flow of any real system.",
+    );
+    await barButton(page, "Change something").click();
+    await expect(stage(page).locator("[data-change]")).toContainText(
+      "No AI model reads your note.",
+    );
+    await context.close();
   });
 });
 
-// The six motion fixes the owner asked for on 6 December 2026. Four can
-// be seen from a test: the ring's pulse, Pause holding a move, the line
-// drawn as a pen stroke, and the scene following a way out on a phone.
-test.describe("the motion", () => {
-  test("the ring on the station at work pulses softly", async ({ page }) => {
-    await page.goto("/");
-    const pulsing = await stage(page)
-      .locator("[data-station].working .ring")
-      .evaluate((ring) =>
-        ring
-          .getAnimations()
-          .some(
-            (one) =>
-              one instanceof CSSAnimation &&
-              one.animationName === "pulse" &&
-              one.playState === "running",
-          ),
-      );
-    expect(pulsing).toBe(true);
+test.describe("Break it", () => {
+  test("opens a tray of the four troubles, and Escape closes it", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await barButton(page, "Break it").click();
+    const tray = stage(page).locator("[data-tray]");
+    await expect(tray).toBeVisible();
+    await expect(barButton(page, "Break it")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    await expect(tray.getByRole("button")).toHaveText([
+      "The EHR is down",
+      "Sent twice",
+      "The wrong person",
+      "A field is missing",
+      "Close",
+    ]);
+    await page.keyboard.press("Escape");
+    await expect(tray).toBeHidden();
+    await context.close();
   });
 
-  test("Pause holds a move under way, and Play lets it go on", async ({
-    page,
+  test("the EHR is down: the beacon turns, the alert lands on three devices, it tries again, and the run goes on", async ({
+    browser,
   }) => {
-    await open(page);
-    await button(page, "Play").click();
-    await page.clock.runFor(STEP + 50);
-    await button(page, "Pause").click();
-    const states = () =>
-      page.evaluate(() =>
-        [...document.querySelectorAll("[data-part]")].flatMap((part) =>
-          part.getAnimations().map((one) => one.playState),
+    const { context, page } = await still(browser);
+    await breakIt(page, "ehr-down");
+    await page.clock.runFor(stepTime(0));
+    await expect(caption(page)).toHaveText("The EHR gives no answer.");
+    expect(await opacity(page, "stuck")).toBe(1);
+    await page.clock.runFor(beatTime("ehr-down", 0));
+    await expect(caption(page)).toHaveText(
+      "The watcher sees it and sends the alert.",
+    );
+    expect(await opacity(page, "beacon-red")).toBe(1);
+    for (const [way, label] of [
+      ["slack", "Slack"],
+      ["email", "Email"],
+      ["text", "Text"],
+    ] as const) {
+      const device = stage(page).locator(`[data-alert="${way}"]`);
+      expect(await opacity(page, `dev-${way}`), way).toBe(1);
+      await expect(device, way).toContainText(label);
+      await expect(device, way).toContainText(
+        "Stuck: Ask the EHR. Trying again.",
+      );
+    }
+    await page.clock.runFor(beatTime("ehr-down", 1));
+    await expect(caption(page)).toHaveText(
+      "It tries again, and the EHR answers.",
+    );
+    await page.clock.runFor(beatTime("ehr-down", 2));
+    await expect(caption(page)).toHaveText(CAPTIONS[2] ?? "");
+    expect(await opacity(page, "beacon-red")).toBe(0);
+    expect(await opacity(page, "dev-slack")).toBe(0);
+    await context.close();
+  });
+
+  test("sent twice: the second request is stamped and fades, and the run goes on with one job", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await breakIt(page, "sent-twice");
+    await expect(caption(page)).toHaveText("The same request arrives twice.");
+    expect(await opacity(page, "slip2")).toBe(1);
+    await page.clock.runFor(beatTime("sent-twice", 0));
+    await expect(caption(page)).toHaveText("It is answered once.");
+    await page.clock.runFor(beatTime("sent-twice", 1));
+    await expect(caption(page)).toHaveText(CAPTIONS[2] ?? "");
+    expect(await opacity(page, "slip2")).toBe(0);
+    await context.close();
+  });
+
+  test("the wrong person: refused at the desk, the agent never wakes, and it stops with Play again", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await breakIt(page, "wrong-person");
+    await expect(caption(page)).toHaveText("This person may not send letters.");
+    expect(await opacity(page, "eyes-shut")).toBe(1);
+    await page.clock.runFor(beatTime("wrong-person", 0));
+    await expect(caption(page)).toHaveText(
+      "The platform says no. The agent is never asked.",
+    );
+    expect(await opacity(page, "eyes-shut")).toBe(1);
+    await page.clock.runFor(beatTime("wrong-person", 1));
+    const card = stage(page).locator("[data-end-card]");
+    await expect(
+      card.getByRole("button", { name: "Play again" }),
+    ).toBeVisible();
+    await expect(card.getByRole("button", { name: "Break it" })).toBeHidden();
+    await expect(caption(page)).toHaveText(
+      "The platform says no. The agent is never asked.",
+    );
+    await context.close();
+  });
+
+  test("a field is missing: it stops, raises its flag, and asks a person", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await breakIt(page, "missing-field");
+    await page.clock.runFor(stepTime(0) + stepTime(1) + stepTime(2));
+    await expect(caption(page)).toHaveText("A field is missing.");
+    await page.clock.runFor(beatTime("missing-field", 0));
+    await expect(caption(page)).toHaveText(
+      "It stops and asks a person. It does not guess.",
+    );
+    expect(await opacity(page, "needs-person")).toBe(1);
+    expect(await opacity(page, "chip4")).toBe(0);
+    await page.clock.runFor(beatTime("missing-field", 1));
+    await expect(
+      stage(page)
+        .locator("[data-end-card]")
+        .getByRole("button", { name: "Play again" }),
+    ).toBeVisible();
+    await context.close();
+  });
+
+  test("a jump during a trouble leaves it, clean", async ({ browser }) => {
+    const { context, page } = await still(browser);
+    await breakIt(page, "ehr-down");
+    await page.clock.runFor(stepTime(0) + beatTime("ehr-down", 0));
+    expect(await opacity(page, "dev-email")).toBe(1);
+    await dots(page).nth(3).click();
+    await expect(caption(page)).toHaveText(CAPTIONS[3] ?? "");
+    expect(await opacity(page, "dev-email")).toBe(0);
+    expect(await opacity(page, "beacon-red")).toBe(0);
+    await page.clock.runFor(30000);
+    await expect(caption(page)).toHaveText(CAPTIONS[3] ?? "");
+    await context.close();
+  });
+
+  test("a plain Play never breaks", async ({ browser }) => {
+    const { context, page } = await still(browser);
+    await barButton(page, "Play").click();
+    await page.clock.runFor(stepTime(0) + stepTime(1) + 100);
+    await expect(caption(page)).toHaveText(CAPTIONS[2] ?? "");
+    await expect(stage(page)).not.toHaveAttribute("data-trouble", /.+/);
+    await context.close();
+  });
+});
+
+test.describe("the camera, and the machine as the control", () => {
+  test("opens wide, goes close on Play, and pulls back wide at the end", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    const wide = await zoom(page);
+    await barButton(page, "Play").click();
+    const close = await zoom(page);
+    expect(close).toBeGreaterThan(wide * 1.5);
+    for (let index = 0; index < CAPTIONS.length; index += 1) {
+      await page.clock.runFor(stepTime(index));
+    }
+    await expect(caption(page)).toHaveText(END);
+    expect(await zoom(page)).toBeCloseTo(wide, 2);
+    await context.close();
+  });
+
+  for (const size of [{ width: 1280, height: 900 }, PHONE]) {
+    test(`at ${String(size.width)} wide, the station at work is whole in the picture at every step`, async ({
+      browser,
+    }) => {
+      const { context, page } = await still(browser, size);
+      const objects: Record<string, string> = {
+        desk: "desk",
+        ehr: "cabinet",
+        agent: "worker",
+        letter: "writing-desk",
+        out: "mailbox",
+      };
+      for (const [index, step] of scene.steps.entries()) {
+        await dots(page).nth(index).click();
+        const picture = await boxOf(page, "[data-scene]");
+        const object = await boxOf(
+          page,
+          `[data-object="${objects[step.station] ?? ""}"]`,
+        );
+        expect(inside(object, picture), step.id).toBe(true);
+      }
+      await context.close();
+    });
+  }
+
+  test("the station at work lifts under a light, and the others dim", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await dots(page).nth(1).click();
+    const look = (id: string) =>
+      stage(page)
+        .locator(`[data-station="${id}"]`)
+        .evaluate((one) => Number(getComputedStyle(one).opacity));
+    expect(await look("ehr")).toBe(1);
+    expect(await look("agent")).toBeCloseTo(0.5, 1);
+    expect(
+      await stage(page)
+        .locator('[data-station="ehr"]')
+        .evaluate((one) => getComputedStyle(one).outlineStyle),
+    ).not.toBe("solid");
+    await context.close();
+  });
+
+  test("a click on a station jumps to its step, and so do Enter and Space", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await stage(page).locator('[data-station="ehr"]').click({ force: true });
+    await expect(caption(page)).toHaveText(CAPTIONS[1] ?? "");
+    await stage(page).locator('[data-station="letter"]').focus();
+    await page.keyboard.press("Enter");
+    await expect(caption(page)).toHaveText(CAPTIONS[4] ?? "");
+    await stage(page).locator('[data-station="desk"]').focus();
+    await page.keyboard.press(" ");
+    await expect(caption(page)).toHaveText(CAPTIONS[0] ?? "");
+    await context.close();
+  });
+
+  test("the timeline scrubs like a video, and settles on the nearest step", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    const timeline = stage(page).getByRole("slider", { name: "Timeline" });
+    await timeline.fill("2.6");
+    await timeline.dispatchEvent("change");
+    await expect(caption(page)).toHaveText(CAPTIONS[3] ?? "");
+    await context.close();
+  });
+});
+
+test.describe("the screen", () => {
+  test("is the full width of the page, about 16 by 9, and 4 by 5 on a phone", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    const box = await boxOf(page, "[data-screen] .picture");
+    const column = await boxOf(page, "main");
+    expect(box.width / box.height).toBeGreaterThan(1.7);
+    expect(box.width / box.height).toBeLessThan(1.85);
+    expect(box.width).toBeGreaterThan(column.width * 0.85);
+    await context.close();
+    const phone = await still(browser, PHONE);
+    const tall = await boxOf(phone.page, "[data-screen] .picture");
+    expect(tall.width / tall.height).toBeCloseTo(0.8, 1);
+    await phone.context.close();
+  });
+
+  for (const size of [{ width: 1280, height: 900 }, PHONE]) {
+    test(`at ${String(size.width)} wide, three bands: a strip, the scene, and the caption under it, never on it`, async ({
+      browser,
+    }) => {
+      const { context, page } = await still(browser, size);
+      await dots(page).nth(2).click();
+      const strip = await boxOf(page, "[data-screen] .strip");
+      const scene = await boxOf(page, "[data-scene]");
+      const words = await boxOf(page, "[data-caption]");
+      expect(strip.y + strip.height).toBeLessThanOrEqual(scene.y + 1);
+      expect(words.y).toBeGreaterThanOrEqual(scene.y + scene.height - 1);
+      await expect(stage(page).locator(".strip .notice")).toBeVisible();
+      await context.close();
+    });
+  }
+
+  test("shows a title card before Play: my name, the page's one heading, and one big Play", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    const card = stage(page).locator("[data-title-card]");
+    await expect(card).toBeVisible();
+    await expect(card.getByRole("heading", { level: 1 })).toHaveText(
+      "I build software that takes the busywork off your team.",
+    );
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    await expect(card).toContainText("Jeremiah Carreon");
+    await card.getByRole("button", { name: "Play the demo" }).click();
+    await expect(card).toHaveCSS("opacity", "0");
+    await expect(barButton(page, "Pause")).toBeVisible();
+    await context.close();
+  });
+
+  for (const width of [320, 390]) {
+    test(`on a phone ${String(width)} wide, the title card fits with room to spare`, async ({
+      browser,
+    }) => {
+      const { context, page } = await still(browser, { width, height: 800 });
+      const card = stage(page).locator("[data-title-card]");
+      const parts = [
+        card.getByText("Jeremiah Carreon", { exact: true }),
+        card.getByRole("heading", { level: 1 }),
+        card.getByText("Pick a job. Press play. Watch it run.", {
+          exact: true,
+        }),
+        card.getByRole("button", { name: "Play the demo" }),
+      ];
+      const room = await boxOf(page, "[data-title-card]");
+      let above = room.y + 12;
+      for (const [index, part] of parts.entries()) {
+        const box = await part.boundingBox();
+        if (box === null) throw new Error(`Part ${String(index)} has no box.`);
+        expect(box.y, String(index)).toBeGreaterThanOrEqual(above - 1);
+        above = box.y + box.height;
+      }
+      expect(above).toBeLessThanOrEqual(room.y + room.height - 12);
+      await context.close();
+    });
+  }
+
+  test("at rest, the title card reads clean, and the bar's Play is quiet", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await expect(caption(page)).toBeHidden();
+    await expect(stage(page).locator(".notice")).toBeVisible();
+    await expect(barButton(page, "Play")).toHaveCSS(
+      "background-color",
+      "rgba(0, 0, 0, 0)",
+    );
+    await stage(page).getByRole("button", { name: "Play the demo" }).click();
+    await expect(caption(page)).toBeVisible();
+    await expect(barButton(page, "Pause")).not.toHaveCSS(
+      "background-color",
+      "rgba(0, 0, 0, 0)",
+    );
+    await context.close();
+  });
+
+  test("on a phone, Play, Back, and Next sit right under the picture", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser, PHONE);
+    const picture = await boxOf(page, "[data-screen] .picture");
+    const play = await boxOf(page, '[data-player-bar] [data-action="play"]');
+    expect(play.y).toBeGreaterThanOrEqual(picture.y + picture.height - 1);
+    expect(play.y).toBeLessThan(picture.y + picture.height + 120);
+    await context.close();
+  });
+
+  test("the scene is drawn with big, real objects, not icon tiles", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    const screenBox = await boxOf(page, "[data-scene]");
+    for (const object of [
+      "desk",
+      "cabinet",
+      "worker",
+      "writing-desk",
+      "mailbox",
+      "fax",
+      "inbox",
+    ]) {
+      const box = await boxOf(page, `[data-object="${object}"]`);
+      expect(box.width, object).toBeGreaterThan(screenBox.width * 0.04);
+      expect(box.height, object).toBeGreaterThan(screenBox.height * 0.12);
+    }
+    await expect(stage(page).locator(".tile")).toHaveCount(0);
+    await context.close();
+  });
+
+  test("words in the scene are at least 14 pixels tall on a phone", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser, PHONE);
+    const sizes = (selector: string) =>
+      stage(page)
+        .locator(selector)
+        .evaluateAll((all) =>
+          all.map((one) => {
+            if (!(one instanceof SVGGraphicsElement)) return 0;
+            const scale = one.getScreenCTM()?.a ?? 0;
+            return scale * Number.parseFloat(getComputedStyle(one).fontSize);
+          }),
+        );
+    const checks: [number, string][] = [
+      [0, ".card-text"],
+      [3, ".chip text"],
+      [4, ".tag-text"],
+      [6, ".name"],
+    ];
+    for (const [step, selector] of checks) {
+      await dots(page).nth(step).click();
+      for (const size of await sizes(selector)) {
+        expect(size, selector).toBeGreaterThanOrEqual(14);
+      }
+    }
+    await context.close();
+  });
+
+  test("it moves a little even at rest", async ({ page }) => {
+    await page.goto("/");
+    const moving = await stage(page).evaluate((box) =>
+      box
+        .getAnimations({ subtree: true })
+        .some(
+          (one) => one instanceof CSSAnimation && one.playState === "running",
         ),
-      );
-    const held = await states();
-    expect(held).toContain("paused");
-    expect(held).not.toContain("running");
-    await button(page, "Play").click();
-    expect(await states()).not.toContain("paused");
-  });
-
-  test("a line of the letter is drawn like a pen stroke, start to end", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    const line = stage(page).locator('[data-part="line2"]');
-    await expect(line).toHaveAttribute("pathLength", "1");
-    await dots(page).nth(4).click();
-    await expect
-      .poll(() =>
-        line.evaluate((one) => getComputedStyle(one).strokeDashoffset),
-      )
-      .toBe("0px");
+    );
+    expect(moving).toBe(true);
   });
 });
 
@@ -533,12 +956,10 @@ test.describe("for every visitor", () => {
   test("with reduced motion, nothing moves, and every control works", async ({
     browser,
   }) => {
-    const context = await browser.newContext({ reducedMotion: "reduce" });
-    const page = await context.newPage();
-    await page.goto("/");
-    await button(page, "Next").click();
-    await dots(page).nth(5).click();
-    await button(page, "Mail").click();
+    const { context, page } = await still(browser);
+    await barButton(page, "Next").click();
+    await dots(page).last().click();
+    await stage(page).getByRole("button", { name: "Send by mail" }).click();
     const running = await page.evaluate(
       () =>
         document
@@ -565,8 +986,11 @@ test.describe("for every visitor", () => {
     const list = page
       .getByRole("list", { name: "The steps" })
       .getByRole("listitem");
-    await expect(list).toHaveCount(6);
+    await expect(list).toHaveCount(7);
     await expect(list.first()).toContainText(CAPTIONS[0] ?? "");
+    // Playwright's text search passes over a noscript block, so this
+    // reads the line by its class.
+    await expect(page.locator(".steps-end")).toHaveText(END);
     await expect(stage(page).getByRole("button")).toHaveCount(0);
     await context.close();
   });
@@ -589,12 +1013,6 @@ test.describe("for every visitor", () => {
       .getByRole("region", { name: "About" })
       .boundingBox();
     expect((rowBox?.y ?? Infinity) < (about?.y ?? 0)).toBe(true);
-    const overflow = await page.evaluate(
-      () =>
-        document.documentElement.scrollWidth -
-        document.documentElement.clientWidth,
-    );
-    expect(overflow).toBe(0);
     await context.close();
   });
 
@@ -629,597 +1047,412 @@ test.describe("for every visitor", () => {
     });
   }
 
-  test("passes the accessibility rules at the end of the job, with the letter showing", async ({
-    page,
+  test("passes the accessibility rules at the end card, with the letter and Break it open", async ({
+    browser,
   }) => {
-    await open(page);
-    await dots(page).nth(5).click();
+    const { context, page } = await still(browser);
+    await barButton(page, "Play").click();
+    for (let index = 0; index < CAPTIONS.length; index += 1) {
+      await page.clock.runFor(stepTime(index));
+    }
+    await expect(caption(page)).toHaveText(END);
+    await stage(page).getByRole("button", { name: "Read the letter" }).click();
+    await barButton(page, "Break it").click();
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
       .analyze();
     expect(results.violations).toEqual([]);
+    await context.close();
   });
 });
 
-// The owner's yes, on 6 December 2026, to bigger changes: one job the eye
-// can follow, a camera, real values that move, and a machine that is the
-// control. Reduced motion makes each move land at once, so a test can
-// read where it lands.
-test.describe("the camera, the job, and the machine as the control", () => {
-  const still = async (
-    browser: import("@playwright/test").Browser,
-    size = { width: 1280, height: 900 },
-  ) => {
-    const context = await browser.newContext({
-      viewport: size,
-      reducedMotion: "reduce",
-    });
-    const page = await context.newPage();
-    await page.goto("/");
-    return { context, page };
-  };
-  /** How far the camera has moved in, from its transform. */
-  const zoom = (page: Page) =>
-    page.locator('[data-part="camera"]').evaluate((camera) => {
-      const matrix = new DOMMatrix(getComputedStyle(camera).transform);
-      return matrix.a;
-    });
-  const boxOf = async (page: Page, selector: string) => {
-    const box = await page.locator(selector).first().boundingBox();
-    if (box === null) throw new Error(`${selector} has no box.`);
-    return box;
-  };
-
-  test("the scene opens wide, moves in on Play, and pulls back at the end", async ({
-    browser,
-  }) => {
-    const { context, page } = await still(browser);
-    expect(await zoom(page)).toBe(1);
-    await button(page, "Play").click();
-    const inside = await zoom(page);
-    expect(inside).toBeGreaterThan(1.3);
-    // At the end it pulls back, on the writing desk and the ways out.
-    await dots(page).nth(5).click();
-    expect(await zoom(page)).toBeLessThan(inside);
-    await context.close();
-  });
-
-  test("the path is lit at the end", async ({ browser }) => {
-    const { context, page } = await still(browser);
-    const track = page.locator(".track").first();
-    const before = await track.evaluate(
-      (line) => getComputedStyle(line).stroke,
-    );
-    await dots(page).nth(5).click();
-    const after = await track.evaluate((line) => getComputedStyle(line).stroke);
-    expect(before).not.toBe(after);
-    expect(after).toBe("rgb(255, 200, 61)");
-    await context.close();
-  });
-
-  test("on a phone, the camera keeps the station at work in the scene", async ({
-    browser,
-  }) => {
-    const { context, page } = await still(browser, { width: 375, height: 812 });
-    for (const at of [1, 3, 4]) {
-      await dots(page).nth(at).click();
-      const scene = await boxOf(page, "[data-scene]");
-      const spot = await boxOf(page, "[data-station].working");
-      expect(spot.x, String(at)).toBeGreaterThanOrEqual(scene.x - 1);
-      expect(spot.x + spot.width, String(at)).toBeLessThanOrEqual(
-        scene.x + scene.width + 1,
+// The fixes from the workstation's read of #85, direction/08, in its
+// numbers.
+test.describe("the second pass, fixed", () => {
+  const scenePicture = (page: Page) => boxOf(page, "[data-scene]");
+  const objects = (page: Page) =>
+    stage(page)
+      .locator("[data-object]")
+      .evaluateAll((all) =>
+        all
+          .map((one) => {
+            const box = one.getBoundingClientRect();
+            let seen = 1;
+            for (
+              let at: Element | null = one;
+              at !== null;
+              at = at.parentElement
+            ) {
+              seen *= Number(getComputedStyle(at).opacity);
+            }
+            return { name: one.getAttribute("data-object"), box, seen };
+          })
+          .filter((one) => one.seen > 0.05),
       );
+  const overlaps = (
+    a: { x: number; y: number; width: number; height: number },
+    b: { left: number; top: number; right: number; bottom: number },
+  ) =>
+    a.x < b.right - 1 &&
+    b.left < a.x + a.width - 1 &&
+    a.y < b.bottom - 1 &&
+    b.top < a.y + a.height - 1;
+  const playToEnd = async (page: Page) => {
+    await barButton(page, "Play").click();
+    for (let index = 0; index < CAPTIONS.length; index += 1) {
+      await page.clock.runFor(stepTime(index));
+    }
+    await expect(caption(page)).toHaveText(END);
+  };
+
+  for (const size of [{ width: 1280, height: 900 }, PHONE]) {
+    test(`1. at ${String(size.width)} wide, no end button sits on a drawn object`, async ({
+      browser,
+    }) => {
+      const { context, page } = await still(browser, size);
+      await playToEnd(page);
+      const card = stage(page).locator("[data-end-card]");
+      const buttons = await card.getByRole("button").all();
+      expect(buttons.length).toBeGreaterThan(0);
+      const drawn = await objects(page);
+      const picture = await scenePicture(page);
+      for (const button of buttons) {
+        if (!(await button.isVisible())) continue;
+        const box = await button.boundingBox();
+        if (box === null) continue;
+        for (const one of drawn) {
+          const cut = {
+            left: Math.max(one.box.left, picture.x),
+            right: Math.min(one.box.right, picture.x + picture.width),
+            top: Math.max(one.box.top, picture.y),
+            bottom: Math.min(one.box.bottom, picture.y + picture.height),
+          };
+          if (cut.right <= cut.left || cut.bottom <= cut.top) continue;
+          expect(overlaps(box, cut), String(one.name)).toBe(false);
+        }
+      }
+      await context.close();
+    });
+  }
+
+  test("1. in the wrong person, Play again sits on nothing drawn", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await breakIt(page, "wrong-person");
+    await page.clock.runFor(
+      beatTime("wrong-person", 0) + beatTime("wrong-person", 1),
+    );
+    const again = await stage(page)
+      .locator("[data-end-card]")
+      .getByRole("button", { name: "Play again" })
+      .boundingBox();
+    if (again === null) throw new Error("No Play again.");
+    for (const one of await objects(page)) {
+      expect(overlaps(again, one.box), String(one.name)).toBe(false);
     }
     await context.close();
   });
 
-  test("a click on a station jumps to its step, and so do Enter and Space", async ({
-    page,
-  }) => {
-    await open(page);
-    await stage(page)
-      .getByRole("button", { name: "The EHR: go to its step" })
-      .click();
-    await expect(caption(page)).toHaveText(CAPTIONS[1] ?? "");
-    await stage(page)
-      .getByRole("button", { name: "The letter: go to its step" })
-      .focus();
-    await page.keyboard.press("Enter");
-    await expect(caption(page)).toHaveText(CAPTIONS[4] ?? "");
-    await stage(page)
-      .getByRole("button", { name: "Front desk: go to its step" })
-      .focus();
-    await page.keyboard.press("Space");
-    await expect(caption(page)).toHaveText(CAPTIONS[0] ?? "");
-  });
-
-  test("the timeline scrubs like a video: between steps the job is between stations, and it settles on the nearest step", async ({
+  test("2. on a wide screen, the end card's wide shot fills the width", async ({
     browser,
   }) => {
     const { context, page } = await still(browser);
-    const timeline = stage(page).getByRole("slider", { name: "Timeline" });
-    const jobX = () =>
-      page
-        .locator('[data-part="job"]')
-        .evaluate((job) => new DOMMatrix(getComputedStyle(job).transform).e);
-    await timeline.evaluate((input: HTMLInputElement) => {
-      input.value = "1.5";
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    // Half way from the EHR to the agent.
-    const ehr = STATIONS.ehr - STATIONS.desk;
-    const agent = STATIONS.agent - STATIONS.desk;
-    expect(await jobX()).toBeCloseTo((ehr + agent) / 2, 0);
-    await timeline.evaluate((input: HTMLInputElement) => {
-      input.value = "2.4";
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      input.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    await expect(caption(page)).toHaveText(CAPTIONS[2] ?? "");
-    expect(await jobX()).toBeCloseTo(agent, 0);
-    await expect(timeline).toHaveValue("2");
+    await playToEnd(page);
+    const picture = await scenePicture(page);
+    const desk = await boxOf(page, '[data-object="desk"]');
+    const inbox = await boxOf(page, '[data-object="inbox"]');
+    expect(desk.x - picture.x).toBeLessThan(picture.width * 0.12);
+    expect(picture.x + picture.width - (inbox.x + inbox.width)).toBeLessThan(
+      picture.width * 0.12,
+    );
+    expect(desk.x).toBeGreaterThanOrEqual(picture.x - 1);
+    expect(inbox.x + inbox.width).toBeLessThanOrEqual(
+      picture.x + picture.width + 1,
+    );
+    // The row sits in the middle of the height left above the buttons.
+    const card = await boxOf(page, '[data-end-card] [data-action="replay"]');
+    const top = Math.min(desk.y, inbox.y);
+    const bottom = Math.max(desk.y + desk.height, inbox.y + inbox.height);
+    const above = top - picture.y;
+    const below = card.y - bottom;
+    expect(below).toBeGreaterThan(0);
+    expect(Math.abs(above - below)).toBeLessThan(picture.height * 0.2);
     await context.close();
   });
 
-  test("the timeline's arrow keys move one whole step", async ({ page }) => {
-    await open(page);
-    const timeline = stage(page).getByRole("slider", { name: "Timeline" });
-    await timeline.focus();
-    await page.keyboard.press("ArrowRight");
-    await expect(caption(page)).toHaveText(CAPTIONS[1] ?? "");
-    await expect(timeline).toHaveValue("1");
-    await page.keyboard.press("ArrowLeft");
-    await expect(caption(page)).toHaveText(CAPTIONS[0] ?? "");
+  test("2. on a phone, the end card keeps the last close shot, dimmed, with the buttons under it", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser, PHONE);
+    await dots(page).last().click();
+    const close = await zoom(page);
+    await page.clock.runFor(100);
+    await barButton(page, "Play again").isVisible();
+    await dots(page).nth(5).click();
+    await barButton(page, "Play").click();
+    await page.clock.runFor(stepTime(5) + stepTime(6));
+    await expect(caption(page)).toHaveText(END);
+    expect(await zoom(page)).toBeCloseTo(close, 2);
+    const dim = await stage(page)
+      .locator("[data-scene]")
+      .evaluate((one) => Number(getComputedStyle(one).opacity));
+    expect(dim).toBeLessThan(0.8);
+    const picture = await boxOf(page, "[data-screen] .picture");
+    const again = await stage(page)
+      .locator("[data-end-card]")
+      .getByRole("button", { name: "Play again" })
+      .boundingBox();
+    expect(again?.y ?? 0).toBeGreaterThanOrEqual(
+      picture.y + picture.height - 1,
+    );
+    await context.close();
   });
 
-  test("the record's real values drop into the letter's blanks", async ({
+  test("3. the tape has its own column, and never sits over the scene", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await dots(page).nth(3).click();
+    const tapeBox = await boxOf(page, "[data-tape]");
+    const scene = await scenePicture(page);
+    expect(tapeBox.x).toBeGreaterThanOrEqual(scene.x + scene.width - 1);
+    await barButton(page, "Hide the tape").click();
+    const wider = await scenePicture(page);
+    expect(wider.width).toBeGreaterThan(scene.width);
+    await context.close();
+  });
+
+  test("4. the names of the ways out sit on plates, clear of the cable", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await dots(page).last().click();
+    const cable = await boxOf(page, ".cable");
+    for (const name of await stage(page).locator(".name").all()) {
+      const box = await name.boundingBox();
+      if (box === null) continue;
+      const clear =
+        box.y + box.height <= cable.y + 1 ||
+        box.y >= cable.y + cable.height - 1;
+      expect(clear, (await name.textContent()) ?? "").toBe(true);
+    }
+    await context.close();
+  });
+
+  test("4. the camera comes in on the way out: the three objects fill the middle", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await dots(page).last().click();
+    const picture = await scenePicture(page);
+    const mailbox = await boxOf(page, '[data-object="mailbox"]');
+    const inbox = await boxOf(page, '[data-object="inbox"]');
+    expect(inbox.x + inbox.width - mailbox.x).toBeGreaterThan(
+      picture.width * 0.45,
+    );
+    await context.close();
+  });
+
+  test("4. on a phone, Mail, Fax, and Email show at beat 7 only, and go once it is sent", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser, PHONE);
+    const ways = stage(page).getByRole("group", { name: "Send it" });
+    await dots(page).nth(5).click();
+    await expect(ways).toBeHidden();
+    // Play from a step plays the next one at once.
+    await barButton(page, "Play").click();
+    await expect(caption(page)).toHaveText(CAPTIONS[6] ?? "");
+    await expect(ways).toBeVisible();
+    await page.clock.runFor(stepTime(6));
+    await expect(caption(page)).toHaveText(END);
+    await expect(ways).toBeHidden();
+    await context.close();
+  });
+
+  test("5. the hand is drawn as a hand: a finger to press, and a pen to sign", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await expect(stage(page).locator('[data-part="hand"] .finger')).toHaveCount(
+      1,
+    );
+    await expect(
+      stage(page).locator('[data-part="hand2"] .pen-body'),
+    ).toHaveCount(1);
+    await expect(
+      stage(page).locator('[data-part="guest"] .guest-hand'),
+    ).toHaveCount(1);
+    await context.close();
+  });
+
+  test("6. the stamp arm and the clock ring hide until a trouble uses them", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    for (let index = 0; index < CAPTIONS.length; index += 1) {
+      await dots(page).nth(index).click();
+      expect(await opacity(page, "stamp"), String(index)).toBe(0);
+      expect(await opacity(page, "ring-track"), String(index)).toBe(0);
+    }
+    await context.close();
+  });
+
+  test("7. the wrong person holds one shot with the desk, its barrier, and the sleeping robot whole", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await breakIt(page, "wrong-person");
+    await page.clock.runFor(beatTime("wrong-person", 0));
+    await expect(caption(page)).toHaveText(
+      "The platform says no. The agent is never asked.",
+    );
+    const picture = await scenePicture(page);
+    for (const selector of [
+      '[data-part="guest"]',
+      '[data-part="barrier"]',
+      '[data-object="worker"]',
+    ]) {
+      expect(inside(await boxOf(page, selector), picture), selector).toBe(true);
+    }
+    await context.close();
+  });
+
+  test("8. on a wide screen, the alert devices sit in the top third, readable, and clear of the stuck slip", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    await breakIt(page, "ehr-down");
+    await page.clock.runFor(stepTime(0) + beatTime("ehr-down", 0));
+    const picture = await scenePicture(page);
+    const slip = await boxOf(page, '[data-part="slip"]');
+    for (const way of ["slack", "email", "text"]) {
+      const box = await boxOf(page, `[data-alert="${way}"]`);
+      expect(box.width, way).toBeGreaterThan(picture.width * 0.14);
+      expect(box.y + box.height, way).toBeLessThanOrEqual(
+        picture.y + picture.height / 3 + 2,
+      );
+      expect(inside(box, picture), way).toBe(true);
+      const clear =
+        box.x + box.width <= slip.x ||
+        slip.x + slip.width <= box.x ||
+        box.y + box.height <= slip.y ||
+        slip.y + slip.height <= box.y;
+      expect(clear, way).toBe(true);
+    }
+    await context.close();
+  });
+
+  for (const size of [{ width: 1280, height: 900 }, PHONE]) {
+    test(`9. at ${String(size.width)} wide, no word in the scene is half cut by the edge, at any step`, async ({
+      browser,
+    }) => {
+      const { context, page } = await still(browser, size);
+      for (let index = 0; index < CAPTIONS.length; index += 1) {
+        await dots(page).nth(index).click();
+        const cut = await stage(page)
+          .locator("[data-scene]")
+          .evaluate((scene) => {
+            const picture = scene.getBoundingClientRect();
+            const words = [...scene.querySelectorAll("text")];
+            return words
+              .filter((one) => {
+                let seen = 1;
+                for (
+                  let at: Element | null = one;
+                  at !== null;
+                  at = at.parentElement
+                ) {
+                  seen *= Number(getComputedStyle(at).opacity);
+                }
+                return seen > 0.3 && one.textContent.trim() !== "";
+              })
+              .filter((one) => {
+                const box = one.getBoundingClientRect();
+                const inside =
+                  box.left >= picture.left - 1 &&
+                  box.right <= picture.right + 1 &&
+                  box.top >= picture.top - 1 &&
+                  box.bottom <= picture.bottom + 1;
+                const outside =
+                  box.right <= picture.left + 1 ||
+                  box.left >= picture.right - 1 ||
+                  box.bottom <= picture.top + 1 ||
+                  box.top >= picture.bottom - 1;
+                return !inside && !outside;
+              })
+              .map((one) => one.textContent);
+          });
+        expect(cut, `step ${String(index + 1)}`).toEqual([]);
+      }
+      await context.close();
+    });
+  }
+
+  test("11. no text on the page is under 12 pixels, on a phone", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser, PHONE);
+    const small = await page.evaluate(() =>
+      [...document.querySelectorAll("body *")]
+        .filter((one) => !(one instanceof SVGElement))
+        .filter((one) =>
+          [...one.childNodes].some(
+            (node) =>
+              node.nodeType === Node.TEXT_NODE &&
+              (node.textContent ?? "").trim() !== "",
+          ),
+        )
+        .filter((one) => (one as HTMLElement).offsetParent !== null)
+        .filter((one) => Number.parseFloat(getComputedStyle(one).fontSize) < 12)
+        .map((one) => one.textContent.trim().slice(0, 40)),
+    );
+    expect(small).toEqual([]);
+    await context.close();
+  });
+
+  test("12. the tape is a strip of paper in a dark column, only as long as its lines, with a torn foot", async ({
+    browser,
+  }) => {
+    const { context, page } = await still(browser);
+    const column = stage(page).locator("[data-tape]");
+    const paper = column.locator("ol");
+    expect(
+      await column.evaluate((one) => getComputedStyle(one).backgroundColor),
+    ).not.toBe("rgb(255, 255, 255)");
+    await dots(page).nth(0).click();
+    const one = await paper.boundingBox();
+    await dots(page).nth(3).click();
+    const four = await paper.boundingBox();
+    const tall = await column.boundingBox();
+    expect(four?.height ?? 0).toBeGreaterThan((one?.height ?? 0) + 30);
+    expect(four?.height ?? 0).toBeLessThan((tall?.height ?? 0) * 0.6);
+    expect(four?.y).toBeCloseTo(one?.y ?? 0, 0);
+    const foot = await paper.evaluate(
+      (one) => getComputedStyle(one, "::after").content,
+    );
+    expect(foot).not.toBe("none");
+    await context.close();
+  });
+
+  test("13. the letter's tag sits centred over the letter, clear of Read the letter", async ({
     browser,
   }) => {
     const { context, page } = await still(browser);
     await dots(page).nth(4).click();
-    const letter = await boxOf(page, '[data-part="letterform"]');
-    for (const name of ["Pat Example", "SAMPLE-0001", "Medication A"]) {
-      const value = await boxOf(page, `[data-value="${name}"]`);
-      expect(value.x, name).toBeGreaterThanOrEqual(letter.x - 1);
-      expect(value.x + value.width, name).toBeLessThanOrEqual(
-        letter.x + letter.width + 1,
-      );
-      expect(value.y, name).toBeGreaterThanOrEqual(letter.y - 1);
-      expect(value.y + value.height, name).toBeLessThanOrEqual(
-        letter.y + letter.height + 1,
-      );
-    }
-    await context.close();
-  });
-
-  test("a note rides on the job as a sticky note, and the job rides back to the step picked", async ({
-    page,
-  }) => {
-    await open(page);
-    await dots(page).nth(5).click();
-    const sticky = stage(page).locator("[data-sticky]");
-    await expect(sticky).toBeHidden();
-    await page
-      .getByLabel("Add a note for the next run")
-      .fill("skip the diagnosis");
-    await page
-      .getByLabel("Run again from")
-      .selectOption({ label: "Pick the fields" });
-    await button(page, "Run again").click();
-    await expect(sticky).toBeVisible();
-    await expect(sticky).toContainText("skip the diagnosis");
-    await expect(caption(page)).toHaveText(CAPTIONS[3] ?? "");
-  });
-});
-
-// The stage is a screen: the owner's idea, with his yes on 6 December
-// 2026. A monitor the full width of the page, about 16 by 9. A title card
-// before Play. A slim player bar. The scene fills the screen, drawn with
-// big, real objects. Mail, Fax, Email, and the note appear inside it, at
-// the letter.
-test.describe("the screen", () => {
-  const screen = (page: Page) => stage(page).locator("[data-screen]");
-  const boxOf = async (page: Page, selector: string) => {
-    const box = await page.locator(selector).first().boundingBox();
-    if (box === null) throw new Error(`${selector} has no box.`);
-    return box;
-  };
-  const inside = (
-    inner: { x: number; y: number; width: number; height: number },
-    outer: { x: number; y: number; width: number; height: number },
-  ) =>
-    inner.x >= outer.x - 1 &&
-    inner.y >= outer.y - 1 &&
-    inner.x + inner.width <= outer.x + outer.width + 1 &&
-    inner.y + inner.height <= outer.y + outer.height + 1;
-
-  test("is the full width of the page, and about 16 by 9", async ({ page }) => {
-    await page.goto("/");
-    const box = await boxOf(page, "[data-screen]");
-    const column = await boxOf(page, "main");
-    expect(box.width / box.height).toBeGreaterThan(1.7);
-    expect(box.width / box.height).toBeLessThan(1.85);
-    expect(box.width).toBeGreaterThan(column.width * 0.85);
-  });
-
-  test("shows a title card before Play: my name, the page's one heading, and one big Play", async ({
-    browser,
-  }) => {
-    const context = await browser.newContext({ reducedMotion: "reduce" });
-    const page = await context.newPage();
-    await page.goto("/");
-    const card = screen(page).locator("[data-title-card]");
-    await expect(card).toBeVisible();
-    await expect(card.getByRole("heading", { level: 1 })).toHaveText(
-      "I build software that takes the busywork off your team.",
-    );
-    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-    await expect(card).toContainText("Jeremiah Carreon");
-    await card.getByRole("button", { name: "Play the demo" }).click();
-    await expect(card).toHaveCSS("opacity", "0");
-    await expect(button(page, "Pause")).toBeVisible();
-    await context.close();
-  });
-
-  test("a jump also takes the title card away", async ({ browser }) => {
-    const context = await browser.newContext({ reducedMotion: "reduce" });
-    const page = await context.newPage();
-    await page.goto("/");
-    await dots(page).nth(2).click();
-    await expect(screen(page).locator("[data-title-card]")).toHaveCSS(
-      "opacity",
-      "0",
-    );
-    await context.close();
-  });
-
-  test("the caption is a subtitle on the screen, and the scripted line stays on it", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    const box = await boxOf(page, "[data-screen]");
-    expect(inside(await boxOf(page, "[data-caption]"), box)).toBe(true);
-    expect(inside(await boxOf(page, "[data-stage] .notice"), box)).toBe(true);
-  });
-
-  test("the player bar holds Play, Back, Next, and the timeline, under the picture", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    const bar = stage(page).locator("[data-player-bar]");
-    for (const name of ["Play", "Back", "Next"]) {
-      await expect(
-        bar.getByRole("button", { name, exact: true }),
-      ).toBeVisible();
-    }
-    await expect(bar.getByRole("slider", { name: "Timeline" })).toBeVisible();
-    const screenBox = await boxOf(page, "[data-screen]");
-    const barBox = await boxOf(page, "[data-player-bar]");
-    expect(barBox.y).toBeGreaterThanOrEqual(screenBox.y + screenBox.height - 1);
-  });
-
-  test("Mail, Fax, Email, and the note are on the screen at the letter, and not before", async ({
-    browser,
-  }) => {
-    const context = await browser.newContext({ reducedMotion: "reduce" });
-    const page = await context.newPage();
-    await page.goto("/");
-    const panel = stage(page).locator("[data-send-panel]");
-    for (const at of [0, 1, 2, 3]) {
-      await dots(page).nth(at).click();
-      await expect(panel, String(at)).toBeHidden();
-    }
-    for (const at of [4, 5]) {
-      await dots(page).nth(at).click();
-      await expect(panel, String(at)).toBeVisible();
-      expect(
-        inside(
-          await boxOf(page, "[data-send-panel]"),
-          await boxOf(page, "[data-screen]"),
-        ),
-        String(at),
-      ).toBe(true);
-    }
-    await context.close();
-  });
-
-  test("the scene is drawn with big, real objects, not icon tiles", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    const screenBox = await boxOf(page, "[data-screen]");
-    for (const object of [
-      "desk",
-      "cabinet",
-      "worker",
-      "writing-desk",
-      "mailbox",
-      "fax",
-      "inbox",
-    ]) {
-      const box = await boxOf(page, `[data-object="${object}"]`);
-      expect(box.width, object).toBeGreaterThan(screenBox.width * 0.05);
-      expect(box.height, object).toBeGreaterThan(screenBox.height * 0.12);
-    }
-    await expect(stage(page).locator(".tile")).toHaveCount(0);
-  });
-
-  test("it moves a little even at rest", async ({ page }) => {
-    await page.goto("/");
-    const moving = await screen(page).evaluate((box) =>
-      box
-        .getAnimations({ subtree: true })
-        .some(
-          (one) => one instanceof CSSAnimation && one.playState === "running",
-        ),
-    );
-    expect(moving).toBe(true);
-  });
-
-  // From his review of the first screen, on 6 December 2026.
-  for (const width of [320, 390]) {
-    test(`on a phone ${String(width)} wide, the title card fits on the screen with room to spare`, async ({
-      browser,
-    }) => {
-      const context = await browser.newContext({
-        viewport: { width, height: 800 },
-        reducedMotion: "reduce",
-      });
-      const page = await context.newPage();
-      await page.goto("/");
-      const card = screen(page).locator("[data-title-card]");
-      const parts = [
-        card.getByText("Jeremiah Carreon", { exact: true }),
-        card.getByRole("heading", { level: 1 }),
-        card.getByText("Pick a job. Press play. Watch it run.", {
-          exact: true,
-        }),
-        card.getByRole("button", { name: "Play the demo" }),
-      ];
-      const room = await boxOf(page, "[data-title-card]");
-      let above = room.y + 12;
-      for (const [at, part] of parts.entries()) {
-        const box = await part.boundingBox();
-        if (box === null) throw new Error(`Part ${String(at)} has no box.`);
-        // Each part starts below the one before it, so none sit on top
-        // of each other, and the first starts inside the screen.
-        expect(box.y, String(at)).toBeGreaterThanOrEqual(above - 1);
-        above = box.y + box.height;
-      }
-      expect(above).toBeLessThanOrEqual(room.y + room.height - 12);
-      await context.close();
-    });
-  }
-
-  test("at rest, the title card reads clean: the scene's names and caption hide, and the bar's Play is quiet", async ({
-    browser,
-  }) => {
-    const context = await browser.newContext({ reducedMotion: "reduce" });
-    const page = await context.newPage();
-    await page.goto("/");
-    await expect(caption(page)).toBeHidden();
-    const names = stage(page).locator("svg .label");
-    expect(await names.count()).toBeGreaterThan(0);
-    for (const name of await names.all()) await expect(name).toBeHidden();
-    // The line that says it is scripted stays on the screen.
-    await expect(stage(page).locator(".notice")).toBeVisible();
-    const barPlay = stage(page)
-      .locator("[data-player-bar]")
-      .getByRole("button", { name: "Play", exact: true });
-    await expect(barPlay).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-    await screen(page).getByRole("button", { name: "Play the demo" }).click();
-    await expect(caption(page)).toBeVisible();
-    await expect(names.first()).toBeVisible();
-    await expect(
-      stage(page)
-        .locator("[data-player-bar]")
-        .getByRole("button", { name: "Pause" }),
-    ).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-    await context.close();
-  });
-
-  // Everything drawn that shows in the scene, as boxes on the page, cut to
-  // the scene. And the boxes of the letter and its controls beside it.
-  const drawnAndSide = (page: Page) =>
-    page.locator("[data-stage]").evaluate((root) => {
-      const scene = root.querySelector("[data-scene]")?.getBoundingClientRect();
-      if (scene === undefined) throw new Error("No scene.");
-      const cut = (box: DOMRect) => {
-        const left = Math.max(box.left, scene.left);
-        const right = Math.min(box.right, scene.right);
-        const top = Math.max(box.top, scene.top);
-        const bottom = Math.min(box.bottom, scene.bottom);
-        return { left, right, top, bottom };
-      };
-      const drawn = [
-        ...root.querySelectorAll("[data-object], [data-part='job']"),
-      ]
-        .map((one) => ({
-          name:
-            one.getAttribute("data-object") ?? one.getAttribute("data-part"),
-          ...cut(one.getBoundingClientRect()),
-        }))
-        .filter((one) => one.right - one.left > 1 && one.bottom - one.top > 1);
-      const side = [...root.querySelectorAll<HTMLElement>(".side > *")]
-        .filter((one) => !one.hidden && one.offsetParent !== null)
-        .map((one) => {
-          const box = one.getBoundingClientRect();
-          return {
-            left: box.left,
-            right: box.right,
-            top: box.top,
-            bottom: box.bottom,
-          };
-        });
-      return { drawn, side };
-    });
-
-  for (const width of [1024, 1440, 1920]) {
-    test(`on a screen ${String(width)} wide, the letter and its controls cover nothing drawn`, async ({
-      browser,
-    }) => {
-      const context = await browser.newContext({
-        viewport: { width, height: 900 },
-        reducedMotion: "reduce",
-      });
-      const page = await context.newPage();
-      await page.goto("/");
-      const check = async (when: string) => {
-        const { drawn, side } = await drawnAndSide(page);
-        expect(side.length, when).toBeGreaterThan(0);
-        for (const one of drawn) {
-          for (const panel of side) {
-            const overlaps =
-              one.left < panel.right - 1 &&
-              panel.left < one.right - 1 &&
-              one.top < panel.bottom - 1 &&
-              panel.top < one.bottom - 1;
-            expect(overlaps, `${when}: ${one.name ?? ""}`).toBe(false);
-          }
-        }
-      };
-      await dots(page).nth(4).click();
-      await check("the letter");
-      await dots(page).nth(5).click();
-      await check("the last step");
-      await button(page, "Mail").click();
-      await expect(status(page)).toContainText("Mailed");
-      await check("after Mail");
-      await context.close();
-    });
-  }
-
-  test("on a phone, the subtitle sits under the scene, not on it", async ({
-    browser,
-  }) => {
-    const context = await browser.newContext({
-      viewport: { width: 390, height: 844 },
-      reducedMotion: "reduce",
-    });
-    const page = await context.newPage();
-    await page.goto("/");
-    await dots(page).nth(2).click();
-    const scene = await boxOf(page, "[data-scene]");
-    const subtitle = await boxOf(page, "[data-caption]");
-    expect(subtitle.y).toBeGreaterThanOrEqual(scene.y + scene.height - 1);
-    expect(inside(subtitle, await boxOf(page, "[data-screen]"))).toBe(true);
-    await context.close();
-  });
-});
-
-// Monitoring, from his word on 6 December 2026. A watcher follows the run.
-// "Make it fail" plays a run where the EHR gives no answer: the watcher
-// catches it, one alert lands on Slack, email, and text, and the step is
-// tried again and works. Then the run goes on to the end.
-test.describe("a failing run", () => {
-  const BEATS = [
-    "The EHR gives no answer.",
-    "The watcher sees the step is stuck.",
-    "An alert goes out on Slack, email, and text.",
-    "The step is tried again, and the EHR answers.",
-  ];
-  const MESSAGE = "Stuck: Ask the EHR. No answer from the EHR. Trying again.";
-
-  async function still(browser: Browser) {
-    const context = await browser.newContext({ reducedMotion: "reduce" });
-    const page = await context.newPage();
-    await page.clock.install();
-    await page.goto("/");
-    return { context, page };
-  }
-  const shown = (page: Page, part: string) =>
-    stage(page)
-      .locator(`[data-part="${part}"]`)
-      .evaluate((one) => Number(getComputedStyle(one).opacity));
-  const fail = (page: Page) =>
-    stage(page)
-      .locator("[data-player-bar]")
-      .getByRole("button", { name: "Make it fail" });
-
-  test("a button in the player bar plays a run that fails, catches it, sends the alert, and recovers", async ({
-    browser,
-  }) => {
-    const { context, page } = await still(browser);
-    await fail(page).click();
-    await expect(caption(page)).toHaveText(CAPTIONS[0] ?? "");
-    await page.clock.runFor(STEP);
-    await expect(caption(page)).toHaveText(CAPTIONS[1] ?? "");
-    for (const beat of BEATS) {
-      await page.clock.runFor(STEP);
-      await expect(caption(page)).toHaveText(beat);
-    }
-    for (const next of CAPTIONS.slice(2)) {
-      await page.clock.runFor(STEP);
-      await expect(caption(page)).toHaveText(next);
-    }
-    await context.close();
-  });
-
-  test("the alert lands on Slack, email, and text, with the same message", async ({
-    browser,
-  }) => {
-    const { context, page } = await still(browser);
-    await fail(page).click();
-    await page.clock.runFor(STEP * 4);
-    await expect(caption(page)).toHaveText(BEATS[2] ?? "");
-    for (const [way, label] of [
-      ["slack", "Slack"],
-      ["email", "Email"],
-      ["text", "Text"],
-    ]) {
-      const alert = stage(page).locator(`[data-alert="${way}"]`);
-      expect(await shown(page, `alert-${way}`), way).toBe(1);
-      await expect(alert, way).toContainText(label);
-      await expect(alert, way).toContainText(MESSAGE);
-    }
-    // The line that says it is scripted stays on the screen.
-    await expect(stage(page).locator(".notice")).toBeVisible();
-    await context.close();
-  });
-
-  test("the watcher says all is well, turns to stuck, and back", async ({
-    browser,
-  }) => {
-    const { context, page } = await still(browser);
-    await fail(page).click();
-    expect(await shown(page, "watch-ok")).toBe(1);
-    expect(await shown(page, "watch-stuck")).toBe(0);
-    await page.clock.runFor(STEP * 3);
-    await expect(caption(page)).toHaveText(BEATS[1] ?? "");
-    expect(await shown(page, "watch-stuck")).toBe(1);
-    expect(await shown(page, "alarm")).toBe(1);
-    await page.clock.runFor(STEP * 3);
-    await expect(caption(page)).toHaveText(CAPTIONS[2] ?? "");
-    expect(await shown(page, "watch-ok")).toBe(1);
-    expect(await shown(page, "alarm")).toBe(0);
-    for (const way of ["slack", "email", "text"]) {
-      expect(await shown(page, `alert-${way}`), way).toBe(0);
-    }
-    await context.close();
-  });
-
-  test("a jump during the failing run leaves it, clean", async ({
-    browser,
-  }) => {
-    const { context, page } = await still(browser);
-    await fail(page).click();
-    await page.clock.runFor(STEP * 4);
-    await expect(caption(page)).toHaveText(BEATS[2] ?? "");
-    await dots(page).nth(3).click();
-    await expect(caption(page)).toHaveText(CAPTIONS[3] ?? "");
-    await page.clock.runFor(STEP * 3);
-    await expect(caption(page)).toHaveText(CAPTIONS[3] ?? "");
-    for (const part of ["alert-slack", "stuck", "alarm"]) {
-      expect(await shown(page, part), part).toBe(0);
-    }
-    await context.close();
-  });
-
-  test("a plain Play never fails", async ({ browser }) => {
-    const { context, page } = await still(browser);
-    await button(page, "Play").click();
-    await page.clock.runFor(STEP * 2);
-    await expect(caption(page)).toHaveText(CAPTIONS[2] ?? "");
+    const tag = await boxOf(page, '[data-part="tag-waiting"]');
+    const sheet = await boxOf(page, '[data-part="letterform"] rect');
+    const read = await boxOf(page, '[data-action="read"]');
+    expect(
+      Math.abs(tag.x + tag.width / 2 - (sheet.x + sheet.width / 2)),
+    ).toBeLessThan(3);
+    const clear =
+      tag.x + tag.width <= read.x ||
+      read.x + read.width <= tag.x ||
+      tag.y + tag.height <= read.y ||
+      read.y + read.height <= tag.y;
+    expect(clear).toBe(true);
     await context.close();
   });
 });

@@ -1,0 +1,255 @@
+---
+// The code view: the same run, as code. On a wide screen it takes a
+// little more than half the picture, like an editor, and the machine runs
+// beside it. On a phone it sits under the player bar. The frame in
+// Stage.astro places it.
+//
+// The code is a real sample project in samples/, read and colored at
+// build time, and fetched as a script of this site's when the view first
+// opens. The lit lines follow the step, and in a trouble they follow the
+// beat, into whichever file holds them. The values under the code come
+// from a recorded run of that code in CI. Its script,
+// scripts/code-view.ts, loads with the job's one script file.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { sampleIds, SAMPLES } from "../lib/code-build";
+import { parseSite } from "../lib/code-sample";
+
+const samples = sampleIds().map((id) => ({
+  id,
+  ...parseSite(
+    JSON.parse(readFileSync(join(SAMPLES, id, "site.json"), "utf8")),
+  ),
+}));
+---
+
+<section class="code" aria-label="The code" data-code-view hidden>
+  <div class="bar">
+    <p class="langs" role="group" aria-label="Language">
+      {samples.map((sample, at) => (
+        <button
+          type="button"
+          data-lang={sample.id}
+          data-src={`/code/${sample.id}.js`}
+          aria-pressed={at === 0 ? "true" : "false"}
+        >
+          {sample.framework} on {sample.language}
+          {sample.beta && <span class="beta">beta</span>}
+        </button>
+      ))}
+    </p>
+    <p class="files" role="group" aria-label="File" data-files></p>
+  </div>
+  <div class="body" tabindex="0" aria-label="Code" data-code-body>
+    <pre><code data-code></code></pre>
+  </div>
+  <div class="values" aria-live="polite">
+    <p class="values-title">Values at this step</p>
+    <dl data-values></dl>
+  </div>
+  <p class="note">
+    The values come from a recorded run of this code in CI. The agent's pick is
+    a recorded model reply.
+  </p>
+</section>
+
+<style>
+  .code {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    background: #0d1117;
+    color: #e1e4e8;
+  }
+
+  .code[hidden] {
+    display: none;
+  }
+
+  /* On a wide screen the frame stretches it to the picture's height. It
+     takes no size of its own, so it never makes the picture taller. */
+  @media (min-width: 861px) {
+    .code {
+      contain: size;
+      border-right: 1px solid var(--line-strong);
+    }
+  }
+
+  /* On a phone it sits under the bar, with room for twelve lines and
+     more. */
+  @media (max-width: 860px) {
+    .code {
+      margin-top: 12px;
+      border: 1px solid var(--line-strong);
+      border-radius: 12px;
+    }
+
+    .body {
+      min-height: calc(12 * 1.5em + 16px);
+      max-height: 70vh;
+    }
+  }
+
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding: 8px 10px;
+    border-bottom: 1px solid #21262d;
+    background: #161b22;
+  }
+
+  .bar p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 0;
+  }
+
+  .bar :global(button) {
+    min-height: 32px;
+    padding: 0 10px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: #8b949e;
+    font: 600 13px var(--sans);
+    cursor: pointer;
+  }
+
+  .bar :global(button[aria-pressed="true"]) {
+    border-color: #30363d;
+    background: #0d1117;
+    color: #e1e4e8;
+  }
+
+  .beta {
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: var(--accent);
+    color: var(--ground);
+    font-size: 12px;
+  }
+
+  .body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    font:
+      14px / 1.5 ui-monospace,
+      SFMono-Regular,
+      Menlo,
+      Consolas,
+      monospace;
+  }
+
+  pre {
+    margin: 0;
+    padding: 8px 0;
+    font: inherit;
+  }
+
+  /* A line: its number, then its code. A long line wraps, and the wrapped
+     part is indented under the start of the code. */
+  code :global(.line) {
+    display: grid;
+    grid-template-columns: 3.2em minmax(0, 1fr);
+    column-gap: 12px;
+    padding-right: 12px;
+  }
+
+  code :global(.no) {
+    color: #6e7681;
+    text-align: right;
+    user-select: none;
+  }
+
+  code :global(.tx) {
+    padding-left: 2ch;
+    text-indent: -2ch;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  /* The lines the run is on. */
+  code :global(.line.on) {
+    background: rgb(255 200 61 / 14%);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+
+  code :global(.line.on .no) {
+    color: var(--accent);
+  }
+
+  /* The theme's colors, as classes, so no style is written in the page. */
+  code :global(.k) {
+    color: #f97583;
+  }
+
+  code :global(.s) {
+    color: #9ecbff;
+  }
+
+  code :global(.c) {
+    color: #8b949e;
+  }
+
+  code :global(.f) {
+    color: #b392f0;
+  }
+
+  code :global(.n) {
+    color: #79b8ff;
+  }
+
+  code :global(.v) {
+    color: #ffab70;
+  }
+
+  code :global(.g) {
+    color: #85e89d;
+  }
+
+  .values {
+    max-height: 30%;
+    overflow: auto;
+    padding: 8px 12px;
+    border-top: 1px solid #21262d;
+    background: #161b22;
+  }
+
+  .values-title {
+    margin: 0 0 4px;
+    color: #8b949e;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 12px;
+    margin: 0;
+    font-size: 13px;
+  }
+
+  dl :global(dt) {
+    color: #8b949e;
+  }
+
+  dl :global(dd) {
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+
+  .note {
+    margin: 0;
+    padding: 6px 12px 8px;
+    background: #161b22;
+    color: #8b949e;
+    font-size: 12px;
+  }
+</style>

@@ -19,13 +19,14 @@ import { demo, picked, request } from "./prior-auth-demo";
 // progression for this patient's care".
 
 describe("the prior authorization demo", () => {
-  test("has six steps on the stage, in the order of the flow, and ends by sending a letter", () => {
+  test("has seven steps on the stage, in the order of the flow, and a person signs before it is sent", () => {
     expect(demo.steps.map((step) => step.id)).toEqual([
       "press",
       "request",
       "answer",
       "pick",
       "letter",
+      "sign",
       "send",
     ]);
     expect(demo.steps.map((step) => step.title)).toEqual([
@@ -34,8 +35,22 @@ describe("the prior authorization demo", () => {
       "The record comes back",
       "Pick the fields",
       "Draft the letter",
+      "A person signs",
       "Send it",
     ]);
+    expect(demo.steps.map((step) => step.caption)).toEqual([
+      "Staff clicks one button.",
+      "The request goes to the EHR.",
+      "The patient record comes back.",
+      "The agent picks the fields the letter needs.",
+      "It drafts the letter to the health plan.",
+      "A person reads it and signs.",
+      "The letter goes out by mail, fax, or email.",
+    ]);
+  });
+
+  test("ends by saying nothing was sent", () => {
+    expect(demo.end).toBe("Done. This is a demo, so nothing was sent.");
   });
 
   test("says on screen that it is scripted, with sample data, and not any real system", () => {

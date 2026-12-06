@@ -1,0 +1,106 @@
+---
+// The front desk: a monitor, and one big yellow button. A kit object.
+// Its words sit outside its button, so the button's name is its own.
+import { D, FLOOR, shift } from "./draw";
+
+interface Props {
+  /** The x of its station's middle. */
+  x: number;
+}
+
+const { x } = Astro.props;
+---
+
+<g transform={shift(x, D)}>
+  {/* The front desk: a monitor, and one big yellow button. */}
+  <g
+    class="station"
+    data-station="desk"
+    role="button"
+    tabindex="0"
+    aria-label="Front desk: go to its step"
+  >
+    <ellipse class="spot" cx={D - 30} cy="330" rx="240" ry="230"></ellipse>
+    <ellipse
+      class="shadow"
+      cx={D - 35}
+      cy={FLOOR + 3}
+      rx="210"
+      ry="12"
+    ></ellipse>
+    <g class="lift" data-object="desk">
+      <rect class="steel dim" x="18" y="488" width="12" height="112"></rect>
+      <rect class="steel dim" x="340" y="488" width="12" height="112"></rect>
+      <rect class="blue" x="0" y="470" width="370" height="18" rx="6"></rect>
+      <rect class="steel" x="145" y="450" width="20" height="20"></rect>
+      <rect class="bezel" x="0" y="284" width="310" height="168" rx="16"></rect>
+      <rect
+        class="ground"
+        x="10"
+        y="294"
+        width="290"
+        height="148"
+        rx="9"
+      ></rect>
+      <rect class="cursor" x="34" y="420" width="16" height="5" rx="2"></rect>
+      <rect
+        class="ground soft"
+        x="300"
+        y="460"
+        width="60"
+        height="10"
+        rx="4"
+      ></rect>
+      <circle
+        class="press"
+        data-part="button"
+        cx="330"
+        cy="452"
+        r="20"
+      ></circle>
+      <circle class="ring" data-part="ring" cx="330" cy="452" r="22"></circle>
+    </g>
+    {/* A barrier at the edge of the desk, for someone who may not send. */}
+    <g data-part="barrier">
+      <rect class="steel" x="372" y="420" width="8" height="180"></rect>
+      <rect class="coral" x="380" y="424" width="96" height="14" rx="4"></rect>
+      <rect class="paper" x="400" y="424" width="14" height="14"></rect>
+      <rect class="paper" x="438" y="424" width="14" height="14"></rect>
+      <g data-part="lock">
+        <path class="shackle" d="M414 460 v-10 a11 11 0 0 1 22 0 v10"></path>
+        <rect
+          class="steel"
+          x="408"
+          y="458"
+          width="34"
+          height="28"
+          rx="5"
+        ></rect>
+      </g>
+    </g>
+  </g>
+
+  <g class="follow-desk">
+    <g data-part="card">
+      <rect class="paper" x="16" y="304" width="278" height="96" rx="9"></rect>
+      <text
+        aria-hidden="true"
+        class="card-text"
+        x="155"
+        y="344"
+        text-anchor="middle"
+      >
+        Prior authorization
+      </text>
+      <text
+        aria-hidden="true"
+        class="card-text"
+        x="155"
+        y="384"
+        text-anchor="middle"
+      >
+        Pat Example
+      </text>
+    </g>
+  </g>
+</g>
