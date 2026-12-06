@@ -15,3 +15,6 @@ docs/design/mocks/
 samples/laravel-php/composer.lock
 samples/laravel-php/vendor/
 samples/laravel-php/trace*.json
+
+# The Go sample's traces are JSON lines that a test checks byte for byte.
+samples/laravel-go/trace*.json
