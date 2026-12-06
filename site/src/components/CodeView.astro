@@ -3,7 +3,8 @@
 // machine, like an editor. The code is a real sample project in samples/,
 // read and colored at build time, and fetched as a script of this site's
 // when the view first opens. The mark on the code follows the step, and
-// the values under it come from a recorded run of that code in CI.
+// the values under it come from a recorded run of that code in CI. Its
+// script, scripts/code-view.ts, loads with the job's one script file.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sampleIds, SAMPLES } from "../lib/code-build";
@@ -60,10 +61,6 @@ const samples = sampleIds().map((id) => ({
     a recorded model reply.
   </p>
 </section>
-
-<script>
-  import "../scripts/code-view";
-</script>
 
 <style>
   .code {

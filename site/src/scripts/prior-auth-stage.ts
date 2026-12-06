@@ -7,6 +7,8 @@ import { scene } from "../jobs/prior-authorization";
 import { demo } from "../lib/prior-auth-demo";
 import { planRun, type Run } from "../lib/prior-auth-run";
 import { startStage } from "./stage-player";
+// The code view, if the page has one. It finds its own panel.
+import "./code-view";
 
 function fill(root: HTMLElement, run: Run): void {
   for (const part of root.querySelectorAll(
