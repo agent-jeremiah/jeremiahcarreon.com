@@ -103,11 +103,20 @@ describe("the picture for a page", () => {
 });
 
 describe("the jobs with a picture of their own", () => {
-  test("are prior authorization, stopped at the letter step, and the eBay store agent, at the shelf", () => {
+  test("are prior authorization, stopped at the letter step, the eBay store agent, at the shelf, and monitoring, at the alert", () => {
     expect(SHOTS.map((one) => [one.job, one.step])).toEqual([
       ["prior-authorization", "letter"],
       ["ebay-store-agent", "shelf"],
+      ["monitoring", "alert"],
     ]);
+    expect(pictureFor("monitoring")).toMatchObject({
+      path: "/link-preview/monitoring.png",
+      from: "/job/monitoring",
+      step: {
+        number: 3,
+        caption: "The alert goes out on Slack, email, and text.",
+      },
+    });
     expect(pictureFor("ebay-store-agent")).toMatchObject({
       path: "/link-preview/ebay-store-agent.png",
       from: "/job/ebay-store-agent",
