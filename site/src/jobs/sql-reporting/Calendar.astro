@@ -1,0 +1,89 @@
+---
+// A wall calendar on a stand. A kit object, drawn about its anchor. When
+// a report is due, its page turns, and the day on the next page lights.
+// No numbers: the days are squares. Its pin glows at rest.
+import { FLOOR, n } from "../../kit/draw";
+import Plate from "../../kit/Plate.astro";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+  slots?: Record<string, string>;
+  layer?: "base" | "over";
+}
+
+const { x, station, label, layer = "base" } = Astro.props;
+// The days, as squares: four across, three down.
+const days = [0, 1, 2].flatMap((row) =>
+  [0, 1, 2, 3].map((col) => ({ x: -66 + col * 36, y: 334 + row * 36 })),
+);
+// The day the report goes out, on the next page.
+const due = { x: -30 + 36, y: 334 + 36 };
+---
+
+{layer === "base" && (
+  <g transform={`translate(${n(x)} 0)`}>
+    <g
+      class="station"
+      data-station={station}
+      role="button"
+      tabindex="0"
+      aria-label={`${label}: go to its step`}
+    >
+      <ellipse class="spot" cx="0" cy="380" rx="220" ry="250" />
+      <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="110" ry="12" />
+      <g class="lift" data-object="calendar">
+        <rect class="steel" x="-60" y="588" width="120" height="12" rx="4" />
+        <rect class="steel dim" x="-7" y="470" width="14" height="120" />
+        <rect class="steel" x="-100" y="262" width="200" height="212" rx="10" />
+        {/* The next page, under the top one, with the day it is due. */}
+        <rect class="paper" x="-88" y="280" width="176" height="182" rx="6" />
+        <rect class="coral" x="-88" y="280" width="176" height="38" rx="6" />
+        {days.map((day) => (
+          <rect
+            class="ink soft"
+            x={day.x}
+            y={day.y}
+            width="26"
+            height="26"
+            rx="4"
+          />
+        ))}
+        <g data-part="cal-mark">
+          <rect
+            class="yellow"
+            x={due.x - 4}
+            y={due.y - 4}
+            width="34"
+            height="34"
+            rx="6"
+          />
+        </g>
+        {/* The top page, which turns. */}
+        <g data-part="cal-page">
+          <rect class="paper" x="-88" y="280" width="176" height="182" rx="6" />
+          <rect class="coral" x="-88" y="280" width="176" height="38" rx="6" />
+          {days.map((day) => (
+            <rect
+              class="ink soft"
+              x={day.x}
+              y={day.y}
+              width="26"
+              height="26"
+              rx="4"
+            />
+          ))}
+        </g>
+        {/* The rings it hangs by, and its pin, which glows. */}
+        <circle class="steel" cx="-50" cy="264" r="12" />
+        <circle class="steel" cx="50" cy="264" r="12" />
+        <g data-part="cal-lamp">
+          <circle class="yellow glows" cx="0" cy="299" r="8" />
+        </g>
+        <circle class="bad" data-part="cal-red" cx="80" cy="299" r="9" />
+      </g>
+      <Plate label={label} />
+    </g>
+  </g>
+)}

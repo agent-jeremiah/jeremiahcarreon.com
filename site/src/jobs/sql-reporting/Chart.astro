@@ -1,0 +1,42 @@
+---
+// A bar chart on a board, drawn about the board's middle: three bars on
+// a line, each named by its channel, with no numbers. The easel draws it
+// with each bar and its name as one part, so a bar's name shows with it. The job's chart form draws the
+// same chart, so it can lift off the board without a jump.
+import { CHART } from "./objects";
+
+interface Props {
+  /** The words under the bars, by slot: channel1, channel2, channel3. */
+  slots?: Record<string, string>;
+  /** Whether each bar is a part the engine moves. */
+  parts?: boolean;
+}
+
+const { slots = {}, parts = false } = Astro.props;
+const half = CHART.width / 2;
+---
+
+<rect class="paper" x="-120" y="-115" width="240" height="230" rx="8"></rect>
+<rect
+  class="ink soft"
+  x="-100"
+  y="-95"
+  width="4"
+  height={CHART.base + 99}
+></rect>
+<rect class="ink soft" x="-100" y={CHART.base} width="200" height="4"></rect>
+{CHART.bars.map((bar, at) => (
+  <g data-part={parts ? bar.part : undefined}>
+    <rect
+      class={at === 1 ? "yellow" : "blue"}
+      x={bar.x - half}
+      y={CHART.base - bar.h}
+      width={CHART.width}
+      height={bar.h}
+      rx="4"
+    />
+    <text class="chart-text" x={bar.x} y={CHART.base + 33} text-anchor="middle">
+      {slots[`channel${String(at + 1)}`] ?? ""}
+    </text>
+  </g>
+))}
