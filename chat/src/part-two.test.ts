@@ -181,6 +181,127 @@ describe("a tap never calls the model", () => {
   });
 });
 
+// Direction/20, fix C: one sheet, "Your failure plan". Its rows come with
+// the plan line, and a visitor may plan in any order, or change an answer.
+interface Row {
+  id: string;
+  trouble: string;
+  question: Question;
+  chosen?: { choice: string; label: string; by: string };
+}
+const rowsOf = (lines: Record<string, unknown>[]) =>
+  (
+    (lineOf(lines, "plan")?.groups ?? []) as { heading: string; rows: Row[] }[]
+  ).flatMap((one) => one.rows);
+
+/** The whole plan's rows, as next_question gives them. */
+async function planRows(script: Script, answers: Answers = {}) {
+  const { plan } = await planCall("next_question", { script, answers });
+  return rowsOf([
+    { type: "plan", groups: (plan as { groups?: unknown }).groups },
+  ]);
+}
+
+/** The plan's first question with two answers to choose from. */
+async function withTwo(script: Script): Promise<Question> {
+  const row = (await planRows(script)).find(
+    (one) => one.question.answers.length >= 2,
+  );
+  if (row === undefined) throw new Error("No question with two answers.");
+  return row.question;
+}
+
+describe("the sheet's rows", () => {
+  test("come with the turn's last plan line: every question, the one tapped with its answer", async () => {
+    const script = sketchOf("clinic-referrals");
+    const first = (await planCall("next_question", { script, answers: {} }))
+      .plan;
+    const question = await withTwo(script);
+    const choice = question.answers[1];
+    if (choice === undefined) throw new Error("No answer.");
+    const { deps } = makeDeps({ driver: neverCalled() });
+    const { lines } = await runChat(
+      partTwo(
+        choice.label,
+        script,
+        {},
+        {
+          tap: { question: question.id, choice: choice.id },
+        },
+      ),
+      deps,
+    );
+    const rows = rowsOf(lines);
+    expect(rows).toHaveLength(first.total);
+    expect(rows.find((one) => one.id === question.id)?.chosen).toEqual({
+      choice: choice.id,
+      label: choice.label,
+      by: "visitor",
+    });
+    expect(rows.filter((one) => one.chosen !== undefined)).toHaveLength(1);
+  });
+
+  test("a tap on a later question is taken, and the chat asks the open one", async () => {
+    const script = sketchOf("clinic-referrals");
+    const first = (await planCall("next_question", { script, answers: {} }))
+      .plan;
+    const later = (await planRows(script)).at(-1);
+    const choice = later?.question.answers[0];
+    if (later === undefined || choice === undefined) {
+      throw new Error("No later question.");
+    }
+    const { deps } = makeDeps({ driver: neverCalled() });
+    const { lines } = await runChat(
+      partTwo(
+        choice.label,
+        script,
+        {},
+        {
+          tap: { question: later.id, choice: choice.id },
+        },
+      ),
+      deps,
+    );
+    expect(lineOf(lines, "plan")).toMatchObject({ answered: 1 });
+    const answers = lineOf(lines, "answers")?.answers as Answers;
+    expect(Object.keys(answers)).toEqual([later.id]);
+    // The first question is still the open one.
+    expect(words(lines)).toBe(`${GOT_IT} ${(first.question as Question).text}`);
+  });
+
+  test("a tap on an answered question changes its answer, and the count stays", async () => {
+    const script = sketchOf("clinic-referrals");
+    const question = await withTwo(script);
+    const [was, now] = question.answers;
+    if (was === undefined || now === undefined) throw new Error("No answers.");
+    const { deps } = makeDeps({ driver: neverCalled() });
+    const one = await runChat(
+      partTwo(
+        was.label,
+        script,
+        {},
+        {
+          tap: { question: question.id, choice: was.id },
+        },
+      ),
+      deps,
+    );
+    const two = await runChat(
+      partTwo(
+        now.label,
+        lineOf(one.lines, "script")?.script as Script,
+        lineOf(one.lines, "answers")?.answers as Answers,
+        { tap: { question: question.id, choice: now.id } },
+      ),
+      deps,
+    );
+    expect(lineOf(two.lines, "plan")).toMatchObject({ answered: 1 });
+    expect(
+      rowsOf(two.lines).find((row) => row.id === question.id)?.chosen?.choice,
+    ).toBe(now.id);
+  });
+});
+
 // Direction/20: "Two hundred tap paths through each plan, picked with a
 // fixed seed. On every step the words, the answers on show, and the count
 // agree." And "complete" only at N of N.
