@@ -174,7 +174,7 @@ Cloudflare also cleans up a URL before the Worker sees it. That setting is pinne
 
 Built so far: `infra/zone/settings.json` pins 35 settings. 26 are behind Cloudflare's API for single zone settings, and decision record 24 says how. Nine more are in two groups, the bot settings and the URL clean-up, and decision record 31 says how.
 
-The same file holds the zone's rules, by phase. A phase the file names may hold the file's rules and no other. The first rule gives curl and wget the text card at the front door. Decision record 34 says how.
+The same file holds the zone's rules, by phase. A phase the file names may hold the file's rules and no other. The first rule gives curl and wget the text card at the front door. Decision record 34 says how. A second phase holds the redirect from `www` to the bare domain. Decision record 40 says how.
 
 The same file holds the zone's DNS records, in two lists. The tool makes and changes the records that are ours, which are text records only: the DMARC policy and the signing key's fingerprint. It only looks for the records Cloudflare keeps: the site's own record and the ones Email Routing adds. Any other record is a difference, and the tool never takes one out. Decision record 38 says how.
 
