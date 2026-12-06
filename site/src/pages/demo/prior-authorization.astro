@@ -3,11 +3,17 @@
 import PriorAuthDemo from "../../components/PriorAuthDemo.astro";
 import Base from "../../layouts/Base.astro";
 import { demo } from "../../lib/prior-auth-demo";
+
+// The MCP server on this domain, and a first prompt to hand to Claude or
+// any agent that can use one. No command is printed: every command the
+// site prints has to run in CI.
+const server = "https://mcp.jeremiahcarreon.com/mcp";
+const prompt = `Use the MCP server at ${server}. Call its build_prior_authorization tool with step 1, then walk me through building my own prior authorization flow, one step at a time.`;
 ---
 
 <Base
   title="Prior authorization, from one button"
-  description="A scripted walk through a prior authorization flow: one button, a request to the EHR, the fields it needs, and a new draft."
+  description="A scripted walk through a prior authorization flow: one button, a request to the EHR, the fields it needs, and a letter to the health plan."
 >
   <main class="wrap demo-page">
     <p>
@@ -16,6 +22,28 @@ import { demo } from "../../lib/prior-auth-demo";
     <h1>Prior authorization, from one button</h1>
     <p class="notice">{demo.notice}</p>
     <PriorAuthDemo />
+
+    <section class="own" aria-labelledby="own">
+      <h2 id="own">Build your own</h2>
+      <p>
+        Hand this to Claude, or to any agent that can use an MCP server. The
+        server walks you through it one step at a time: your EHR, its API, a key
+        you save on your own machine, one test patient, your earlier letters,
+        and the size of the job. Then it gives a plan with my defaults.
+      </p>
+      <p>
+        It has no login, keeps nothing, and never asks for a key or patient
+        data.
+      </p>
+      <p class="label">The server</p>
+      <p>
+        <code>{server}</code>
+      </p>
+      <p class="label">A first prompt</p>
+      <p class="prompt">
+        <code data-prompt>{prompt}</code>
+      </p>
+    </section>
   </main>
 </Base>
 
@@ -24,6 +52,34 @@ import { demo } from "../../lib/prior-auth-demo";
     margin: 8px 0;
     font-size: clamp(28px, 6vw, 44px);
     line-height: 1.1;
+  }
+
+  .own {
+    max-width: 44em;
+    margin: 40px 0 16px;
+  }
+
+  .own h2 {
+    margin: 0 0 8px;
+  }
+
+  .own p {
+    margin: 8px 0;
+  }
+
+  .own .label {
+    margin-top: 16px;
+    font-weight: 700;
+  }
+
+  .own code {
+    font-family: var(--mono);
+    overflow-wrap: anywhere;
+  }
+
+  .prompt {
+    padding: 12px;
+    border: var(--mid) solid var(--ink);
   }
 
   .notice {
