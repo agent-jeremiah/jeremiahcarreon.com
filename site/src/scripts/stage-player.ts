@@ -562,17 +562,6 @@ export function startStage(
   const finish = (stopped: boolean, stoppedBy?: string) => {
     clearTimer();
     playing = false;
-    // A trouble stopped the run: the camera pulls back so all it touched
-    // is in frame, when the page says where.
-    const stopPose =
-      stopped && stoppedBy !== undefined
-        ? hooks.stopShot?.(stoppedBy)
-        : undefined;
-    if (stopPose !== undefined) {
-      playFrames([
-        { pose: { [CAMERA]: stopPose }, duration: 900, ease: "inOut" },
-      ]);
-    }
     if (!stopped) {
       // On a tall phone screen a wide shot can't be read, so the end keeps
       // the last close shot, dimmed, with the buttons under the picture.
@@ -592,6 +581,18 @@ export function startStage(
     }
     root.classList.add("ended");
     root.classList.toggle("stopped", stopped);
+    // A trouble stopped the run: the camera pulls back so all it touched
+    // is in frame, when the page says where. Measured in the ended
+    // layout, which may give the scene more room.
+    const stopPose =
+      stopped && stoppedBy !== undefined
+        ? hooks.stopShot?.(stoppedBy)
+        : undefined;
+    if (stopPose !== undefined) {
+      playFrames([
+        { pose: { [CAMERA]: stopPose }, duration: 900, ease: "inOut" },
+      ]);
+    }
     if (endCard !== undefined) endCard.hidden = false;
     // Once the job is sent, the phone's ways out go. The end card's
     // buttons are all that is left.

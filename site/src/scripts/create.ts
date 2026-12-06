@@ -42,6 +42,15 @@ import type { DrawWatch } from "./create-stage";
 
 const ENDPOINT = "/api/chat";
 
+/** How many of a script's troubles the failure plan made. */
+const planTroubles = (script: Record<string, unknown>): number =>
+  (Array.isArray(script.troubles) ? (script.troubles as unknown[]) : []).filter(
+    (one) =>
+      typeof one === "object" &&
+      one !== null &&
+      String((one as { id?: unknown }).id).startsWith("fp-"),
+  ).length;
+
 const page = document.querySelector<HTMLElement>("[data-create]");
 if (page !== null) startChat(page);
 
@@ -438,7 +447,19 @@ function startChat(page: HTMLElement): void {
                 };
               });
             }
-            draw(event.script, reply, event.caption, answered, watch);
+            // After the rest nothing plays. The caption says what was
+            // planned for (direction/23, fix 4).
+            const planned =
+              tap !== undefined && "rest" in tap
+                ? `${String(planTroubles(event.script))} troubles planned for.`
+                : undefined;
+            draw(
+              event.script,
+              reply,
+              planned ?? event.caption,
+              answered,
+              watch,
+            );
           }
           break;
         case "suggest":

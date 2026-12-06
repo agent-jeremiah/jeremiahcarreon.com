@@ -20,6 +20,7 @@
 // Every move goes through the browser's animation interface, since the
 // page's policy allows no style written into it.
 
+import { FLOOR } from "../kit/draw";
 import { KIT, type KitObject } from "../kit/kit";
 import {
   compile,
@@ -467,11 +468,26 @@ export async function drawScript(
   const stopShot = (id: string): Change | undefined => {
     const chosen = (visitor.troubles ?? []).find((one) => one.id === id);
     if (chosen === undefined) return undefined;
+    // On a phone the last close shot stays, as at a run's end there, so
+    // the names are as big as they were (direction/23, fix 2).
+    if (window.matchMedia("(max-width: 860px)").matches) return undefined;
     const touched = new Set(chosen.beats.flatMap((one) => [one.at, one.from]));
-    const those = places
-      .filter((one) => touched.has(one.id))
-      .sort((a, b) => a.left - b.left);
-    return those.length === 0 ? ends : troubleShot(those);
+    if (!places.some((one) => touched.has(one.id))) return ends;
+    // The shot is the scene's own shape, so what is in it is what shows
+    // (direction/23, fixes 2 and 5).
+    const box = fresh.querySelector("[data-scene]")?.getBoundingClientRect();
+    const shape =
+      box === undefined || box.width === 0 ? 0.45 : box.height / box.width;
+    return troubleShot(
+      places.map((place, at) => ({
+        ...place,
+        label: cast[at]?.label ?? "",
+        height: objects[place.object].height ?? 300,
+        touched: touched.has(place.id),
+      })),
+      shape,
+      TROUBLE_WIDTH,
+    );
   };
   const handle = startStage(fresh, { ...scene, end }, steps, {
     troubleLead: 1,
@@ -569,20 +585,92 @@ function endShot(places: readonly Place[]): Change {
 
 /** At least this wide, a trouble's last shot is no tighter than a close one. */
 const TROUBLE_WIDTH = 900;
+/** Room around what a shot keeps whole, in the drawing's units. */
+const ROOM = 30;
+
+interface OnStage extends Place {
+  label: string;
+  height: number;
+  touched: boolean;
+}
+
+/** What of a station must show: its figure about its middle, and its name. */
+const FIGURE = 150;
+function reach(one: OnStage): { left: number; right: number } {
+  const plate = plateFor(one.label, one.x);
+  return {
+    left: Math.min(one.x - FIGURE, plate.x),
+    right: Math.max(one.x + FIGURE, plate.x + plate.width),
+  };
+}
 
 /**
- * A trouble's last shot: the stations it touched, names and all, over the
- * caption bar, framed as the end's wide shot frames the whole cast.
+ * A trouble's last shot: the stations it touched, names and all, at the
+ * scene's own shape, so the shot is what shows. It is as narrow as reading
+ * and the height allow. Its edges fall between stations, so every name is
+ * whole or out (direction/23, fix 5). It grows only if no place fits.
  */
-function troubleShot(places: readonly Place[]): Change {
-  const span = castSpan(places);
-  const width = Math.max(span.right - span.left, TROUBLE_WIDTH);
-  return {
-    dx: (span.left + span.right) / 2,
-    dy: 505,
-    s: width,
-    sx: 300,
-  };
+function troubleShot(
+  standing: readonly OnStage[],
+  shape: number,
+  least: number,
+): Change {
+  // Stations stand edge to edge, so an edge falls between their names.
+  const all = standing.map((one) => {
+    const plate = plateFor(one.label, one.x);
+    return { left: plate.x, right: plate.x + plate.width };
+  });
+  const touched = standing.filter((one) => one.touched).map(reach);
+  const first = Math.min(...touched.map((one) => one.left)) - ROOM;
+  const last = Math.max(...touched.map((one) => one.right)) + ROOM;
+  const tallest = Math.max(
+    ...standing.filter((one) => one.touched).map((one) => one.height),
+  );
+  // Top to bottom: the tallest station touched, down past the names.
+  const bottom = FLOOR + 60;
+  const high = bottom - (FLOOR - tallest - ROOM);
+  const middle = (first + last) / 2;
+  const fits = (left: number, right: number) =>
+    left <= first &&
+    right >= last &&
+    all.every(
+      (one) =>
+        (one.left >= left && one.right <= right) ||
+        one.right <= left ||
+        one.left >= right,
+    );
+  const start = Math.max(least, high / shape, last - first);
+  const widest =
+    Math.max(...all.map((one) => one.right)) -
+    Math.min(...all.map((one) => one.left)) +
+    2 * ROOM;
+  for (let width = start; width <= widest * 1.5; width *= 1.1) {
+    // Each place an edge could fall: at the middle, or in a gap.
+    const lefts = [
+      middle - width / 2,
+      ...all.flatMap((one) => [one.right + 1, one.left - 1 - width]),
+      ...all.flatMap((one) => [one.left - 1, one.right + 1 - width]),
+    ];
+    const best = lefts
+      .filter((left) => fits(left, left + width))
+      .sort(
+        (a, b) =>
+          Math.abs(a + width / 2 - middle) - Math.abs(b + width / 2 - middle),
+      )
+      .at(0);
+    if (best !== undefined) {
+      const tall = width * shape;
+      return {
+        dx: best + width / 2,
+        dy: bottom - tall / 2,
+        s: width,
+        sx: tall,
+      };
+    }
+  }
+  const width = Math.max(start, widest);
+  const tall = width * shape;
+  return { dx: middle, dy: bottom - tall / 2, s: width, sx: tall };
 }
 
 interface Showing {
