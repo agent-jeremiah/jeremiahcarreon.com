@@ -123,6 +123,24 @@ export function startStage(
     root.classList.toggle("at-start", at === 0 && !playing);
   };
 
+  /**
+   * On a narrow screen the scene scrolls sideways. It follows the job, so
+   * the station at work stays in view.
+   */
+  const follow = (station: string | undefined) => {
+    if (sceneBox === undefined || station === undefined) return;
+    if (sceneBox.scrollWidth <= sceneBox.clientWidth) return;
+    const target = root.querySelector(`[data-station="${station}"]`);
+    if (target === null) return;
+    const box = sceneBox.getBoundingClientRect();
+    const spot = target.getBoundingClientRect();
+    const middle = spot.left + spot.width / 2 - box.left + sceneBox.scrollLeft;
+    sceneBox.scrollTo({
+      left: middle - sceneBox.clientWidth / 2,
+      behavior: reduce ? "auto" : "smooth",
+    });
+  };
+
   /** Puts a step on screen. A step forward while playing moves at full length. */
   const show = (index: number, step: boolean) => {
     at = Math.min(Math.max(index, 0), last);
@@ -135,6 +153,7 @@ export function startStage(
       );
     }
     pose(at, step);
+    follow(working);
     if (caption !== undefined) caption.textContent = steps[at]?.caption ?? "";
     if (label !== undefined) {
       label.textContent = `Step ${String(at + 1)} of ${String(steps.length)}`;
