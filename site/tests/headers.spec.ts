@@ -132,6 +132,9 @@ test.describe("the Content Security Policy", () => {
     // The demo's player is a file of this site's. No script may come from
     // anywhere else, or be written into a page.
     expect(directives.get("script-src")).toEqual(["'self'"]);
+    // /create talks to the chat on this site, at /api/chat, and fetches
+    // its drawings from here. Nothing else.
+    expect(directives.get("connect-src")).toEqual(["'self'"]);
   });
 
   test("locks the page's base address, its forms, and who may frame it", () => {
