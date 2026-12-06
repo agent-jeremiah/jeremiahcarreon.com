@@ -38,23 +38,38 @@ for (const { name, width, height } of widths) {
       ).toHaveAttribute("href", "/resume");
     });
 
-    test("lists what I build in my order, and only prior authorization has a demo for now", async ({
+    test("lists what I build in two groups, in my order, and only prior authorization has a demo for now", async ({
       page,
     }) => {
       await page.goto("/");
       const section = page.getByRole("region", { name: "What I build" });
-      const items = section.getByRole("listitem");
-      await expect(items.getByRole("heading")).toHaveText([
+      await expect(section.getByRole("heading", { level: 3 })).toHaveText([
+        "AI agents",
+        "Systems and data",
+      ]);
+      const group = (name: string) =>
+        section.getByRole("region", { name }).getByRole("listitem");
+      await expect(group("AI agents").getByRole("heading")).toHaveText([
         "Prior authorization drafts",
         "eBay agent to manage entire store operations",
         "RMA image reviewer",
         "Sales call analyzer",
       ]);
+      await expect(group("Systems and data").getByRole("heading")).toHaveText([
+        "REST API for ERP and OMS",
+        "Monitoring and observability added to systems",
+        "Automation without AI, real time inventory updates across all marketplace channels",
+        "Custom SQL queries for reporting",
+        "Large data warehouse ETLs for Databricks or Snowflake, and then using that as the context or data for an internal company chat bot with RAG or LangChain",
+      ]);
+      const first = group("AI agents").first();
       await expect(
-        items.first().getByRole("link", { name: "Watch the demo" }),
+        first.getByRole("link", { name: "Watch the demo" }),
       ).toHaveAttribute("href", "/demo/prior-authorization");
-      // The other three are names only: no words of mine, and no link.
-      for (const at of [1, 2, 3]) {
+      // Every other item is a name only: no words of mine, and no link.
+      const items = section.getByRole("listitem");
+      await expect(items).toHaveCount(9);
+      for (let at = 1; at < 9; at += 1) {
         await expect(items.nth(at).getByRole("link")).toHaveCount(0);
         await expect(items.nth(at).locator("p")).toHaveCount(0);
       }
