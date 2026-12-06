@@ -97,6 +97,7 @@ export const script = {
         {
           caption: "The watcher sees it and sends the alert.",
           verb: "alert",
+          at: "ehr",
           code: "alert",
           tape: ["Alert sent: Slack, email, text."],
         },
