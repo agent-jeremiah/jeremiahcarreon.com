@@ -30,6 +30,9 @@
     { "path": "priorauth/worker.go", "title": "The queue worker" },
     { "path": "commands/prior_auth_run.go", "title": "The command" }
   ],
+  "runs": {
+    "ehr-slow": "fail"
+  },
   "run": "docker compose run --rm sample ./app prior-auth:run",
   "test": "docker compose run --rm sample go test ./..."
 }
