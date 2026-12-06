@@ -894,6 +894,7 @@ const PLAN_TOTAL = 3;
 const Q1 = eventsOf("plan-start").find((one) => one.type === "question")
   ?.question as {
   id: string;
+  text: string;
   answers: {
     id: string;
     label: string;
@@ -1254,6 +1255,28 @@ test.describe("the failure plan", () => {
       talk: [{ role: "visitor", text: CHIPS[0].text }],
       script: null,
     });
+  });
+
+  // Direction/20, fix E: the bubble held the opening and the count, cut
+  // off at "More", and the visitor saw answers with no question.
+  test("phone: in part two the bubble shows the question and nothing else", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await toFirstQuestion(page, ["plan-tap"]);
+    const bubble = page.locator("[data-latest]");
+    await expect(bubble).toHaveText(Q1.text);
+    // The count is in the line under it.
+    await expect(progress(page)).toHaveText(
+      `Failure plan: 0 of ${String(PLAN_TOTAL)}`,
+    );
+    // The talk keeps the chat's whole reply.
+    await expect(log(page)).toContainText(
+      `There are ${String(PLAN_TOTAL)} questions.`,
+    );
+    await taps(page).getByRole("button", { name: OTHER?.label }).click();
+    await expect(bubble).toHaveText(Q2.text);
+    await expect(log(page)).toContainText(`Got it. ${Q2.text}`);
   });
 
   test("phone: the taps sit between the chat's latest words and the box", async ({
