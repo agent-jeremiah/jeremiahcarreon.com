@@ -1,0 +1,50 @@
+---
+// The page a job's link preview picture is a photo of: the job's name
+// large, my name small, and the monitor with the job's scene at its best
+// step. Only a job with a scene has one.
+import PreviewCard from "../../components/PreviewCard.astro";
+import { buildItems } from "../../data/build-items";
+import { profile } from "../../data/profile";
+import { pictureFor, SHOTS, type Picture } from "../../lib/link-preview";
+
+export function getStaticPaths() {
+  return SHOTS.map((shot) => {
+    const item = buildItems.find((one) => one.id === shot.job);
+    if (item === undefined) throw new Error(`No job is named ${shot.job}.`);
+    return {
+      params: { id: shot.job },
+      props: { title: item.title, picture: pictureFor(shot.job) },
+    };
+  });
+}
+
+const { title, picture } = Astro.props as { title: string; picture: Picture };
+const step = picture.step;
+---
+
+<PreviewCard
+  picture={picture}
+  screenAlt={`The ${title} scene, at step ${String(step?.number)}: ${step?.caption ?? ""}`}
+>
+  <p class="who">
+    {profile.firstName} {profile.lastName}
+  </p>
+  <h1>{title}</h1>
+</PreviewCard>
+
+<style>
+  .who {
+    margin-bottom: 18px;
+    color: var(--accent);
+    font: 600 22px/1.2 var(--sans);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  h1 {
+    margin: 0;
+    font: 800 54px/1.04 var(--head);
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+</style>

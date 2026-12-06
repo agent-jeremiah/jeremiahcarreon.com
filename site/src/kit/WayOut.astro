@@ -44,17 +44,19 @@ const { x } = Astro.props;
           <rect class="yellow" x={M + 86} y="432" width="24" height="21"></rect>
         </g>
       </g>
-      <rect
-        class="plate"
-        x={M - 54}
-        y="610"
-        width="108"
-        height="44"
-        rx="10"
-      ></rect>
-      <text class="name" x={M} y="643" text-anchor="middle">
-        Mail
-      </text>
+      <g class="nameplate">
+        <rect
+          class="plate"
+          x={M - 54}
+          y="604"
+          width="108"
+          height="44"
+          rx="10"
+        ></rect>
+        <text class="name" x={M} y="637" text-anchor="middle">
+          Mail
+        </text>
+      </g>
     </g>
     <g
       class="way"
@@ -108,17 +110,19 @@ const { x } = Astro.props;
           <path class="tick" d={`M${n(F - 9)} 402 l6 7 l12 -14`}></path>
         </g>
       </g>
-      <rect
-        class="plate"
-        x={F - 54}
-        y="610"
-        width="108"
-        height="44"
-        rx="10"
-      ></rect>
-      <text class="name" x={F} y="643" text-anchor="middle">
-        Fax
-      </text>
+      <g class="nameplate">
+        <rect
+          class="plate"
+          x={F - 54}
+          y="604"
+          width="108"
+          height="44"
+          rx="10"
+        ></rect>
+        <text class="name" x={F} y="637" text-anchor="middle">
+          Fax
+        </text>
+      </g>
     </g>
     <g
       class="way"
@@ -205,17 +209,19 @@ const { x } = Astro.props;
           r="6"
         ></circle>
       </g>
-      <rect
-        class="plate"
-        x={I - 54}
-        y="610"
-        width="108"
-        height="44"
-        rx="10"
-      ></rect>
-      <text class="name" x={I} y="643" text-anchor="middle">
-        Email
-      </text>
+      <g class="nameplate">
+        <rect
+          class="plate"
+          x={I - 54}
+          y="604"
+          width="108"
+          height="44"
+          rx="10"
+        ></rect>
+        <text class="name" x={I} y="637" text-anchor="middle">
+          Email
+        </text>
+      </g>
     </g>
     {/* The fax's phone wire, outside the fax's button, to the edge. */}
     <path class="wire" d={`M${n(F + 60)} 500 H${n(F + 360)}`}></path>

@@ -1,13 +1,16 @@
 ---
 // The writing desk, with its lamp. A kit object.
+import Plate from "./Plate.astro";
 import { FLOOR, L, n, shift } from "./draw";
 
 interface Props {
   /** The x of its station's middle. */
   x: number;
+  /** Its name, on a plate on the floor under it, from the script. */
+  label?: string;
 }
 
-const { x } = Astro.props;
+const { x, label } = Astro.props;
 ---
 
 <g transform={shift(x, L)}>
@@ -67,5 +70,6 @@ const { x } = Astro.props;
         d={`M${n(L - 128)} 312 L${n(L - 84)} 322 L${n(L - 96)} 350 Z`}
       ></path>
     </g>
+    {label !== undefined && <Plate label={label} x={L} />}
   </g>
 </g>

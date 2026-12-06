@@ -12,7 +12,6 @@ import type { BuildItem } from "../data/build-items";
 import { profile } from "../data/profile";
 import { KIT_SCENES } from "../jobs/kit-scenes";
 import Stage from "../components/Stage.astro";
-import StageScript from "../components/StageScript.astro";
 import Alert from "./Alert.astro";
 import Beacon from "./Beacon.astro";
 import Cable from "./Cable.astro";
@@ -176,8 +175,6 @@ const names = script.cast.map((one) => one.label.toLowerCase()).join(", ");
     {script.alert && <Alert message={script.alert} />}
   </svg>
 </Stage>
-
-<StageScript />
 
 <style>
   /* The job's name and mark, on the bezel. */

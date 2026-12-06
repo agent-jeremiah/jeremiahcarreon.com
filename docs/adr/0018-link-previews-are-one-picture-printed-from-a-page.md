@@ -1,6 +1,6 @@
 # 18. Link previews are one picture, printed from a page on the site
 
-Status: accepted with pull request 32.
+Status: accepted with pull request 32. Replaced by record 46.
 
 ## Context
 
