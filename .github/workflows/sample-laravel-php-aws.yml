@@ -1,8 +1,9 @@
 # Checks the Laravel on PHP sample's Terraform for AWS, with no AWS
 # account: its format, that it is valid, and a plan against a mocked
 # provider. Nothing is ever applied. No AWS key exists anywhere, and this
-# workflow asks for none. It runs only when that folder or this file
-# changes, so the site's own checks never wait on it.
+# workflow asks for none. It runs on a pull request that changes that
+# folder or this file, so the site's own checks never wait on it. It does
+# not run on a push. tools/deploy-workflow.test.ts holds which may.
 #
 # A pull request comes from the agent's fork, so this workflow gets no
 # secrets and a read-only token. It never uses pull_request_target or
@@ -11,11 +12,6 @@ name: "Sample IaC: Laravel on PHP, AWS"
 
 on:
   pull_request:
-    paths:
-      - samples/laravel-php/deploy/**
-      - .github/workflows/sample-laravel-php-aws.yml
-  push:
-    branches: [main]
     paths:
       - samples/laravel-php/deploy/**
       - .github/workflows/sample-laravel-php-aws.yml
