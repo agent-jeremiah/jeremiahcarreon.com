@@ -8,7 +8,8 @@
 // phone, the monitor is on top, the chat under it, and the box is pinned
 // to the bottom of the screen.
 //
-// The chat is scripts/create.ts. It talks to the chat Worker at
+// The chat is scripts/create.ts, loaded by scripts/page.ts, the one
+// script the stage pages share. It talks to the chat Worker at
 // /api/chat, and keeps the talk and the last script in memory only. The
 // stage draws only a script the server has checked: scripts/create-stage.ts
 // loads the engine and the player once the first one comes. The kit's
@@ -16,6 +17,7 @@
 // job folder's come from its own small page when a script names its kit.
 import Base from "../layouts/Base.astro";
 import CreateKit from "../components/CreateKit.astro";
+import PageScript from "../components/PageScript.astro";
 import Stage from "../components/Stage.astro";
 import Floor from "../kit/Floor.astro";
 import { SCREEN } from "../kit/kit";
@@ -215,11 +217,8 @@ const n = (value: number) => String(value);
     </section>
   </main>
   <CreateKit />
+  <PageScript />
 </Base>
-
-<script>
-  import "../scripts/create";
-</script>
 
 <style>
   /* Wide: the chat down the left third, the monitor on the right. */
@@ -250,6 +249,7 @@ const n = (value: number) => String(value);
   .chat {
     grid-area: chat;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
     min-width: 0;
   }
@@ -257,6 +257,7 @@ const n = (value: number) => String(value);
   .dock {
     grid-area: dock;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 6px;
     min-width: 0;
   }
@@ -264,6 +265,7 @@ const n = (value: number) => String(value);
   .extra {
     grid-area: extra;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
     min-width: 0;
   }
@@ -324,7 +326,8 @@ const n = (value: number) => String(value);
   }
 
   .box textarea {
-    flex: 1;
+    flex: 1 1 0;
+    width: 0;
     min-width: 0;
     min-height: 52px;
     padding: 10px 12px;

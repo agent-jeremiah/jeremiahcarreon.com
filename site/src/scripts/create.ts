@@ -9,8 +9,9 @@
 //
 // The stage's engine, its player, and the kit's drawings load only once
 // the first script comes, in create-stage.ts, so the page starts small.
+// This file loads from page.ts, the one script the stage pages share,
+// which also wires "Copy address".
 
-import "./copy-address";
 import { CHIPS } from "../data/create-chips";
 import {
   ERROR_TEXT,
