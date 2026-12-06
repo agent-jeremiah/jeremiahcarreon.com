@@ -44,32 +44,28 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const text = (value: unknown): string | null =>
   typeof value === "string" && value.trim() !== "" ? value.trim() : null;
 
-function readSample(folder: string, name: string): Sample {
-  const where = `samples/${name}/site.json`;
-  const site = JSON.parse(
-    readFileSync(join(folder, "site.json"), "utf8"),
-  ) as unknown;
-  if (!isRecord(site) || !Array.isArray(site.files)) {
-    throw new Error(`${where} needs a list named files.`);
-  }
-  const job = text(site.job);
-  if (job !== null && !JOBS.has(job)) {
-    throw new Error(`${where}: job "${job}" is not one of the site's jobs.`);
-  }
-  const seen = new Set<string>();
-  const files: SampleFile[] = site.files.map((entry: unknown) => {
-    const path = isRecord(entry) ? entry.path : entry;
-    if (typeof path !== "string" || !PLAIN_PATH.test(path)) {
+/** The files one site.json lists, read from its folder, with paths under prefix. */
+function readList(
+  folder: string,
+  list: unknown[],
+  where: string,
+  prefix: string,
+  seen: Set<string>,
+): SampleFile[] {
+  return list.map((entry: unknown) => {
+    const listed = isRecord(entry) ? entry.path : entry;
+    if (typeof listed !== "string" || !PLAIN_PATH.test(listed)) {
       throw new Error(
-        `${where}: ${JSON.stringify(path)} is not a plain path inside the sample.`,
+        `${where}: ${JSON.stringify(listed)} is not a plain path inside the sample.`,
       );
     }
+    const path = `${prefix}${listed}`;
     if (seen.has(path)) throw new Error(`${where} lists ${path} twice.`);
     seen.add(path);
     if (SECRET_NAME.test(path)) {
       throw new Error(`${where}: ${path} looks like a secret. Leave it out.`);
     }
-    const full = join(folder, path);
+    const full = join(folder, listed);
     if (!existsSync(full) || !lstatSync(full).isFile()) {
       throw new Error(`${where}: ${path} is not a file in the sample.`);
     }
@@ -95,13 +91,46 @@ function readSample(folder: string, name: string): Sample {
       text: content,
     };
   });
-  return {
-    name,
-    title: text(site.title) ?? name,
-    job,
-    stack: text(site.stack),
-    files,
-  };
+}
+
+function readSite(
+  path: string,
+  where: string,
+): Record<string, unknown> & {
+  files: unknown[];
+} {
+  const site = JSON.parse(readFileSync(path, "utf8")) as unknown;
+  if (!isRecord(site) || !Array.isArray(site.files)) {
+    throw new Error(`${where} needs a list named files.`);
+  }
+  return { ...site, files: site.files as unknown[] };
+}
+
+function readSample(folder: string, name: string): Sample {
+  const where = `samples/${name}/site.json`;
+  const site = readSite(join(folder, "site.json"), where);
+  const job = text(site.job);
+  if (job !== null && !JOBS.has(job)) {
+    throw new Error(`${where}: job "${job}" is not one of the site's jobs.`);
+  }
+  const seen = new Set<string>();
+  const files = readList(folder, site.files, where, "", seen);
+  // A deploy folder may list its own files, so its infrastructure can be
+  // added without touching the sample's own list.
+  const deploy = join(folder, "deploy");
+  if (existsSync(join(deploy, "site.json"))) {
+    const deployWhere = `samples/${name}/deploy/site.json`;
+    const listed = readSite(join(deploy, "site.json"), deployWhere);
+    files.push(...readList(deploy, listed.files, deployWhere, "deploy/", seen));
+  }
+  const framework = text(site.framework);
+  const language = text(site.language);
+  const stack =
+    text(site.stack) ??
+    (framework !== null && language !== null
+      ? `${framework} on ${language}`
+      : null);
+  return { name, title: text(site.title) ?? name, job, stack, files };
 }
 
 const folders = (path: string): string[] =>
