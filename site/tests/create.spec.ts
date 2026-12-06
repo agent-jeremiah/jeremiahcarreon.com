@@ -33,6 +33,12 @@ const UNDER_BOX =
 // Direction/20, fix F: one line under the box for each mode.
 const RECORDED =
   "These replies are recorded. No model is answering. This site does not store what you type.";
+// Direction/20, fix E: on a phone the line under the box is one line, so
+// each mode says the same things there in fewer words.
+const UNDER_BOX_PHONE =
+  "An AI model replies. This site stores nothing you type.";
+const RECORDED_PHONE =
+  "Recorded replies, no model. Nothing you type is stored.";
 const OVER_STAGE =
   "A preview with made-up data. Nothing here touches your systems.";
 const UNDER_TAPE = "This chat uses the same server your own agent can.";
@@ -741,6 +747,41 @@ test.describe("a change on the stage, and the wide shot", () => {
 });
 
 test.describe("the chat on a phone", () => {
+  // Direction/20, fix E: the small print under the box took three lines.
+  for (const [mode, words, full] of [
+    ["recorded", RECORDED_PHONE, RECORDED],
+    ["live", UNDER_BOX_PHONE, UNDER_BOX],
+  ] as const) {
+    for (const width of [360, 390]) {
+      test(`phone, ${mode}, ${String(width)} wide: the line under the box is one line, word for word`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 800 });
+        await answer(page, [], mode);
+        await page.goto("/create");
+        await page.evaluate(() => document.fonts.ready);
+        const under = page.getByText(words, { exact: true });
+        await expect(under).toBeVisible();
+        await expect(page.getByText(full, { exact: true })).toBeHidden();
+        const { height, line, cut } = await under.evaluate((one) => ({
+          height: one.getBoundingClientRect().height,
+          line: Number.parseFloat(getComputedStyle(one).lineHeight),
+          cut: one.scrollWidth > one.clientWidth,
+        }));
+        expect(height).toBeLessThan(line * 1.5);
+        expect(cut).toBe(false);
+      });
+    }
+  }
+
+  test("wide: the line under the box is the whole note", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await answer(page, [], "recorded");
+    await page.goto("/create");
+    await expect(page.getByText(RECORDED, { exact: true })).toBeVisible();
+    await expect(page.getByText(RECORDED_PHONE, { exact: true })).toBeHidden();
+  });
+
   test("the chat's latest reply sits right above the box, at most four lines, and More opens the whole talk", async ({
     page,
   }) => {
