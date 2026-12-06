@@ -1,6 +1,6 @@
-# 46. Scenes are a kit and a script
+# 47. Scenes are a kit and a script
 
-Status: proposed with the pull request that adds it. Its number is 46 because records 42 to 45 are in open pull requests.
+Status: proposed with the pull request that adds it. Its number is 47 because records 42 to 46 are in open pull requests.
 
 ## Context
 
