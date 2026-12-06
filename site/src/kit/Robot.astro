@@ -73,6 +73,7 @@ const lines = [100, 84, 92, 70, 60];
         ))}
       </g>
     </g>
+    {label !== undefined && <Plate label={label} x={A} />}
   </g>
 
   <g class="follow-agent">
@@ -116,6 +117,5 @@ const lines = [100, 84, 92, 70, 60];
         Review
       </text>
     </g>
-    {label !== undefined && <Plate label={label} x={A} />}
   </g>
 </g>

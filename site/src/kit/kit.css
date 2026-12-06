@@ -296,8 +296,10 @@
   transition: opacity 0.5s ease;
 }
 
-.started:not(.ended) [data-shots] .station:not(.working) .plate,
-.started:not(.ended) [data-shots] .station:not(.working) .name {
+/* A station's plate shows while it works, and at the end. That holds
+   whether the step was reached by Play or picked by its dot. */
+[data-stage]:not(.ended) [data-shots] .station:not(.working) .plate,
+[data-stage]:not(.ended) [data-shots] .station:not(.working) .name {
   opacity: 0;
 }
 

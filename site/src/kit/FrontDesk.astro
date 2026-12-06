@@ -81,6 +81,7 @@ const { x, label } = Astro.props;
         ></rect>
       </g>
     </g>
+    {label !== undefined && <Plate label={label} x={D} />}
   </g>
 
   <g class="follow-desk">
@@ -105,6 +106,5 @@ const { x, label } = Astro.props;
         Pat Example
       </text>
     </g>
-    {label !== undefined && <Plate label={label} x={D} />}
   </g>
 </g>
