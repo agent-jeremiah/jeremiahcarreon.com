@@ -16,8 +16,8 @@ describe("running the flow again", () => {
   });
 
   test("from a named step runs that step and the ones after it", () => {
-    expect(ids("pick")).toEqual(["pick", "pass", "draft"]);
-    expect(ids("draft")).toEqual(["draft"]);
+    expect(ids("pick")).toEqual(["pick", "pass", "letter"]);
+    expect(ids("letter")).toEqual(["letter"]);
   });
 
   test("from a step it does not know runs all seven", () => {
@@ -36,10 +36,11 @@ describe("running the flow again", () => {
 
   test.each([
     ["let's not focus on this diagnosis code", ["diagnosis"]],
-    ["Leave out the DIAGNOSIS", ["diagnosis"]],
-    ["skip the procedure code and the member ID", ["memberId", "procedure"]],
+    ["Leave out the CONDITION", ["diagnosis"]],
+    ["skip what was tried and the member ID", ["memberId", "history"]],
     ["the health plan is wrong", ["payer"]],
     ["check the date of birth", ["birthDate"]],
+    ["ask for another medication", ["medication"]],
     ["looks good", []],
   ])("the note %j sets aside %j", (note, keys) => {
     const run = planRun("pick", note);
@@ -49,11 +50,11 @@ describe("running the flow again", () => {
     }
   });
 
-  test("a field set aside stays in the draft, marked, so a person sees what changed", () => {
+  test("a field set aside stays in the letter's data, marked, so a person sees what changed", () => {
     const run = planRun("pick", "not the diagnosis");
     expect(run.lines.find((line) => line.key === "diagnosis")).toMatchObject({
-      label: "Diagnosis code",
-      value: "M54.50",
+      label: "Diagnosis",
+      value: "Condition X",
       setAside: true,
     });
   });
@@ -61,6 +62,7 @@ describe("running the flow again", () => {
   test("a word inside another word is not a field's name", () => {
     expect(planRun("pick", "the planner said ok").setAside).toEqual([]);
     expect(planRun("pick", "membership is fine").setAside).toEqual([]);
+    expect(planRun("pick", "medications in general").setAside).toEqual([]);
   });
 
   test("the note is trimmed, its spaces and line breaks made single spaces, and cut to the limit", () => {

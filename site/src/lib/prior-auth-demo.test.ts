@@ -6,14 +6,20 @@ import {
   STREET,
   TEN_DIGITS,
 } from "../../tests/private-shapes";
-import { demo, draftLines, picked, request } from "./prior-auth-demo";
+import { demo, picked, request } from "./prior-auth-demo";
 
 // The prior authorization demo is a scripted animation. Its steps and its
 // sample data live in one file, so the page, its plain list, and these
 // tests can't drift apart.
+//
+// A prior authorization is a letter to the health plan. The owner's words,
+// on 5 December 2026: it "states why this drug needs to be prescribed",
+// for an off-label use, with "the steps that they did before going to
+// this medication", how they "hadn't worked", and that this is "the last
+// progression for this patient's care".
 
 describe("the prior authorization demo", () => {
-  test("has seven steps, in the order of the flow", () => {
+  test("has seven steps, in the order of the flow, and ends with a letter", () => {
     expect(demo.steps.map((step) => step.id)).toEqual([
       "press",
       "request",
@@ -21,8 +27,9 @@ describe("the prior authorization demo", () => {
       "answer",
       "pick",
       "pass",
-      "draft",
+      "letter",
     ]);
+    expect(demo.steps.at(-1)?.title).toBe("A new letter");
   });
 
   test("says on screen that it is scripted, with sample data, and not any real system", () => {
@@ -35,21 +42,59 @@ describe("the prior authorization demo", () => {
     expect(request).toBe(`GET /Patient/${demo.patient.id}`);
   });
 
-  test("picks fields the record holds, and leaves some out", () => {
+  test("picks the patient's details and what was tried first, and leaves some fields out", () => {
     const keys = demo.record.map((field) => field.key);
-    expect(picked.length).toBeGreaterThan(0);
     for (const field of picked) expect(keys).toContain(field.key);
+    expect(picked.map((field) => field.key)).toEqual([
+      "name",
+      "birthDate",
+      "memberId",
+      "payer",
+      "diagnosis",
+      "medication",
+      "history",
+    ]);
     expect(picked.length).toBeLessThan(demo.record.length);
   });
 
-  test("writes the draft from the picked fields, with the record's values, in order", () => {
-    expect(draftLines).toEqual(
-      picked.map((field) => ({ label: field.label, value: field.value })),
-    );
+  test("the letter is to the health plan, about the patient, in three parts", () => {
+    const payer = demo.record.find((field) => field.key === "payer")?.value;
+    const name = demo.record.find((field) => field.key === "name")?.value;
+    expect(demo.letter.to).toContain(payer);
+    expect(demo.letter.re).toContain(name);
+    expect(demo.letter.parts.map((part) => part.field)).toEqual([
+      "medication",
+      "history",
+      "diagnosis",
+    ]);
   });
 
-  test("ends with print, fax, and retry under the draft", () => {
-    expect(demo.actions).toEqual(["Print", "Fax", "Retry"]);
+  test("the letter asks for a medication for an off-label use, says what was tried first and did not work, and says why it is the next step", () => {
+    const [ask, tried, why] = demo.letter.parts.map((part) => part.text);
+    expect(ask).toMatch(/Medication A/);
+    expect(ask).toMatch(/off-label/);
+    expect(tried).toMatch(/Medication B and Medication C were tried first/);
+    expect(tried).toMatch(/Neither worked/);
+    expect(why).toMatch(/next step in .* care/);
+  });
+
+  test("ends with three ways to send the letter", () => {
+    expect(demo.sends.map((send) => send.label)).toEqual([
+      "Mail",
+      "Fax",
+      "Email",
+    ]);
+  });
+
+  test("uses made-up names for every medication, condition, and plan, and no real code", () => {
+    const text = JSON.stringify(demo);
+    const medicines = text.match(/Medication [A-Z]\b/g) ?? [];
+    expect(medicines.length).toBeGreaterThan(0);
+    expect(text).toMatch(/Condition X/);
+    // No diagnosis code in the shape of ICD-10, and no five-digit
+    // procedure code.
+    expect(text).not.toMatch(/\b[A-Z]\d{2}\.\d{1,4}\b/);
+    expect(text).not.toMatch(/(?<![\d-])\d{5}(?![\d-])/);
   });
 
   // Routine.
