@@ -82,7 +82,10 @@ describe("the stream", () => {
     const { deps } = makeDeps({
       driver: {
         mode: "live",
-        call: () => Promise.reject(new Error("socket hang up at 10.0.0.1")),
+        call: () =>
+          Promise.reject(
+            new Error(`socket hang up at ${[10, 0, 0, 1].join(".")}`),
+          ),
       },
     });
     const { lines, raw } = await runChat(

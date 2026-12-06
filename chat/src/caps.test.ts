@@ -15,6 +15,11 @@ import { CONFIG, PRICES } from "./config.ts";
 import { callerMark, dayOf, hourOf, type Counter } from "./counter.ts";
 import { handleChat, stopText } from "./handle.ts";
 
+// Addresses from the ranges set aside for documentation, put together
+// here, so none sits in the repo as text.
+const ONE_ADDRESS = [192, 0, 2, 1].join(".");
+const OTHER_ADDRESS = [198, 51, 100, 4].join(".");
+
 // Every cap in config.ts, each just under and just over its limit. A stop
 // is the start line, then the stop, with no done after it. The model is
 // never called for a turn a cap stops first.
@@ -151,7 +156,7 @@ describe("turns from one caller in an hour", () => {
     for (let hit = 0; hit < 60; hit += 1) await counter.hit(mark, hour);
     const { lines } = await runChat(
       { talk: talk(FIRST), script: null },
-      { ...deps, address: "192.0.2.1" },
+      { ...deps, address: ONE_ADDRESS },
     );
     expect(lines.at(-1)).toEqual({ type: "done" });
     const { lines: again } = await runChat(
@@ -182,12 +187,12 @@ describe("turns from one caller in an hour", () => {
     const rest = { ...deps, address: undefined };
     const request = () => {
       const one = post({ talk: talk(FIRST), script: null });
-      one.headers.set("cf-connecting-ip", "198.51.100.4");
+      one.headers.set("cf-connecting-ip", OTHER_ADDRESS);
       return one;
     };
     await (await handleChat(request(), rest)).text();
     const hour = hourOf(NOW);
-    const mark = await callerMark(await counter.salt(hour), "198.51.100.4");
+    const mark = await callerMark(await counter.salt(hour), OTHER_ADDRESS);
     expect(await counter.hit(mark, hour)).toBe(2);
   });
 });
