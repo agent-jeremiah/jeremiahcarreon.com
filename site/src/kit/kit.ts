@@ -460,9 +460,12 @@ export const KIT = {
     line: "A desk phone with a sound wave over it while a call is on, and a recorder beside it. When the call ends, the wave goes flat and a cassette pops out.",
     width: 440,
     anchor: 220,
-    height: 370,
+    // The table, with the phone and the recorder on it.
+    height: 202,
     // The recorder's slot, and just over it.
-    points: { in: { x: 100, y: 385 }, out: { x: 100, y: 340 } },
+    // The cassette pops out to just over the recorder, clear of the top
+    // of its close shot.
+    points: { in: { x: 100, y: 385 }, out: { x: 100, y: 352 } },
     parts: {
       wave: {},
       "wave-flat": { o: 0 },
@@ -483,7 +486,9 @@ export const KIT = {
       dimmed: { "rec-light": { o: 0.3 } },
     },
     slots: [],
-    shot: { dx: 0, dy: 430, s: 640, sx: 480 },
+    // Close in, so the phone and the recorder read. Room above for the
+    // cassette as it rises, and under for the plate.
+    shot: { dx: 0, dy: 460, s: 534, sx: 400 },
     motion: {
       // The wave falls flat, and the recorder's light goes out.
       working: [
