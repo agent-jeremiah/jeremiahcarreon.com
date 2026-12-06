@@ -23,6 +23,8 @@ const LINKEDIN_LIMIT = 5_000_000;
 
 const homeAlt =
   "A monitor with the robot at work, at the step where the agent picks the fields the letter needs. Jeremiah Carreon. Roles: Senior full-stack engineer, Forward deployed engineer, AI or solutions engineer. Southern California. Pacific time. Remote. Full time or contract. jeremiahcarreon.com";
+const ebayAlt =
+  "A monitor playing the eBay store agent scene, at the step where the agent checks the shelf. eBay store agent. Jeremiah Carreon. jeremiahcarreon.com";
 const priorAuthAlt =
   "A monitor playing the Prior authorization letters scene, at the step where it drafts the letter to the health plan. Prior authorization letters. Jeremiah Carreon. jeremiahcarreon.com";
 
@@ -41,11 +43,21 @@ const pictures = [
     screen: "/link-preview/screen/prior-authorization.png",
     alt: priorAuthAlt,
   },
+  {
+    path: "/link-preview/ebay-store-agent.png",
+    page: "/link-preview/ebay-store-agent",
+    screen: "/link-preview/screen/ebay-store-agent.png",
+    alt: ebayAlt,
+  },
 ] as const;
 
 /** The picture a listed page should name: its job's own, or the home one. */
 const expectedPicture = (path: string) =>
-  path === "/job/prior-authorization" ? pictures[1] : pictures[0];
+  path === "/job/prior-authorization"
+    ? pictures[1]
+    : path === "/job/ebay-store-agent"
+      ? pictures[2]
+      : pictures[0];
 
 /** Every value a page gives for one preview tag. A tag given twice has two. */
 const tag = (page: Page, name: string) =>
