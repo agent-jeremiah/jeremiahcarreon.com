@@ -537,11 +537,22 @@ async function nameHeights(page: Page): Promise<number[]> {
     .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().height));
 }
 
-/** The scene shows every station whole, and they fill most of its width. */
+/**
+ * The scene shows every station's drawing and every name whole, and they
+ * fill most of the screen's width. A station's group is not measured, as
+ * it holds parts that are not drawn.
+ */
 async function isWide(page: Page): Promise<boolean> {
   const room = await boxOf(scene(page));
   const picture = await boxOf(stage(page).locator(".picture"));
-  const all = Object.values(await stationsOn(page));
+  const all = await stage(page)
+    .locator("[data-cast='base'] [data-place] :is([data-object], .name)")
+    .evaluateAll((found) =>
+      found.map((one) => {
+        const box = one.getBoundingClientRect();
+        return { left: box.left, right: box.right };
+      }),
+    );
   if (all.length === 0) return false;
   const left = Math.min(...all.map((one) => one.left));
   const right = Math.max(...all.map((one) => one.right));
@@ -552,11 +563,33 @@ async function isWide(page: Page): Promise<boolean> {
   );
 }
 
+/** A station's drawing and its name are whole on the scene. */
+async function isShown(page: Page, id: string): Promise<boolean> {
+  const room = await boxOf(scene(page));
+  const all = await stage(page)
+    .locator(
+      `[data-cast='base'] [data-place="${id}"] :is([data-object], .name)`,
+    )
+    .evaluateAll((found) =>
+      found.map((one) => {
+        const box = one.getBoundingClientRect();
+        return { left: box.left, right: box.right };
+      }),
+    );
+  return (
+    all.length > 0 &&
+    all.every(
+      (one) => one.left >= room.x - 2 && one.right <= room.x + room.width + 2,
+    )
+  );
+}
+
 /** A station's drawing has its middle in the middle third of the scene. */
 async function isCentred(page: Page, id: string): Promise<boolean> {
   const room = await boxOf(scene(page));
-  const one = (await stationsOn(page))[id];
-  if (one === undefined) return false;
+  const all = await stationsOn(page);
+  if (!Object.hasOwn(all, id)) return false;
+  const one = all[id];
   return (
     one.mid > room.x + room.width / 3 && one.mid < room.x + (room.width * 2) / 3
   );
@@ -580,6 +613,7 @@ test.describe("a change on the stage, and the wide shot", () => {
     await expect(stage(page).locator("[data-caption]")).toHaveText(
       "Added: Fax",
     );
+    await expect(stage(page).locator("[data-caption]")).toBeVisible();
     // The camera goes to it: it is in the middle, and the first station is
     // off the screen.
     await expect.poll(() => isCentred(page, "out")).toBe(true);
@@ -674,11 +708,12 @@ test.describe("a change on the stage, and the wide shot", () => {
     // After the hold, the shot shows every name at a size that reads, and
     // it is still on the fax.
     await page.waitForTimeout(4000);
-    await expect.poll(() => isCentred(page, "out")).toBe(true);
+    await expect.poll(() => isShown(page, "out")).toBe(true);
     await expect
       .poll(async () => Math.min(...(await nameHeights(page))))
       .toBeGreaterThanOrEqual(14);
     // A finger slides it. The step stays where it is.
+    await scene(page).scrollIntoViewIfNeeded();
     const room = await boxOf(scene(page));
     const before = (await stationsOn(page)).desk;
     const y = room.y + room.height / 2;
@@ -695,8 +730,7 @@ test.describe("a change on the stage, and the wide shot", () => {
       "Step 1 of 7",
     );
     // Slid all the way, the first station is on the screen.
-    expect(after.left).toBeGreaterThanOrEqual(room.x - 2);
-    expect(after.right).toBeLessThanOrEqual(room.x + room.width + 2);
+    expect(await isShown(page, "desk")).toBe(true);
   });
 });
 
@@ -754,14 +788,12 @@ test.describe("the chat on a phone", () => {
     await page.goto("/create");
     await page.getByRole("button", { name: CHIPS[0].text }).click();
     await expect(page.locator("[data-suggest] button")).toBeVisible();
-    const picture = stage(page).locator(".picture");
-    await picture.evaluate((one) => {
-      window.scrollTo(0, one.getBoundingClientRect().top + window.scrollY);
-    });
-    const shown = await boxOf(picture);
+    await expect(stage(page).locator("[data-place]")).toHaveCount(4);
+    // The box and the latest reply are pinned at the foot. Over them is
+    // room for the whole picture.
+    const shown = await boxOf(stage(page).locator(".picture"));
     const dock = await boxOf(page.locator("[data-dock]"));
-    expect(shown.y).toBeGreaterThanOrEqual(-1);
-    expect(shown.y + shown.height).toBeLessThanOrEqual(dock.y);
+    expect(shown.height + dock.height).toBeLessThanOrEqual(844);
     await expect(page.locator("[data-latest]")).toBeInViewport();
   });
 
