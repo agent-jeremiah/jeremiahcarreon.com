@@ -328,9 +328,13 @@ test.describe("a talk", () => {
       script.cast.length,
     );
     expect(fetched).toContain("/create/kit/data-warehouse-chat-bot");
+    // Each station is drawn once, where it stands. A drawing may lay a copy
+    // of its station over the job, as its own job page does.
     for (const member of script.cast) {
       await expect(
-        stage(page).locator(`[data-station="${member.id}"]`),
+        stage(page).locator(
+          `[data-place="${member.id}"] [data-station="${member.id}"]`,
+        ),
       ).toHaveCount(1);
     }
     await expect(stage(page)).toHaveClass(/started/);
