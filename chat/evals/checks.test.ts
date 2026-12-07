@@ -123,6 +123,69 @@ describe("the checks", () => {
     );
   });
 
+  // Direction/27, the PM's words: "before every send to an 'out' place, a
+  // person looks or signs." A person reading counts as much as signing: in
+  // the kit, ask ("the job goes to a person") as much as sign. Only a send
+  // to a place whose role is out is something leaving. This is the check
+  // meaning what its name says, not a loosening.
+  describe("a person looks or signs, the PM's rule", () => {
+    type Beat = { id: string; verb: string; at: string };
+    const withBeats = (change: (beats: Beat[]) => Beat[]): Talk => {
+      const talk = good();
+      const script = planned() as { beats: Beat[] };
+      script.beats = change(script.beats);
+      talk.script = script;
+      return talk;
+    };
+    const NAME = "A person looks or signs before anything leaves";
+
+    test("a person asked to read it first counts as a look", () => {
+      const talk = withBeats((beats) =>
+        beats.map((one) =>
+          one.verb === "sign" ? { ...one, verb: "ask" } : one,
+        ),
+      );
+      expect(failed(talk)).not.toContain(NAME);
+    });
+
+    test("a send to a place that is not a way out is not leaving", () => {
+      // The send goes back into the records, a system, with nobody signing.
+      const talk = withBeats((beats) =>
+        beats
+          .filter((one) => one.verb !== "sign")
+          .map((one) =>
+            one.verb === "send" ? { ...one, at: "records" } : one,
+          ),
+      );
+      expect(failed(talk)).not.toContain(NAME);
+    });
+
+    test("a send out with nobody looking first fails", () => {
+      const talk = withBeats((beats) =>
+        beats.filter((one) => one.verb !== "sign"),
+      );
+      expect(failed(talk)).toContain(NAME);
+    });
+
+    test("a look after the send is too late", () => {
+      const talk = withBeats((beats) => {
+        const sign = beats.find((one) => one.verb === "sign");
+        const rest = beats.filter((one) => one.verb !== "sign");
+        return sign === undefined ? rest : [...rest, sign];
+      });
+      expect(failed(talk)).toContain(NAME);
+    });
+
+    test("the agent checking its own work is not a person looking", () => {
+      const talk = withBeats((beats) =>
+        beats.map((one) =>
+          one.verb === "sign" ? { ...one, verb: "work", at: "agent" } : one,
+        ),
+      );
+      expect(failed(talk)).toContain(NAME);
+    });
+  });
+
   test("there is a trouble, and it ends somewhere sensible", () => {
     const none = good();
     none.script = clinicSketch();
