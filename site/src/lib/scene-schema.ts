@@ -132,6 +132,9 @@ const FOLDER_KITS: Kit[] = FOLDERS.filter((job) => job.on).map((job) => ({
 }));
 
 const ALL_KITS = [SHARED_KIT, ...FOLDER_KITS];
+
+/** A station's name that joins two things with a comma or "and". */
+const TWO_SYSTEMS = /,|\band\b/i;
 const kitNamed = (name: unknown) => FOLDER_KITS.find((one) => one.kit === name);
 
 /** The kits, as a visitor's agent reads them: plain JSON. */
@@ -795,6 +798,20 @@ function kitCheck(script: Record<string, unknown>, out: string[]) {
       out.push(`${path}: ${one.object} may stand once in a scene`);
     }
     seen.add(one.object);
+    // Direction/29: a system's station names one system. Two systems are
+    // two things to a visitor, and each trouble names its station.
+    const role = ALL_KITS.flatMap((kit) => Object.entries(kit.objects)).find(
+      ([object]) => object === one.object,
+    )?.[1].role;
+    if (
+      role === "system" &&
+      typeof one.label === "string" &&
+      TWO_SYSTEMS.test(one.label)
+    ) {
+      out.push(
+        `/cast/${String(index)}/label: names two systems. Give each system its own station.`,
+      );
+    }
   }
   const verbs = [
     ...records(script.beats).map(
