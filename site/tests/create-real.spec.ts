@@ -447,17 +447,18 @@ test.describe("copy link", () => {
       });
     });
     await withTheRealChat(page);
-    const button = page
-      .locator("[data-create-stage]")
-      .getByRole("button", { name: "Copy link" });
+    // Kept by the stage, not in it: the stage is drawn afresh each time.
+    const button = page.locator("[data-stage-tools]").getByRole("button", {
+      name: "Copy link",
+    });
     await page.goto("/create");
     await expect(button).toBeHidden();
+    // A new load: only the # changing would not load the page again.
+    await page.goto("about:blank");
     await page.goto(`/create#scene=${encodeScript(EXAMPLE_SCRIPT)}`);
     await expect(button).toBeVisible({ timeout: 15_000 });
     await button.click();
-    await expect(page.locator("[data-create-stage]")).toContainText(
-      "Link copied.",
-    );
+    await expect(page.locator("[data-copied]")).toHaveText("Link copied.");
     const copied = await page.evaluate(
       () => (window as unknown as { copied: string[] }).copied,
     );
