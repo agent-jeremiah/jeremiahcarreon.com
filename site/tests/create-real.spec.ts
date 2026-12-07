@@ -7,6 +7,7 @@ import { recordNowhere } from "../../chat/src/record.ts";
 import { RECORDINGS } from "../../chat/src/recordings.ts";
 import { handle } from "../../mcp/src/server.ts";
 import { CHIPS } from "../src/data/create-chips.ts";
+import { EXAMPLE_SCRIPT, encodeScript } from "../src/lib/scene-schema.ts";
 
 // /create against the real chat Worker, not fixtures. The test answers
 // /api/chat with handleChat itself, in this process, on recorded replies.
@@ -191,6 +192,55 @@ test.describe("/create with the real chat Worker", () => {
 // shrunk to fit, for about a second, and no name could be read. The
 // clinic's first call, who hears, goes wrong at its very first step,
 // before any step has moved the camera.
+// Direction/27: a link with a script after #scene= opens that drawing. The
+// MCP server hands these out after each check, and the evals write one per
+// talk. Until now every one opened an empty stage. The chat then goes on
+// from the drawing: the next message carries its script.
+test.describe("a link with a script in it", () => {
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "wait" });
+  });
+
+  test("opens that drawing, and the chat goes on from it", async ({ page }) => {
+    await withTheRealChat(page);
+    const sent: unknown[] = [];
+    await page.route("**/api/chat", async (route) => {
+      const body = route.request().postData();
+      if (body !== null) sent.push(JSON.parse(body));
+      await route.fallback();
+    });
+    await page.goto(`/create#scene=${encodeScript(EXAMPLE_SCRIPT)}`);
+    const stage = page.locator("[data-create-stage]");
+    await expect(stage.locator("[data-place]").first()).toBeVisible({
+      timeout: 15_000,
+    });
+    for (const member of EXAMPLE_SCRIPT.cast) {
+      await expect(stage.getByText(member.label).first()).toBeAttached();
+    }
+    await page.locator("[data-message]").fill("A person signs each reply.");
+    await page.locator("[data-send]").click();
+    await expect.poll(() => sent.length).toBeGreaterThan(0);
+    expect(sent[0]).toMatchObject({ script: EXAMPLE_SCRIPT });
+  });
+
+  test("a link whose script fails the check draws nothing, and says so", async ({
+    page,
+  }) => {
+    await withTheRealChat(page);
+    const bad = {
+      ...EXAMPLE_SCRIPT,
+      cast: [{ id: "x", object: "no-such-thing", label: "X" }],
+    };
+    await page.goto(`/create#scene=${encodeScript(bad)}`);
+    await expect(page.locator("[data-log]")).toContainText(
+      "The drawing in this link can't be played.",
+    );
+    await expect(page.locator("[data-create-stage] [data-place]")).toHaveCount(
+      0,
+    );
+  });
+});
+
 test.describe("a trouble on a phone", () => {
   test.afterEach(async ({ page }) => {
     await page.unrouteAll({ behavior: "wait" });

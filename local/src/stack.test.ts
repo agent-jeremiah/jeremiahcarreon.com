@@ -148,4 +148,33 @@ describe("the one command's stack", () => {
     expect(live.mode).toBe("live");
     expect(seen.join(" ")).not.toContain(key);
   });
+
+  // Direction/27: the bundle reads the model from CHAT_MODEL in live mode,
+  // with Sonnet 5.5 when it is not set. A model with no price can't have
+  // its cost counted, so it is not used.
+  test("in live mode, the model is CHAT_MODEL, Sonnet 5.5 when it is not set, and says which", () => {
+    const key = ["sk", "ant", "test", "0123456789abcdef"].join("-");
+    const stackWith = (model: string | undefined) => {
+      const seen: string[] = [];
+      const stack = localHandlers({
+        mcpEndpoint: `${base}/mcp`,
+        bundle: { samples: [], scenes: [] },
+        mode: "live",
+        apiKey: key,
+        model,
+        say: (line) => seen.push(line),
+      });
+      return { stack, seen: seen.join(" ") };
+    };
+    const haiku = stackWith("claude-haiku-5-5");
+    expect(haiku.stack.model).toBe("claude-haiku-5-5");
+    expect(haiku.seen).toContain("claude-haiku-5-5");
+    const unset = stackWith(undefined);
+    expect(unset.stack.model).toBe("claude-sonnet-5-5");
+    expect(unset.seen).toContain("claude-sonnet-5-5");
+    const unknown = stackWith("claude-no-such-model");
+    expect(unknown.stack.model).toBe("claude-sonnet-5-5");
+    expect(unknown.seen).toContain("claude-no-such-model");
+    expect(unknown.seen).not.toContain(key);
+  });
 });
