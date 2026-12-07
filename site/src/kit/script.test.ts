@@ -508,8 +508,8 @@ const twoSystems = (object: string, beats: ScriptBeat[]): Script => ({
 const oneBeat = (object: string, beat: ScriptBeat) => {
   const scene = compile(twoSystems(object, [beat]), { visitor: true });
   const compiled = scene.troubles?.[0]?.beats[0];
-  if (compiled === undefined) throw new Error("No beat.");
-  return compiled;
+  if (compiled?.frames === undefined) throw new Error("No beat.");
+  return { ...compiled, frames: compiled.frames };
 };
 /** A point of a station's drawing, as a move of the job, in that scene. */
 const jobTo = (object: string, station: string, x: number, y: number) => {
