@@ -129,6 +129,7 @@ func TestParseWebhookRejects(t *testing.T) {
 		"https://outlook.office.com/webhook/abc",
 		"https://example.webhook.office.com/webhookb2/abc",
 		"https://environment.api.powerplatform.com.evil.example/powerautomate/automations/direct/workflows/a",
+		"https://x.environment.api.powerplatform.com.evil.example/powerautomate/automations/direct/workflows/a/triggers/manual/paths/invoke",
 		"https://x.environment.api.powerplatform.com/other/path",
 		"https://x.environment.api.powerplatform.com/powerautomate/automations/direct/",
 		"http://127.0.0.1:1234/services/T/B/X",

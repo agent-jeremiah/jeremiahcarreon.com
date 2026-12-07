@@ -70,6 +70,22 @@ func TestBuildMessageLongListIsCapped(t *testing.T) {
 	}
 }
 
+// Whatever the line lengths, the capped message plus its closing count stays
+// under the limit.
+func TestMessageCapHoldsForAnyLineLength(t *testing.T) {
+	for n := 1; n <= 40; n++ {
+		var b strings.Builder
+		b.WriteString(header)
+		for i := 0; i < 60; i++ {
+			fmt.Fprintf(&b, "W-%03d,%s,2026-01-01,1.00\n", i, strings.Repeat("x", n))
+		}
+		msg := BuildMessage(testSettings(t), pick(t, b.String()), today)
+		if c := utf8.RuneCountInString(msg); c > messageLimit {
+			t.Errorf("name length %d: message is %d characters, limit %d", n, c, messageLimit)
+		}
+	}
+}
+
 func TestLongCustomerNameIsShortened(t *testing.T) {
 	long := strings.Repeat("Example ", 20)
 	p := pick(t, header+"N-1,"+long+",2026-01-01,1.00\n")

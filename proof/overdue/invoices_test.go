@@ -187,6 +187,18 @@ func TestBadRowsAreSkippedWithLineAndReason(t *testing.T) {
 	}
 }
 
+func TestRowOneColumnShortIsSkipped(t *testing.T) {
+	p := pick(t, header+
+		"H-1,Example Supply Co,2026-01-01\n"+ // line 2, no amount column at all
+		"H-2,Example Supply Co,2026-01-01,10.00\n")
+	if got := numbers(p.Overdue); !sameStrings(got, []string{"H-2"}) {
+		t.Errorf("overdue = %v, want [H-2]", got)
+	}
+	if len(p.Skipped) != 1 || p.Skipped[0].Line != 2 || !strings.Contains(p.Skipped[0].Reason, "missing") {
+		t.Errorf("skipped = %+v, want line 2 missing columns", p.Skipped)
+	}
+}
+
 func TestDuplicateInvoiceIsSkipped(t *testing.T) {
 	p := pick(t, header+
 		"X-1,Example Supply Co,2026-01-01,10.00\n"+
