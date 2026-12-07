@@ -50,6 +50,8 @@ interface Chutes extends RmaObject {
 }
 
 const CUSTOMER_PHONE = {
+  name: "the customer's phone",
+  role: "start",
   line: "A customer's phone on a small stand. It flashes as it takes photos and sends them, and shows a tick when it hears back.",
   // Room to its right, so its name and the agent's never sit on a shot's edge.
   width: 300,
@@ -93,6 +95,8 @@ const CUSTOMER_PHONE = {
 } as const satisfies KitObject;
 
 const ROBOT_BENCH = {
+  name: "the robot at a bench",
+  role: "agent",
   line: "The agent: the site's robot behind a wide table, with a magnifying glass. Photos or papers are laid out on the table for it to look at.",
   width: 560,
   anchor: 280,
@@ -145,6 +149,8 @@ const ROBOT_BENCH = {
 } as const satisfies RobotBench;
 
 const RULE_BOOK = {
+  name: "the rule book",
+  role: "system",
   line: "A rule book open on a stand. Its lines get a tick, one by one, as a job is checked against them, or a question mark when one does not fit.",
   // Room to its right, so the chutes' signs never sit on its shot's edge.
   width: 360,
@@ -186,6 +192,8 @@ const RULE_BOOK = {
 } as const satisfies RuleBook;
 
 const CHUTES = {
+  name: "the three chutes",
+  role: "out",
   line: "Three chutes side by side, each with a sign, such as Approve, Deny, and Ask a person. A job drops down the one that is chosen, and the others dim.",
   width: 660,
   anchor: 330,

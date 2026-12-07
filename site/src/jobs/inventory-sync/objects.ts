@@ -44,6 +44,8 @@ function market(
   const p = (name: string) => `${letter}-${name}`;
   const wins = MARKET_BOXES.map((_, at) => p(`win${String(at + 1)}`));
   return {
+    name: `marketplace ${letter.toUpperCase()}`,
+    role: "system",
     line: `Marketplace ${letter.toUpperCase()}: a shop front with an awning, a bell over its door, and a window row of small boxes that shows its count. Its shutters come down when it is down. A buyer's hand can reach for its last box.`,
     width: 320,
     anchor: 160,
@@ -96,6 +98,8 @@ function market(
 }
 
 const COUNT_SHELF = {
+  name: "the count shelf",
+  role: "system",
   line: "A shelf of five boxes: the one true count of what is in stock. A box lights and leaves when it sells.",
   width: 280,
   anchor: 140,
@@ -136,6 +140,8 @@ const COUNT_SHELF = {
 } as const satisfies InventoryObject;
 
 const GEAR_HUB = {
+  name: "the gear hub",
+  role: "agent",
   line: "A hub of gears behind glass, with a slot on top. A sale goes into the slot, the gears turn a notch, and the new count leaves from the top. No AI in it.",
   width: 320,
   anchor: 160,
@@ -167,6 +173,8 @@ const GEAR_HUB = {
 } as const satisfies InventoryObject;
 
 const WAITING_TRAY = {
+  name: "the waiting tray",
+  role: "other",
   line: "A waiting tray with a clock. An update that could not get through waits here while the clock runs, then a round arrow turns and it is tried again.",
   width: 260,
   anchor: 130,

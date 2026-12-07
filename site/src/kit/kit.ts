@@ -9,6 +9,9 @@
 //   the changes, part by part, that put the object in that state. The
 //   verbs in script.ts play them, with the wind-up and settle around them.
 // - A line on what it is, for the list a visitor's agent reads.
+// - A plain name, and a role: what it is to the work. The failure plan
+//   reads the role, and so does the scene check, which offers the shared
+//   object of the same role when it refuses one from another kit.
 // - Slots, where it shows words the script gives it.
 //
 // The drawings are the components in this folder, one per object. The
@@ -43,9 +46,18 @@ export interface StockItem {
   y: number;
 }
 
+/**
+ * What a station is to the work: where it starts, a system that holds
+ * records, the agent, a person who looks or signs, the way out, or other.
+ */
+export type Role = "start" | "system" | "agent" | "person" | "out" | "other";
+
 export interface KitObject {
   /** One line on what it is, for a visitor's agent. */
   line: string;
+  /** What to call it in a sentence, such as the writing desk. */
+  name: string;
+  role: Role;
   width: number;
   /** The x of its middle, from its left edge. */
   anchor: number;
@@ -100,6 +112,8 @@ export const HAND_AWAY: Change = { dx: -260, dy: 170, o: 0 };
 export const KIT = {
   "front-desk": {
     line: "A desk with a monitor and one big yellow button. A person presses it to start the job.",
+    name: "the front desk",
+    role: "start",
     width: 460,
     height: 316,
     anchor: 220,
@@ -124,6 +138,8 @@ export const KIT = {
   },
   cabinet: {
     line: "A records cabinet with three drawers and three lights: a system that holds records, such as an EHR.",
+    name: "the records cabinet",
+    role: "system",
     width: 200,
     height: 398,
     anchor: 100,
@@ -161,6 +177,8 @@ export const KIT = {
   },
   robot: {
     line: "The agent: the site's robot at its table. It reads, picks values, and asks a person when it must.",
+    name: "the robot at its table",
+    role: "agent",
     width: 640,
     height: 395,
     anchor: 240,
@@ -189,6 +207,8 @@ export const KIT = {
   },
   "writing-desk": {
     line: "A coral writing desk with a lamp, where a letter or form is filled in and signed.",
+    name: "the writing desk",
+    role: "person",
     width: 340,
     height: 288,
     anchor: 140,
@@ -207,6 +227,8 @@ export const KIT = {
   },
   "way-out": {
     line: "The way out: a mailbox, a fax machine, and an inbox, side by side. Each is a button.",
+    name: "the way out",
+    role: "out",
     width: 400,
     height: 205,
     anchor: 190,
@@ -236,6 +258,8 @@ export const KIT = {
   // own component, and stands its name on a plate under it.
   "robot-counter": {
     line: "The agent: the site's robot behind a shop counter. It takes a job in, reads it, packs it, and hands on what a person must decide.",
+    name: "the robot at a counter",
+    role: "agent",
     width: 360,
     anchor: 160,
     height: 400,
@@ -272,6 +296,8 @@ export const KIT = {
   },
   "label-printer": {
     line: "A label printer on a small stand. It feeds a label out of its top, and the label sticks to what passes.",
+    name: "the label printer",
+    role: "out",
     width: 220,
     anchor: 110,
     height: 196,

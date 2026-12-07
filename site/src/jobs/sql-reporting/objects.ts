@@ -66,6 +66,8 @@ export interface ReportObject extends KitObject {
 }
 
 const ASKER = {
+  name: "the person who asks",
+  role: "start",
   line: "A person standing, drawn as a round-headed figure in steel. A question comes out of it as a speech bubble.",
   width: 320,
   anchor: 110,
@@ -102,6 +104,8 @@ const ASKER = {
 } as const satisfies KitObject;
 
 const DATABASE = {
+  name: "the database",
+  role: "system",
   line: "A database, drawn as a cabinet of flat drawers with labels. A query goes in the slot on top, and a table of rows comes out of a drawer.",
   width: 360,
   anchor: 150,
@@ -186,6 +190,8 @@ const DATABASE = {
 } as const satisfies ReportObject;
 
 const EASEL = {
+  name: "the easel",
+  role: "out",
   line: "An easel with a board and a small lamp. The rows of a table stand up on it as a bar chart with no numbers.",
   width: 300,
   anchor: 150,
@@ -222,6 +228,8 @@ const EASEL = {
 } as const satisfies ReportObject;
 
 const CALENDAR = {
+  name: "the wall calendar",
+  role: "other",
   line: "A wall calendar on a stand. A page turns when a report is due, and the day it goes out lights.",
   width: 260,
   anchor: 130,

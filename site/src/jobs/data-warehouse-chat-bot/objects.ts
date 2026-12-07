@@ -82,6 +82,8 @@ export interface WarehouseKit extends KitObject {
 // The objects the data warehouse job added. Each is drawn about its
 // anchor, in its own component, and stands its name on a plate under it.
 const SOURCES = {
+  name: "the data sources",
+  role: "system",
   line: "Three small buildings that hold data, each signed with its name, such as Sales, Orders, and Support. A pipe slopes down from each one, and data leaves down it.",
   width: 540,
   anchor: 200,
@@ -141,6 +143,8 @@ const SOURCES = {
 } as const satisfies SourcesObject;
 
 const WASH_ARCH = {
+  name: "the wash arch",
+  role: "agent",
   line: "A wash arch over a short belt. Things ride through it under a spray, and come out cleaned, all one shape.",
   width: 400,
   anchor: 200,
@@ -177,6 +181,8 @@ const WASH_ARCH = {
 } as const satisfies WashArchObject;
 
 const WAREHOUSE = {
+  name: "the warehouse",
+  role: "system",
   line: "A wide warehouse with its front open, so its shelves show. Things are stored on them, one on each shelf.",
   width: 440,
   anchor: 220,
@@ -207,6 +213,8 @@ const WAREHOUSE = {
 } as const satisfies WarehouseObject;
 
 const CARD_CATALOG = {
+  name: "the card catalog",
+  role: "system",
   line: "A card catalog: a small cabinet of three drawers. A card for each thing stored goes in a drawer, tied by a thread to where the thing is.",
   width: 300,
   anchor: 150,
@@ -261,6 +269,8 @@ const CARD_CATALOG = {
 } as const satisfies CardCatalogObject;
 
 const CHAT_WINDOW = {
+  name: "the chat window",
+  role: "start",
   line: "A chat window on a stand. A person's question shows in a bubble, and the answer shows under it, with a small tag for each source it came from.",
   width: 480,
   anchor: 240,
