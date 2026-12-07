@@ -143,7 +143,7 @@ describe("the live driver", () => {
     });
   });
 
-  test("the key goes in the x-api-key header and nowhere else, and an error never says it back", async () => {
+  test("the key goes in the SDK's key header and nowhere else, and an error never says it back", async () => {
     const api = fakeMessages(["error"]);
     const driver = liveDriver({ apiKey: KEY, fetch: api.fetch, retries: 0 });
     const failed = await driver

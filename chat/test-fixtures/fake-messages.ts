@@ -23,7 +23,10 @@ export interface FakeReply {
 export interface FakeSeen {
   url: string;
   body: Record<string, unknown>;
-  /** The x-api-key header, for tests that check where the key goes. */
+  /**
+   * The key as the SDK sent it, for tests that check where it goes. SDK
+   * 1.x sends it as Authorization: Bearer, and older ones as x-api-key.
+   */
   key: string | null;
   /** Every header but the key's, so a test can check the key is nowhere else. */
   otherHeaders: Record<string, string>;
@@ -149,13 +152,18 @@ export function fakeMessages(
     const body = JSON.parse(await request.text()) as Record<string, unknown>;
     const otherHeaders: Record<string, string> = {};
     request.headers.forEach((value, name) => {
-      if (name !== "x-api-key") otherHeaders[name] = value;
+      if (name !== "x-api-key" && name !== "authorization") {
+        otherHeaders[name] = value;
+      }
     });
     const index = seen.length;
     seen.push({
       url: request.url,
       body,
-      key: request.headers.get("x-api-key"),
+      key:
+        request.headers.get("x-api-key") ??
+        request.headers.get("authorization")?.replace(/^Bearer /, "") ??
+        null,
       otherHeaders,
     });
     const reply =
