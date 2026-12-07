@@ -11,6 +11,7 @@
 import { writeFileSync } from "node:fs";
 import { handle as handleMcp } from "../../mcp/src/server.ts";
 import type { Bundle } from "../../mcp/src/bundle-types.ts";
+import * as scene from "../../mcp/src/generated/scene.js";
 import { CONFIG } from "../src/config.ts";
 import { costOf, NO_USAGE, type Usage } from "../src/cost.ts";
 import { MemoryCounter } from "../src/counter.ts";
@@ -171,7 +172,11 @@ export async function runEvals(options: RunOptions): Promise<RunResult> {
     let plan: Talk["plan"] = null;
     const turns: Talk["turns"] = [];
 
-    const take = (visitor: string, lines: Record<string, unknown>[]): void => {
+    const take = (
+      visitor: string,
+      lines: Record<string, unknown>[],
+      offQuestion?: boolean,
+    ): void => {
       const said = lines
         .filter((line) => line.type === "text")
         .map((line) => String(line.text))
@@ -190,14 +195,23 @@ export async function runEvals(options: RunOptions): Promise<RunResult> {
           };
         }
       }
-      turns.push({ visitor, said, drew });
+      const tools = lines
+        .filter((line) => line.type === "tool" && line.phase === "start")
+        .map((line) => String(line.tool));
+      turns.push({
+        visitor,
+        said,
+        drew,
+        tools,
+        ...(offQuestion === undefined ? {} : { offQuestion }),
+      });
       talk.push({ role: "visitor", text: visitor });
       if (said !== "") talk.push({ role: "chat", text: said });
     };
 
     // On recorded replies the fixed lines, in order. On a live model the
     // visitor answers what the chat asks, until the picture is right.
-    const say1 = async (line: string) => {
+    const say1 = async (line: string, offQuestion?: boolean) => {
       take(
         line,
         await turn({
@@ -205,6 +219,7 @@ export async function runEvals(options: RunOptions): Promise<RunResult> {
           script,
           answers,
         }),
+        offQuestion,
       );
     };
     if (inner.mode === "recorded" || one.first === undefined) {
@@ -214,13 +229,17 @@ export async function runEvals(options: RunOptions): Promise<RunResult> {
       }
     } else {
       const visitor: Visitor = { given: [], turns: 0 };
+      // The first line starts the talk, so it answers nothing.
       let line = one.first;
+      let offQuestion: boolean | undefined;
       for (;;) {
-        await say1(line);
+        await say1(line, offQuestion);
         const partTwo = (plan as Talk["plan"]) !== null;
         if (reached() || one.offSubject === true || partTwo) break;
         if (line === PICTURE_RIGHT) break;
-        line = nextLine(one, turns.at(-1)?.said ?? "", visitor).line;
+        const next = nextLine(one, turns.at(-1)?.said ?? "", visitor);
+        line = next.line;
+        offQuestion = !next.answers;
       }
     }
     // Part two: the rest, by tap, as a visitor might. No model is called.
@@ -272,4 +291,17 @@ export async function runEvals(options: RunOptions): Promise<RunResult> {
 /** The results, as JSON, in a file. Only what the run measured. Never a key. */
 export function writeResults(path: string, run: RunResult): void {
   writeFileSync(path, `${JSON.stringify(run, null, 2)}\n`);
+}
+
+/** Where the local site opens a script on /create. */
+const CREATE = "http://127.0.0.1:4400/create#scene=";
+
+/** One line per chore, with the address that opens its last script on /create. */
+export function writeLinks(path: string, run: RunResult): void {
+  const lines = run.chores.map((one) =>
+    one.script === null
+      ? `${one.id}: no drawing`
+      : `${one.id}: ${CREATE}${scene.encodeScript(one.script)}`,
+  );
+  writeFileSync(path, `${lines.join("\n")}\n`);
 }

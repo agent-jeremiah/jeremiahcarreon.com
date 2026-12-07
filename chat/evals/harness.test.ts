@@ -185,13 +185,29 @@ describe("the eval harness", () => {
   // Direction/26: on a live model, mark each turn where the visitor's line
   // did not answer the question the chat asked.
   test("marks each turn where the visitor's line did not answer the question asked", async () => {
+    // Each question goes in ask, as the reply shape wants. A question in
+    // say would be sent back, and use up the next reply.
     const asks = [
-      "Here is a first sketch. What starts it?",
-      "Done. Does anyone ever call the specialist first?",
-      "Thanks. How long does one take by hand?",
+      ["Here is a first sketch.", "What starts it?"],
+      ["Done.", "Does anyone ever call the specialist first?"],
+      ["Thanks.", "How long does one take by hand?"],
     ];
     let at = 0;
-    const api = fakeMessages(() => says(asks[at++] ?? "Thanks."));
+    const api = fakeMessages(() => {
+      const [say, ask] = asks[at++] ?? ["Thanks."];
+      return {
+        content: [
+          {
+            type: "tool_use",
+            id: "toolu_fake",
+            name: "reply",
+            input: ask === undefined ? { say } : { say, ask },
+          },
+        ],
+        stopReason: "tool_use",
+        usage: usageOf({}),
+      };
+    });
     const run = await runEvals({
       model: MODEL,
       driver: liveDriver({ apiKey: KEY, fetch: api.fetch }),

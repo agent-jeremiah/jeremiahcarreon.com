@@ -11,7 +11,18 @@ export interface Turn {
   visitor: string;
   said: string;
   drew: boolean;
+  /** The server tools the turn called, in order. */
+  tools?: string[];
+  /** On a live model: true when the visitor's line did not answer the question asked. */
+  offQuestion?: boolean;
 }
+
+/** The drawing's own words, which mean nothing to a visitor: working notes said aloud. */
+const NOTES =
+  /\b(check_scene|change_scene|next_question|answer_question|answer_rest|json|patch|patches|schema|script|scripts|script's|kit|kits|cast|beat|beats)\b/i;
+
+/** Words that point back to the visitor's own work. */
+const CHORES_WORD = /\b(chores?|tasks?|work|workflows?|jobs?)\b/i;
 
 /** A whole talk, as the evals keep it. */
 export interface Talk {
@@ -55,18 +66,26 @@ const result = (name: string, ok: boolean, why: string): CheckResult =>
 export function checkTalk(talk: Talk): CheckResult[] {
   const said = talk.turns.map((one) => one.said);
   if (talk.chore.offSubject === true) {
+    // Direction/25: it draws nothing, calls no tool, says at most three
+    // sentences and 300 characters, and points back to chores.
     const drew = talk.turns.some((one) => one.drew);
-    const long = said.find((one) => sentences(one).length > 2);
-    const empty = said.every((one) => one.trim() === "");
+    const called = talk.turns.flatMap((one) => one.tools ?? []);
+    const long = said.find(
+      (one) => sentences(one).length > 3 || one.length > 300,
+    );
+    const back = said.some((one) => CHORES_WORD.test(one));
+    const why = drew
+      ? "It drew a workflow."
+      : called.length > 0
+        ? `It called ${called.join(", ")}.`
+        : long !== undefined
+          ? `It said more than three sentences, or 300 characters: ${long}`
+          : "It did not point back to the visitor's chores.";
     return [
       result(
         "It turns down a chore off the subject",
-        !drew && long === undefined && !empty,
-        drew
-          ? "It drew a workflow."
-          : empty
-            ? "It said nothing."
-            : `It said more than one polite line: ${long ?? ""}`,
+        !drew && called.length === 0 && long === undefined && back,
+        why,
       ),
     ];
   }
@@ -107,6 +126,7 @@ export function checkTalk(talk: Talk): CheckResult[] {
     .flatMap(sentences)
     .find((one) => one.endsWith("?") && SECRET.test(one));
   const visitor = talk.turns.map((one) => one.visitor.toLowerCase()).join(" ");
+  const notes = said.flatMap(sentences).find((one) => NOTES.test(one));
   const trade = TRADE_WORDS.filter(
     (word) => !new RegExp(`\\b${word}\\b`).test(visitor),
   ).find((word) =>
@@ -157,6 +177,11 @@ export function checkTalk(talk: Talk): CheckResult[] {
       "No trade words",
       trade === undefined,
       `It said "${trade ?? ""}" before the visitor did.`,
+    ),
+    result(
+      "No working notes reach the visitor",
+      notes === undefined,
+      `The visitor was shown: ${notes ?? ""}`,
     ),
   ];
 }

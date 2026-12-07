@@ -32,23 +32,40 @@ function lastQuestion(said: string): string {
   return (questions?.at(-1) ?? said).trim();
 }
 
-/** The visitor's next line, and the topic it answers. */
+/** The visitor's next line, the topic it answers, what the chat asked, and whether the line answers that. */
 export function nextLine(
   chore: Chore,
   said: string,
   visitor: Visitor,
-): { line: string; topic: Topic | null } {
+): {
+  line: string;
+  topic: Topic | null;
+  asked: Topic | "right" | null;
+  answers: boolean;
+} {
   visitor.turns += 1;
   const answers = chore.answers;
   const open = TOPICS.filter((topic) => !visitor.given.includes(topic));
-  const asked = lastQuestion(said);
-  if (answers === undefined || open.length === 0 || RIGHT_ASK.test(asked)) {
-    return { line: PICTURE_RIGHT, topic: null };
+  const question = lastQuestion(said);
+  // What the chat asked about: whether the picture is right, a topic, or
+  // nothing the visitor has an answer for.
+  const asked: Topic | "right" | null = RIGHT_ASK.test(question)
+    ? "right"
+    : (TOPICS.find((topic) => ASKS[topic].test(question)) ?? null);
+  if (answers === undefined || open.length === 0 || asked === "right") {
+    return {
+      line: PICTURE_RIGHT,
+      topic: null,
+      asked,
+      answers: asked === "right",
+    };
   }
   // The topic asked about, if it is still open. Then the next one open.
-  const named = open.find((topic) => ASKS[topic].test(asked));
+  const named = open.find((topic) => topic === asked);
   const topic = named ?? open[0];
-  if (topic === undefined) return { line: PICTURE_RIGHT, topic: null };
+  if (topic === undefined) {
+    return { line: PICTURE_RIGHT, topic: null, asked, answers: false };
+  }
   visitor.given.push(topic);
-  return { line: answers[topic], topic };
+  return { line: answers[topic], topic, asked, answers: topic === asked };
 }

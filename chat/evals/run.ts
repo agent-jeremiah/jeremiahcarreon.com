@@ -18,7 +18,7 @@ import { liveDriver, NO_KEY } from "../src/drivers/live.ts";
 import { recordedDriver } from "../src/drivers/recorded.ts";
 import { RECORDINGS } from "../src/recordings.ts";
 import { CHORES, OFF_SUBJECT, type Chore } from "./chores.ts";
-import { runEvals, writeResults } from "./harness.ts";
+import { runEvals, writeLinks, writeResults } from "./harness.ts";
 
 /** The command's --name value pairs. */
 function argsOf(given: readonly string[]): Map<string, string> {
@@ -98,3 +98,6 @@ if (run.stopped !== undefined) {
   );
 }
 console.log(`The results are in ${out}.`);
+const links = out.replace(/\.json$/, "") + ".links.txt";
+writeLinks(links, run);
+console.log(`The links to each drawing are in ${links}.`);
