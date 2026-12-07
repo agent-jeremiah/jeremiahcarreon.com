@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { rulesAsk } from "../src/reply.ts";
 import { CHORES, PICTURE_RIGHT, type Chore } from "./chores.ts";
 import { nextLine, type Visitor } from "./visitor.ts";
 
@@ -126,6 +127,43 @@ describe("the visitor in a live eval", () => {
       turns: 4,
     };
     expect(nextLine(CHORE, "Who checks the counts?", done).answers).toBe(false);
+  });
+
+  // Slice 3a: code asks the rules question once. A chore with rules answers
+  // with them. One with none says they are all the same. It is never given
+  // unasked.
+  test("answers the rules question with its rules, or says they are all the same", () => {
+    const ask = rulesAsk("count", false);
+    const plain = nextLine(CHORE, ask, fresh());
+    expect(plain).toMatchObject({
+      line: "All the same",
+      asked: "rules",
+      answers: true,
+    });
+    const catering = CHORES.find((one) => one.id === "catering-quotes");
+    if (catering === undefined) throw new Error("No catering chore.");
+    const ruled = nextLine(catering, ask, fresh());
+    expect(ruled.line).toBe(catering.answers?.rules);
+    expect(ruled.line).toMatch(/^Some are different\. If the date/);
+    // Never given unasked.
+    const visitor = fresh();
+    const lines: string[] = [];
+    for (let turn = 0; turn < 6; turn += 1) {
+      lines.push(nextLine(catering, "Tell me more?", visitor).line);
+    }
+    expect(lines).not.toContain(catering.answers?.rules);
+  });
+
+  test("the catering chore has the PM's two rules, in the PM's words", () => {
+    const catering = CHORES.find((one) => one.id === "catering-quotes");
+    expect(catering?.first).toBe(
+      "Every morning I read the catering requests that came in by email overnight, check our calendar to see if we can do the date, and write back with a quote.",
+    );
+    expect(catering?.answers?.signs).toMatch(/more than 50 guests/);
+    expect(catering?.answers?.rules).toMatch(
+      /If the date is already booked, we say no and offer the next free date\./,
+    );
+    expect(catering?.systems).toEqual(["calendar", "price sheet"]);
   });
 
   test("a question on no topic gets the next answer not yet given", () => {

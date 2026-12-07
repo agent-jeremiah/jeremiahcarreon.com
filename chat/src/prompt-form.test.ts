@@ -99,6 +99,7 @@ describe("B: a short form of the schema", () => {
         cast: Items;
         beats: Items;
         troubles: Items;
+        rules: Items;
       };
     };
     const fields = [
@@ -106,6 +107,7 @@ describe("B: a short form of the schema", () => {
       ...Object.keys(schema.properties.cast.items.properties),
       ...Object.keys(schema.properties.beats.items.properties),
       ...Object.keys(schema.properties.troubles.items.properties),
+      ...Object.keys(schema.properties.rules.items.properties),
     ];
     for (const field of new Set(fields)) {
       expect(SHORT_SCHEMA, field).toMatch(new RegExp(`\\b${field}\\b`));

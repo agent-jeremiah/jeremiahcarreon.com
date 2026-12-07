@@ -88,6 +88,8 @@ describe("the checks", () => {
       "No trade words",
       "No working notes reach the visitor",
       "Every system the visitor named is drawn or asked about",
+      "Every if the visitor said is a rule",
+      "No reply promises something comes up later",
     ]);
   });
 
@@ -349,6 +351,66 @@ describe("the checks", () => {
       const first = talk.turns[0];
       if (first !== undefined) first.visitor = "We check the calendar.";
       expect(failed(talk)).not.toContain(NAME);
+    });
+  });
+
+  // Direction/28 and 29, slice 3a: the PM said "if the date is already
+  // booked we say no and offer the next free date", and it lived in a
+  // caption and nowhere else. Every "if" the visitor said is a rule in the
+  // script.
+  describe("every if the visitor said is a rule", () => {
+    const NAME = "Every if the visitor said is a rule";
+    const RULE = {
+      id: "booked",
+      when: "The date is already booked",
+      then: "It says no, and offers the next free date.",
+      from: "start",
+      beats: [{ caption: "It says no.", verb: "refuse", at: "desk" }],
+    };
+    const talkWith = (visitor: string, rules: unknown[]): Talk => {
+      const talk = good();
+      const second = talk.turns[1];
+      if (second !== undefined) second.visitor = visitor;
+      talk.script = { ...planned(), rules };
+      return talk;
+    };
+
+    test.each([
+      "If the date is already booked, we say no and offer the next free date.",
+      "Big orders, over 500 dollars, need a manager to look first.",
+      "I read the quotes for more than 50 guests before they go out.",
+      "Unless it's a new customer, it goes straight out.",
+      "Only when it's urgent do we call.",
+    ])("an if with no rule fails: %s", (visitor) => {
+      expect(failed(talkWith(visitor, []))).toContain(NAME);
+      expect(failed(talkWith(visitor, [RULE]))).not.toContain(NAME);
+    });
+
+    test("two ifs need two rules", () => {
+      const both =
+        "If the date is booked we say no. If it's more than 50 guests I read it first.";
+      expect(failed(talkWith(both, [RULE]))).toContain(NAME);
+      expect(
+        failed(talkWith(both, [RULE, { ...RULE, id: "big" }])),
+      ).not.toContain(NAME);
+    });
+
+    test("a line with no if needs no rule", () => {
+      expect(failed(talkWith("The doctor marks it.", []))).not.toContain(NAME);
+    });
+  });
+
+  describe("no reply promises something comes up later", () => {
+    const NAME = "No reply promises something comes up later";
+    test.each([
+      "Your booked-date case comes up in the next part.",
+      "We'll cover that later.",
+      "I'll come back to that later.",
+    ])("fails: %s", (said) => {
+      const talk = good();
+      const second = talk.turns[1];
+      if (second !== undefined) second.said = `${said} Who signs it?`;
+      expect(failed(talk)).toEqual([NAME]);
     });
   });
 

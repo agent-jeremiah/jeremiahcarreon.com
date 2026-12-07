@@ -15,6 +15,8 @@ import {
   READY_ASK,
   READY_TAP,
   REPLY_TOOL,
+  RULES_TAPS,
+  rulesAsk,
   SPEAK_ONLY,
   timeLine,
   wordsOf,
@@ -398,6 +400,97 @@ describe("words about how the page works", () => {
     const { deps } = makeDeps({ driver });
     await runChat({ talk: talk(FIRST), script: null }, deps);
     expect(driver.sent).toHaveLength(1);
+  });
+});
+
+// Direction/28 and 29, slice 3a: part one always asks for the rules once.
+// Code asks it, so the model can't skip it, with two plain taps. Then, the
+// next time the model says it is ready, code asks if the picture is close.
+describe("the rules question", () => {
+  const ready = reply({
+    say: "The picture shows the normal run.",
+    ready: true,
+  });
+
+  test("the first time the model says it is ready, code asks if every one is handled the same way, with two taps", async () => {
+    const driver = fakeDriver([ready]);
+    const { deps } = makeDeps({ driver });
+    const script = { ...example(), thing: "quote" };
+    const { lines } = await runChat({ talk: talk(FIRST), script }, deps);
+    expect(shown(lines)).toEqual([
+      `The picture shows the normal run.\n\n${rulesAsk("quote", false)}`,
+    ]);
+    expect(rulesAsk("quote", false)).toBe(
+      "Is every quote handled the same way, or are some handled differently?",
+    );
+    expect(suggested(lines)).toEqual([[...RULES_TAPS]]);
+    expect(RULES_TAPS).toEqual(["All the same", "Some are different"]);
+  });
+
+  test("with no thing named, it says request", () => {
+    expect(rulesAsk(undefined, false)).toBe(
+      "Is every request handled the same way, or are some handled differently?",
+    );
+  });
+
+  test("a script that holds a rule already is asked for any other", async () => {
+    const driver = fakeDriver([ready]);
+    const { deps } = makeDeps({ driver });
+    const script = {
+      ...example(),
+      rules: [
+        {
+          id: "big",
+          when: "More than 50 guests",
+          then: "The manager reads it first.",
+          from: "approve",
+          beats: [
+            { caption: "The manager reads it.", verb: "ask", at: "reply" },
+          ],
+        },
+      ],
+    };
+    const { lines } = await runChat({ talk: talk(FIRST), script }, deps);
+    expect(shown(lines)[0]).toMatch(/Is anything else handled differently\?$/);
+    expect(rulesAsk(undefined, true)).toBe(
+      "Is anything else handled differently?",
+    );
+  });
+
+  test("once it was asked, ready gets 'Is that close?'", async () => {
+    const driver = fakeDriver([ready]);
+    const { deps } = makeDeps({ driver });
+    const earlier = talk(
+      FIRST,
+      `Drawn.\n\n${rulesAsk(undefined, false)}`,
+      "All the same",
+    );
+    const { lines } = await runChat({ talk: earlier, script: example() }, deps);
+    expect(shown(lines)).toEqual([
+      `The picture shows the normal run.\n\n${READY_ASK}`,
+    ]);
+    expect(suggested(lines)).toEqual([[READY_TAP]]);
+  });
+});
+
+// Direction/28: "Your booked-date case comes up in the next part." It never
+// came up. The chat never says something comes later unless code knows it
+// will. Sent back once, then dropped.
+describe("a promise that something comes up later", () => {
+  test.each([
+    "Your booked-date case comes up in the next part, where we go through what can go wrong.",
+    "We'll cover that later.",
+    "I'll come back to that later.",
+  ])("is sent back, then dropped: %s", async (say) => {
+    const driver = fakeDriver([
+      reply({ say, ask: "Who signs it?" }),
+      reply({ say, ask: "Who signs it?" }),
+    ]);
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat({ talk: talk(FIRST), script: null }, deps);
+    expect(driver.sent).toHaveLength(2);
+    expect(JSON.stringify(driver.sent[1]?.messages.at(-1))).toMatch(/later/i);
+    expect(shown(lines)).toEqual(["Who signs it?"]);
   });
 });
 

@@ -593,6 +593,107 @@ describe("one folder per script", () => {
   });
 });
 
+// Direction/28 and 29, slice 3a: a chore has rules, the ifs in it. A rule
+// is one "if" in the visitor's own words: when, then, the step it sits at,
+// and the other way the run goes from there. The script holds them, so the
+// stage can fork, the plan can read them, and the build sheet can give
+// each one a test. It is built like a trouble, and checked like one.
+// Serious: the script is what every later part reads.
+describe("rules, the ifs in a chore", () => {
+  const BOOKED = {
+    id: "booked",
+    when: "The date is already booked",
+    then: "It says no, and offers the next free date.",
+    from: "find",
+    beats: [
+      { caption: "The date is booked.", verb: "refuse", at: "desk" },
+      {
+        caption: "It offers the next free date.",
+        verb: "send",
+        at: "out",
+        way: "email",
+      },
+    ],
+  };
+  const withRules = (...rules: Record<string, unknown>[]) => {
+    const script = example() as Loose & { rules?: unknown[] };
+    script.rules = rules;
+    return script;
+  };
+
+  test("a script with a rule passes, and the schema says what a rule is", () => {
+    expect(problemsOf(withRules(BOOKED))).toEqual([]);
+    const rules = SCRIPT_SCHEMA.properties.rules;
+    expect(rules.maxItems).toBe(8);
+    expect(Object.keys(rules.items.properties)).toEqual([
+      "id",
+      "when",
+      "then",
+      "from",
+      "goOn",
+      "beats",
+    ]);
+    expect(rules.items.required).toEqual([
+      "id",
+      "when",
+      "then",
+      "from",
+      "beats",
+    ]);
+    expect(rules.description).toMatch(/visitor's own words/);
+  });
+
+  test("a rule that goes on from a later step passes", () => {
+    expect(problemsOf(withRules({ ...BOOKED, goOn: "send" }))).toEqual([]);
+  });
+
+  test("a rule sits at a step the run has, and goes on from one", () => {
+    expect(
+      problemsOf(withRules({ ...BOOKED, from: "no-such-step" })),
+    ).toContain("/rules/0/from: names a beat that is not in beats");
+    expect(
+      problemsOf(withRules({ ...BOOKED, goOn: "no-such-step" })),
+    ).toContain("/rules/0/goOn: names a beat that is not in beats");
+  });
+
+  test("a rule's beats name stations the cast has", () => {
+    const beats = [{ caption: "It waits.", verb: "wait", at: "nowhere" }];
+    expect(problemsOf(withRules({ ...BOOKED, beats }))).toContain(
+      "/rules/0/beats/0/at: names a station that is not in cast",
+    );
+  });
+
+  test("when and then are short, in the visitor's words, and a rule's id is used once", () => {
+    expect(
+      problemsOf(withRules({ ...BOOKED, when: "x".repeat(81) })).join(" "),
+    ).toMatch(/\/rules\/0\/when/);
+    expect(
+      problemsOf(withRules({ ...BOOKED, then: "x".repeat(121) })).join(" "),
+    ).toMatch(/\/rules\/0\/then/);
+    expect(problemsOf(withRules(BOOKED, BOOKED))).toContain(
+      "/rules/1/id: is used twice",
+    );
+  });
+
+  test("no more than eight rules, and each has a beat", () => {
+    const many = Array.from({ length: 9 }, (_, at) => ({
+      ...BOOKED,
+      id: `rule-${String(at)}`,
+    }));
+    expect(problemsOf(withRules(...many)).join(" ")).toMatch(/\/rules/);
+    expect(problemsOf(withRules({ ...BOOKED, beats: [] })).join(" ")).toMatch(
+      /\/rules\/0\/beats/,
+    );
+  });
+
+  test("a rule's beats must play on the stage, as a trouble's must", () => {
+    const beats = [{ caption: "It looks.", verb: "look", at: "agent" }];
+    expect(problemsOf(withRules({ ...BOOKED, beats }))).toContain(
+      "/rules/0/beats/0: needs from, for look",
+    );
+  });
+});
+
 describe("a visitor's script may not carry poses", () => {
   test.each([
     [
