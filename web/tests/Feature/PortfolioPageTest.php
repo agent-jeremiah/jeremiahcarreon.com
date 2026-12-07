@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use Dom\HTMLDocument;
+use Dom\Node;
 use Tests\Support\Page;
 use Tests\TestCase;
 
@@ -83,8 +84,8 @@ class PortfolioPageTest extends TestCase
         // The notice comes before the first workflow in the page's order.
         $first = $doc->querySelector('#inspector [data-workflow]');
         $this->assertSame(
-            \Dom\Node::DOCUMENT_POSITION_FOLLOWING,
-            $notice->compareDocumentPosition($first) & \Dom\Node::DOCUMENT_POSITION_FOLLOWING,
+            Node::DOCUMENT_POSITION_FOLLOWING,
+            $notice->compareDocumentPosition($first) & Node::DOCUMENT_POSITION_FOLLOWING,
         );
     }
 
