@@ -19,7 +19,7 @@ export interface Turn {
 
 /** The drawing's own words, which mean nothing to a visitor: working notes said aloud. */
 const NOTES =
-  /\b(check_scene|change_scene|next_question|answer_question|answer_rest|json|patch|patches|schema|script|scripts|script's|kit|kits|cast|beat|beats)\b/i;
+  /\b(check_scene|change_scene|next_question|answer_question|answer_rest|json|patch|patches|schema|script|scripts|script's|kit|kits|cast|beat|beats|the page|the site)\b/i;
 
 /** Words that point back to the visitor's own work. */
 const CHORES_WORD = /\b(chores?|tasks?|work|workflows?|jobs?)\b/i;

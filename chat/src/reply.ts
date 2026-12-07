@@ -85,6 +85,12 @@ const secondOf = (question: string): string | undefined => {
 /** A sentence that states hours, a sum the model must leave to code. */
 const SUM = /\b\d[\d,.]*\s*(hours?|hrs?)\b/i;
 
+/**
+ * A sentence about how the page or the site works, such as "The page works
+ * out the total" (direction/28). The stage, where the picture is, is fine.
+ */
+const PAGE = /\bthe (page|site)\b/i;
+
 const count = (value: unknown): number | undefined =>
   typeof value === "number" && Number.isFinite(value) && value > 0
     ? value
@@ -150,7 +156,12 @@ export function problemsOf(shape: Shape): string[] {
   }
   if (SUM.test(shape.say)) {
     problems.push(
-      "say holds a sum of hours. Leave the sum out: pass minutes and perWeek, and the page writes it.",
+      "say holds a sum of hours. Leave the sum out, and pass minutes and perWeek.",
+    );
+  }
+  if (PAGE.test(`${shape.say} ${shape.ask ?? ""}`)) {
+    problems.push(
+      "The reply talks about how the page works. Talk only about the visitor's chore and the picture.",
     );
   }
   return problems;
@@ -158,10 +169,12 @@ export function problemsOf(shape: Shape): string[] {
 
 /** A shape that broke the rules twice: the last question kept, and the rest dropped. */
 export function repaired(shape: Shape): Shape {
-  const last = questions(`${shape.say} ${shape.ask ?? ""}`).at(-1);
+  const last = questions(`${shape.say} ${shape.ask ?? ""}`)
+    .filter((one) => !PAGE.test(one))
+    .at(-1);
   const kept = last === undefined ? undefined : (secondOf(last) ?? last);
   const say = sentences(shape.say)
-    .filter((one) => !one.endsWith("?") && !SUM.test(one))
+    .filter((one) => !one.endsWith("?") && !SUM.test(one) && !PAGE.test(one))
     .join(" ");
   const fixed: Shape = { ...shape, say };
   delete fixed.ask;
