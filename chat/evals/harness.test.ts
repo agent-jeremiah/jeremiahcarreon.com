@@ -261,6 +261,31 @@ describe("the eval harness", () => {
     ]);
   });
 
+  // Direction/27: the prompt experiments run on the same code, so the form
+  // is a setting of the run, and the results say which it was.
+  test("runs with the prompt form it is given, and the results say which", async () => {
+    const api = fakeMessages(() => says("Tell me more."));
+    const form = { kits: "shared", schema: "short" } as const;
+    const run = await runEvals({
+      model: MODEL,
+      driver: liveDriver({ apiKey: KEY, fetch: api.fetch }),
+      ceiling: 1,
+      chores: CHORES.slice(3, 4),
+      prompt: form,
+    });
+    expect(run.prompt).toEqual(form);
+    const body = JSON.stringify(api.seen[0]?.body);
+    expect(body).toContain("get_kit");
+    expect(body).toContain("The script format in plain words");
+    const plain = await runEvals({
+      model: MODEL,
+      driver: liveDriver({ apiKey: KEY, fetch: api.fetch }),
+      ceiling: 1,
+      chores: CHORES.slice(3, 4),
+    });
+    expect(plain.prompt).toEqual({ kits: "all", schema: "full" });
+  });
+
   // Direction/25: so the PM can open what each talk drew.
   test("writes a file of links, one line per chore, that open its last script on /create", async () => {
     const run = await runEvals({
