@@ -1,0 +1,101 @@
+---
+// The card index: a blue box of index cards on a small table, each card
+// with a coloured tab, three lights, a clock ring, and a stamp arm. A
+// shared system, drawn about its anchor. The front card lifts as a job is
+// filed behind it, and a card at the back lifts out as it sends one on.
+// The parts' places match its points in kit.ts.
+import ClockRing from "./ClockRing.astro";
+import Plate from "./Plate.astro";
+import StampArm from "./StampArm.astro";
+import SystemLights from "./SystemLights.astro";
+import { FLOOR, n } from "./draw";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+}
+
+const { x, station, label } = Astro.props;
+---
+
+<g transform={`translate(${n(x)} 0)`}>
+  <g
+    class="station"
+    data-station={station}
+    role="button"
+    tabindex="0"
+    aria-label={`${label}: go to its step`}
+  >
+    <ellipse class="spot" cx="0" cy="320" rx="200" ry="240"></ellipse>
+    <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="120" ry="12"></ellipse>
+    <g class="lift" data-object="card-index">
+      <rect class="steel dim" x="-84" y="490" width="12" height="110"></rect>
+      <rect class="steel dim" x="72" y="490" width="12" height="110"></rect>
+      <rect class="steel" x="-96" y="476" width="192" height="14" rx="6"></rect>
+      {/* The cards, back to front, each a little lower and wider. */}
+      <g data-part="cards-back">
+        <rect
+          class="coral"
+          x="-62"
+          y="310"
+          width="36"
+          height="16"
+          rx="4"
+        ></rect>
+        <rect
+          class="paper"
+          x="-70"
+          y="320"
+          width="140"
+          height="80"
+          rx="6"
+        ></rect>
+        <rect
+          class="ink soft"
+          x="-58"
+          y="332"
+          width="70"
+          height="6"
+          rx="3"
+        ></rect>
+      </g>
+      <rect class="yellow" x="-14" y="326" width="36" height="16" rx="4"></rect>
+      <rect class="steel" x="-74" y="336" width="148" height="70" rx="6"></rect>
+      <rect class="paper" x="-62" y="348" width="70" height="6" rx="3"></rect>
+      <g data-part="cards-front">
+        <rect class="good" x="34" y="342" width="36" height="16" rx="4"></rect>
+        <rect
+          class="paper"
+          x="-78"
+          y="352"
+          width="156"
+          height="60"
+          rx="6"
+        ></rect>
+        <rect
+          class="ink soft"
+          x="-66"
+          y="364"
+          width="70"
+          height="6"
+          rx="3"
+        ></rect>
+      </g>
+      <rect class="blue" x="-82" y="384" width="164" height="92" rx="10"></rect>
+      <rect
+        class="ground soft"
+        x="-34"
+        y="400"
+        width="68"
+        height="26"
+        rx="5"
+      ></rect>
+      <rect class="paper" x="-26" y="406" width="52" height="14" rx="3"></rect>
+      <SystemLights prefix="cards" y={452} />
+      <ClockRing prefix="cards" />
+    </g>
+    <StampArm prefix="cards" />
+    <Plate label={label} />
+  </g>
+</g>

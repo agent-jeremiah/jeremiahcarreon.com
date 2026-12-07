@@ -1,0 +1,136 @@
+---
+// The wall calendar: a sheet of days on a stand, with a coral band at the
+// top, three lights, a clock ring, and a stamp arm. A shared system, drawn
+// about its anchor. A booking goes onto the yellow day, and a note slides
+// out from behind it as it sends one on. The parts' places match its
+// points in kit.ts.
+import ClockRing from "./ClockRing.astro";
+import Plate from "./Plate.astro";
+import StampArm from "./StampArm.astro";
+import SystemLights from "./SystemLights.astro";
+import { FLOOR, n } from "./draw";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+}
+
+const { x, station, label } = Astro.props;
+const columns = [-76, -44, -12, 20, 52];
+const rows = [366, 398, 430, 462, 494];
+// Days already booked, by column and row, and their colours.
+const booked: Record<string, string> = {
+  "1,0": "violet",
+  "0,2": "blue",
+  "4,3": "violet",
+};
+---
+
+<g transform={`translate(${n(x)} 0)`}>
+  <g
+    class="station"
+    data-station={station}
+    role="button"
+    tabindex="0"
+    aria-label={`${label}: go to its step`}
+  >
+    <ellipse class="spot" cx="0" cy="320" rx="200" ry="240"></ellipse>
+    <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="120" ry="12"></ellipse>
+    <g class="lift" data-object="wall-calendar">
+      {/* A note, tucked behind the sheet, that slides out as it sends. */}
+      <g data-part="calendar-note">
+        <rect
+          class="yellow"
+          x="58"
+          y="470"
+          width="48"
+          height="44"
+          rx="4"
+        ></rect>
+        <rect
+          class="ink soft"
+          x="88"
+          y="482"
+          width="12"
+          height="5"
+          rx="2"
+        ></rect>
+        <rect
+          class="ink soft"
+          x="88"
+          y="494"
+          width="10"
+          height="5"
+          rx="2"
+        ></rect>
+      </g>
+      <rect
+        class="steel dim"
+        x="-64"
+        y="540"
+        width="12"
+        height="60"
+        rx="4"
+      ></rect>
+      <rect
+        class="steel dim"
+        x="52"
+        y="540"
+        width="12"
+        height="60"
+        rx="4"
+      ></rect>
+      <rect
+        class="paper"
+        x="-85"
+        y="296"
+        width="170"
+        height="250"
+        rx="12"
+      ></rect>
+      <rect
+        class="coral"
+        x="-85"
+        y="296"
+        width="170"
+        height="56"
+        rx="12"
+      ></rect>
+      <rect class="coral" x="-85" y="330" width="170" height="22"></rect>
+      {[-60, -28, 20, 52].map((left) => (
+        <rect class="steel" x={left} y="284" width="8" height="24" rx="4" />
+      ))}
+      <SystemLights prefix="calendar" y={324} />
+      {columns.flatMap((left, column) =>
+        rows.map((top, row) => {
+          const key = `${String(column)},${String(row)}`;
+          if (key === "3,1") return null;
+          return (
+            <rect
+              class={Object.hasOwn(booked, key) ? booked[key] : "ink soft"}
+              x={left}
+              y={top}
+              width="26"
+              height="26"
+              rx="4"
+            />
+          );
+        }),
+      )}
+      {/* The day a booking goes onto. */}
+      <rect
+        class="yellow"
+        data-part="calendar-day"
+        x={columns[3]}
+        y={rows[1]}
+        width="26"
+        height="26"
+        rx="4"
+      ></rect>
+      <ClockRing prefix="calendar" />
+    </g>
+    <StampArm prefix="calendar" />
+    <Plate label={label} />
+  </g>
+</g>

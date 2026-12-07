@@ -1,0 +1,36 @@
+---
+// The clock ring a system shows while a job waits on it: a track, a fill
+// that runs round like a clock, and red when the time is up. The records
+// cabinet's ring, drawn about a system's anchor, with the system's own
+// part names.
+import { n } from "./draw";
+
+interface Props {
+  /** The start of each part's name, such as calendar. */
+  prefix: string;
+}
+
+const { prefix } = Astro.props;
+const y = 226;
+---
+
+<circle
+  class="ring-track"
+  data-part={`${prefix}-ring-track`}
+  cx="0"
+  cy={y}
+  r="24"
+></circle>
+<path
+  class="ring-fill"
+  data-part={`${prefix}-ring-fill`}
+  pathLength="1"
+  d={`M0 ${n(y - 24)} a24 24 0 1 1 -0.01 0`}
+></path>
+<circle
+  class="ring-red"
+  data-part={`${prefix}-ring-red`}
+  cx="0"
+  cy={y}
+  r="24"
+></circle>

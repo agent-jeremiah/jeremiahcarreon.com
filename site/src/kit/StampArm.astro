@@ -1,0 +1,18 @@
+---
+// The stamp arm a system brings down on a request that comes twice. The
+// records cabinet's arm, drawn about a system's anchor, with the system's
+// own part name. The empty box is the arm's pivot: the arm turns about
+// the box's middle, at the top of the arm.
+interface Props {
+  /** The start of the part's name, such as calendar. */
+  prefix: string;
+}
+
+const { prefix } = Astro.props;
+---
+
+<g data-part={`${prefix}-stamp`}>
+  <rect class="pivot" x="30" y="140" width="120" height="120"></rect>
+  <path class="stamp-arm" d="M90 200 L38 246"></path>
+  <rect class="coral" x="20" y="240" width="36" height="16" rx="4"></rect>
+</g>

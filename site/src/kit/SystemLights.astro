@@ -1,0 +1,22 @@
+---
+// A system's three lights, side by side about its anchor. They blink in
+// turn while it works, as the records cabinet's do.
+interface Props {
+  /** The start of each part's name, such as calendar. */
+  prefix: string;
+  /** How high they sit, from the top of the drawing. */
+  y: number;
+}
+
+const { prefix, y } = Astro.props;
+---
+
+{[-40, 0, 40].map((x, at) => (
+  <circle
+    class="good"
+    data-part={`${prefix}-light${String(at + 1)}`}
+    cx={x}
+    cy={y}
+    r="9"
+  />
+))}

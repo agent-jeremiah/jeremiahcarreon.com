@@ -1,0 +1,113 @@
+---
+// The spreadsheet board: a grid of cells on a blue board, on a stand, with
+// a green row of column heads, a column of row numbers, three lights, a
+// clock ring, and a stamp arm. A shared system, drawn about its anchor. A
+// job goes into the yellow cell, and a row slides out as it sends one on.
+// The parts' places match its points in kit.ts.
+import ClockRing from "./ClockRing.astro";
+import Plate from "./Plate.astro";
+import StampArm from "./StampArm.astro";
+import SystemLights from "./SystemLights.astro";
+import { FLOOR, n } from "./draw";
+
+interface Props {
+  x: number;
+  station: string;
+  label: string;
+}
+
+const { x, station, label } = Astro.props;
+const columns = [-54, -10, 34];
+const rows = [348, 376, 404, 432, 460, 488];
+// Cells with a number in them, by column and row.
+const filled = ["1,0", "2,0", "1,1", "2,1", "1,3", "2,3", "1,5", "2,5"];
+---
+
+<g transform={`translate(${n(x)} 0)`}>
+  <g
+    class="station"
+    data-station={station}
+    role="button"
+    tabindex="0"
+    aria-label={`${label}: go to its step`}
+  >
+    <ellipse class="spot" cx="0" cy="320" rx="200" ry="240"></ellipse>
+    <ellipse class="shadow" cx="0" cy={FLOOR + 3} rx="120" ry="12"></ellipse>
+    <g class="lift" data-object="sheet-board">
+      <rect class="steel dim" x="-7" y="520" width="14" height="72"></rect>
+      <rect class="steel" x="-60" y="588" width="120" height="12" rx="6"></rect>
+      <rect
+        class="blue"
+        x="-92"
+        y="292"
+        width="184"
+        height="236"
+        rx="12"
+      ></rect>
+      <SystemLights prefix="sheet" y={306} />
+      <rect
+        class="paper"
+        x="-80"
+        y="320"
+        width="160"
+        height="196"
+        rx="4"
+      ></rect>
+      {/* The column heads, and the row numbers. */}
+      <rect class="good" x="-80" y="320" width="160" height="24" rx="4"></rect>
+      <rect class="ground soft" x="-80" y="346" width="22" height="170"></rect>
+      {/* The grid: white cells on grey, so the grey shows as lines. */}
+      <rect class="ink soft" x="-56" y="346" width="136" height="170"></rect>
+      {columns.flatMap((left, column) =>
+        rows.map((top, row) => {
+          const key = `${String(column)},${String(row)}`;
+          return (
+            <>
+              <rect
+                class="paper"
+                x={left}
+                y={top}
+                width="42"
+                height="26"
+                rx="2"
+              />
+              {filled.includes(key) && (
+                <rect
+                  class="ink"
+                  x={left + 10}
+                  y={top + 10}
+                  width="24"
+                  height="6"
+                  rx="3"
+                />
+              )}
+            </>
+          );
+        }),
+      )}
+      {/* The cell a job goes into. */}
+      <rect
+        class="yellow"
+        data-part="sheet-cell"
+        x={columns[2]}
+        y={rows[2]}
+        width="42"
+        height="26"
+        rx="2"
+      ></rect>
+      {/* A row, marked, that slides out as it sends. */}
+      <rect
+        class="mark"
+        data-part="sheet-row"
+        x={columns[0]}
+        y={rows[4]}
+        width="130"
+        height="26"
+        rx="2"
+      ></rect>
+      <ClockRing prefix="sheet" />
+    </g>
+    <StampArm prefix="sheet" />
+    <Plate label={label} />
+  </g>
+</g>

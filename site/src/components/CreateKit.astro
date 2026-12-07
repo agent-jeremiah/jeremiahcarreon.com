@@ -16,14 +16,18 @@
 import Alert from "../kit/Alert.astro";
 import Beacon from "../kit/Beacon.astro";
 import Cabinet from "../kit/Cabinet.astro";
+import CardIndex from "../kit/CardIndex.astro";
 import Chips from "../kit/Chips.astro";
 import FrontDesk from "../kit/FrontDesk.astro";
 import Hand from "../kit/Hand.astro";
 import Job from "../kit/Job.astro";
 import LabelPrinter from "../kit/LabelPrinter.astro";
+import Ledger from "../kit/Ledger.astro";
 import PenHand from "../kit/PenHand.astro";
 import Robot from "../kit/Robot.astro";
 import RobotCounter from "../kit/RobotCounter.astro";
+import SheetBoard from "../kit/SheetBoard.astro";
+import WallCalendar from "../kit/WallCalendar.astro";
 import WayOut from "../kit/WayOut.astro";
 import WritingDesk from "../kit/WritingDesk.astro";
 import { D, J } from "../kit/draw";
@@ -47,6 +51,10 @@ const DRAWN = [
   "way-out",
   "robot-counter",
   "label-printer",
+  "wall-calendar",
+  "sheet-board",
+  "ledger",
+  "card-index",
 ];
 for (const object of Object.keys(KIT)) {
   if (!DRAWN.includes(object)) {
@@ -125,6 +133,26 @@ const kinds = Object.keys(JOBS).join(" ");
         slots={WORDS}
         layer="over"
       />
+    </svg>
+  </template>
+  <template data-object="wall-calendar" data-layer="base">
+    <svg>
+      <WallCalendar x={0} station={STATION} label={LABEL} />
+    </svg>
+  </template>
+  <template data-object="sheet-board" data-layer="base">
+    <svg>
+      <SheetBoard x={0} station={STATION} label={LABEL} />
+    </svg>
+  </template>
+  <template data-object="ledger" data-layer="base">
+    <svg>
+      <Ledger x={0} station={STATION} label={LABEL} />
+    </svg>
+  </template>
+  <template data-object="card-index" data-layer="base">
+    <svg>
+      <CardIndex x={0} station={STATION} label={LABEL} />
     </svg>
   </template>
   <template
