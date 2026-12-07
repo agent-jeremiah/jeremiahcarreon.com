@@ -1,7 +1,10 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { CONFIG } from "../../chat/src/config.ts";
 import { MemoryCounter } from "../../chat/src/counter.ts";
-import { driverFor } from "../../chat/src/drivers/index.ts";
+import type { ModelReply } from "../../chat/src/drivers/driver.ts";
+import { driverFor, type Driver } from "../../chat/src/drivers/index.ts";
 import { handleChat } from "../../chat/src/handle.ts";
 import { recordNowhere } from "../../chat/src/record.ts";
 import { RECORDINGS } from "../../chat/src/recordings.ts";
@@ -31,13 +34,45 @@ const labelsOf = (script: Record<string, unknown>): string[] =>
 // the stage is one the server checked, and each line on the strip is a
 // real call. create.spec.ts tests the page in detail, with fixtures.
 
-async function withTheRealChat(page: Page) {
-  const config = { ...CONFIG, mode: "recorded" as const };
+/**
+ * A model that gives these replies in turn, as a live one would. The rest
+ * is real: the Worker, the reply shape, the rules question, and the MCP
+ * server. For a talk no recording holds (direction/30).
+ */
+function scripted(replies: ModelReply[]): Driver {
+  const queue = [...replies];
+  return {
+    mode: "live",
+    call: () => {
+      const next = queue.shift();
+      if (next === undefined) throw new Error("The scripted model ran out.");
+      return Promise.resolve(next);
+    },
+  };
+}
+
+const NO_USAGE = {
+  input_tokens: 0,
+  output_tokens: 0,
+  cache_read_input_tokens: 0,
+  cache_creation_input_tokens: 0,
+};
+const uses = (name: string, input: unknown): ModelReply => ({
+  content: [{ type: "tool_use", id: `toolu_${name}`, name, input }],
+  stopReason: "tool_use",
+  usage: NO_USAGE,
+});
+
+async function withTheRealChat(page: Page, driven?: Driver) {
+  const config = {
+    ...CONFIG,
+    mode: driven === undefined ? ("recorded" as const) : ("live" as const),
+  };
   const deps = {
     transport: (request: Request) =>
       handle(request, { samples: [], scenes: [] }),
     counter: new MemoryCounter(),
-    driver: driverFor(config, { recordings: RECORDINGS }),
+    driver: driven ?? driverFor(config, { recordings: RECORDINGS }),
     recorder: recordNowhere,
     config,
     clock: () => Date.now(),
@@ -208,6 +243,84 @@ test.describe("/create with the real chat Worker", () => {
 // MCP server hands these out after each check, and the evals write one per
 // talk. Until now every one opened an empty stage. The chat then goes on
 // from the drawing: the next message carries its script.
+// Direction/30: the PM's frame. On a wide screen, a timed run of eight
+// steps, after "Yes, that's right." the reel of built-in troubles played,
+// and under "Built in: 20 with one safe answer" the cast sat small and to
+// one side, at step 3 of 8, with names too small to read.
+test.describe("the reel's last shot", () => {
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "wait" });
+  });
+
+  test("wide: after the reel of a timed run of eight steps, the whole cast fills the stage, at its start, with its names grown", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const script = JSON.parse(
+      readFileSync(
+        join(import.meta.dirname, "fixtures", "create", "catering-timed.json"),
+        "utf8",
+      ),
+    ) as Record<string, unknown>;
+    await withTheRealChat(
+      page,
+      scripted([
+        uses("check_scene", { script }),
+        uses("reply", { say: "Here is a first sketch.", ready: true }),
+        uses("reply", { say: "Thanks.", ready: true }),
+        uses("next_question", {}),
+      ]),
+    );
+    await page.goto("/create");
+    await page
+      .locator("[data-message]")
+      .fill("Every morning I read the catering requests and write back.");
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    const suggest = page.locator("[data-suggest]");
+    await suggest.getByRole("button", { name: "All the same" }).click();
+    await suggest.getByRole("button", { name: "Yes, that's right." }).click();
+    const stage = page.locator("[data-create-stage]");
+    await expect(stage.locator("[data-caption]")).toHaveText(
+      /^Built in: \d+ with one safe answer/,
+      { timeout: 30_000 },
+    );
+    await expect(stage).toHaveClass(/\bat-start\b/);
+    // The whole cast, inside the scene, across most of its width.
+    const room = await stage.locator("[data-scene]").boundingBox();
+    if (room === null) throw new Error("No scene.");
+    await expect
+      .poll(async () => {
+        const all = await stage
+          .locator("[data-cast='base'] [data-place] :is([data-object], .name)")
+          .evaluateAll((found) =>
+            found.map((one) => {
+              const box = one.getBoundingClientRect();
+              return { left: box.left, right: box.right };
+            }),
+          );
+        const left = Math.min(...all.map((one) => one.left));
+        const right = Math.max(...all.map((one) => one.right));
+        return (
+          left >= room.x - 2 &&
+          right <= room.x + room.width + 2 &&
+          right - left >= room.width * 0.8
+        );
+      })
+      .toBe(true);
+    // Its names are grown, as in the wide shot at rest.
+    await expect
+      .poll(() =>
+        stage
+          .locator("[data-cast] .nameplate")
+          .evaluateAll((all) =>
+            all.every((one) => getComputedStyle(one).transform !== "none"),
+          ),
+      )
+      .toBe(true);
+  });
+});
+
 test.describe("a link with a script in it", () => {
   test.afterEach(async ({ page }) => {
     await page.unrouteAll({ behavior: "wait" });

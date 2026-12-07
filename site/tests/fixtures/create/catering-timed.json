@@ -1,0 +1,77 @@
+{
+  "thing": "request",
+  "timer": "Every morning",
+  "values": ["Sample Event Co.", "60 guests", "12 March"],
+  "cast": [
+    { "id": "requests", "object": "front-desk", "label": "Email requests" },
+    { "id": "calendar", "object": "cabinet", "label": "Calendar" },
+    { "id": "agent", "object": "robot", "label": "The agent" },
+    { "id": "quote", "object": "writing-desk", "label": "The quote" },
+    { "id": "out", "object": "way-out", "label": "Email" }
+  ],
+  "beats": [
+    {
+      "id": "start",
+      "title": "The morning run starts",
+      "caption": "Every morning the run starts with the night's requests.",
+      "verb": "press",
+      "at": "requests"
+    },
+    {
+      "id": "read",
+      "title": "Read a request",
+      "caption": "The agent reads a catering request.",
+      "verb": "produce",
+      "at": "agent",
+      "from": "requests",
+      "form": "record"
+    },
+    {
+      "id": "check",
+      "title": "Check the date",
+      "caption": "It checks the calendar for the date.",
+      "verb": "deliver",
+      "at": "calendar"
+    },
+    {
+      "id": "back",
+      "title": "The calendar answers",
+      "caption": "The calendar says the date is free.",
+      "verb": "produce",
+      "at": "agent",
+      "from": "calendar"
+    },
+    {
+      "id": "pick",
+      "title": "Pick the details",
+      "caption": "It picks the guest count and the date.",
+      "verb": "pick",
+      "at": "agent"
+    },
+    {
+      "id": "draft",
+      "title": "Draft the quote",
+      "caption": "It drafts the quote.",
+      "verb": "fill",
+      "at": "quote",
+      "from": "agent"
+    },
+    {
+      "id": "sign",
+      "title": "A person signs",
+      "caption": "The catering manager reads it and signs.",
+      "verb": "sign",
+      "at": "quote",
+      "signer": "the catering manager"
+    },
+    {
+      "id": "send",
+      "title": "Send the quote",
+      "caption": "The quote goes back by email.",
+      "verb": "send",
+      "at": "out",
+      "way": "email"
+    }
+  ],
+  "ways": { "email": "Sent by email." }
+}
