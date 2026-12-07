@@ -1,0 +1,54 @@
+// The visitor in a live eval. It answers the topic the chat's last question
+// asks about, from the chore's answers, and gives each answer once. When
+// the chat asks whether the picture looks right, or every answer is given,
+// it says the picture is right, and part two begins. No second model: the
+// words are the chore's own, picked by plain keyword rules.
+
+import { PICTURE_RIGHT, TOPICS, type Chore, type Topic } from "./chores.ts";
+
+/** What the visitor has said so far in one talk. */
+export interface Visitor {
+  given: Topic[];
+  turns: number;
+}
+
+/** The words that show what a question asks about, by topic. */
+const ASKS: Readonly<Record<Topic, RegExp>> = {
+  start: /\b(start|starts|started|begin|begins|kicks? off|trigger|comes in)\b/i,
+  systems:
+    /\b(system|systems|records?|spreadsheet|inbox|list|tool|app|program|where (is|are|do) .* (kept|stored|saved|typed|entered))\b/i,
+  signs:
+    /\b(sign|signs|signed|approve|approves|checks?|reviews?|looks? (over|at)|reads? it|before (it|they) (goes|go) (out|in))\b/i,
+  time: /\b(how long|how often|how many|minutes|hours|per week|a week|each day|every day)\b/i,
+};
+
+/** A question that asks whether the picture is right. */
+const RIGHT_ASK =
+  /\b(look right|looks right|right shape|close to|match|matches|correct|is that (right|how)|anything (missing|wrong))\b/i;
+
+/** The chat's last question, or its last sentence if it asked none. */
+function lastQuestion(said: string): string {
+  const questions = said.match(/[^.!?]*\?/g);
+  return (questions?.at(-1) ?? said).trim();
+}
+
+/** The visitor's next line, and the topic it answers. */
+export function nextLine(
+  chore: Chore,
+  said: string,
+  visitor: Visitor,
+): { line: string; topic: Topic | null } {
+  visitor.turns += 1;
+  const answers = chore.answers;
+  const open = TOPICS.filter((topic) => !visitor.given.includes(topic));
+  const asked = lastQuestion(said);
+  if (answers === undefined || open.length === 0 || RIGHT_ASK.test(asked)) {
+    return { line: PICTURE_RIGHT, topic: null };
+  }
+  // The topic asked about, if it is still open. Then the next one open.
+  const named = open.find((topic) => ASKS[topic].test(asked));
+  const topic = named ?? open[0];
+  if (topic === undefined) return { line: PICTURE_RIGHT, topic: null };
+  visitor.given.push(topic);
+  return { line: answers[topic], topic };
+}

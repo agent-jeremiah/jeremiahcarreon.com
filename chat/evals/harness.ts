@@ -18,7 +18,8 @@ import type { Driver } from "../src/drivers/driver.ts";
 import { handleChat } from "../src/handle.ts";
 import { recordNowhere } from "../src/record.ts";
 import { checkTalk, type CheckResult, type Talk } from "./checks.ts";
-import type { Chore } from "./chores.ts";
+import { PICTURE_RIGHT, type Chore } from "./chores.ts";
+import { nextLine, type Visitor } from "./visitor.ts";
 
 /** What the visitor's line says for the tap on the rest, as the page sends it. */
 const REST_LINE = "Use the recommended answer for the rest.";
@@ -194,14 +195,33 @@ export async function runEvals(options: RunOptions): Promise<RunResult> {
       if (said !== "") talk.push({ role: "chat", text: said });
     };
 
-    for (const line of one.lines) {
-      const lines = await turn({
-        talk: [...talk, { role: "visitor", text: line }],
-        script,
-        answers,
-      });
-      take(line, lines);
-      if (reached()) break;
+    // On recorded replies the fixed lines, in order. On a live model the
+    // visitor answers what the chat asks, until the picture is right.
+    const say1 = async (line: string) => {
+      take(
+        line,
+        await turn({
+          talk: [...talk, { role: "visitor", text: line }],
+          script,
+          answers,
+        }),
+      );
+    };
+    if (inner.mode === "recorded" || one.first === undefined) {
+      for (const line of one.lines) {
+        await say1(line);
+        if (reached()) break;
+      }
+    } else {
+      const visitor: Visitor = { given: [], turns: 0 };
+      let line = one.first;
+      for (;;) {
+        await say1(line);
+        const partTwo = (plan as Talk["plan"]) !== null;
+        if (reached() || one.offSubject === true || partTwo) break;
+        if (line === PICTURE_RIGHT) break;
+        line = nextLine(one, turns.at(-1)?.said ?? "", visitor).line;
+      }
     }
     // Part two: the rest, by tap, as a visitor might. No model is called.
     const open = plan as Talk["plan"];
