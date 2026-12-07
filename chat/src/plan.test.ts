@@ -13,12 +13,7 @@ import {
 } from "../test-fixtures/helpers.ts";
 import { recordedDriver, type Recording } from "./drivers/recorded.ts";
 import { RECORDINGS } from "./recordings.ts";
-import {
-  GOT_IT,
-  PLAN_COMPLETE,
-  planOpening,
-  TAP_NOT_TAKEN,
-} from "./part-two.ts";
+import { GOT_IT, planDone, planOpening, TAP_NOT_TAKEN } from "./part-two.ts";
 import { NOTHING_DRAWN } from "./turn.ts";
 
 // Part two of the talk: the failure plan (direction/16, the slice 1b
@@ -364,8 +359,14 @@ describe("a tap", () => {
         complete: true,
       },
     ]);
+    const done = (
+      await planCall("next_question", {
+        script: plan.script,
+        answers: plan.answers,
+      })
+    ).plan;
     expect(ofType(lines, "text")).toEqual([
-      { type: "text", text: PLAN_COMPLETE },
+      { type: "text", text: planDone(done.total, done.builtIn ?? -1) },
     ]);
     expect(driver.sent).toHaveLength(0);
   });
@@ -574,7 +575,10 @@ describe("the model's tools", () => {
     expect(ofType(lines, "text")).toEqual([
       {
         type: "text",
-        text: asked === undefined ? PLAN_COMPLETE : `${GOT_IT} ${asked.text}`,
+        text:
+          asked === undefined
+            ? planDone(next.total, next.builtIn ?? -1)
+            : `${GOT_IT} ${asked.text}`,
       },
     ]);
   });
@@ -604,8 +608,14 @@ describe("the model's tools", () => {
       if (id !== kept) expect(one.by).toBe("recommended");
     }
     expect(ofType(lines, "question")).toEqual([]);
+    const done = (
+      await planCall("next_question", {
+        script: ofType(lines, "script").at(-1)?.script,
+        answers: carried,
+      })
+    ).plan;
     expect(ofType(lines, "text")).toEqual([
-      { type: "text", text: PLAN_COMPLETE },
+      { type: "text", text: planDone(done.total, done.builtIn ?? -1) },
     ]);
   });
 });
@@ -739,7 +749,10 @@ describe("recorded mode", () => {
     const said = ofType(lines, "text")
       .map((line) => String(line.text))
       .join("");
-    expect(said.startsWith(`${GOT_IT} `) || said === PLAN_COMPLETE).toBe(true);
+    expect(
+      said.startsWith(`${GOT_IT} `) ||
+        /^Your failure plan is done\. /.test(said),
+    ).toBe(true);
     expect(lines.at(-1)).toEqual({ type: "done" });
   });
 });
@@ -866,7 +879,10 @@ describe("the recorded talks, against the real server", () => {
       ).toHaveLength(1);
       expect(ofType(rest.lines, "question")).toEqual([]);
       expect(ofType(rest.lines, "text")).toEqual([
-        { type: "text", text: PLAN_COMPLETE },
+        {
+          type: "text",
+          text: planDone(counted.total, counted.builtIn),
+        },
       ]);
 
       // The recording holds no part two: its last turn only asks for the plan.
