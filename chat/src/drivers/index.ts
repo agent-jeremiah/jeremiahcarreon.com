@@ -16,6 +16,8 @@ export interface DriverEnv {
    * the environment of the one command. Never in the repo or wrangler.jsonc.
    */
   apiKey?: string | undefined;
+  /** The fetch the live driver calls with. The platform's own if left out. */
+  fetch?: typeof fetch;
 }
 
 /** The driver for this config. live with no key throws, and says what is missing. */
@@ -25,5 +27,8 @@ export function driverFor(
 ): Driver {
   if (config.mode === "recorded") return recordedDriver(env.recordings);
   if (env.apiKey === undefined || env.apiKey === "") throw new Error(NO_KEY);
-  return liveDriver({ apiKey: env.apiKey });
+  return liveDriver({
+    apiKey: env.apiKey,
+    ...(env.fetch === undefined ? {} : { fetch: env.fetch }),
+  });
 }

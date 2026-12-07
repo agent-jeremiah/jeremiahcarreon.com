@@ -10,7 +10,8 @@
 import { handleChat } from "../../chat/src/handle.ts";
 import { configFrom, type ChatConfig } from "../../chat/src/config.ts";
 import { MemoryCounter } from "../../chat/src/counter.ts";
-import { driverFor } from "../../chat/src/drivers/index.ts";
+import { costOf } from "../../chat/src/cost.ts";
+import { driverFor, type Driver } from "../../chat/src/drivers/index.ts";
 import { NO_KEY } from "../../chat/src/drivers/live.ts";
 import { recordNowhere } from "../../chat/src/record.ts";
 import { RECORDINGS } from "../../chat/src/recordings.ts";
@@ -29,6 +30,8 @@ export interface StackOptions {
   apiKey?: string | undefined;
   /** CHAT_MODEL from the environment. Sonnet 5.5 when it is not set. */
   model?: string | undefined;
+  /** The fetch the live driver calls with. The tests give a fake API. */
+  fetch?: typeof fetch;
   /** Where the stack says what it is doing. Never anything a visitor sent. */
   say?: (line: string) => void;
 }
@@ -38,7 +41,18 @@ export interface Stack {
   mcp: Handler;
   mode: ChatConfig["mode"];
   model: string;
+  /** The calls to the model since the stack started, and their cost. */
+  spent(): Spent;
 }
+
+export interface Spent {
+  calls: number;
+  dollars: number;
+}
+
+/** What the one command says when it stops (direction/28). Never the key. */
+export const spentLine = ({ calls, dollars }: Spent): string =>
+  `Since it started: ${String(calls)} ${calls === 1 ? "call" : "calls"} to the model, $${dollars.toFixed(4)}.`;
 
 export function localHandlers(options: StackOptions): Stack {
   const say = options.say ?? (() => undefined);
@@ -60,15 +74,31 @@ export function localHandlers(options: StackOptions): Stack {
     }
     say(`The live model is ${config.model}.`);
   }
-  const driver = driverFor(config, {
+  const inner = driverFor(config, {
     recordings: RECORDINGS,
     apiKey: options.apiKey,
+    ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
   });
+  // Each call to the model, and its cost from the API's own token counts.
+  const spent: Spent = { calls: 0, dollars: 0 };
+  const model = config.model;
+  const driver: Driver = {
+    ...inner,
+    call: async (request, onText) => {
+      const reply = await inner.call(request, onText);
+      if (inner.mode === "live") {
+        spent.calls += 1;
+        spent.dollars += costOf(model, reply.usage);
+      }
+      return reply;
+    },
+  };
   const counter = new MemoryCounter();
   const transport = (request: Request) => fetch(request);
   return {
     mode: config.mode,
     model: config.model,
+    spent: () => ({ ...spent }),
     mcp: (request) => handleMcp(request, options.bundle),
     chat: (request) =>
       handleChat(request, {

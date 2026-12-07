@@ -16,7 +16,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Bundle } from "../mcp/src/bundle-types.ts";
 import { createLocalServer, headerRules } from "./src/server.ts";
-import { localHandlers } from "./src/stack.ts";
+import { localHandlers, spentLine } from "./src/stack.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "site");
@@ -42,6 +42,16 @@ const server = createLocalServer({
   chat: stack.chat,
   mcp: stack.mcp,
 });
+
+// On Ctrl+C, or when it is told to stop, it says what the talks since it
+// started cost: the calls to the model, and the dollars (direction/28).
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.once(signal, () => {
+    console.log(spentLine(stack.spent()));
+    server.close();
+    process.exit(0);
+  });
+}
 
 server.listen(port, "127.0.0.1", () => {
   const at = `http://127.0.0.1:${String(port)}`;
