@@ -200,6 +200,39 @@ describe("one question", () => {
   });
 });
 
+// Haiku on 3a-1: the model asked "Does that match how your morning goes?"
+// itself, the visitor said yes, and it called next_question. Part two began
+// with no rules question and no "Is that close?". Now part two can't start
+// until code has asked if the picture is close.
+describe("the gate to part two", () => {
+  test("next_question before code has asked if the picture is close is refused, and no plan starts", async () => {
+    const driver = fakeDriver([
+      calls([use("next_question", {})]),
+      reply({ say: "The picture shows the normal run.", ready: true }),
+    ]);
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat(
+      { talk: talk(FIRST), script: example() },
+      deps,
+    );
+    expect(driver.sent).toHaveLength(2);
+    const back = JSON.stringify(driver.sent[1]?.messages.at(-1));
+    expect(back).toMatch(/is_error/);
+    expect(back).toMatch(/ready/);
+    expect(lines.some((line) => line.type === "question")).toBe(false);
+    expect(lines.some((line) => line.type === "plan")).toBe(false);
+    expect(shown(lines)[0]).toMatch(/handled differently\?$/);
+  });
+
+  test("once it was asked, next_question starts the plan", async () => {
+    const driver = fakeDriver([calls([use("next_question", {})])]);
+    const { deps } = makeDeps({ driver });
+    const asked = talk(FIRST, `Drawn.\n\n${READY_ASK}`, "Yes, that's right.");
+    const { lines } = await runChat({ talk: asked, script: example() }, deps);
+    expect(lines.some((line) => line.type === "question")).toBe(true);
+  });
+});
+
 describe("the end of part one", () => {
   test("when the model says it is ready, code asks if the picture is close, with the Yes tap", async () => {
     const driver = fakeDriver([

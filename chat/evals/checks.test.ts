@@ -398,6 +398,17 @@ describe("the checks", () => {
     test("a line with no if needs no rule", () => {
       expect(failed(talkWith("The doctor marks it.", []))).not.toContain(NAME);
     });
+
+    // Haiku on 3a-1: the PM's own first line has "to see if we can do the
+    // date", where if means whether. That is not a rule.
+    test.each([
+      "Every morning I read the requests, check our calendar to see if we can do the date, and write back.",
+      "We ask if they have an account.",
+      "I check if the order is paid.",
+      "We find out if the part is in stock.",
+    ])("an if that means whether is not a rule: %s", (visitor) => {
+      expect(failed(talkWith(visitor, []))).not.toContain(NAME);
+    });
   });
 
   describe("no reply promises something comes up later", () => {

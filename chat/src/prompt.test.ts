@@ -22,6 +22,11 @@ describe("the chat's rules", () => {
       "never promise that something comes up later",
       /Never say that something comes up later/,
     ],
+    // Haiku on 3a-1 named the accounting system "Books".
+    [
+      "each station is named in the visitor's own words",
+      /Name each station in the visitor's own words/,
+    ],
     // Direction/28, small thing 4.
     [
       "every system named is drawn or asked about before ready, each its own station",
