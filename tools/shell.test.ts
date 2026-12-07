@@ -206,18 +206,9 @@ describe("this repo", () => {
     expect(found.filter((name) => name.includes("node_modules"))).toEqual([]);
   });
 
-  // ShellCheck reads all 13 scripts in about 0.8 seconds on the agent's
-  // machine. On GitHub's runner it took 2.2 to 4.1 seconds over 12 runs,
-  // and 5.4 on #116 at c6a85fc, while every package's tests ran at once.
-  // The time is the runner's, not ShellCheck's, so this one gets 20
-  // seconds, as the real-shell tests did in #110 (direction/29).
-  test("ShellCheck finds nothing in them", { timeout: 20_000 }, () => {
-    const result = checkShell(top);
-    expect(result.lines.slice(0, 1)).toEqual([
-      `ShellCheck read ${String(shellScriptsIn(top).length)} shell scripts and found nothing.`,
-    ]);
-    expect(result.exitCode).toBe(0);
-  });
+  // "ShellCheck finds nothing in them" was here. Jeremiah removed it on 6
+  // December: the step in ci.yml that runs node tools/check-shell.ts
+  // already runs the same check and fails the build by itself.
 });
 
 describe("the command, run for real", () => {
