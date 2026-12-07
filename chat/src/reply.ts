@@ -1,0 +1,167 @@
+// The one shape the model speaks to the visitor through (direction/25 and
+// 26): the reply tool, with say, ask, and taps. Code builds what the
+// visitor reads from it. Words the model writes anywhere else, between
+// tool calls or after them, are never shown. So working notes said aloud,
+// and the model fighting its tools, never reach the visitor.
+//
+// Code also asks "Is that close?" at the end of part one, and does the sum
+// of the time a chore takes by hand. The model never does either.
+
+import type { ModelTool } from "./drivers/driver.ts";
+
+/** The rule in the chat's prompt that points at the shape. */
+export const SPEAK_ONLY =
+  "Speak to the visitor only by calling reply, once, when your turn is done. Words outside it are never shown.";
+
+/** What code asks once part one is done. The model never asks it. */
+export const READY_ASK = "Is that close to how it works today?";
+/** The tap that answers it. */
+export const READY_TAP = "Yes, that's right.";
+/** What the model is told when it stops without speaking through the shape. */
+export const SPEAK_THROUGH =
+  "The visitor saw nothing. Speak to them now by calling reply.";
+
+/** What a turn shows if the model never spoke through the shape. */
+export const NO_REPLY = "I lost my words there. Could you say that again?";
+
+export const REPLY_TOOL: ModelTool = {
+  name: "reply",
+  description:
+    "The only way to speak to the visitor. Call it once, last, when your turn is done. say: what you tell the visitor, in a sentence or two, with no question in it. ask: your one question, one sentence. taps: up to three short answers the visitor may tap instead of typing. ready: true once the picture shows the normal run, and then leave ask out, since the page asks whether the picture is right. minutes and perWeek: once the visitor says how long one takes by hand and how many a week, those two numbers, and no sum of your own anywhere.",
+  input_schema: {
+    type: "object",
+    properties: {
+      say: { type: "string" },
+      ask: { type: "string" },
+      taps: { type: "array", items: { type: "string" }, maxItems: 3 },
+      ready: { type: "boolean" },
+      minutes: { type: "number" },
+      perWeek: { type: "number" },
+    },
+    required: ["say"],
+    additionalProperties: false,
+  },
+};
+
+export interface Shape {
+  say: string;
+  ask?: string;
+  taps?: string[];
+  ready?: boolean;
+  minutes?: number;
+  perWeek?: number;
+}
+
+const sentences = (words: string) =>
+  (words.match(/[^.!?]+[.!?]*/g) ?? [])
+    .map((one) => one.trim())
+    .filter((one) => one !== "");
+
+const questions = (words: string) =>
+  sentences(words).filter((one) => one.endsWith("?"));
+
+/** A sentence that states hours, a sum the model must leave to code. */
+const SUM = /\b\d[\d,.]*\s*(hours?|hrs?)\b/i;
+
+const count = (value: unknown): number | undefined =>
+  typeof value === "number" && Number.isFinite(value) && value > 0
+    ? value
+    : undefined;
+
+/** The shape from the tool's input, with only the named fields. */
+export function shapeOf(input: unknown): Shape {
+  const value =
+    typeof input === "object" && input !== null
+      ? (input as Record<string, unknown>)
+      : {};
+  const taps = Array.isArray(value.taps)
+    ? value.taps
+        .filter((one): one is string => typeof one === "string")
+        .map((one) => one.trim())
+        .filter((one) => one !== "")
+        .slice(0, 3)
+    : [];
+  const minutes = count(value.minutes);
+  const perWeek = count(value.perWeek);
+  return {
+    say: typeof value.say === "string" ? value.say.trim() : "",
+    ...(typeof value.ask === "string" && value.ask.trim() !== ""
+      ? { ask: value.ask.trim() }
+      : {}),
+    ...(taps.length === 0 ? {} : { taps }),
+    ...(value.ready === true ? { ready: true } : {}),
+    ...(minutes === undefined || perWeek === undefined
+      ? {}
+      : { minutes, perWeek }),
+  };
+}
+
+/** What is wrong with a shape, in words the model is sent back. None if it is good. */
+export function problemsOf(shape: Shape): string[] {
+  const problems: string[] = [];
+  if (questions(shape.say).length > 0) {
+    problems.push("say holds a question. Put your one question in ask.");
+  }
+  if (shape.ask !== undefined) {
+    if ((shape.ask.match(/\?/g) ?? []).length > 1) {
+      problems.push("ask holds more than one question. Ask one question.");
+    } else if (sentences(shape.ask).length > 1) {
+      problems.push("ask is more than one sentence. Ask one question.");
+    }
+  }
+  if (SUM.test(shape.say)) {
+    problems.push(
+      "say holds a sum of hours. Leave the sum out: pass minutes and perWeek, and the page writes it.",
+    );
+  }
+  return problems;
+}
+
+/** A shape that broke the rules twice: the last question kept, and the rest dropped. */
+export function repaired(shape: Shape): Shape {
+  const kept = questions(`${shape.say} ${shape.ask ?? ""}`).at(-1);
+  const say = sentences(shape.say)
+    .filter((one) => !one.endsWith("?") && !SUM.test(one))
+    .join(" ");
+  const fixed: Shape = { ...shape, say };
+  delete fixed.ask;
+  return kept === undefined ? fixed : { ...fixed, ask: kept };
+}
+
+/** Minutes as words: "10 hours", "16 hours 40 minutes", "30 minutes". */
+function duration(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = Math.round(minutes - hours * 60);
+  const parts = [
+    ...(hours > 0
+      ? [`${String(hours)} ${hours === 1 ? "hour" : "hours"}`]
+      : []),
+    ...(rest > 0 || hours === 0
+      ? [`${String(rest)} ${rest === 1 ? "minute" : "minutes"}`]
+      : []),
+  ];
+  return parts.join(" ");
+}
+
+/** The time a chore takes by hand each week, as code says it. */
+export function timeLine(minutes: number, perWeek: number): string {
+  return `By your numbers, ${String(minutes)} minutes, ${String(perWeek)} ${perWeek === 1 ? "time" : "times"} a week, is ${duration(minutes * perWeek)} a week by hand.`;
+}
+
+/** What the visitor reads: say, then the sum if there is one, then the one question. */
+export function wordsOf(shape: Shape): string {
+  const told = [
+    shape.say,
+    ...(shape.minutes === undefined || shape.perWeek === undefined
+      ? []
+      : [timeLine(shape.minutes, shape.perWeek)]),
+  ]
+    .filter((one) => one !== "")
+    .join(" ");
+  const ask = shape.ready === true ? READY_ASK : shape.ask;
+  return [told, ask ?? ""].filter((one) => one !== "").join("\n\n");
+}
+
+/** The taps to offer with a shape: the Yes tap once it is ready. */
+export const tapsOf = (shape: Shape): string[] =>
+  shape.ready === true ? [READY_TAP] : (shape.taps ?? []);

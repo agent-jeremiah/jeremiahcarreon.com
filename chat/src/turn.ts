@@ -30,6 +30,16 @@ import type {
 import type { McpClient, McpTool } from "./mcp-client.ts";
 import { CHAT_RULES } from "./prompt.ts";
 import type { chatEvents, StopReason } from "./record.ts";
+import {
+  NO_REPLY,
+  problemsOf,
+  repaired,
+  REPLY_TOOL,
+  shapeOf,
+  SPEAK_THROUGH,
+  tapsOf,
+  wordsOf,
+} from "./reply.ts";
 
 import {
   GOT_IT,
@@ -111,6 +121,8 @@ export type Line =
     }
   | { type: "answers"; answers: Answers }
   | { type: "suggest"; replies: string[] }
+  /** The time a chore takes by hand, as the visitor said it, summed by code. */
+  | { type: "time"; minutes: number; perWeek: number; minutesAWeek: number }
   | { type: "done" }
   | { type: "stop"; reason: StopReason; text: string }
   | { type: "error"; text: string };
@@ -195,9 +207,12 @@ async function prepare(
   const filled = new Map(
     handed.map((tool) => [tool.name, config.filled[tool.name] ?? []] as const),
   );
-  const tools = handed.map((tool) =>
-    forModel(tool, filled.get(tool.name) ?? []),
-  );
+  // The server's tools, then the one the model speaks through, last
+  // (direction/25). It is the Worker's own, never the server's.
+  const tools = [
+    ...handed.map((tool) => forModel(tool, filled.get(tool.name) ?? [])),
+    { ...REPLY_TOOL },
+  ];
   const last = tools.at(-1);
   if (last !== undefined) last.cache_control = { type: "ephemeral" };
   return {
@@ -652,6 +667,10 @@ export async function runTurn(
   }
 
   const messages = messagesFor(turn.talk, carried.script, told);
+  // A shape that broke the rules is sent back once. A turn with no reply is
+  // asked once to speak through it.
+  let sentBack = false;
+  let nudged = false;
 
   for (;;) {
     const request: ModelCall = {
@@ -661,9 +680,9 @@ export async function runTurn(
       messages,
       maxTokens: config.replyTokens,
     };
-    const reply = await driver.call(request, (piece) => {
-      if (piece !== "") emit({ type: "text", text: piece });
-    });
+    // The model's own words are never streamed to the visitor. They read
+    // only what code builds from the reply tool (direction/25).
+    const reply = await driver.call(request, () => undefined);
     const dollars = costOf(config.model, reply.usage);
     let total = 0;
     if (dollars > 0) {
@@ -677,18 +696,66 @@ export async function runTurn(
       (block): block is Extract<Block, { type: "tool_use" }> =>
         block.type === "tool_use",
     );
-    if (reply.stopReason !== "tool_use" || uses.length === 0 || spent.told) {
+    const speaking = uses.filter((use) => use.name === REPLY_TOOL.name).at(-1);
+    const working = uses.filter((use) => use.name !== REPLY_TOOL.name);
+
+    /** Ends the turn with what the visitor reads, and the taps to offer. */
+    const speak = (words: string, taps: readonly string[]) => {
+      if (words !== "") emit({ type: "text", text: words });
       if (open.asked !== null) emit(open.asked);
+      // A recording offers its own next line, so a tap plays on. A live
+      // model offers its taps.
       const next = driver.next?.(request) ?? null;
       if (next !== null) emit({ type: "suggest", replies: [next] });
+      else if (taps.length > 0) emit({ type: "suggest", replies: [...taps] });
       emit({ type: "done" });
+    };
+
+    const stopped = reply.stopReason !== "tool_use" || uses.length === 0;
+    if (speaking === undefined && (stopped || spent.told)) {
+      // It stopped without speaking through the shape. It is asked once.
+      // Its own words are never shown.
+      if (!nudged && !spent.told) {
+        nudged = true;
+        messages.push({ role: "assistant", content: reply.content });
+        messages.push({ role: "user", content: SPEAK_THROUGH });
+        continue;
+      }
+      speak(NO_REPLY, []);
       return;
     }
     if (total >= config.dayDollars) throw new DaySpent();
     if (deps.gone()) return;
     messages.push({ role: "assistant", content: reply.content });
     const results: Block[] = [];
-    for (const use of uses) results.push(await runTool(use));
+    for (const use of working) results.push(await runTool(use));
+    if (speaking !== undefined && !part.answered && part.asked === null) {
+      const shape = shapeOf(speaking.input);
+      const problems = problemsOf(shape);
+      if (problems.length > 0 && !sentBack) {
+        // Sent back once, with the reason.
+        sentBack = true;
+        results.push({
+          type: "tool_result",
+          tool_use_id: speaking.id,
+          content: problems.join(" "),
+          is_error: true,
+        });
+        messages.push({ role: "user", content: results });
+        continue;
+      }
+      const shown = problems.length > 0 ? repaired(shape) : shape;
+      if (shown.minutes !== undefined && shown.perWeek !== undefined) {
+        emit({
+          type: "time",
+          minutes: shown.minutes,
+          perWeek: shown.perWeek,
+          minutesAWeek: shown.minutes * shown.perWeek,
+        });
+      }
+      speak(wordsOf(shown), tapsOf(shown));
+      return;
+    }
     // In part two, code writes the words: after a typed answer is matched,
     // or when the model asks for the plan. The model isn't called again.
     if (part.answered) {

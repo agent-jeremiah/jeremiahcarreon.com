@@ -111,11 +111,20 @@
         {
           "content": [
             {
-              "type": "text",
-              "text": "Here is a first sketch of your referrals. Someone starts a referral, and the agent pulls the patient's record and picks what the letter needs. It drafts the letter, a person reads it and signs, and it goes out by fax.\n\nWhat starts a referral today? For example, a doctor's note at the end of a visit, or a call from the patient."
+              "type": "tool_use",
+              "id": "toolu_reply_0_1",
+              "name": "reply",
+              "input": {
+                "say": "Here is a first sketch of your referrals. Someone starts a referral, and the agent pulls the patient's record and picks what the letter needs. It drafts the letter, a person reads it and signs, and it goes out by fax.",
+                "ask": "What starts a referral today?",
+                "taps": [
+                  "A doctor's note at the end of a visit",
+                  "A call from the patient"
+                ]
+              }
             }
           ],
-          "stop_reason": "end_turn"
+          "stop_reason": "tool_use"
         }
       ]
     },
@@ -155,11 +164,16 @@
         {
           "content": [
             {
-              "type": "text",
-              "text": "Done. The doctor's mark starts it now.\n\nWho reads the letter before it leaves, and who signs it?"
+              "type": "tool_use",
+              "id": "toolu_reply_1_1",
+              "name": "reply",
+              "input": {
+                "say": "Done. The doctor's mark starts it now.",
+                "ask": "Who reads the letter before it leaves, and who signs it?"
+              }
             }
           ],
-          "stop_reason": "end_turn"
+          "stop_reason": "tool_use"
         }
       ]
     },
@@ -199,11 +213,16 @@
         {
           "content": [
             {
-              "type": "text",
-              "text": "Got it. Nothing goes out until the doctor signs.\n\nHow long does one referral take by hand, and about how many do you send in a week?"
+              "type": "tool_use",
+              "id": "toolu_reply_2_1",
+              "name": "reply",
+              "input": {
+                "say": "Got it. Nothing goes out until the doctor signs.",
+                "ask": "How long does one referral take by hand, and about how many do you send in a week?"
+              }
             }
           ],
-          "stop_reason": "end_turn"
+          "stop_reason": "tool_use"
         }
       ]
     },
@@ -213,11 +232,18 @@
         {
           "content": [
             {
-              "type": "text",
-              "text": "Thanks. By your numbers, 20 minutes, 30 times a week, is 10 hours a week by hand.\n\nThe picture shows the normal run now. Does it look right to you? If it does, the next step is to plan for what can go wrong."
+              "type": "tool_use",
+              "id": "toolu_reply_3_0",
+              "name": "reply",
+              "input": {
+                "say": "Thanks.",
+                "minutes": 20,
+                "perWeek": 30,
+                "ready": true
+              }
             }
           ],
-          "stop_reason": "end_turn"
+          "stop_reason": "tool_use"
         }
       ]
     },

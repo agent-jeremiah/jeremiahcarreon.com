@@ -147,16 +147,25 @@ export function recordedDriver(recordings: readonly Recording[]): Driver {
       const said =
         turn !== undefined && plain(turn.visitor) === plain(place.latest);
       const reply = said ? turn.replies[place.reply] : undefined;
+      // The no-match line speaks through the reply tool, as every line
+      // to the visitor does (direction/25).
       const content: Block[] =
         reply === undefined
-          ? [{ type: "text", text: NO_MATCH }]
+          ? [
+              {
+                type: "tool_use",
+                id: "toolu_no_match",
+                name: "reply",
+                input: { say: NO_MATCH },
+              },
+            ]
           : reply.content;
       for (const block of content) {
         if (block.type === "text") onText(block.text);
       }
       return Promise.resolve({
         content: structuredClone(content),
-        stopReason: reply === undefined ? "end_turn" : reply.stop_reason,
+        stopReason: reply === undefined ? "tool_use" : reply.stop_reason,
         usage: { ...NO_USAGE },
       });
     },

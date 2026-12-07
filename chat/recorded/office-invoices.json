@@ -99,11 +99,16 @@
         {
           "content": [
             {
-              "type": "text",
-              "text": "Here is a first sketch. An invoice arrives, and the agent reads it and picks the supplier, the number, and the amount. It fills in the entry, the person who owns the budget approves it, and then it goes into your accounting system.\n\nDoes every invoice go to the same person to approve, or does it depend on the amount?"
+              "type": "tool_use",
+              "id": "toolu_reply_0_1",
+              "name": "reply",
+              "input": {
+                "say": "Here is a first sketch. An invoice arrives, and the agent reads it and picks the supplier, the number, and the amount. It fills in the entry, the person who owns the budget approves it, and then it goes into your accounting system.",
+                "ask": "Does every invoice go to the same person to approve, or does it depend on the amount?"
+              }
             }
           ],
-          "stop_reason": "end_turn"
+          "stop_reason": "tool_use"
         }
       ]
     },
@@ -138,11 +143,16 @@
         {
           "content": [
             {
-              "type": "text",
-              "text": "Got it. The right person approves before anything is entered.\n\nAbout how long does one invoice take by hand, and how many come in a week?"
+              "type": "tool_use",
+              "id": "toolu_reply_1_1",
+              "name": "reply",
+              "input": {
+                "say": "Got it. The right person approves before anything is entered.",
+                "ask": "About how long does one invoice take by hand, and how many come in a week?"
+              }
             }
           ],
-          "stop_reason": "end_turn"
+          "stop_reason": "tool_use"
         }
       ]
     },
@@ -152,11 +162,18 @@
         {
           "content": [
             {
-              "type": "text",
-              "text": "Thanks. By your numbers, 10 minutes, 25 times a week, is 4 hours 10 minutes a week by hand.\n\nDoes the picture look right to you? If it does, the next step is to plan for what can go wrong."
+              "type": "tool_use",
+              "id": "toolu_reply_2_0",
+              "name": "reply",
+              "input": {
+                "say": "Thanks.",
+                "minutes": 10,
+                "perWeek": 25,
+                "ready": true
+              }
             }
           ],
-          "stop_reason": "end_turn"
+          "stop_reason": "tool_use"
         }
       ]
     },

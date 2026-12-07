@@ -103,11 +103,16 @@
         {
           "content": [
             {
-              "type": "text",
-              "text": "Here is a first sketch. An order comes in from your web store, and it is checked to be sure it has everything. It goes into the warehouse system once, and then the packing floor and accounts hear about it.\n\nDoes a person need to look at an order before it goes to the warehouse, or should every order go straight through?"
+              "type": "tool_use",
+              "id": "toolu_reply_0_1",
+              "name": "reply",
+              "input": {
+                "say": "Here is a first sketch. An order comes in from your web store, and it is checked to be sure it has everything. It goes into the warehouse system once, and then the packing floor and accounts hear about it.",
+                "ask": "Does a person need to look at an order before it goes to the warehouse, or should every order go straight through?"
+              }
             }
           ],
-          "stop_reason": "end_turn"
+          "stop_reason": "tool_use"
         }
       ]
     },
@@ -154,11 +159,16 @@
         {
           "content": [
             {
-              "type": "text",
-              "text": "Added. An order over 500 dollars now waits for a manager before it goes in.\n\nHow long does it take to type one order in by hand, and about how many orders come in a week?"
+              "type": "tool_use",
+              "id": "toolu_reply_1_1",
+              "name": "reply",
+              "input": {
+                "say": "Added. An order over 500 dollars now waits for a manager before it goes in.",
+                "ask": "How long does it take to type one order in by hand, and about how many orders come in a week?"
+              }
             }
           ],
-          "stop_reason": "end_turn"
+          "stop_reason": "tool_use"
         }
       ]
     },
@@ -168,11 +178,18 @@
         {
           "content": [
             {
-              "type": "text",
-              "text": "Thanks. By your numbers, 5 minutes, 200 times a week, is 16 hours 40 minutes a week by hand.\n\nDoes the picture look right to you? If it does, the next step is to plan for what can go wrong."
+              "type": "tool_use",
+              "id": "toolu_reply_2_0",
+              "name": "reply",
+              "input": {
+                "say": "Thanks.",
+                "minutes": 5,
+                "perWeek": 200,
+                "ready": true
+              }
             }
           ],
-          "stop_reason": "end_turn"
+          "stop_reason": "tool_use"
         }
       ]
     },
