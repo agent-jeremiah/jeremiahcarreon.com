@@ -184,10 +184,17 @@ function startChat(page: HTMLElement): void {
 
   // Copy link: the drawing's own address, with the script after the #
   // (direction/30). The code that writes it loads only when it is pressed.
-  const copyButton = find("[data-copy-drawing]", HTMLButtonElement);
-  const copied = find("[data-copied]", HTMLElement);
+  const stageTools = document.querySelector<HTMLElement>("[data-stage-tools]");
+  const copyButton = stageTools?.querySelector("[data-copy-drawing]");
+  const copied = stageTools?.querySelector("[data-copied]");
+  if (
+    !(copyButton instanceof HTMLButtonElement) ||
+    !(copied instanceof HTMLElement)
+  ) {
+    throw new Error("No copy link.");
+  }
   const showCopy = (drawn: boolean) => {
-    copyButton.hidden = !drawn;
+    if (stageTools !== null) stageTools.hidden = !drawn;
     copied.textContent = "";
   };
   copyButton.addEventListener("click", () => {

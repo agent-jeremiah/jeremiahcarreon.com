@@ -194,6 +194,14 @@ const n = (value: number) => String(value);
     </div>
 
     <section class="side" aria-labelledby="stage-title" data-screen-side>
+      <!-- Direction/30: the drawing's own address, to open it again. Kept
+           out of the stage, which is drawn afresh for each script. -->
+      <p class="stage-tools" data-stage-tools hidden>
+        <button type="button" class="ghost small" data-copy-drawing>
+          Copy link
+        </button>
+        <span class="copied" role="status" data-copied></span>
+      </p>
       <div class="create-stage" data-create-stage>
         <Stage
           steps={[
@@ -206,16 +214,6 @@ const n = (value: number) => String(value);
         >
           <div slot="head" class="now">
             <h2 id="stage-title">Your workflow</h2>
-            <!-- Direction/30: the drawing's own address, to open it again. -->
-            <button
-              type="button"
-              class="ghost small copy-drawing"
-              data-copy-drawing
-              hidden
-            >
-              Copy link
-            </button>
-            <span class="copied" role="status" data-copied></span>
           </div>
 
           <div slot="title" class="card">
@@ -907,11 +905,25 @@ const n = (value: number) => String(value);
     font-weight: 800;
   }
 
-  .now {
+  /* Over the monitor's head, at the right, beside "Your workflow". It takes
+     no room, so the chat column and the monitor stay the same height. */
+  .side {
+    position: relative;
+  }
+
+  .stage-tools {
+    position: absolute;
+    top: 18px;
+    right: 24px;
+    z-index: 2;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: 8px 12px;
+    margin: 0;
+  }
+
+  .stage-tools[hidden] {
+    display: none;
   }
 
   .copied {
@@ -926,6 +938,10 @@ const n = (value: number) => String(value);
     font-weight: 800;
   }
 
+  .rules[hidden] {
+    display: none;
+  }
+
   .rules ul {
     display: grid;
     gap: 8px;
@@ -934,7 +950,8 @@ const n = (value: number) => String(value);
     list-style: none;
   }
 
-  .rules li {
+  /* The rows are made by the page's script, so their styles are global. */
+  .rules :global(li) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
@@ -944,16 +961,33 @@ const n = (value: number) => String(value);
     border-radius: 12px;
   }
 
-  .rules .when {
+  .rules :global(.when) {
     margin: 0;
     font-weight: 700;
   }
 
-  .rules .then {
-    grid-column: 1;
+  .rules :global(.then) {
+    grid-column: 1 / -1;
     margin: 0;
     color: var(--quiet);
     font-size: 14px;
+  }
+
+  .rules :global(button),
+  .stage-tools button {
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    font: 600 14px var(--sans);
+    cursor: pointer;
+  }
+
+  .rules :global(button):hover,
+  .stage-tools button:hover {
+    border-color: var(--accent);
   }
 
   /* The title card leaves the strip clear, so the line over the stage
