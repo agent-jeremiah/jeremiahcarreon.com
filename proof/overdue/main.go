@@ -4,7 +4,6 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -18,10 +17,7 @@ import (
 
 func main() {
 	if err := run(); err != nil {
-		fmt.Println()
-		fmt.Println("The program could not start.", err)
-		fmt.Println("Press Enter to close this window.")
-		bufio.NewReader(os.Stdin).ReadString('\n')
+		showError("The program could not start. " + err.Error())
 		os.Exit(1)
 	}
 }
@@ -76,9 +72,9 @@ func run() error {
 	fmt.Println("Keep this window open while you use the page. Closing this window stops the program.")
 	fmt.Println("Your chat address and the run log are kept in " + dir)
 	fmt.Println()
-	if err := openBrowser(addr); err != nil {
-		fmt.Println("Could not open your browser. Copy the address above into it.")
-	}
+	// On Windows there is no window for the lines above. If the page does
+	// not open, a message box shows the address instead.
+	go offerAddress(addr, openBrowser, app.Opened(), pageWait, showAddress)
 
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
