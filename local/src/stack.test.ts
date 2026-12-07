@@ -5,7 +5,12 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { CHIPS } from "../../site/src/data/create-chips.ts";
 import { createLocalServer } from "./server.ts";
-import { localHandlers } from "./stack.ts";
+import { costOf } from "../../chat/src/cost.ts";
+import {
+  fakeMessages,
+  usageOf,
+} from "../../chat/test-fixtures/fake-messages.ts";
+import { localHandlers, spentLine } from "./stack.ts";
 
 // The whole stack on one machine, as the one command runs it: the built
 // site, the MCP server, and the chat on recorded replies. The chat reaches
@@ -147,6 +152,65 @@ describe("the one command's stack", () => {
     });
     expect(live.mode).toBe("live");
     expect(seen.join(" ")).not.toContain(key);
+  });
+
+  // Direction/28, small thing 8: when the one command stops, it says what
+  // the talks since it started cost: the calls to the model, and the
+  // dollars, from the API's own token counts. Never the key.
+  test("counts the calls to the model and their cost, and the line it prints never holds the key", async () => {
+    const key = ["sk", "ant", "test", "0123456789abcdef"].join("-");
+    const usage = usageOf({ input_tokens: 1000, output_tokens: 200 });
+    const api = fakeMessages(() => ({
+      content: [
+        {
+          type: "tool_use",
+          id: "toolu_fake",
+          name: "reply",
+          input: { say: "Tell me more." },
+        },
+      ],
+      stopReason: "tool_use",
+      usage,
+    }));
+    const live = localHandlers({
+      mcpEndpoint: `${base}/mcp`,
+      bundle: { samples: [], scenes: [] },
+      mode: "live",
+      apiKey: key,
+      model: "claude-haiku-5-5",
+      fetch: api.fetch,
+    });
+    expect(live.spent()).toEqual({ calls: 0, dollars: 0 });
+    for (const text of ["We fax referrals.", "A doctor signs them."]) {
+      const response = await live.chat(
+        new Request(`${base}/api/chat`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            talk: [{ role: "visitor", text }],
+            script: null,
+          }),
+        }),
+      );
+      await response.text();
+    }
+    const each = costOf("claude-haiku-5-5", usage);
+    expect(live.spent().calls).toBe(api.seen.length);
+    expect(live.spent().dollars).toBeCloseTo(each * api.seen.length, 10);
+    const line = spentLine(live.spent());
+    expect(line).toBe(
+      `Since it started: ${String(api.seen.length)} calls to the model, $${(each * api.seen.length).toFixed(4)}.`,
+    );
+    expect(line).not.toContain(key);
+  });
+
+  test("on recorded replies it spends nothing", () => {
+    expect(spentLine({ calls: 0, dollars: 0 })).toBe(
+      "Since it started: 0 calls to the model, $0.0000.",
+    );
+    expect(spentLine({ calls: 1, dollars: 0.0123 })).toBe(
+      "Since it started: 1 call to the model, $0.0123.",
+    );
   });
 
   // Direction/27: the bundle reads the model from CHAT_MODEL in live mode,
