@@ -141,6 +141,67 @@ export const blinking = ([
   { pose: { [three]: { o: 0.3 } }, duration: 150 },
 ];
 
+/** What makes one shared system unlike the others. */
+interface SystemSpec {
+  line: string;
+  name: string;
+  /** The start of each of its parts' names, so no two systems share one. */
+  prefix: string;
+  /** Where a job goes into it and out of sight. */
+  takes: Point;
+  /** The part that opens as it takes a job in, and how it moves. */
+  opens: readonly [string, Change];
+  /** The part that moves as it sends a job on, and how. */
+  sends: readonly [string, Change];
+}
+
+/**
+ * A system with the records cabinet's kinds of parts, each named with its
+ * own prefix: a clock ring, a stamp arm, three lights, and a part each to
+ * take a job in and send it on. It stands where the cabinet would, with
+ * the cabinet's ways in and out, so the job's arcs work for it too. Its
+ * drawing is its own component in this folder.
+ */
+function system(spec: SystemSpec): KitObject {
+  const { prefix, opens, sends } = spec;
+  const trouble: TroubleParts = {
+    drawer: opens[0],
+    ringTrack: `${prefix}-ring-track`,
+    ringFill: `${prefix}-ring-fill`,
+    ringRed: `${prefix}-ring-red`,
+    stamp: `${prefix}-stamp`,
+    lights: [`${prefix}-light1`, `${prefix}-light2`, `${prefix}-light3`],
+  };
+  return {
+    line: spec.line,
+    name: spec.name,
+    role: "system",
+    width: 240,
+    height: 398,
+    anchor: 120,
+    points: { in: { x: 70, y: 250 }, out: { x: 70, y: 300 } },
+    parts: {
+      [opens[0]]: {},
+      [sends[0]]: {},
+      ...each(trouble.lights, () => ({ o: 0.3 })),
+      [trouble.ringTrack]: { o: 0 },
+      [trouble.ringFill]: { d: 0, o: 0 },
+      [trouble.ringRed]: { o: 0 },
+      [trouble.stamp]: { r: -50, o: 0 },
+    },
+    states: {
+      ...still,
+      receiving: { [opens[0]]: opens[1] },
+      sending: { [sends[0]]: sends[1] },
+      failed: { [trouble.ringRed]: { o: 1 } },
+    },
+    slots: [],
+    takes: spec.takes,
+    motion: { working: blinking(trouble.lights) },
+    troubleParts: trouble,
+  };
+}
+
 export const KIT = {
   "front-desk": {
     line: "A desk with a monitor and one big yellow button. A person presses it to start the job.",
@@ -363,6 +424,50 @@ export const KIT = {
     shot: { dx: 0, dy: 500, s: 520, sx: 390 },
     marks: ["parcel-label"],
   },
+
+  // Four more systems, so a scene can hold two or more, such as a calendar
+  // and a price sheet. Each shows the cabinet's troubles with parts of its
+  // own. The points below match each one's drawing.
+  "wall-calendar": system({
+    line: "A wall calendar with a grid of days and three lights: a system that holds dates, such as bookings or a staff rota.",
+    name: "the wall calendar",
+    prefix: "calendar",
+    // The job goes onto a day, and the day lights up.
+    takes: { x: 33, y: 411 },
+    opens: ["calendar-day", { s: 1.35 }],
+    // A note slides out from behind it.
+    sends: ["calendar-note", { dx: 40 }],
+  }),
+  "sheet-board": system({
+    line: "A spreadsheet on a board, a grid of cells with three lights: a system that holds a table, such as a price sheet or a stock list.",
+    name: "the spreadsheet board",
+    prefix: "sheet",
+    // The job goes into a cell, and the cell lights up.
+    takes: { x: 55, y: 417 },
+    opens: ["sheet-cell", { s: 1.35 }],
+    // A row slides out to the right.
+    sends: ["sheet-row", { dx: 40 }],
+  }),
+  ledger: system({
+    line: "A ledger open on a stand, with three lights: a system that holds money, such as accounts, payroll, or prices.",
+    name: "the ledger",
+    prefix: "ledger",
+    // The job goes onto a line of the page, and the line lights up.
+    takes: { x: 44, y: 401 },
+    opens: ["ledger-entry", { s: 1.35 }],
+    // Its ribbon is pulled down.
+    sends: ["ledger-ribbon", { dy: 24 }],
+  }),
+  "card-index": system({
+    line: "A box of index cards on a small table, with three lights: a system that holds customers and contacts, such as a CRM.",
+    name: "the card index",
+    prefix: "cards",
+    // A card lifts, and the job is filed behind it.
+    takes: { x: 40, y: 380 },
+    opens: ["cards-front", { dy: -40 }],
+    // A card at the back lifts out.
+    sends: ["cards-back", { dy: -40 }],
+  }),
 } as const satisfies Record<string, KitObject>;
 
 /** The drawing's own box, for its viewBox. The camera moves inside it. */
