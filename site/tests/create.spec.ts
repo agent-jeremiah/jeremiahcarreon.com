@@ -432,6 +432,39 @@ test.describe("a talk", () => {
     await expect(box(page)).toBeEnabled();
   });
 
+  // Direction/28, small thing 6: say what is happening while a visitor
+  // waits. The line is read out politely, and gone once the words come.
+  test("while a turn streams, a line by the box says what is happening, and it clears at the end", async ({
+    page,
+  }) => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/chat", async (route) => {
+      if (route.request().method() === "GET") {
+        await route.fulfill({ json: { mode: "recorded" } });
+        return;
+      }
+      await held;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/x-ndjson; charset=utf-8",
+        body: stream("first"),
+      });
+    });
+    await page.goto("/create");
+    const status = page.locator("[data-status]");
+    await expect(status).toBeHidden();
+    await expect(status).toHaveAttribute("aria-live", "polite");
+    await say(page, "We type orders twice.");
+    await expect(status).toBeVisible();
+    await expect(status).toHaveText("Drawing.");
+    release();
+    await expect(box(page)).toBeEnabled();
+    await expect(status).toBeHidden();
+  });
+
   test("a stop for the day closes the box politely, and offers the starting points and the server", async ({
     page,
   }) => {

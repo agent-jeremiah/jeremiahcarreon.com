@@ -8,7 +8,10 @@ import {
   REST_LINE,
   settleTalk,
   tapLine,
+  WAITING,
+  waitLine,
   type Answers,
+  type ChatEvent,
   type Question,
 } from "./create-chat";
 import { KEY_REFUSAL } from "./key-shapes";
@@ -38,6 +41,49 @@ const ANSWERS: Answers = {
     note: "the visitor's own words, at most 200 characters",
   },
 };
+
+// Direction/28, small thing 6: say what is happening while a visitor waits.
+// The chat's words come only at the end of a turn now, so a turn that
+// tries change_scene three times is a long, silent wait without this.
+describe("what the page says while a visitor waits", () => {
+  const tool = (name: string, phase: "start" | "end"): ChatEvent =>
+    phase === "start"
+      ? { type: "tool", phase, call: "c1", tool: name }
+      : { type: "tool", phase, call: "c1", tool: name, ok: true, note: "" };
+
+  test("drawing when sent, checking while a drawing is checked, writing back after", () => {
+    expect(WAITING.sent).toBe("Drawing.");
+    expect(waitLine(tool("check_scene", "start"))).toBe(
+      "Checking the drawing.",
+    );
+    expect(waitLine(tool("change_scene", "start"))).toBe(
+      "Checking the drawing.",
+    );
+    expect(waitLine(tool("check_scene", "end"))).toBe("Writing back.");
+  });
+
+  test("the plan's calls say they plan", () => {
+    expect(waitLine(tool("next_question", "start"))).toBe(
+      "Planning for what can go wrong.",
+    );
+  });
+
+  test("the chat's words, the end, or an error clear it", () => {
+    for (const event of [
+      { type: "text", text: "Hi." },
+      { type: "done" },
+      { type: "error", text: "No." },
+    ] as ChatEvent[]) {
+      expect(waitLine(event), event.type).toBe("");
+    }
+  });
+
+  test("a line it has nothing to say about leaves it as it is", () => {
+    expect(
+      waitLine({ type: "suggest", replies: ["Yes."] } as ChatEvent),
+    ).toBeUndefined();
+  });
+});
 
 describe("reading the failure plan's lines", () => {
   test("reads a question, with its answers, the recommended one, and its reason", () => {

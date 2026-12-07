@@ -287,6 +287,28 @@ describe("the eval harness", () => {
     expect(plain.prompt).toEqual({ kits: "shared", schema: "short" });
   });
 
+  // Direction/28, small thing 6: one turn took three tries at change_scene,
+  // and nobody could see how long the visitor waited. Each turn keeps the
+  // seconds from send to the last line.
+  test("keeps the seconds each turn took, from send to the last line", async () => {
+    let now = 0;
+    const api = fakeMessages(() => {
+      now += 1_250;
+      return says("Tell me more.");
+    });
+    const run = await runEvals({
+      model: MODEL,
+      driver: liveDriver({ apiKey: KEY, fetch: api.fetch }),
+      ceiling: 1,
+      chores: CHORES.slice(3, 4),
+      clock: () => now,
+    });
+    const talk = run.chores[0]?.talk ?? [];
+    expect(talk.length).toBeGreaterThan(1);
+    // One call a turn, each 1.25 seconds by this clock.
+    for (const turn of talk) expect(turn.seconds).toBe(1.3);
+  });
+
   // Direction/25: so the PM can open what each talk drew.
   test("writes a file of links, one line per chore, that open its last script on /create", async () => {
     const run = await runEvals({
