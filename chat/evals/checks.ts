@@ -30,7 +30,7 @@ const NOTES =
  * than three days (slice 3a).
  */
 const IF =
-  /\b(if|unless|only when)\b|\b(over|more than|fewer than|less than|under|longer than)\s+(\$?\d+|one|two|three|four|five|six|seven|eight|nine|ten|twenty|fifty|a hundred)\b/i;
+  /(?<!\b(?:see|check|checks|ask|asks|asked|know|out|wonder|sure|whether)\s)\bif\b|\b(unless|only when)\b|\b(over|more than|fewer than|less than|under|longer than)\s+(\$?\d+|one|two|three|four|five|six|seven|eight|nine|ten|twenty|fifty|a hundred)\b/i;
 
 /** Words that point back to the visitor's own work. */
 const CHORES_WORD = /\b(chores?|tasks?|work|workflows?|jobs?)\b/i;

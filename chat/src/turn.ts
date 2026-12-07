@@ -33,6 +33,7 @@ import { formatIn } from "./prompt-form.ts";
 import type { chatEvents, StopReason } from "./record.ts";
 import {
   NO_REPLY,
+  READY_ASK,
   problemsOf,
   repaired,
   rulesFirst,
@@ -139,6 +140,10 @@ export const DRAWN_NOW = "The workflow as it is drawn now:";
 /** What the model is told when the turn's tool calls are spent. */
 export const TOOLS_SPENT =
   "This turn's tool calls are spent. Answer the visitor in words now, and ask your one question.";
+
+/** What the model is told when it starts part two too soon (slice 3a). */
+export const NOT_YET =
+  "Not yet. The visitor hasn't been asked if the picture is right. Call reply with ready set to true, and the visitor is asked.";
 
 /** What the model is told when it changes a drawing that isn't there. */
 export const NOTHING_DRAWN =
@@ -613,6 +618,12 @@ async function playTurn(
       args.script = carried.script;
     }
     if (filled.includes("answers")) args.answers = carried.answers;
+    // Slice 3a: part two starts only after code has asked if the picture is
+    // close, which comes after the rules question. A model that asks for
+    // itself and jumps ahead is told to say it is ready instead.
+    if (use.name === "next_question" && !saidBefore(turn.talk, READY_ASK)) {
+      return result(NOT_YET, true);
+    }
     const served = await serve(use.name, args);
     if (served === null) return result(SERVER_SILENT, true);
     if (served.ok && ANSWER_TOOLS.includes(use.name)) part.answered = true;
