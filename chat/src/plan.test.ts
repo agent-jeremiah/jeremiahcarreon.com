@@ -14,6 +14,7 @@ import {
 import { recordedDriver, type Recording } from "./drivers/recorded.ts";
 import { RECORDINGS } from "./recordings.ts";
 import { GOT_IT, planDone, planOpening, TAP_NOT_TAKEN } from "./part-two.ts";
+import { READY_ASK } from "./reply.ts";
 import { NOTHING_DRAWN } from "./turn.ts";
 
 // Part two of the talk: the failure plan (direction/16, the slice 1b
@@ -59,7 +60,7 @@ async function oneAnswered() {
 
 /** A part-two talk: the sketch is right, the chat asked, the visitor answers. */
 const partTwo = (line: string) =>
-  talk(FIRST, "Here is a sketch. Is it right?", RIGHT, "A question.", line);
+  talk(FIRST, `Here is a sketch.\n\n${READY_ASK}`, RIGHT, "A question.", line);
 
 const ofType = (lines: Record<string, unknown>[], type: string) =>
   lines.filter((line) => line.type === type);

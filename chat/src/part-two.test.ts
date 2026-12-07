@@ -17,6 +17,7 @@ import {
   TYPED_IN_RECORDED,
 } from "./part-two.ts";
 import { RECORDINGS } from "./recordings.ts";
+import { READY_ASK } from "./reply.ts";
 
 // Part two of the talk, the failure plan, is written by code, not by the
 // model (direction/20, fix A). The question comes from the server's
@@ -505,7 +506,7 @@ describe("entering part two", () => {
       {
         talk: [
           { role: "visitor", text: FIRST },
-          { role: "chat", text: "Does it look right?" },
+          { role: "chat", text: `Drawn.\n\n${READY_ASK}` },
           { role: "visitor", text: "Yes, that's right." },
         ],
         script,
