@@ -100,15 +100,20 @@ export function checkTalk(talk: Talk): CheckResult[] {
       : undefined;
   };
 
-  // A step that sends something out of the building.
+  // Direction/27: "before every send to an 'out' place, a person looks or
+  // signs." Only a send to a place whose role is out is something leaving.
+  // A person looks when the job goes to them (ask) or they sign (sign). The
+  // agent checking its own work is not a person looking.
   const out = beats.findIndex(
     (one) =>
-      one.verb === "send" ||
-      one.verb === "broadcast" ||
+      (one.verb === "send" || one.verb === "broadcast") &&
       roleOf(one.at) === "out",
   );
   const signed =
-    out === -1 || beats.slice(0, out).some((one) => one.verb === "sign");
+    out === -1 ||
+    beats
+      .slice(0, out)
+      .some((one) => one.verb === "sign" || one.verb === "ask");
 
   const steps = new Set(beats.map((one) => one.id));
   const lost = troubles.find(
