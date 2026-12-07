@@ -35,6 +35,8 @@ import {
   NO_REPLY,
   problemsOf,
   repaired,
+  rulesFirst,
+  RULES_ASKED,
   REPLY_TOOL,
   saidBefore,
   shapeOf,
@@ -809,7 +811,18 @@ async function playTurn(
         fixed.minutes !== undefined &&
         fixed.perWeek !== undefined &&
         saidBefore(turn.talk, timeLine(fixed.minutes, fixed.perWeek));
-      const shown = said ? withoutTime(fixed) : fixed;
+      const timed = said ? withoutTime(fixed) : fixed;
+      // Slice 3a: the first time the model says the picture is ready, code
+      // asks the rules question once, so it can't be skipped. The next
+      // ready gets "Is that close?". The recorded talks were made before
+      // rules, so they go on as recorded.
+      const shown =
+        timed.ready === true &&
+        timed.turnDown !== true &&
+        driver.mode === "live" &&
+        !saidBefore(turn.talk, RULES_ASKED)
+          ? rulesFirst(timed, carried.script)
+          : timed;
       if (shown.minutes !== undefined && shown.perWeek !== undefined) {
         emit({
           type: "time",

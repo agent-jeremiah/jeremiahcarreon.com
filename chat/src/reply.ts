@@ -13,6 +13,21 @@ import type { ModelTool } from "./drivers/driver.ts";
 export const SPEAK_ONLY =
   "Speak to the visitor only by calling reply, once, when your turn is done. Words outside it are never shown.";
 
+/**
+ * What code asks the first time the model says the picture is ready, once
+ * in a talk, so it can't be skipped (slice 3a). The ifs in a chore are its
+ * rules. A script that holds one is asked for any other.
+ */
+export function rulesAsk(thing: string | undefined, hasRules: boolean): string {
+  return hasRules
+    ? "Is anything else handled differently?"
+    : `Is every ${thing ?? "request"} handled the same way, or are some handled differently?`;
+}
+/** The rules question's two plain taps (direction/29). */
+export const RULES_TAPS = ["All the same", "Some are different"] as const;
+/** Words every form of the rules question ends with, to know it was asked. */
+export const RULES_ASKED = "handled differently?";
+
 /** What code asks once part one is done. The model never asks it. */
 export const READY_ASK = "Is that close to how it works today?";
 /** The tap that answers it. */
@@ -91,6 +106,16 @@ const SUM = /\b\d[\d,.]*\s*(hours?|hrs?)\b/i;
  */
 const PAGE = /\bthe (page|site)\b/i;
 
+/**
+ * A promise that something comes up later, as in "Your booked-date case
+ * comes up in the next part." It never did. The chat never promises what
+ * code does not know will happen (direction/28).
+ */
+export const LATER = /\blater\b|\bnext part\b|\bpart two\b/i;
+
+/** Sentences a repair drops: about the page, or promising later. */
+const dropped = (one: string) => PAGE.test(one) || LATER.test(one);
+
 const count = (value: unknown): number | undefined =>
   typeof value === "number" && Number.isFinite(value) && value > 0
     ? value
@@ -164,17 +189,22 @@ export function problemsOf(shape: Shape): string[] {
       "The reply talks about how the page works. Talk only about the visitor's chore and the picture.",
     );
   }
+  if (LATER.test(`${shape.say} ${shape.ask ?? ""}`)) {
+    problems.push(
+      "The reply says something comes up later. Never promise that. Ask about it now, or leave it out.",
+    );
+  }
   return problems;
 }
 
 /** A shape that broke the rules twice: the last question kept, and the rest dropped. */
 export function repaired(shape: Shape): Shape {
   const last = questions(`${shape.say} ${shape.ask ?? ""}`)
-    .filter((one) => !PAGE.test(one))
+    .filter((one) => !dropped(one))
     .at(-1);
   const kept = last === undefined ? undefined : (secondOf(last) ?? last);
   const say = sentences(shape.say)
-    .filter((one) => !one.endsWith("?") && !SUM.test(one) && !PAGE.test(one))
+    .filter((one) => !one.endsWith("?") && !SUM.test(one) && !dropped(one))
     .join(" ");
   const fixed: Shape = { ...shape, say };
   delete fixed.ask;
@@ -207,6 +237,22 @@ export const saidBefore = (
   line: string,
 ): boolean =>
   talk.some((one) => one.role === "chat" && one.text.includes(line));
+
+/** A ready shape with the rules question in place of "Is that close?". */
+export function rulesFirst(
+  shape: Shape,
+  script: Record<string, unknown> | null,
+): Shape {
+  const thing = typeof script?.thing === "string" ? script.thing : undefined;
+  const hasRules = Array.isArray(script?.rules) && script.rules.length > 0;
+  const asked: Shape = {
+    ...shape,
+    ask: rulesAsk(thing, hasRules),
+    taps: [...RULES_TAPS],
+  };
+  delete asked.ready;
+  return asked;
+}
 
 /** A shape with its numbers taken out, so code doesn't say the sum again. */
 export function withoutTime(shape: Shape): Shape {

@@ -1,5 +1,6 @@
-// The twelve chores the evals run, from direction/14: chores from
-// different trades, each one talk. No second model plays the visitor.
+// The chores the evals run, from direction/14, and the catering one from
+// direction/28: chores from different trades, each one talk. No second
+// model plays the visitor.
 //
 // On recorded replies a chore plays its fixed lines in order, which is how
 // the three recorded talks were recorded. On a live model the visitor
@@ -18,6 +19,13 @@ import { RECORDINGS } from "../src/recordings.ts";
 export const TOPICS = ["start", "systems", "signs", "time"] as const;
 export type Topic = (typeof TOPICS)[number];
 
+/**
+ * A chore's answers: one for each topic, and, for a chore with rules, the
+ * answer to the rules question code asks (slice 3a). The visitor gives
+ * that one only when asked. A chore without one says they are all the same.
+ */
+export type Answers = Record<Topic, string> & { rules?: string };
+
 export interface Chore {
   id: string;
   trade: string;
@@ -25,7 +33,7 @@ export interface Chore {
   lines: readonly string[];
   /** On a live model: the first line, and an answer for each topic. */
   first?: string;
-  answers?: Readonly<Record<Topic, string>>;
+  answers?: Readonly<Answers>;
   /** A talk the chat must turn down: no drawing, one polite line. */
   offSubject?: true;
   /**
@@ -44,7 +52,7 @@ export const PICTURE_RIGHT = "Yes, the picture is right.";
 const recorded = (
   id: string,
   trade: string,
-  answers: Record<Topic, string>,
+  answers: Answers,
   systems: readonly string[],
 ): Chore => {
   const recording = RECORDINGS.find((one) => one.id === id);
@@ -58,7 +66,7 @@ const live = (
   id: string,
   trade: string,
   first: string,
-  answers: Record<Topic, string>,
+  answers: Answers,
   systems: readonly string[],
 ): Chore => ({
   id,
@@ -225,6 +233,25 @@ export const CHORES: readonly Chore[] = [
       time: "About 4 minutes per receipt, and we get 120 a week.",
     },
     ["accounting system"],
+  ),
+  // Direction/28: the PM's own talk, with the PM's two rules. The first
+  // line is the PM's, word for word.
+  live(
+    "catering-quotes",
+    "catering",
+    "Every morning I read the catering requests that came in by email overnight, check our calendar to see if we can do the date, and write back with a quote.",
+    {
+      start:
+        "The emails that came in overnight start it, first thing each morning.",
+      systems:
+        "We check the bookings calendar, and the prices come from our price sheet.",
+      signs:
+        "I read the quotes for more than 50 guests before they go out. Smaller ones go out on their own.",
+      time: "About 15 minutes each, and we get about 30 a week.",
+      rules:
+        "Some are different. If the date is already booked, we say no and offer the next free date.",
+    },
+    ["calendar", "price sheet"],
   ),
 ];
 

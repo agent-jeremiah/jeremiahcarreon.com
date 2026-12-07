@@ -4,6 +4,7 @@
 // it says the picture is right, and part two begins. No second model: the
 // words are the chore's own, picked by plain keyword rules.
 
+import { RULES_ASKED, RULES_TAPS } from "../src/reply.ts";
 import { PICTURE_RIGHT, TOPICS, type Chore, type Topic } from "./chores.ts";
 
 /** What the visitor has said so far in one talk. */
@@ -43,10 +44,20 @@ export function nextLine(
 ): {
   line: string;
   topic: Topic | null;
-  asked: Topic | "right" | null;
+  asked: Topic | "right" | "rules" | null;
   answers: boolean;
 } {
   visitor.turns += 1;
+  // Slice 3a: code's rules question. A chore with rules says them. One
+  // with none says they are all the same. Never given unasked.
+  if (said.includes(RULES_ASKED)) {
+    return {
+      line: chore.answers?.rules ?? RULES_TAPS[0],
+      topic: null,
+      asked: "rules",
+      answers: true,
+    };
+  }
   const answers = chore.answers;
   const open = TOPICS.filter((topic) => !visitor.given.includes(topic));
   const question = lastQuestion(said);

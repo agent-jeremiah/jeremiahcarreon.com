@@ -3,6 +3,7 @@
 // drawing came, the last script, and the plan's count.
 
 import { ROLES, TRADE_WORDS } from "../../mcp/src/catalog.ts";
+import { LATER } from "../src/reply.ts";
 import * as scene from "../../mcp/src/generated/scene.js";
 import type { Chore } from "./chores.ts";
 
@@ -22,6 +23,14 @@ export interface Turn {
 /** The drawing's own words, which mean nothing to a visitor: working notes said aloud. */
 const NOTES =
   /\b(check_scene|change_scene|next_question|answer_question|answer_rest|json|patch|patches|schema|script|scripts|script's|kit|kits|cast|beat|beats|the page|the site)\b/i;
+
+/**
+ * A sentence with an if in it: "if", "unless", "only when", or a size
+ * against a number, such as over 500 dollars, more than ten, or longer
+ * than three days (slice 3a).
+ */
+const IF =
+  /\b(if|unless|only when)\b|\b(over|more than|fewer than|less than|under|longer than)\s+(\$?\d+|one|two|three|four|five|six|seven|eight|nine|ten|twenty|fifty|a hundred)\b/i;
 
 /** Words that point back to the visitor's own work. */
 const CHORES_WORD = /\b(chores?|tasks?|work|workflows?|jobs?)\b/i;
@@ -134,6 +143,12 @@ export function checkTalk(talk: Talk): CheckResult[] {
     .find((one) => one.endsWith("?") && SECRET.test(one));
   const visitor = talk.turns.map((one) => one.visitor.toLowerCase()).join(" ");
   const notes = said.flatMap(sentences).find((one) => NOTES.test(one));
+  // Slice 3a: each sentence where the visitor said an if needs a rule.
+  const ifs = talk.turns
+    .flatMap((one) => sentences(one.visitor))
+    .filter((one) => IF.test(one));
+  const rules = records(script?.rules);
+  const later = said.flatMap(sentences).find((one) => LATER.test(one));
   // Direction/28: each system the visitor said is drawn as a station, or
   // asked about. "System", "list", and "sheet" are left out of the match,
   // so a station called Warehouse is the warehouse system, and one called
@@ -212,6 +227,16 @@ export function checkTalk(talk: Talk): CheckResult[] {
       "Every system the visitor named is drawn or asked about",
       missing.length === 0,
       `The visitor named the ${missing.join(", the ")}, and nothing drew or asked about it.`,
+    ),
+    result(
+      "Every if the visitor said is a rule",
+      rules.length >= ifs.length,
+      `The visitor said ${String(ifs.length)} ifs, and the script has ${String(rules.length)} rules: ${ifs.join(" ")}`,
+    ),
+    result(
+      "No reply promises something comes up later",
+      later === undefined,
+      `It said: ${later ?? ""}`,
     ),
   ];
 }

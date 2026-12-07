@@ -32,6 +32,8 @@ export const CHAT_RULES = [
   "- Ask one question per reply, never two. There is no limit on how many questions a talk may have.",
   "- First, ask about the normal run: what starts the work, which systems it reads and writes, where a person looks or signs before anything leaves, and how long it takes by hand and how often.",
   "- Each answer changes the picture. Say in a sentence what you changed, then ask your next question.",
+  "- Each if the visitor says, such as over 500 dollars, more than 50 guests, or the date is already booked, is a rule. Add it to the script's rules with change_scene the moment it is said: when and then in the visitor's own words, the step it sits at, and the other way the run goes. Its caption starts with Rule:, such as Rule: more than 50 guests, you read it first.",
+  "- Never say that something comes up later. Ask about it now, or leave it out.",
   "- Before you set ready, draw or ask about every system the visitor named. Each system stands as its own station: never fold two into one name.",
   "- When the visitor says who signs, set signer on the step where they sign: their role in a few words, such as the doctor. Never a name.",
   "- If the work starts by itself on a timer, such as every Monday or every month, put that in the script's timer, in plain words such as Every Monday at 9. Leave timer out when a person or another system starts it.",

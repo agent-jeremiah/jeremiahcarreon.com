@@ -35,6 +35,7 @@ export const SHORT_SCHEMA = [
   "- alert: one or two lines of an alert a trouble sends, each at most 60 characters.",
   "- end: what the caption says once the run is done, at most 120 characters.",
   "- lightEachBeat: in a trouble, each beat lights its own station.",
+  "- rules: up to 8 ifs in the chore, each in the visitor's own words, such as more than 50 guests. Each is { id, when, then, from, goOn, beats }: when it applies, at most 80 characters, what happens then, at most 120, from the beat where the run goes the other way, goOn the beat it goes on from, left out if the run stops, and beats are the other way, each with caption, verb, and at.",
   "- troubles: runs where something goes wrong. The failure plan adds these. Each is { id, label, from, goOn, beats }: from is the beat it starts at, goOn the beat the run goes on from, left out if the run stops, and beats are its own beats, each with caption, verb, and at.",
   "",
   "A beat may also have, as its verb's line in the kit says:",

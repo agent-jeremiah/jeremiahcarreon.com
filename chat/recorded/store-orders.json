@@ -149,6 +149,27 @@
                       "signer": "a manager",
                       "tape": ["A manager looked."]
                     }
+                  },
+                  {
+                    "op": "add",
+                    "path": "/rules",
+                    "value": [
+                      {
+                        "id": "over-500",
+                        "when": "Orders over 500 dollars",
+                        "then": "A manager looks first.",
+                        "from": "look",
+                        "goOn": "enter",
+                        "beats": [
+                          {
+                            "caption": "An order over 500 dollars waits for a manager to look.",
+                            "verb": "sign",
+                            "at": "manager",
+                            "signer": "a manager"
+                          }
+                        ]
+                      }
+                    ]
                   }
                 ]
               }

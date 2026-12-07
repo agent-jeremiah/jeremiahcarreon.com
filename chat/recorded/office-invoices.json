@@ -133,6 +133,27 @@
                     "op": "add",
                     "path": "/beats/4/signer",
                     "value": "the director or the office manager"
+                  },
+                  {
+                    "op": "add",
+                    "path": "/rules",
+                    "value": [
+                      {
+                        "id": "over-1000",
+                        "when": "Anything over 1000 dollars",
+                        "then": "Our director approves it.",
+                        "from": "sign",
+                        "goOn": "enter",
+                        "beats": [
+                          {
+                            "caption": "The director approves an invoice over 1,000 dollars.",
+                            "verb": "sign",
+                            "at": "approve",
+                            "signer": "the director"
+                          }
+                        ]
+                      }
+                    ]
                   }
                 ]
               }
