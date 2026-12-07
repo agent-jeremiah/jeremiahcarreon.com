@@ -161,11 +161,26 @@ export const use = (name: string, input: unknown): Block => {
 };
 
 /** A reply of words that ends the turn. */
-export const says = (words: string, usage: Usage = NO_USAGE): ModelReply => ({
-  content: [text(words)],
-  stopReason: "end_turn",
-  usage,
-});
+/**
+ * A reply that speaks to the visitor, as the model must: through the reply
+ * tool (direction/25). The words before the last question are its say, and
+ * the last question is its ask.
+ */
+export const says = (words: string, usage: Usage = NO_USAGE): ModelReply => {
+  const ask = words
+    .match(/[^.!?\n]*\?/g)
+    ?.at(-1)
+    ?.trim();
+  const say =
+    ask === undefined
+      ? words.trim()
+      : words.slice(0, words.lastIndexOf(ask)).trim();
+  return {
+    content: [use("reply", { say, ...(ask === undefined ? {} : { ask }) })],
+    stopReason: "tool_use",
+    usage,
+  };
+};
 
 /** A reply that calls tools. */
 export const calls = (

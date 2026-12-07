@@ -1,0 +1,260 @@
+import { describe, expect, test } from "vitest";
+import {
+  calls,
+  fakeDriver,
+  makeDeps,
+  runChat,
+  talk,
+  text,
+  use,
+} from "../test-fixtures/helpers.ts";
+import type { ModelReply } from "./drivers/driver.ts";
+import {
+  READY_ASK,
+  READY_TAP,
+  REPLY_TOOL,
+  SPEAK_ONLY,
+  timeLine,
+  wordsOf,
+} from "./reply.ts";
+
+// Direction/25 and 26: the model speaks to the visitor only through one
+// shape, the reply tool: say, ask, and taps. Code builds the reply from it.
+// Words the model writes anywhere else never reach the visitor, so working
+// notes said aloud and the model fighting its tools can't be seen. Two
+// questions can't happen. "Is that close?" is asked once, by code. And
+// code, never the model, does the sum of time saved. Serious.
+
+const FIRST = "We answer refund requests by hand.";
+const shown = (lines: Record<string, unknown>[]) =>
+  lines.filter((line) => line.type === "text").map((line) => line.text);
+const suggested = (lines: Record<string, unknown>[]) =>
+  lines.filter((line) => line.type === "suggest").map((line) => line.replies);
+const reply = (input: Record<string, unknown>): ModelReply =>
+  calls([use("reply", input)]);
+
+describe("the reply tool", () => {
+  test("is the model's last tool, with the cache mark, and says it is the only way to speak", async () => {
+    const driver = fakeDriver([reply({ say: "Hello." })]);
+    const { deps } = makeDeps({ driver });
+    await runChat({ talk: talk(FIRST), script: null }, deps);
+    const tools = driver.sent[0]?.tools ?? [];
+    expect(tools.at(-1)?.name).toBe("reply");
+    expect(tools.at(-1)?.cache_control).toEqual({ type: "ephemeral" });
+    expect(tools.filter((one) => one.cache_control !== undefined)).toHaveLength(
+      1,
+    );
+    expect(REPLY_TOOL.description).toMatch(/only way to speak/i);
+    const rules = driver.sent[0]?.system.map((one) => one.text).join(" ");
+    expect(rules).toContain(SPEAK_ONLY);
+  });
+});
+
+describe("what the visitor is shown", () => {
+  // Direction/26: from the store talk, every word the model wrote between
+  // tool calls was joined and shown. Now only the shape is.
+  test("a turn of four tool rounds, with words between each, shows one say and one ask", async () => {
+    const driver = fakeDriver([
+      calls([
+        text("The manager's desk needs the eBay kit, so I'll switch."),
+        use("check_scene", { script: {} }),
+      ]),
+      calls([
+        text("The label is too long for the stage, so I'll shorten it."),
+        use("check_scene", { script: {} }),
+      ]),
+      calls([
+        text("The label problem is with the cast item I'm adding."),
+        use("check_scene", { script: {} }),
+      ]),
+      calls([
+        text("Set thing to order. Shared kit only."),
+        use("check_scene", { script: {} }),
+      ]),
+      calls([
+        text("Done at last."),
+        use("reply", {
+          say: "A manager now looks at orders over 500 dollars.",
+          ask: "How long does one order take by hand?",
+        }),
+      ]),
+    ]);
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat({ talk: talk(FIRST), script: null }, deps);
+    expect(driver.sent).toHaveLength(5);
+    expect(shown(lines)).toEqual([
+      "A manager now looks at orders over 500 dollars.\n\nHow long does one order take by hand?",
+    ]);
+    expect(JSON.stringify(lines)).not.toMatch(/eBay|Shared kit|Done at last/);
+    expect(lines.at(-1)).toEqual({ type: "done" });
+  });
+
+  test("taps are offered as the visitor's suggested answers", async () => {
+    const driver = fakeDriver([
+      reply({
+        say: "Here is a first sketch.",
+        ask: "What starts it?",
+        taps: ["A customer's email", "A person, by hand"],
+      }),
+    ]);
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat({ talk: talk(FIRST), script: null }, deps);
+    expect(suggested(lines)).toEqual([
+      ["A customer's email", "A person, by hand"],
+    ]);
+  });
+});
+
+describe("one question", () => {
+  test("two questions in ask are sent back once, with the reason, and the next shape is shown", async () => {
+    const driver = fakeDriver([
+      reply({ say: "Drawn.", ask: "Is that close? What starts it?" }),
+      reply({ say: "Drawn.", ask: "What starts it?" }),
+    ]);
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat({ talk: talk(FIRST), script: null }, deps);
+    expect(driver.sent).toHaveLength(2);
+    const back = JSON.stringify(driver.sent[1]?.messages.at(-1));
+    expect(back).toMatch(/is_error/);
+    expect(back).toMatch(/one question/i);
+    expect(shown(lines)).toEqual(["Drawn.\n\nWhat starts it?"]);
+  });
+
+  test("a question in say is sent back too", async () => {
+    const driver = fakeDriver([
+      reply({ say: "Drawn. Does it look right?" }),
+      reply({ say: "Drawn." }),
+    ]);
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat({ talk: talk(FIRST), script: null }, deps);
+    expect(driver.sent).toHaveLength(2);
+    expect(shown(lines)).toEqual(["Drawn."]);
+  });
+
+  test("if it fails again, the last question is kept and the rest dropped", async () => {
+    const twice = reply({
+      say: "Drawn. Is that close?",
+      ask: "Who signs? And how long does it take?",
+    });
+    const driver = fakeDriver([twice, twice]);
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat({ talk: talk(FIRST), script: null }, deps);
+    expect(driver.sent).toHaveLength(2);
+    expect(shown(lines)).toEqual(["Drawn.\n\nAnd how long does it take?"]);
+  });
+});
+
+describe("the end of part one", () => {
+  test("when the model says it is ready, code asks if the picture is close, with the Yes tap", async () => {
+    const driver = fakeDriver([
+      reply({ say: "The picture shows the normal run now.", ready: true }),
+    ]);
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat({ talk: talk(FIRST), script: null }, deps);
+    expect(shown(lines)).toEqual([
+      `The picture shows the normal run now.\n\n${READY_ASK}`,
+    ]);
+    expect(suggested(lines)).toEqual([[READY_TAP]]);
+  });
+
+  test("a ready reply's own question is dropped: the model never asks if it is close", () => {
+    expect(
+      wordsOf({ say: "Drawn.", ask: "Does it look right?", ready: true }),
+    ).toBe(`Drawn.\n\n${READY_ASK}`);
+  });
+});
+
+describe("the time saved, by code", () => {
+  test.each([
+    [
+      20,
+      30,
+      "By your numbers, 20 minutes, 30 times a week, is 10 hours a week by hand.",
+    ],
+    [
+      5,
+      200,
+      "By your numbers, 5 minutes, 200 times a week, is 16 hours 40 minutes a week by hand.",
+    ],
+    [
+      3,
+      10,
+      "By your numbers, 3 minutes, 10 times a week, is 30 minutes a week by hand.",
+    ],
+    [
+      60,
+      1,
+      "By your numbers, 60 minutes, 1 time a week, is 1 hour a week by hand.",
+    ],
+  ])("%i minutes, %i a week", (minutes, perWeek, line) => {
+    expect(timeLine(minutes, perWeek)).toBe(line);
+  });
+
+  test("the model hands over two numbers, and code writes the sum and sends it to the page", async () => {
+    const driver = fakeDriver([
+      reply({
+        say: "Thanks.",
+        ask: "Who reads a reply before it goes out?",
+        minutes: 8,
+        perWeek: 150,
+      }),
+    ]);
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat({ talk: talk(FIRST), script: null }, deps);
+    expect(shown(lines)).toEqual([
+      `Thanks. ${timeLine(8, 150)}\n\nWho reads a reply before it goes out?`,
+    ]);
+    expect(lines).toContainEqual({
+      type: "time",
+      minutes: 8,
+      perWeek: 150,
+      minutesAWeek: 1200,
+    });
+  });
+
+  test("a say that holds a sum of its own is sent back, then the sum is dropped", async () => {
+    const summed = reply({
+      say: "That's about 20 hours a week of reply time.",
+      minutes: 8,
+      perWeek: 150,
+    });
+    const driver = fakeDriver([summed, summed]);
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat({ talk: talk(FIRST), script: null }, deps);
+    expect(JSON.stringify(driver.sent[1]?.messages.at(-1))).toMatch(/sum/i);
+    expect(shown(lines)).toEqual([timeLine(8, 150)]);
+  });
+});
+
+describe("a turn with no reply", () => {
+  test("is asked once to speak through reply, then gets a plain line, and never its own words", async () => {
+    const driver = fakeDriver([
+      {
+        content: [text("Working notes: shared kit.")],
+        stopReason: "end_turn",
+        usage: {
+          input_tokens: 0,
+          output_tokens: 0,
+          cache_read_input_tokens: 0,
+          cache_creation_input_tokens: 0,
+        },
+      },
+      {
+        content: [text("Still notes.")],
+        stopReason: "end_turn",
+        usage: {
+          input_tokens: 0,
+          output_tokens: 0,
+          cache_read_input_tokens: 0,
+          cache_creation_input_tokens: 0,
+        },
+      },
+    ]);
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat({ talk: talk(FIRST), script: null }, deps);
+    expect(driver.sent).toHaveLength(2);
+    expect(JSON.stringify(driver.sent[1]?.messages.at(-1))).toContain("reply");
+    expect(JSON.stringify(lines)).not.toMatch(/notes/i);
+    expect(shown(lines)).toHaveLength(1);
+  });
+});
