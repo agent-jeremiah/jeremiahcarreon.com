@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import { CATALOG, kindOf, ROLES, TRADE_WORDS } from "./catalog.ts";
 import * as scene from "./generated/scene.js";
 import { questionsFor } from "./failure-plan.ts";
+import { applyChanges } from "./patch.ts";
 import { handle } from "./server.ts";
 
 // The failure plan, from direction/16. The questions come from the server,
@@ -386,7 +387,9 @@ describe("next_question", () => {
     const texts = rowsOf(got).map((one) => one.question.text);
     expect(texts).toHaveLength(CLINIC);
     expect(texts.some((one) => one.includes("Patient records"))).toBe(true);
-    expect(texts.some((one) => one.includes("Referral letter"))).toBe(true);
+    // The signing questions name who signs, not the station (direction/24,
+    // fix 3). The way out is still named.
+    expect(texts.some((one) => one.includes("from Fax"))).toBe(true);
     for (const one of texts) expect(one).not.toMatch(/\{|\}/);
   });
 
@@ -674,7 +677,7 @@ describe("the words in the questions", () => {
     const done = await rest(script);
     return Object.fromEntries(
       (
-        (done.script.troubles ?? []) as {
+        (done.script.troubles ?? []) as unknown as {
           id: string;
           beats: { caption: string; tape?: string[] }[];
         }[]
@@ -727,7 +730,8 @@ describe("the words in the questions", () => {
     expect(capital["fp-sign-who"]).toContain(
       "It is refused. Only the doctor may sign.",
     );
-    // The recordings say who signs, as the visitor did.
+    // The recordings say who signs, as the visitor did. Their changes,
+    // played on the first sketch, give a step that signs with that role.
     const signers = {
       "clinic-referrals": "The doctor",
       "office-invoices": "The director or the office manager",
@@ -736,9 +740,24 @@ describe("the words in the questions", () => {
     for (const [talk, who] of Object.entries(signers)) {
       const recording = JSON.parse(
         readFileSync(new URL(`${talk}.json`, RECORDED), "utf8"),
-      ) as { turns: { replies: { content: { input?: unknown }[] }[] }[] };
-      expect(JSON.stringify(recording), talk).toContain(
-        `"signer":"${who.charAt(0).toLowerCase()}${who.slice(1)}"`,
+      ) as {
+        turns: {
+          replies: {
+            content: { name?: string; input?: { changes?: unknown[] } }[];
+          }[];
+        }[];
+      };
+      let script = clone(sketchOf(talk));
+      for (const block of recording.turns
+        .flatMap((turn) => turn.replies)
+        .flatMap((reply) => reply.content)) {
+        if (block.name !== "change_scene") continue;
+        const changed = applyChanges(script, block.input?.changes ?? []);
+        if (!changed.ok) throw new Error(`${talk}: ${changed.problem}`);
+        script = changed.script;
+      }
+      expect(await texts(script), talk).toContain(
+        `${who} says no. What should happen?`,
       );
     }
   });

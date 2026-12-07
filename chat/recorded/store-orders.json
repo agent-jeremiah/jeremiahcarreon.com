@@ -141,6 +141,7 @@
                       "caption": "An order over 500 dollars waits for a manager to look.",
                       "verb": "sign",
                       "at": "manager",
+                      "signer": "a manager",
                       "tape": ["A manager looked."]
                     }
                   }

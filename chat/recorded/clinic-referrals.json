@@ -184,6 +184,11 @@
                     "op": "replace",
                     "path": "/beats/5/caption",
                     "value": "A nurse reads the letter, and the doctor signs it."
+                  },
+                  {
+                    "op": "add",
+                    "path": "/beats/5/signer",
+                    "value": "the doctor"
                   }
                 ]
               }
