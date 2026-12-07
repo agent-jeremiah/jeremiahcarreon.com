@@ -454,7 +454,7 @@ test.describe("a talk", () => {
       });
     });
     await page.goto("/create");
-    const status = page.locator("[data-status]");
+    const status = page.locator("[data-waiting]");
     await expect(status).toBeHidden();
     await expect(status).toHaveAttribute("aria-live", "polite");
     await say(page, "We type orders twice.");
