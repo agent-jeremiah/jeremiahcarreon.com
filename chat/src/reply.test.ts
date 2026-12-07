@@ -131,6 +131,55 @@ describe("one question", () => {
     expect(shown(lines)).toEqual(["Drawn."]);
   });
 
+  // Run 4 on Haiku 5.5: two questions in one sentence, joined by "and",
+  // passed the shape. "Does that picture match how it works for you, and
+  // what starts it?" The visitor answered the first, and the second was lost.
+  test("two questions joined by and, in one sentence, are sent back too", async () => {
+    const driver = fakeDriver([
+      reply({
+        say: "Drawn.",
+        ask: "Does that picture match how it works for you, and what starts it?",
+      }),
+      reply({ say: "Drawn.", ask: "What starts it?" }),
+    ]);
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat({ talk: talk(FIRST), script: null }, deps);
+    expect(driver.sent).toHaveLength(2);
+    expect(JSON.stringify(driver.sent[1]?.messages.at(-1))).toMatch(
+      /one question/i,
+    );
+    expect(shown(lines)).toEqual(["Drawn.\n\nWhat starts it?"]);
+  });
+
+  test("if a joined question comes back again, the second half is kept", async () => {
+    const twice = reply({
+      say: "Drawn.",
+      ask: "How many minutes does one take by hand, and how many come in a week?",
+    });
+    const driver = fakeDriver([twice, twice]);
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat({ talk: talk(FIRST), script: null }, deps);
+    expect(driver.sent).toHaveLength(2);
+    expect(shown(lines)).toEqual(["Drawn.\n\nHow many come in a week?"]);
+  });
+
+  test("one question with two choices, or a list joined by and, is one question", async () => {
+    for (const ask of [
+      "Does a person start it, or does it start on its own?",
+      "Who reads each email, and signs the reply?",
+      "Does the lead check the order and the price?",
+    ]) {
+      const driver = fakeDriver([reply({ say: "Drawn.", ask })]);
+      const { deps } = makeDeps({ driver });
+      const { lines } = await runChat(
+        { talk: talk(FIRST), script: null },
+        deps,
+      );
+      expect(driver.sent, ask).toHaveLength(1);
+      expect(shown(lines), ask).toEqual([`Drawn.\n\n${ask}`]);
+    }
+  });
+
   test("if it fails again, the last question is kept and the rest dropped", async () => {
     const twice = reply({
       say: "Drawn. Is that close?",

@@ -11,7 +11,7 @@ import { costOf } from "../src/cost.ts";
 import { liveDriver } from "../src/drivers/live.ts";
 import { recordedDriver } from "../src/drivers/recorded.ts";
 import { RECORDINGS } from "../src/recordings.ts";
-import { CHORES } from "./chores.ts";
+import { CHORES, PICTURE_RIGHT } from "./chores.ts";
 import * as scene from "../../mcp/src/generated/scene.js";
 import { runEvals, writeLinks, writeResults } from "./harness.ts";
 
@@ -222,6 +222,37 @@ describe("the eval harness", () => {
     // A question on no topic gets an answer to something else.
     expect(talk[2]?.offQuestion).toBe(true);
     expect(talk[3]?.offQuestion).toBe(false);
+  });
+
+  // Run 4 on Haiku 5.5: the visitor said the picture was right, the model
+  // said it was ready, and code asked "Is that close?". The harness stopped
+  // there, one turn before part two. It now answers that too, and stops
+  // only after saying the picture is right twice in a row.
+  test("answers code's own 'Is that close?' before it stops", async () => {
+    const api = fakeMessages(() => ({
+      content: [
+        {
+          type: "tool_use",
+          id: "toolu_fake",
+          name: "reply",
+          input: { say: "The picture shows the normal run.", ready: true },
+        },
+      ],
+      stopReason: "tool_use",
+      usage: usageOf({}),
+    }));
+    const chore = CHORES[3];
+    const run = await runEvals({
+      model: MODEL,
+      driver: liveDriver({ apiKey: KEY, fetch: api.fetch }),
+      ceiling: 1,
+      chores: chore === undefined ? [] : [chore],
+    });
+    expect(run.chores[0]?.talk.map((one) => one.visitor)).toEqual([
+      chore?.first,
+      PICTURE_RIGHT,
+      PICTURE_RIGHT,
+    ]);
   });
 
   // Direction/25: so the PM can open what each talk drew.
