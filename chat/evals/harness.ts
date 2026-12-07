@@ -13,6 +13,7 @@ import { handle as handleMcp } from "../../mcp/src/server.ts";
 import type { Bundle } from "../../mcp/src/bundle-types.ts";
 import * as scene from "../../mcp/src/generated/scene.js";
 import { CONFIG } from "../src/config.ts";
+import type { PromptForm } from "../src/prompt-form.ts";
 import { costOf, NO_USAGE, type Usage } from "../src/cost.ts";
 import { MemoryCounter } from "../src/counter.ts";
 import type { Driver } from "../src/drivers/driver.ts";
@@ -33,6 +34,8 @@ export interface RunOptions {
   /** The most dollars the run may spend. It stops once it reaches this. */
   ceiling: number;
   chores: readonly Chore[];
+  /** How the prompt is made. The Worker's own when left out. */
+  prompt?: PromptForm;
   /** Says how each chore went, as the run goes. */
   say?: (line: string) => void;
 }
@@ -54,6 +57,8 @@ export interface ChoreResult {
 
 export interface RunResult {
   model: string;
+  /** How the prompt was made. */
+  prompt: PromptForm;
   ceiling: number;
   calls: number;
   tokens: Usage;
@@ -77,6 +82,7 @@ class CeilingReached extends Error {}
 
 export async function runEvals(options: RunOptions): Promise<RunResult> {
   const { model, ceiling, say = () => undefined } = options;
+  const prompt = options.prompt ?? CONFIG.prompt;
   const run = {
     calls: 0,
     tokens: NO_USAGE,
@@ -118,6 +124,7 @@ export async function runEvals(options: RunOptions): Promise<RunResult> {
     ...CONFIG,
     mode: inner.mode,
     model,
+    prompt,
     // The harness has its own ceiling. The Worker's caps for one visitor
     // and one day are set out of its way.
     requestsPerHour: Number.MAX_SAFE_INTEGER,
@@ -284,6 +291,7 @@ export async function runEvals(options: RunOptions): Promise<RunResult> {
 
   return {
     model,
+    prompt,
     ceiling,
     calls: run.calls,
     tokens: run.tokens,

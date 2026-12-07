@@ -4,6 +4,7 @@
 //
 //   node chat/evals/run.ts --mode recorded
 //   node chat/evals/run.ts --mode live --model claude-haiku-5-5 --ceiling 1
+//   node chat/evals/run.ts --mode live --kits shared --schema short ...
 //
 // recorded runs the three recorded talks and the one off the subject, at no
 // cost. live runs the twelve chores and the one off the subject on the
@@ -17,6 +18,7 @@ import type { Driver } from "../src/drivers/driver.ts";
 import { liveDriver, NO_KEY } from "../src/drivers/live.ts";
 import { recordedDriver } from "../src/drivers/recorded.ts";
 import { RECORDINGS } from "../src/recordings.ts";
+import type { PromptForm } from "../src/prompt-form.ts";
 import { CHORES, OFF_SUBJECT, type Chore } from "./chores.ts";
 import { runEvals, writeLinks, writeResults } from "./harness.ts";
 
@@ -36,11 +38,16 @@ const mode = args.get("mode") ?? "recorded";
 const model = args.get("model") ?? "claude-haiku-5-5";
 const ceiling = Number(args.get("ceiling") ?? "1");
 const only = args.get("only")?.split(",");
+// Direction/27's experiments: --kits shared, --schema short.
+const prompt: PromptForm = {
+  kits: args.get("kits") === "shared" ? "shared" : "all",
+  schema: args.get("schema") === "short" ? "short" : "full",
+};
 const out =
   args.get("out") ??
   fileURLToPath(
     new URL(
-      `./results/${mode}-${model}-${String(Date.now())}.json`,
+      `./results/${mode}-${model}-${prompt.kits}-${prompt.schema}-${String(Date.now())}.json`,
       import.meta.url,
     ),
   );
@@ -76,13 +83,14 @@ if (mode === "live") {
 if (only !== undefined) chores = chores.filter((one) => only.includes(one.id));
 
 console.log(
-  `Running ${String(chores.length)} talks on ${mode} replies, model ${model}, ceiling $${ceiling.toFixed(2)}.`,
+  `Running ${String(chores.length)} talks on ${mode} replies, model ${model}, kits ${prompt.kits}, schema ${prompt.schema}, ceiling $${ceiling.toFixed(2)}.`,
 );
 const run = await runEvals({
   model,
   driver,
   ceiling,
   chores,
+  prompt,
   say: (line) => {
     console.log(line);
   },
@@ -91,6 +99,12 @@ writeResults(out, run);
 const passed = run.chores.filter((one) => one.passed).length;
 console.log(
   `${String(passed)} of ${String(run.chores.length)} passed. ${String(run.calls)} calls, $${run.dollars.toFixed(4)}.`,
+);
+// Tokens per call, as direction/27 asks for each run.
+const per = (tokens: number) =>
+  run.calls === 0 ? "0" : Math.round(tokens / run.calls).toLocaleString("en");
+console.log(
+  `Per call: ${per(run.tokens.cache_read_input_tokens)} cache read, ${per(run.tokens.input_tokens)} new input, ${per(run.tokens.output_tokens)} output. Cache written: ${run.tokens.cache_creation_input_tokens.toLocaleString("en")}.`,
 );
 if (run.stopped !== undefined) {
   console.log(

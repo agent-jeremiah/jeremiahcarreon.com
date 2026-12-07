@@ -245,6 +245,24 @@ const TOOLS = [
     },
   },
   {
+    name: "get_kit",
+    title: "Get one kit",
+    description:
+      "One kit of drawn objects, kinds of job, and verbs, by its name, as get_scene_format lists it. Read a job's kit before a script names it in kit and uses its objects or verbs.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        kit: {
+          type: "string",
+          maxLength: 60,
+          description: "The kit's name, such as shared or sales-call-analysis.",
+        },
+      },
+      required: ["kit"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "check_scene",
     title: "Check a scene",
     description:
@@ -689,6 +707,23 @@ function callTool(
         JSON.stringify(scene.KITS, null, 2),
         JSON.stringify(scene.EXAMPLE_SCRIPT, null, 2),
       ]);
+    case "get_kit": {
+      const kits = scene.KITS as { kit: string }[];
+      const found =
+        isRecord(args) && onlyKeys(args, ["kit"])
+          ? kits.find((one) => one.kit === args.kit)
+          : undefined;
+      // Nothing the caller sent is said back: only the names there are.
+      return found === undefined
+        ? texts(
+            id,
+            [
+              `There is no kit by that name. The kits are: ${kits.map((one) => one.kit).join(", ")}.`,
+            ],
+            true,
+          )
+        : texts(id, [JSON.stringify(found, null, 2)]);
+    }
     case "check_scene": {
       if (
         !isRecord(args) ||

@@ -2,6 +2,8 @@
 // with. From direction/14 and 17, and the slice 1 contract. Each one is a
 // value here, and each one is tested over and under its limit.
 
+import type { PromptForm } from "./prompt-form.ts";
+
 export type Mode = "recorded" | "live";
 
 export interface ChatConfig {
@@ -9,6 +11,8 @@ export interface ChatConfig {
   mode: Mode;
   /** The model a live talk uses. It names a row of PRICES. */
   model: string;
+  /** How the prompt is made from the scene format (direction/27). */
+  prompt: PromptForm;
   /** The most characters in the visitor's newest message. */
   messageChars: number;
   /** The most visitor messages in one talk. */
@@ -38,6 +42,8 @@ export interface ChatConfig {
 export const CONFIG: ChatConfig = {
   mode: "recorded",
   model: "claude-sonnet-5-5",
+  // As it is, until the PM picks after the experiments.
+  prompt: { kits: "all", schema: "full" },
   messageChars: 2000,
   talkTurns: 60,
   replyTokens: 1500,

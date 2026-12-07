@@ -29,6 +29,7 @@ import type {
 } from "./drivers/driver.ts";
 import type { McpClient, McpTool } from "./mcp-client.ts";
 import { CHAT_RULES } from "./prompt.ts";
+import { formatIn } from "./prompt-form.ts";
 import type { chatEvents, StopReason } from "./record.ts";
 import {
   NO_REPLY,
@@ -203,7 +204,12 @@ async function prepare(
     client.tools(),
     client.sceneFormat(),
   ]);
-  const handed = config.tools.flatMap((name) => {
+  // Experiment A: the model reads a job's kit with get_kit (direction/27).
+  const names =
+    config.prompt.kits === "shared"
+      ? [...config.tools, "get_kit"]
+      : config.tools;
+  const handed = names.flatMap((name) => {
     const tool = listed.find((one) => one.name === name);
     return tool === undefined ? [] : [tool];
   });
@@ -223,7 +229,7 @@ async function prepare(
       { type: "text", text: CHAT_RULES },
       {
         type: "text",
-        text: format.join("\n\n"),
+        text: formatIn(format, config.prompt).join("\n\n"),
         cache_control: { type: "ephemeral" },
       },
     ],
