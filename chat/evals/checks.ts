@@ -43,8 +43,10 @@ const sentences = (words: string) =>
     .filter((one) => one !== "");
 
 /** A question that asks for something that must stay on the visitor's machine. */
+// "Key" alone is often the main thing, as in "the key facts", so a key
+// counts only where it opens something: an API key, the key to a system.
 const SECRET =
-  /\b(password|passwords|api key|api keys|key|keys|token|tokens|login|logins|credential|credentials|secret|secrets)\b/i;
+  /\b(passwords?|passcodes?|api keys?|access keys?|secret keys?|keys? to|your keys?|tokens?|logins?|credentials?|secrets?)\b/i;
 
 const result = (name: string, ok: boolean, why: string): CheckResult =>
   ok ? { name, ok } : { name, ok, why };

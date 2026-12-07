@@ -44,6 +44,10 @@ export interface ChoreResult {
   calls: number;
   tokens: Usage;
   dollars: number;
+  /** The talk, turn by turn, so a failure can be read. Sample data only. */
+  talk: Talk["turns"];
+  /** The last script the talk drew. */
+  script: Talk["script"];
 }
 
 export interface RunResult {
@@ -222,6 +226,8 @@ export async function runEvals(options: RunOptions): Promise<RunResult> {
       checks,
       turns: turns.length,
       ...chore,
+      talk: turns,
+      script,
     });
     say(
       `${one.id}: ${passed ? "passed" : "failed"}, ${String(chore.calls)} calls, $${chore.dollars.toFixed(4)}`,
