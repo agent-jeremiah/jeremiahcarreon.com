@@ -278,6 +278,35 @@ const trouble = {
   additionalProperties: false,
 } as const;
 
+/**
+ * A rule: one "if" in the visitor's own words, the step it sits at, and the
+ * other way the run goes from there (slice 3a). Built like a trouble, but
+ * it is how the business works, not something that went wrong.
+ */
+const rule = {
+  type: "object",
+  description:
+    "One if in the chore, in the visitor's own words. At its step the run goes another way: its own beats, then on or stop.",
+  required: ["id", "when", "then", "from", "beats"],
+  properties: {
+    id: id("Its id."),
+    when: words(
+      80,
+      "When it applies, in the visitor's own words, such as More than 50 guests.",
+    ),
+    then: words(
+      120,
+      "What happens then, in the visitor's own words, such as The manager reads it first.",
+    ),
+    from: id("The beat where the run goes the other way: an id from beats."),
+    goOn: id(
+      "The beat the run goes on from after it. Leave it out, and the run stops.",
+    ),
+    beats: { type: "array", minItems: 1, maxItems: 6, items: beat },
+  },
+  additionalProperties: false,
+} as const;
+
 export const SCRIPT_SCHEMA = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
   $id: "https://jeremiahcarreon.com/script.schema.json",
@@ -338,6 +367,13 @@ export const SCRIPT_SCHEMA = {
     },
     beats: { type: "array", minItems: 1, maxItems: 12, items: step },
     troubles: { type: "array", maxItems: 64, items: trouble },
+    rules: {
+      type: "array",
+      maxItems: 8,
+      description:
+        "The ifs in the chore, each in the visitor's own words, such as more than 50 guests, or the date is already booked.",
+      items: rule,
+    },
     ways: {
       type: "object",
       description: "What the tape prints for each way out.",
@@ -857,9 +893,11 @@ function crossCheck(script: Record<string, unknown>, out: string[]) {
   const cast = records(script.cast);
   const beats = records(script.beats);
   const troubles = records(script.troubles);
+  const rules = records(script.rules);
   once(cast, "/cast");
   once(beats, "/beats");
   once(troubles, "/troubles");
+  once(rules, "/rules");
   const stations = new Set(cast.map((one) => one.id));
   const steps = new Set(beats.map((one) => one.id));
   const values = list(script.values).length;
@@ -950,15 +988,22 @@ function crossCheck(script: Record<string, unknown>, out: string[]) {
   for (const [index, one] of beats.entries()) {
     checkBeat(one, `/beats/${String(index)}`);
   }
-  for (const [index, one] of troubles.entries()) {
-    const path = `/troubles/${String(index)}`;
-    for (const key of ["from", "goOn"] as const) {
-      if (typeof one[key] === "string" && !steps.has(one[key])) {
-        out.push(`${path}/${key}: names a beat that is not in beats`);
+  // A trouble and a rule each start at a step, play their own beats, and
+  // go on from a step or stop.
+  for (const [name, list] of [
+    ["troubles", troubles],
+    ["rules", rules],
+  ] as const) {
+    for (const [index, one] of list.entries()) {
+      const path = `/${name}/${String(index)}`;
+      for (const key of ["from", "goOn"] as const) {
+        if (typeof one[key] === "string" && !steps.has(one[key])) {
+          out.push(`${path}/${key}: names a beat that is not in beats`);
+        }
       }
-    }
-    for (const [at, inner] of records(one.beats).entries()) {
-      checkBeat(inner, `${path}/beats/${String(at)}`);
+      for (const [at, inner] of records(one.beats).entries()) {
+        checkBeat(inner, `${path}/beats/${String(at)}`);
+      }
     }
   }
 }
@@ -1059,6 +1104,22 @@ export function checkScript(
     try {
       const played: Record<string, unknown> = { ...script };
       delete played.kit;
+      // A rule plays as a trouble does, from its step. Until the stage
+      // has its own way to play one, it is checked as one (slice 3a).
+      delete played.rules;
+      const rules = records(script.rules);
+      if (rules.length > 0) {
+        played.troubles = [
+          ...records(script.troubles),
+          ...rules.map((one) => ({
+            id: `rule-${String(one.id)}`,
+            label: one.when,
+            from: one.from,
+            ...(one.goOn === undefined ? {} : { goOn: one.goOn }),
+            beats: one.beats,
+          })),
+        ];
+      }
       const scene = compile(played as unknown as Script, {
         visitor: true,
         ...(job === undefined
