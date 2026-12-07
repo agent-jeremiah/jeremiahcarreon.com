@@ -232,11 +232,16 @@ export async function runEvals(options: RunOptions): Promise<RunResult> {
       // The first line starts the talk, so it answers nothing.
       let line = one.first;
       let offQuestion: boolean | undefined;
+      let saidRight = false;
       for (;;) {
         await say1(line, offQuestion);
         const partTwo = (plan as Talk["plan"]) !== null;
         if (reached() || one.offSubject === true || partTwo) break;
-        if (line === PICTURE_RIGHT) break;
+        // Saying the picture is right once may only get code's own "Is
+        // that close?". Twice in a row, and part two still not started,
+        // is the end.
+        if (line === PICTURE_RIGHT && saidRight) break;
+        saidRight = line === PICTURE_RIGHT;
         const next = nextLine(one, turns.at(-1)?.said ?? "", visitor);
         line = next.line;
         offQuestion = !next.answers;

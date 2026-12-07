@@ -82,7 +82,10 @@ describe("the eval harness", () => {
     const each = costOf(MODEL, usage);
     for (const [at, chore] of run.chores.entries()) {
       const calls = chore.calls;
-      expect(calls, chore.id).toBe(chores[at]?.lines.length);
+      // Words only, so one call a turn: the four answers, and the picture
+      // is right twice.
+      expect(calls, chore.id).toBe(chore.talk.length);
+      expect(chore.talk[0]?.visitor).toBe(chores[at]?.first);
       expect(chore.tokens).toEqual({
         input_tokens: 4000 * calls,
         output_tokens: 500 * calls,
@@ -149,7 +152,8 @@ describe("the eval harness", () => {
     writeResults(path, run);
     const written = readFileSync(path, "utf8");
     // One call for each of the chore's lines: words only, so no tool rounds.
-    const calls = CHORES[3]?.lines.length;
+    const calls = run.chores[0]?.talk.length;
+    expect(calls).toBe(run.calls);
     expect(JSON.parse(written)).toMatchObject({
       model: MODEL,
       ceiling: 1,

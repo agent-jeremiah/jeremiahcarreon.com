@@ -60,6 +60,21 @@ const sentences = (words: string) =>
 const questions = (words: string) =>
   sentences(words).filter((one) => one.endsWith("?"));
 
+/**
+ * A second question joined to the first by "and", in one sentence: "Does
+ * that match, and what starts it?" Group 1 is the second question.
+ */
+const JOINED =
+  /,\s*and\s+((?:what|who|whom|whose|how|when|where|which|why|does|do|did|is|are|was|were|can|could|would|will|should)\b.*\?)$/i;
+
+/** The second of two joined questions, made to stand alone. */
+const secondOf = (question: string): string | undefined => {
+  const second = JOINED.exec(question)?.[1];
+  return second === undefined
+    ? undefined
+    : `${second.charAt(0).toUpperCase()}${second.slice(1)}`;
+};
+
 /** A sentence that states hours, a sum the model must leave to code. */
 const SUM = /\b\d[\d,.]*\s*(hours?|hrs?)\b/i;
 
@@ -107,6 +122,8 @@ export function problemsOf(shape: Shape): string[] {
       problems.push("ask holds more than one question. Ask one question.");
     } else if (sentences(shape.ask).length > 1) {
       problems.push("ask is more than one sentence. Ask one question.");
+    } else if (secondOf(shape.ask) !== undefined) {
+      problems.push("ask joins two questions with and. Ask one question.");
     }
   }
   if (SUM.test(shape.say)) {
@@ -119,7 +136,8 @@ export function problemsOf(shape: Shape): string[] {
 
 /** A shape that broke the rules twice: the last question kept, and the rest dropped. */
 export function repaired(shape: Shape): Shape {
-  const kept = questions(`${shape.say} ${shape.ask ?? ""}`).at(-1);
+  const last = questions(`${shape.say} ${shape.ask ?? ""}`).at(-1);
+  const kept = last === undefined ? undefined : (secondOf(last) ?? last);
   const say = sentences(shape.say)
     .filter((one) => !one.endsWith("?") && !SUM.test(one))
     .join(" ");

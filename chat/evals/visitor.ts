@@ -49,9 +49,17 @@ export function nextLine(
   const question = lastQuestion(said);
   // What the chat asked about: whether the picture is right, a topic, or
   // nothing the visitor has an answer for.
+  // The topic whose word comes first in the question: "Does a person check
+  // the counts before they go into the stock system?" is about signing.
+  const first = TOPICS.map((topic) => ({
+    topic,
+    at: question.search(ASKS[topic]),
+  }))
+    .filter((one) => one.at !== -1)
+    .sort((a, b) => a.at - b.at)[0];
   const asked: Topic | "right" | null = RIGHT_ASK.test(question)
     ? "right"
-    : (TOPICS.find((topic) => ASKS[topic].test(question)) ?? null);
+    : (first?.topic ?? null);
   if (answers === undefined || open.length === 0 || asked === "right") {
     return {
       line: PICTURE_RIGHT,
