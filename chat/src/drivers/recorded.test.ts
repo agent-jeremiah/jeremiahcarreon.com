@@ -389,9 +389,12 @@ describe("the driver for a config", () => {
     expect(CONFIG.mode).toBe("recorded");
   });
 
-  test("says plainly that live comes in slice 2", () => {
+  // Slice 2 brings live mode. With no key it is refused, and says what is
+  // missing. This took the place of "says plainly that live comes in slice
+  // 2".
+  test("live with no key says plainly what is missing", () => {
     expect(() => driverFor({ mode: "live" }, { recordings: FIXTURES })).toThrow(
-      /slice 2/,
+      /ANTHROPIC_API_KEY/,
     );
   });
 });
