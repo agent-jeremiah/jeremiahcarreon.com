@@ -105,6 +105,9 @@ describe("the chat's rules", () => {
 
   test("say none of part two's words, which code writes", () => {
     expect(CHAT_RULES).not.toMatch(/Now let's plan|There are N questions/);
+    // Direction/28, small thing 3: the rules never tell the model how the
+    // page works, so it never tells the visitor.
+    expect(CHAT_RULES).not.toMatch(/The page does it/);
     expect(CHAT_RULES).not.toMatch(/failure plan is complete/i);
     expect(CHAT_RULES).not.toMatch(/failure plan is done/i);
     expect(CHAT_RULES).not.toMatch(/taps an answer/);

@@ -368,6 +368,39 @@ describe("turning a chore down", () => {
   });
 });
 
+// Direction/28, small thing 3: "The page works out the total." The model
+// said that to the PM. It is a note about how the site works, not about the
+// visitor's chore. It is sent back once, then dropped.
+describe("words about how the page works", () => {
+  test.each([
+    "Thanks. I passed your numbers to the page, which does the sum.",
+    "Got it. The page works out the total.",
+    "The site will add it up for you.",
+  ])("are sent back, then dropped: %s", async (say) => {
+    const driver = fakeDriver([
+      reply({ say, ask: "Who signs it?" }),
+      reply({ say, ask: "Who signs it?" }),
+    ]);
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat({ talk: talk(FIRST), script: null }, deps);
+    expect(driver.sent).toHaveLength(2);
+    expect(JSON.stringify(driver.sent[1]?.messages.at(-1))).toMatch(
+      /how the page works/i,
+    );
+    expect(JSON.stringify(shown(lines))).not.toMatch(/\bthe (page|site)\b/i);
+    expect(shown(lines)[0]).toMatch(/Who signs it\?$/);
+  });
+
+  test("words about the stage, where the picture is, are fine", async () => {
+    const driver = fakeDriver([
+      reply({ say: "The stage shows the normal run now.", ask: "Who signs?" }),
+    ]);
+    const { deps } = makeDeps({ driver });
+    await runChat({ talk: talk(FIRST), script: null }, deps);
+    expect(driver.sent).toHaveLength(1);
+  });
+});
+
 describe("an empty reply", () => {
   // Sonnet run 5: twice in the support talk the model called reply with
   // nothing to say, and the visitor saw an empty turn.

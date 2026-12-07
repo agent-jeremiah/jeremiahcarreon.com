@@ -296,6 +296,9 @@ describe("the checks", () => {
       "The card catalog is from another kit, so I'll use a cabinet.",
       "I'll call change_scene with two patches.",
       "The script's beats need a new cast member.",
+      // Direction/28, small thing 3.
+      "I passed your numbers to the page, which does the sum.",
+      "The page works out the total.",
     ]) {
       const talk = good();
       const second = talk.turns[1];
