@@ -80,6 +80,36 @@ describe("the generated file the Worker imports", () => {
   });
 });
 
+// Direction/27, experiment A: the chat's prompt may hold the shared kit
+// only, and the model reads a job's kit when it picks that job. An outside
+// agent may use it the same way. Routine.
+describe("get_kit", () => {
+  test("gives one kit, exactly as get_scene_format lists it", async () => {
+    for (const kit of scene.KITS as { kit: string }[]) {
+      const { isError, parts } = await call("get_kit", { kit: kit.kit });
+      expect(isError, kit.kit).toBe(false);
+      expect(parts).toHaveLength(1);
+      expect(JSON.parse(parts[0] ?? "")).toEqual(kit);
+    }
+  });
+
+  test("a kit it doesn't have gets the names of the ones it does, and nothing said back", async () => {
+    const { isError, text } = await call("get_kit", { kit: "no-such-kit" });
+    expect(isError).toBe(true);
+    expect(text).not.toContain("no-such-kit");
+    for (const kit of scene.KITS as { kit: string }[]) {
+      expect(text).toContain(kit.kit);
+    }
+  });
+
+  test("anything but one kit's name is refused", async () => {
+    for (const args of [{}, { kit: 3 }, { kit: "shared", more: true }]) {
+      const { isError } = await call("get_kit", args);
+      expect(isError, JSON.stringify(args)).toBe(true);
+    }
+  });
+});
+
 describe("get_scene_format", () => {
   test("gives a few words on how to use it, then the schema, the kits, and a worked example, each as JSON", async () => {
     const { isError, parts } = await call("get_scene_format");

@@ -70,7 +70,7 @@ async function call(
 }
 
 describe("the tools", () => {
-  test("lists fourteen tools, each with a closed schema and no place for a secret", async () => {
+  test("lists fifteen tools, each with a closed schema and no place for a secret", async () => {
     const body = await rpc("tools/list", {});
     const tools = (body.result as { tools: Record<string, unknown>[] }).tools;
     expect(tools.map((tool) => tool.name)).toEqual([
@@ -82,6 +82,7 @@ describe("the tools", () => {
       "plan_a_workflow",
       "get_sample_files",
       "get_scene_format",
+      "get_kit",
       "check_scene",
       "change_scene",
       "next_question",
