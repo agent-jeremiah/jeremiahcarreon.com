@@ -4,14 +4,14 @@
 // as a real MCP client, over plain HTTP on this machine's loopback
 // address, at the endpoint it is given.
 //
-// The key, when slice 2 brings the live driver, is read from an
-// environment variable by the command. It is never in the repo, never in
-// the bundle, and never on the agent's machine.
+// The key, for live mode, is read from ANTHROPIC_API_KEY in the command's
+// environment. It is never in the repo or the bundle, and never said back.
 
 import { handleChat } from "../../chat/src/handle.ts";
 import { configFrom, type ChatConfig } from "../../chat/src/config.ts";
 import { MemoryCounter } from "../../chat/src/counter.ts";
 import { driverFor } from "../../chat/src/drivers/index.ts";
+import { NO_KEY } from "../../chat/src/drivers/live.ts";
 import { recordNowhere } from "../../chat/src/record.ts";
 import { RECORDINGS } from "../../chat/src/recordings.ts";
 import type { Bundle } from "../../mcp/src/bundle-types.ts";
@@ -25,6 +25,8 @@ export interface StackOptions {
   bundle: Bundle;
   /** CHAT_MODE from the environment. */
   mode: string | undefined;
+  /** ANTHROPIC_API_KEY from the environment, for live mode. Never said back. */
+  apiKey?: string | undefined;
   /** Where the stack says what it is doing. Never anything a visitor sent. */
   say?: (line: string) => void;
 }
@@ -41,13 +43,17 @@ export function localHandlers(options: StackOptions): Stack {
     ...configFrom({ CHAT_MODE: options.mode }),
     mcpEndpoint: options.mcpEndpoint,
   };
-  if (config.mode === "live") {
-    say(
-      "The live driver comes in slice 2. This runs with recorded replies for now.",
-    );
+  if (
+    config.mode === "live" &&
+    (options.apiKey === undefined || options.apiKey === "")
+  ) {
+    say(`${NO_KEY} This runs with recorded replies.`);
     config = { ...config, mode: "recorded" };
   }
-  const driver = driverFor(config, { recordings: RECORDINGS });
+  const driver = driverFor(config, {
+    recordings: RECORDINGS,
+    apiKey: options.apiKey,
+  });
   const counter = new MemoryCounter();
   const transport = (request: Request) => fetch(request);
   return {

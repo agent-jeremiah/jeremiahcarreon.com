@@ -1,0 +1,3 @@
+# The eval runs write their results here. They are not committed.
+*
+!.gitignore

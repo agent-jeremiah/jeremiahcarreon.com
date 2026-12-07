@@ -6,6 +6,7 @@
   "scripts": {
     "bundle": "pnpm --filter mcp run bundle",
     "check": "tsc --noEmit",
+    "eval": "node evals/run.ts",
     "test": "pnpm --filter mcp run bundle && vitest run"
   },
   "devDependencies": {
@@ -14,5 +15,8 @@
     "typescript": "6.0.3",
     "vitest": "5.1.2",
     "wrangler": "4.166.0"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.17.0"
   }
 }

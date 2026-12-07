@@ -99,6 +99,21 @@ const rates = (
 ): Rates => ({ input, cacheWrite5m, cacheWrite1h, cacheRead, output });
 
 /**
+ * Thinking, per model (slice 2). Off where the model allows it, since the
+ * chat's replies are short and each tool round's words are its own. Haiku
+ * 5.5 takes disabled at effort high or below, its default being medium.
+ * Sonnet 5.5 turns it off with between_tools. Opus 5.5 is adaptive only,
+ * so it is left as the model has it. From the Claude API docs, read on
+ * 6 December 2026.
+ */
+export const THINKING: Readonly<Record<string, { type: string } | undefined>> =
+  {
+    "claude-haiku-5-5": { type: "disabled" },
+    "claude-sonnet-5-5": { type: "between_tools" },
+    "claude-opus-5-5": undefined,
+  };
+
+/**
  * The price table, read from the pricing page on the date below. For a
  * Haiku prompt over 100,000 tokens, the whole prompt counts, cache reads
  * and writes included, and every class takes the second tier.

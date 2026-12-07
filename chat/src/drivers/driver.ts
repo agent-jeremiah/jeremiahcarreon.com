@@ -5,6 +5,10 @@ import type { Usage } from "../cost.ts";
 
 export type Block =
   | { type: "text"; text: string }
+  // Thinking, as a live model sends it. The Worker never reads it, and
+  // sends it back unchanged in a tool round, as the API asks.
+  | { type: "thinking"; thinking: string; signature: string }
+  | { type: "redacted_thinking"; data: string }
   | { type: "tool_use"; id: string; name: string; input: unknown }
   | {
       type: "tool_result";
@@ -42,7 +46,7 @@ export interface ModelCall {
 }
 
 export interface ModelReply {
-  /** Text and tool_use only. */
+  /** Text and tool_use, and thinking from a live model. */
   content: Block[];
   stopReason:
     "end_turn" | "tool_use" | "max_tokens" | "refusal" | (string & {});

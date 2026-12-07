@@ -22,14 +22,16 @@ export interface Env {
   COUNTER: DurableObjectNamespace<Counter>;
   /** recorded or live. recorded unless set otherwise. */
   CHAT_MODE?: string;
+  /** The API key, for live mode. A secret, set by hand at Cloudflare. */
+  ANTHROPIC_API_KEY?: string;
 }
 
 const PATH = "/api/chat";
 
-/** A driver that can't answer, while the live driver waits for slice 2. */
+/** A driver that can't answer: live mode with no key. */
 const unavailable = (): Driver => ({
   mode: "live",
-  call: () => Promise.reject(new Error("The live driver comes in slice 2.")),
+  call: () => Promise.reject(new Error("Live mode has no key.")),
 });
 
 // Made once per instance, so the client, the system prompt, and the tools
@@ -45,7 +47,10 @@ function partsFor(env: Env) {
     const config = configFrom(env);
     let driver: Driver;
     try {
-      driver = driverFor(config, { recordings: RECORDINGS });
+      driver = driverFor(config, {
+        recordings: RECORDINGS,
+        apiKey: env.ANTHROPIC_API_KEY,
+      });
     } catch {
       driver = unavailable();
     }

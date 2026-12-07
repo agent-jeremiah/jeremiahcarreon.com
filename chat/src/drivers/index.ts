@@ -1,7 +1,8 @@
-// Picks the model's driver from the config. Slice 1 has recorded only.
+// Picks the model's driver from the config: recorded, or live (slice 2).
 
 import type { ChatConfig } from "../config.ts";
 import type { Driver } from "./driver.ts";
+import { liveDriver, NO_KEY } from "./live.ts";
 import { recordedDriver, type Recording } from "./recorded.ts";
 
 export type { Driver } from "./driver.ts";
@@ -10,15 +11,19 @@ export type { Driver } from "./driver.ts";
 export interface DriverEnv {
   /** The recorded talks, bundled at build time. */
   recordings: readonly Recording[];
-  // Slice 2 adds the API key here. It is a secret, set by hand at
-  // Cloudflare, and never in the repo, in wrangler.jsonc, or on this VM.
+  /**
+   * The API key, for live mode. A secret: set by hand at Cloudflare, or in
+   * the environment of the one command. Never in the repo or wrangler.jsonc.
+   */
+  apiKey?: string | undefined;
 }
 
-/** The driver for this config. live comes in slice 2, and throws until then. */
+/** The driver for this config. live with no key throws, and says what is missing. */
 export function driverFor(
   config: Pick<ChatConfig, "mode">,
   env: DriverEnv,
 ): Driver {
   if (config.mode === "recorded") return recordedDriver(env.recordings);
-  throw new Error("The live driver comes in slice 2. Use recorded.");
+  if (env.apiKey === undefined || env.apiKey === "") throw new Error(NO_KEY);
+  return liveDriver({ apiKey: env.apiKey });
 }

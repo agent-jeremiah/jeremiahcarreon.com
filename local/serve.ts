@@ -28,6 +28,7 @@ const stack = localHandlers({
   mcpEndpoint: `http://127.0.0.1:${String(port)}/mcp`,
   bundle,
   mode: process.env.CHAT_MODE,
+  apiKey: process.env.ANTHROPIC_API_KEY,
   say: (line) => {
     console.log(line);
   },
