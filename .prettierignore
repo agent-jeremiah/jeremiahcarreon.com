@@ -9,3 +9,9 @@ docs/design/mocks/
 
 # Kept in the shape GitHub's API returns it, so the two compare cleanly.
 .github/rulesets/
+
+# The two proofs from direction 33 have their own tools: Pint for the
+# Laravel page, gofmt for the program. Copies of other people's files,
+# like Alpine and Composer's lock, are kept exactly as they came.
+web/
+proof/

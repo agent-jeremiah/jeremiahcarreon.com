@@ -10,6 +10,10 @@ export default defineConfig(
     // Working files that wrangler leaves while it serves the site.
     "**/.wrangler/",
     "docs/design/mocks/",
+    // The two proofs from direction 33. Each has its own tools. The page's
+    // only script file is a copy of Alpine, kept as it came.
+    "web/",
+    "proof/",
   ]),
 
   js.configs.recommended,
