@@ -93,6 +93,19 @@ const n = (value: number) => String(value);
         data-taps
         hidden
       ></div>
+      <button type="button" class="skip-reel" data-skip-reel hidden>
+        Skip
+      </button>
+      <button
+        type="button"
+        class="plan-door"
+        aria-haspopup="dialog"
+        aria-controls="plan-sheet"
+        data-plan-door
+        hidden
+      >
+        Open your failure plan
+      </button>
       <p class="plan" role="status" aria-live="polite" data-plan hidden>
         <button
           type="button"
@@ -625,6 +638,35 @@ const n = (value: number) => String(value);
 
   .plan {
     margin: 0;
+  }
+
+  /* On a phone, while the reel plays: Skip. At N of N: the door to the
+     plan, under the closing line (direction/24, fixes 1 and 6). */
+  .skip-reel,
+  .plan-door {
+    justify-self: start;
+    min-height: 44px;
+    padding: 10px 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 14px;
+    background: transparent;
+    color: var(--ink);
+    font: 500 15px/1.35 var(--sans);
+    cursor: pointer;
+  }
+
+  .plan-door {
+    border-color: var(--accent);
+  }
+
+  .skip-reel:hover,
+  .plan-door:hover {
+    border-color: var(--accent);
+  }
+
+  .skip-reel[hidden],
+  .plan-door[hidden] {
+    display: none;
   }
 
   /* The plan line opens the sheet: it reads as a line, and acts as a button. */

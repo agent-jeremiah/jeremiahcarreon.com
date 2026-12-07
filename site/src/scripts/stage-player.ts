@@ -57,6 +57,12 @@ export interface StageHooks {
    * touched is in frame. Left out, the last close shot holds.
    */
   stopShot?: (trouble: string) => Change | undefined;
+  /**
+   * Whether a run opens straight on the first shot it plays, as on a
+   * phone, where the shot before it can show the whole cast too small to
+   * read. Left out, the run starts from the shot before its first step.
+   */
+  closeFirst?: () => boolean;
 }
 
 /** A short look at one trouble takes about this long, whatever its beats. */
@@ -117,6 +123,12 @@ export interface StageHandle {
     /** About how long it takes, in milliseconds. */
     ms?: number,
   ) => void;
+  /**
+   * Stops a run or a short look at once, and puts the stage back at its
+   * first step, not started. The camera stays where it is. A short look
+   * cut short hears false.
+   */
+  stop: () => void;
 }
 
 export function startStage(
@@ -652,6 +664,30 @@ export function startStage(
     schedule(time + HOLD * pace);
   }
 
+  /**
+   * The first shot a run from a step plays: in its steps up to the
+   * trouble, if it has one, and then in the trouble's beats.
+   */
+  const firstShot = (
+    index: number,
+    chosen?: Trouble,
+  ): Partial<Pose> | undefined => {
+    const from =
+      chosen === undefined
+        ? scene.steps.length
+        : steps.findIndex((one) => one.id === chosen.from);
+    const plays = [
+      ...scene.steps.slice(index, Math.max(from, index)),
+      ...(chosen?.beats ?? []),
+    ];
+    for (const one of plays) {
+      for (const frame of framesOf(one)) {
+        if (Object.hasOwn(frame.pose, CAMERA)) return frame.pose[CAMERA];
+      }
+    }
+    return undefined;
+  };
+
   /** A new run from a step, with a trouble in it or none. */
   const runFrom = (index: number, withTrouble?: Trouble, speed = 1) => {
     halt();
@@ -662,8 +698,14 @@ export function startStage(
     playing = true;
     trouble = withTrouble;
     beat = -1;
-    // Everything back to where it is before that step, then go.
-    place(poseAt(scene, index - 1), index === 0 ? "now" : "settle");
+    // Everything back to where it is before that step, then go. On a
+    // phone the camera starts on the run's first shot, so no frame shows
+    // the whole cast too small to read (direction/24, fix 2).
+    const before = poseAt(scene, index - 1);
+    const shot =
+      hooks.closeFirst?.() === true ? firstShot(index, withTrouble) : undefined;
+    if (shot !== undefined) before[CAMERA] = { ...before[CAMERA], ...shot };
+    place(before, index === 0 || shot !== undefined ? "now" : "settle");
     tapeUpTo(index - 1);
     at = index - 1;
     labelPlay();
@@ -1069,6 +1111,21 @@ export function startStage(
       );
       runTrouble(chosen, Math.max(Math.min(1, ms / own), 1 / FASTEST));
       previewDone = done;
+    },
+    stop: () => {
+      halt();
+      hideEnd();
+      closeSheets();
+      mark(0);
+      place(
+        Object.fromEntries(
+          Object.entries(poseAt(scene, -1)).filter(([name]) => name !== CAMERA),
+        ),
+        "settle",
+      );
+      tapeUpTo(-1);
+      started = false;
+      labelPlay();
     },
   };
 }
