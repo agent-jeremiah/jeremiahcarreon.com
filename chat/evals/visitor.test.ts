@@ -33,14 +33,27 @@ describe("the visitor in a live eval", () => {
     ["Which system do you type the counts into?", "systems"],
     ["Who checks the counts before they go in, if anyone?", "signs"],
     ["How long does it take, and how often do you do it?", "time"],
-    // Run 4: "system" came later in the question than "check", but was
-    // matched first, so the visitor answered about systems. The topic
-    // whose word comes first in the question wins.
+    // Runs 4 and 5: "system" and "list" are in most questions, since they
+    // name where things go. The visitor matched them first, and answered
+    // about systems when the chat asked who signs. Signing now comes first,
+    // then time, then the start, and systems last.
     [
       "Does a person check the counts before they go into the stock system?",
       "signs",
     ],
-    ["Which system holds the list a person checks?", "systems"],
+    [
+      "Before the notes go into the customer list, does a person look them over or sign them, or do they go in straight away?",
+      "signs",
+    ],
+    [
+      "Should a person look at any order before it goes into the warehouse system, or should none of them?",
+      "signs",
+    ],
+    ["Which system holds the shelf list?", "systems"],
+    [
+      "Where do the right answers about delivery times and returns live today?",
+      "systems",
+    ],
   ])("answers the topic the chat asks about: %s", (said, topic) => {
     const got = nextLine(CHORE, said, fresh());
     expect(got.topic).toBe(topic);

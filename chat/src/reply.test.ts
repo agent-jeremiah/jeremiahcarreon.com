@@ -10,6 +10,7 @@ import {
 } from "../test-fixtures/helpers.ts";
 import type { ModelReply } from "./drivers/driver.ts";
 import {
+  NO_REPLY,
   READY_ASK,
   READY_TAP,
   REPLY_TOOL,
@@ -261,6 +262,43 @@ describe("the time saved, by code", () => {
     });
   });
 
+  // Sonnet run 5: the model handed over the same numbers on later turns, and
+  // the warehouse visitor read the same sum twice.
+  test("code says the sum once in a talk, however often the numbers come", async () => {
+    const driver = fakeDriver([
+      reply({ say: "Thanks.", minutes: 8, perWeek: 150, ready: true }),
+    ]);
+    const { deps } = makeDeps({ driver });
+    const earlier = talk(
+      FIRST,
+      `Thanks. ${timeLine(8, 150)}\n\nWho reads a reply before it goes out?`,
+      "A team lead does.",
+    );
+    const { lines } = await runChat({ talk: earlier, script: null }, deps);
+    expect(shown(lines)).toEqual([`Thanks.\n\n${READY_ASK}`]);
+    expect(lines.some((line) => line.type === "time")).toBe(false);
+  });
+
+  test("new numbers are said again", async () => {
+    const driver = fakeDriver([
+      reply({ say: "Thanks.", minutes: 10, perWeek: 150 }),
+    ]);
+    const { deps } = makeDeps({ driver });
+    const earlier = talk(
+      FIRST,
+      `Thanks. ${timeLine(8, 150)}\n\nWho reads a reply before it goes out?`,
+      "Sorry, it's 10 minutes each.",
+    );
+    const { lines } = await runChat({ talk: earlier, script: null }, deps);
+    expect(shown(lines)).toEqual([`Thanks. ${timeLine(10, 150)}`]);
+    expect(lines).toContainEqual({
+      type: "time",
+      minutes: 10,
+      perWeek: 150,
+      minutesAWeek: 1500,
+    });
+  });
+
   test("a say that holds a sum of its own is sent back, then the sum is dropped", async () => {
     const summed = reply({
       say: "That's about 20 hours a week of reply time.",
@@ -272,6 +310,39 @@ describe("the time saved, by code", () => {
     const { lines } = await runChat({ talk: talk(FIRST), script: null }, deps);
     expect(JSON.stringify(driver.sent[1]?.messages.at(-1))).toMatch(/sum/i);
     expect(shown(lines)).toEqual([timeLine(8, 150)]);
+  });
+});
+
+describe("an empty reply", () => {
+  // Sonnet run 5: twice in the support talk the model called reply with
+  // nothing to say, and the visitor saw an empty turn.
+  test("is sent back once, and the next shape is shown", async () => {
+    const driver = fakeDriver([
+      reply({ say: "" }),
+      reply({ say: "Drawn.", ask: "What starts it?" }),
+    ]);
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat({ talk: talk(FIRST), script: null }, deps);
+    expect(driver.sent).toHaveLength(2);
+    expect(JSON.stringify(driver.sent[1]?.messages.at(-1))).toMatch(
+      /nothing to say/i,
+    );
+    expect(shown(lines)).toEqual(["Drawn.\n\nWhat starts it?"]);
+  });
+
+  test("twice gets the plain line, never an empty turn", async () => {
+    const driver = fakeDriver([reply({ say: "  " }), reply({ say: "" })]);
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat({ talk: talk(FIRST), script: null }, deps);
+    expect(shown(lines)).toEqual([NO_REPLY]);
+  });
+
+  test("a ready reply with no words of its own is not empty", async () => {
+    const driver = fakeDriver([reply({ say: "", ready: true })]);
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat({ talk: talk(FIRST), script: null }, deps);
+    expect(driver.sent).toHaveLength(1);
+    expect(shown(lines)).toEqual([READY_ASK]);
   });
 });
 
