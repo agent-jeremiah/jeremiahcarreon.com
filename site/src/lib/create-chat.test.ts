@@ -79,9 +79,7 @@ describe("what the page says while a visitor waits", () => {
   });
 
   test("a line it has nothing to say about leaves it as it is", () => {
-    expect(
-      waitLine({ type: "suggest", replies: ["Yes."] } as ChatEvent),
-    ).toBeUndefined();
+    expect(waitLine({ type: "suggest", replies: ["Yes."] })).toBeUndefined();
   });
 });
 
