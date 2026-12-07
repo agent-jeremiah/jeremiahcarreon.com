@@ -157,15 +157,30 @@ describe("the format is the script's", () => {
     expect(ON.length).toBeGreaterThan(0);
   });
 
+  // Direction/29: the schema had $defs that nothing referenced, 12,656
+  // characters of copies of the rules in its properties. Outside agents
+  // were sent them. Now it says each rule once.
+  test("says each rule once: no $defs, and no $ref", () => {
+    const text = JSON.stringify(SCRIPT_SCHEMA);
+    expect(text).not.toContain('"$defs"');
+    expect(text).not.toContain('"$ref"');
+    expect(text.length).toBeLessThan(15_000);
+  });
+
   test("a station is an object of the shared kit or of a folder that is on", () => {
-    expect(SCRIPT_SCHEMA.$defs.member.properties.object.enum).toEqual(
+    expect(SCRIPT_SCHEMA.properties.cast.items.properties.object.enum).toEqual(
       ALL_OBJECTS,
     );
   });
 
   test("a beat's verb is a shared verb or one of a folder's own", () => {
-    expect(SCRIPT_SCHEMA.$defs.beat.properties.verb.enum).toEqual(ALL_VERBS);
-    expect(SCRIPT_SCHEMA.$defs.step.properties.verb.enum).toEqual(ALL_VERBS);
+    expect(
+      SCRIPT_SCHEMA.properties.troubles.items.properties.beats.items.properties
+        .verb.enum,
+    ).toEqual(ALL_VERBS);
+    expect(SCRIPT_SCHEMA.properties.beats.items.properties.verb.enum).toEqual(
+      ALL_VERBS,
+    );
   });
 
   test("a kind of job is the shared sheet or one of a folder's own", () => {
@@ -342,9 +357,9 @@ describe("the kits, as a visitor's agent reads them", () => {
         ]);
       }
     }
-    expect(SCRIPT_SCHEMA.$defs.member.properties.object.description).toMatch(
-      /once in a scene/,
-    );
+    expect(
+      SCRIPT_SCHEMA.properties.cast.items.properties.object.description,
+    ).toMatch(/once in a scene/);
   });
 
   // The failure plan reads each station's role, and the check names an

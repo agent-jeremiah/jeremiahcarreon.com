@@ -7,9 +7,15 @@ import { CHAT_RULES } from "./prompt.ts";
 
 describe("the chat's rules", () => {
   test.each([
+    // Direction/29: no sketch before the visitor has named a chore. This
+    // was "Your first reply always draws".
     [
-      "the first reply draws with check_scene",
-      /first reply always draws[^\n]*check_scene/i,
+      "the first reply about a chore draws with check_scene",
+      /first reply about a chore draws[^\n]*check_scene/i,
+    ],
+    [
+      "no sketch before a chore is named, and a turn-down draws nothing",
+      /Draw nothing until the visitor has named a chore[^\n]*turnDown/i,
     ],
     [
       "in the shared kit or one job's kit",

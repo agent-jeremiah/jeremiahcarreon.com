@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   calls,
+  example,
   fakeDriver,
   makeDeps,
   runChat,
@@ -310,6 +311,61 @@ describe("the time saved, by code", () => {
     const { lines } = await runChat({ talk: talk(FIRST), script: null }, deps);
     expect(JSON.stringify(driver.sent[1]?.messages.at(-1))).toMatch(/sum/i);
     expect(shown(lines)).toEqual([timeLine(8, 150)]);
+  });
+});
+
+// Direction/29: Sonnet turned a birthday poem down, then drew a sketch
+// anyway. The shape gets a way to turn a chore down, and when the model
+// uses it, code shows no drawing from that turn.
+describe("turning a chore down", () => {
+  const POEM = "Can you write a birthday poem for my sister?";
+  const NO = {
+    say: "I can only help plan work here, so a poem is outside what I do.",
+    ask: "Is there a chore that eats your team's time?",
+    turnDown: true,
+  };
+  const scripts = (lines: Record<string, unknown>[]) =>
+    lines.filter((line) => line.type === "script");
+
+  test("the reply tool has turnDown, and says what it does", () => {
+    const properties = REPLY_TOOL.input_schema.properties as Record<
+      string,
+      { type?: string; description?: string }
+    >;
+    expect(properties.turnDown?.type).toBe("boolean");
+    expect(properties.turnDown?.description).toMatch(/no drawing/i);
+  });
+
+  test("a turn-down in a talk with no drawing yet shows its words, and no drawing from that turn", async () => {
+    const driver = fakeDriver([
+      calls([use("check_scene", { script: example() })]),
+      reply(NO),
+    ]);
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat({ talk: talk(POEM), script: null }, deps);
+    expect(driver.sent).toHaveLength(2);
+    expect(scripts(lines)).toEqual([]);
+    expect(shown(lines)).toEqual([`${NO.say}\n\n${NO.ask}`]);
+    expect(lines.at(-1)).toEqual({ type: "done" });
+  });
+
+  test("without a turn-down, the first drawing still comes, before the words", async () => {
+    const driver = fakeDriver([
+      calls([use("check_scene", { script: example() })]),
+      reply({ say: "Here is a first sketch.", ask: "What starts it?" }),
+    ]);
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat({ talk: talk(FIRST), script: null }, deps);
+    expect(scripts(lines)).toHaveLength(1);
+    const drawnAt = lines.findIndex((line) => line.type === "script");
+    const saidAt = lines.findIndex((line) => line.type === "text");
+    expect(drawnAt).toBeLessThan(saidAt);
+  });
+
+  test("a turn-down is never ready, and has no sum", () => {
+    expect(wordsOf({ ...NO, ready: true, minutes: 5, perWeek: 10 })).toBe(
+      `${NO.say}\n\n${NO.ask}`,
+    );
   });
 });
 

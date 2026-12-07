@@ -18,7 +18,8 @@ import { SECOND_EXAMPLE, SHORT_SCHEMA } from "./prompt-form.ts";
 //    of the full schema. The server's check still holds the full rules.
 //
 // Each is a setting, so the evals can run the prompt as it is, A, and A
-// and B, on the same code. As it is stays the default until the PM picks.
+// and B, on the same code. Direction/29 adopts A and B together as the
+// default. The prompt as it is stays as a setting, for the evals.
 // Serious: these decide what the model is told.
 
 type Kit = { kit: string; title: string; objects: { object: string }[] };
@@ -45,10 +46,19 @@ async function sent(prompt?: ChatConfig["prompt"]) {
   };
 }
 
-describe("the prompt as it is", () => {
-  test("is the default: the full schema, every kit, one example, and no get_kit", async () => {
-    expect(CONFIG.prompt).toEqual({ kits: "all", schema: "full" });
+describe("the default, from direction/29", () => {
+  test("is the short prompt: the shared kit only, get_kit, and the short schema", async () => {
+    expect(CONFIG.prompt).toEqual({ kits: "shared", schema: "short" });
     const { system, tools } = await sent();
+    expect(system).toContain(SHORT_SCHEMA);
+    expect(system).toContain(JSON.stringify(SHARED, null, 2));
+    expect(tools).toContain("get_kit");
+  });
+});
+
+describe("the prompt as it was, kept as a setting", () => {
+  test("the full schema, every kit, one example, and no get_kit", async () => {
+    const { system, tools } = await sent({ kits: "all", schema: "full" });
     expect(system).toContain(JSON.stringify(scene.SCRIPT_SCHEMA, null, 2));
     expect(system).toContain(JSON.stringify(scene.KITS, null, 2));
     expect(tools).not.toContain("get_kit");
@@ -81,15 +91,21 @@ describe("B: a short form of the schema", () => {
   });
 
   test("names every field a script may have, and every field of a beat", () => {
+    // Read from the schema's own properties: its $defs were copies, and
+    // direction/29 removes them.
+    type Items = { items: { properties: Record<string, unknown> } };
     const schema = scene.SCRIPT_SCHEMA as {
-      properties: Record<string, unknown>;
-      $defs: Record<string, { properties: Record<string, unknown> }>;
+      properties: Record<string, unknown> & {
+        cast: Items;
+        beats: Items;
+        troubles: Items;
+      };
     };
     const fields = [
       ...Object.keys(schema.properties),
-      ...Object.keys(schema.$defs.member?.properties ?? {}),
-      ...Object.keys(schema.$defs.step?.properties ?? {}),
-      ...Object.keys(schema.$defs.trouble?.properties ?? {}),
+      ...Object.keys(schema.properties.cast.items.properties),
+      ...Object.keys(schema.properties.beats.items.properties),
+      ...Object.keys(schema.properties.troubles.items.properties),
     ];
     for (const field of new Set(fields)) {
       expect(SHORT_SCHEMA, field).toMatch(new RegExp(`\\b${field}\\b`));
