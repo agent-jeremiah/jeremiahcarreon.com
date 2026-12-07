@@ -116,7 +116,7 @@ describe("the checks", () => {
     const talk = good();
     const script = planned() as { beats: { verb: string }[] };
     script.beats = script.beats.filter((one) => one.verb !== "sign");
-    talk.script = script as unknown as Script;
+    talk.script = script;
     expect(failed(talk)).toContain(
       "A person looks or signs before anything leaves",
     );
@@ -132,7 +132,7 @@ describe("the checks", () => {
     const script = planned() as { troubles: { goOn?: string }[] };
     const first = script.troubles[0];
     if (first !== undefined) first.goOn = "no-such-step";
-    lost.script = script as unknown as Script;
+    lost.script = script;
     expect(failed(lost)).toContain(
       "There is a trouble, and it ends somewhere sensible",
     );

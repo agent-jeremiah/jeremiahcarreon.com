@@ -153,7 +153,7 @@ describe("the live driver", () => {
         (error: unknown) => error,
       );
     expect(failed).toBeInstanceOf(Error);
-    expect(String((failed as Error).message)).not.toContain(KEY);
+    expect((failed as Error).message).not.toContain(KEY);
     expect(api.seen[0]?.key).toBe(KEY);
     expect(JSON.stringify(api.seen[0]?.otherHeaders)).not.toContain(KEY);
     expect(JSON.stringify(api.seen[0]?.body)).not.toContain(KEY);
