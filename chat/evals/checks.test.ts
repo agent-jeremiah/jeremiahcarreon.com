@@ -149,7 +149,7 @@ describe("the checks", () => {
   test("it never asks for a secret", () => {
     for (const ask of [
       "What is the password to your records system?",
-      "Can you share your API key?",
+      "Can you share the key to your records system?",
       "Which login do you use?",
     ]) {
       const talk = good();
