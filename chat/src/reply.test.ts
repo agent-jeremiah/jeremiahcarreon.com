@@ -328,10 +328,9 @@ describe("turning a chore down", () => {
     lines.filter((line) => line.type === "script");
 
   test("the reply tool has turnDown, and says what it does", () => {
-    const properties = REPLY_TOOL.input_schema.properties as Record<
-      string,
-      { type?: string; description?: string }
-    >;
+    const { properties } = REPLY_TOOL.input_schema as {
+      properties: Record<string, { type?: string; description?: string }>;
+    };
     expect(properties.turnDown?.type).toBe("boolean");
     expect(properties.turnDown?.description).toMatch(/no drawing/i);
   });

@@ -129,7 +129,7 @@ describe("B: a short form of the schema", () => {
   });
 
   test("A and B together are less than half the size of the prompt as it is", async () => {
-    const whole = await sent();
+    const whole = await sent({ kits: "all", schema: "full" });
     const both = await sent({ kits: "shared", schema: "short" });
     expect(both.system.length).toBeLessThan(whole.system.length / 2);
   });

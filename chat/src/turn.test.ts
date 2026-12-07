@@ -13,7 +13,9 @@ import {
   use,
 } from "../test-fixtures/helpers.ts";
 import { ERROR_TEXT } from "./handle.ts";
+import { CONFIG } from "./config.ts";
 import { CHAT_RULES } from "./prompt.ts";
+import { formatIn } from "./prompt-form.ts";
 import { DRAWN_NOW, NOTHING_DRAWN, TOOLS_SPENT } from "./turn.ts";
 
 // One turn, end to end: the page's request, the Worker's checks, a model
@@ -466,7 +468,10 @@ describe("what the model is sent", () => {
     await runChat({ talk: talk(FIRST), script: null }, deps);
     const system = driver.sent[0]?.system ?? [];
     expect(system[0]?.text).toBe(CHAT_RULES);
-    expect(system[1]?.text).toBe((await formatParts()).join("\n\n"));
+    // In the config's form: the short prompt since direction/29.
+    expect(system[1]?.text).toBe(
+      formatIn(await formatParts(), CONFIG.prompt).join("\n\n"),
+    );
   });
 
   test("the last system block and the last tool are marked for the cache, and nothing else", async () => {
@@ -478,8 +483,10 @@ describe("what the model is sent", () => {
       undefined,
       { type: "ephemeral" },
     ]);
-    // Five server tools, then reply, last, with the mark (direction/25).
+    // Five server tools, get_kit (direction/29), then reply, last, with
+    // the mark (direction/25).
     expect(sent?.tools.map((tool) => tool.cache_control)).toEqual([
+      undefined,
       undefined,
       undefined,
       undefined,

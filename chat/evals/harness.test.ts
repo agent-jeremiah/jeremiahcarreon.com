@@ -283,7 +283,8 @@ describe("the eval harness", () => {
       ceiling: 1,
       chores: CHORES.slice(3, 4),
     });
-    expect(plain.prompt).toEqual({ kits: "all", schema: "full" });
+    // The Worker's own: the short prompt since direction/29.
+    expect(plain.prompt).toEqual({ kits: "shared", schema: "short" });
   });
 
   // Direction/25: so the PM can open what each talk drew.
