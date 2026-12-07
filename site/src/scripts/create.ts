@@ -28,6 +28,8 @@ import {
   parseEvent,
   planLine,
   prepareSend,
+  WAITING,
+  waitLine,
   settleTalk,
   tapLine,
   type Answers,
@@ -88,6 +90,12 @@ function startChat(page: HTMLElement): void {
   // On a phone, while the reel plays: it ends the reel at once.
   const skip = find("[data-skip-reel]", HTMLButtonElement);
   const tapsBox = find("[data-taps]", HTMLElement);
+  // What is happening while a visitor waits (direction/28).
+  const waitingLine = find("[data-waiting]", HTMLElement);
+  const showWaiting = (words: string) => {
+    waitingLine.textContent = words;
+    waitingLine.hidden = words === "";
+  };
   const chipsBox = find("[data-chips]", HTMLElement);
   const chips = [...chipsBox.querySelectorAll<HTMLButtonElement>("button")];
   const over = find("[data-start-over]", HTMLButtonElement);
@@ -413,6 +421,7 @@ function startChat(page: HTMLElement): void {
     talk = ready.talk;
     showStarted();
     setBusy(true);
+    showWaiting(WAITING.sent);
 
     let reply = "";
     let bubble: HTMLElement | undefined;
@@ -436,6 +445,8 @@ function startChat(page: HTMLElement): void {
     };
     const handle = (event: ChatEvent | undefined) => {
       if (event === undefined || ended !== undefined) return;
+      const waiting = waitLine(event);
+      if (waiting !== undefined) showWaiting(waiting);
       switch (event.type) {
         case "start":
           showMode(event.mode);
@@ -586,6 +597,8 @@ function startChat(page: HTMLElement): void {
     if (turn.complete !== undefined && ended === "done") {
       door.hidden = !turn.complete;
     }
+    // However the turn ended, nobody is waiting now.
+    showWaiting("");
     setBusy(false);
     // The reel plays once the script is drawn. On a wide screen it plays
     // while the first call is up. On a phone it plays first, with the

@@ -362,6 +362,40 @@ export function prepareSend(
   };
 }
 
+/**
+ * What the line by the box says while a visitor waits (direction/28). The
+ * chat's words come at the end of a turn, so without it a long turn is a
+ * silent wait.
+ */
+export const WAITING = {
+  sent: "Drawing.",
+  checking: "Checking the drawing.",
+  planning: "Planning for what can go wrong.",
+  writing: "Writing back.",
+} as const;
+
+const DRAWING_TOOLS = ["check_scene", "change_scene"];
+
+/**
+ * The waiting line after a line of the stream: new words, "" to clear it,
+ * or undefined to leave it as it is.
+ */
+export function waitLine(event: ChatEvent): string | undefined {
+  switch (event.type) {
+    case "tool":
+      if (event.phase === "end") return WAITING.writing;
+      return DRAWING_TOOLS.includes(event.tool)
+        ? WAITING.checking
+        : WAITING.planning;
+    case "text":
+    case "done":
+    case "error":
+      return "";
+    default:
+      return undefined;
+  }
+}
+
 /** The progress line: "Failure plan: 4 of 11". */
 export const planLine = (answered: number, total: number): string =>
   `Your calls: ${String(answered)} of ${String(total)}`;

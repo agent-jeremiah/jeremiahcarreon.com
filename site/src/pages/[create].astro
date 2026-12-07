@@ -115,6 +115,8 @@ const n = (value: number) => String(value);
           data-open-plan
         ></button>
       </p>
+      <!-- What is happening while a visitor waits (direction/28). -->
+      <p class="waiting" aria-live="polite" data-waiting hidden></p>
       <form class="box" data-box>
         <label class="hide" for="create-message">
           Your message
@@ -512,6 +514,13 @@ const n = (value: number) => String(value);
 
   .under .short {
     display: none;
+  }
+
+  .waiting {
+    margin: 0;
+    color: var(--quiet);
+    font-size: 13px;
+    line-height: 1.45;
   }
 
   .closed p {

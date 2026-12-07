@@ -15,6 +15,8 @@ export interface Turn {
   tools?: string[];
   /** On a live model: true when the visitor's line did not answer the question asked. */
   offQuestion?: boolean;
+  /** Seconds from send to the turn's last line, to a tenth (direction/28). */
+  seconds?: number;
 }
 
 /** The drawing's own words, which mean nothing to a visitor: working notes said aloud. */

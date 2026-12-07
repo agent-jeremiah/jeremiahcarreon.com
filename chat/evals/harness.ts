@@ -36,6 +36,8 @@ export interface RunOptions {
   chores: readonly Chore[];
   /** How the prompt is made. The Worker's own when left out. */
   prompt?: PromptForm;
+  /** The time, in milliseconds. Date.now when left out. */
+  clock?: () => number;
   /** Says how each chore went, as the run goes. */
   say?: (line: string) => void;
 }
@@ -83,6 +85,7 @@ class CeilingReached extends Error {}
 export async function runEvals(options: RunOptions): Promise<RunResult> {
   const { model, ceiling, say = () => undefined } = options;
   const prompt = options.prompt ?? CONFIG.prompt;
+  const clock = options.clock ?? Date.now;
   const run = {
     calls: 0,
     tokens: NO_USAGE,
@@ -141,7 +144,16 @@ export async function runEvals(options: RunOptions): Promise<RunResult> {
   };
 
   /** One turn, as the page sends it. The lines of its stream, read. */
-  async function turn(body: unknown): Promise<Record<string, unknown>[]> {
+  /** One turn, and the seconds from send to its last line, to a tenth. */
+  async function turn(
+    body: unknown,
+  ): Promise<{ lines: Record<string, unknown>[]; seconds: number }> {
+    const sent = clock();
+    const lines = await turnLines(body);
+    return { lines, seconds: Math.round((clock() - sent) / 100) / 10 };
+  }
+
+  async function turnLines(body: unknown): Promise<Record<string, unknown>[]> {
     const response = await handleChat(
       new Request("https://jeremiahcarreon.com/api/chat", {
         method: "POST",
@@ -181,7 +193,7 @@ export async function runEvals(options: RunOptions): Promise<RunResult> {
 
     const take = (
       visitor: string,
-      lines: Record<string, unknown>[],
+      { lines, seconds }: { lines: Record<string, unknown>[]; seconds: number },
       offQuestion?: boolean,
     ): void => {
       const said = lines
@@ -210,6 +222,7 @@ export async function runEvals(options: RunOptions): Promise<RunResult> {
         said,
         drew,
         tools,
+        seconds,
         ...(offQuestion === undefined ? {} : { offQuestion }),
       });
       talk.push({ role: "visitor", text: visitor });
