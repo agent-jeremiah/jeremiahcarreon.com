@@ -1,0 +1,11 @@
+Invoice,Customer,Due date,Amount due,Notes
+INV-1001,Example Supply Co,2025-03-14,"$1,240.00",Sample data
+INV-1002,Sample Hardware Co,04/30/2025,385.50,Sample data
+INV-1003,Demo Bakery Co,2025-06-01,$92.75,Sample data
+INV-1004,Example Supply Co,2025-08-15,0.00,Paid in full
+INV-1005,Placeholder Freight Co,09/01/2025,"$4,310.20",Sample data
+INV-1006,Demo Bakery Co,2030-01-15,$150.00,Not due yet
+INV-1007,Sample Hardware Co,06/30/2030,"$2,000.00",Not due yet
+INV-1008,Placeholder Freight Co,sometime soon,$75.00,This row has a bad date
+INV-1009,Example Print Co,2025-11-20,$0,Paid in full
+INV-1010,Example Print Co,2025-12-01,610.40,Sample data
