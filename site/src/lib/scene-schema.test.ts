@@ -230,6 +230,22 @@ describe("the format is the script's", () => {
     );
   });
 
+  // Direction/24, fix 3: the step where someone signs can say who, as a
+  // role. The failure plan's questions and captions use it.
+  test("a signing step may say who signs, as a role in a few words", () => {
+    const signed = example();
+    at(signed.beats, 5).signer = "the doctor";
+    expect(checkScript(signed)).toEqual({ ok: true });
+    const empty = example();
+    at(empty.beats, 5).signer = "";
+    expect(problemsOf(empty)).toContain("/beats/5/signer: must not be empty");
+    const long = example();
+    at(long.beats, 5).signer = "the doctor who made the referral, or a nurse";
+    expect(problemsOf(long)).toContain(
+      "/beats/5/signer: must be at most 40 characters",
+    );
+  });
+
   // Raised from 24 in slice 1d: with no cap on questions (direction/16),
   // prior authorization's own workflow already needs 30.
   test("a failure plan has room: up to 64 troubles", () => {

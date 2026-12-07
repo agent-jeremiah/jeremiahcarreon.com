@@ -11,7 +11,7 @@ import type { ModelReply } from "./drivers/driver.ts";
 import { recordedDriver } from "./drivers/recorded.ts";
 import {
   GOT_IT,
-  PLAN_COMPLETE,
+  planDone,
   planOpening,
   TAP_NOT_TAKEN,
   TYPED_IN_RECORDED,
@@ -146,12 +146,17 @@ describe("a tap never calls the model", () => {
       deps,
     );
     expect(driver.sent).toHaveLength(0);
-    expect(words(lines)).toBe(PLAN_COMPLETE);
+    // Direction/24, fix 6: the counts, and the door to the plan.
+    expect(words(lines)).toBe(
+      "Your failure plan is done. 9 calls made, 18 built in.",
+    );
     const plan = lineOf(lines, "plan") as {
       answered: number;
       total: number;
       complete: boolean;
+      builtIn?: number;
     };
+    expect(words(lines)).toBe(planDone(plan.total, plan.builtIn ?? -1));
     expect(plan.complete).toBe(true);
     expect(plan.answered).toBe(plan.total);
     expect(lineOf(lines, "question")).toBeUndefined();
@@ -318,7 +323,7 @@ describe("the sheet's rows", () => {
 
 // Direction/20: "Two hundred tap paths through each plan, picked with a
 // fixed seed. On every step the words, the answers on show, and the count
-// agree." And "complete" only at N of N.
+// agree." And "complete" only at N of N, which is "done" now.
 describe("two hundred tap paths through each plan", () => {
   test.each(["clinic-referrals", "store-orders", "office-invoices"])(
     "%s: on every step the words, the answers on show, and the count agree",
@@ -372,18 +377,22 @@ describe("two hundred tap paths through each plan", () => {
             answered: number;
             total: number;
             complete: boolean;
+            builtIn?: number;
           };
           const said = words(lines);
           given = Object.keys(answers).length;
           // The count is the answers given, and the server's own total.
           expect(plan.answered, where).toBe(given);
           expect(plan.total, where).toBe(opening.total);
-          // "Complete" only at N of N.
-          expect(/complete/i.test(said), where).toBe(
+          // "Done" only at N of N (direction/24, fix 6, as "complete" was).
+          expect(/\bdone\b/i.test(said), where).toBe(
             plan.answered === plan.total,
           );
           if (plan.complete) {
-            expect(said, where).toBe(PLAN_COMPLETE);
+            expect(said, where).toBe(
+              planDone(plan.total, opening.builtIn ?? -1),
+            );
+            expect(plan.builtIn, where).toBe(opening.builtIn);
             expect(lineOf(lines, "question"), where).toBeUndefined();
             break;
           }
@@ -522,6 +531,20 @@ describe("entering part two", () => {
       ),
     );
     expect(drawn.troubles?.length).toBe(first.builtIn);
+  });
+
+  // Direction/24, fix 6: "Your failure plan is done. 9 calls made, 18
+  // built in." The PM's words, with the server's counts.
+  test("the closing line says the server's counts, in the right words for one or many", () => {
+    expect(planDone(9, 18)).toBe(
+      "Your failure plan is done. 9 calls made, 18 built in.",
+    );
+    expect(planDone(1, 1)).toBe(
+      "Your failure plan is done. 1 call made, 1 built in.",
+    );
+    expect(planDone(0, 4)).toBe("Your failure plan is done. 4 built in.");
+    expect(planDone(2, 0)).toBe("Your failure plan is done. 2 calls made.");
+    expect(planDone(0, 0)).toBe("Your failure plan is done.");
   });
 
   test("the opening says the server's counts in plain words", () => {
