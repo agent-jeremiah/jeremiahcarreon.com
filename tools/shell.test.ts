@@ -206,7 +206,12 @@ describe("this repo", () => {
     expect(found.filter((name) => name.includes("node_modules"))).toEqual([]);
   });
 
-  test("ShellCheck finds nothing in them", () => {
+  // ShellCheck reads all 13 scripts in about 0.8 seconds on the agent's
+  // machine. On GitHub's runner it took 2.2 to 4.1 seconds over 12 runs,
+  // and 5.4 on #116 at c6a85fc, while every package's tests ran at once.
+  // The time is the runner's, not ShellCheck's, so this one gets 20
+  // seconds, as the real-shell tests did in #110 (direction/29).
+  test("ShellCheck finds nothing in them", { timeout: 20_000 }, () => {
     const result = checkShell(top);
     expect(result.lines.slice(0, 1)).toEqual([
       `ShellCheck read ${String(shellScriptsIn(top).length)} shell scripts and found nothing.`,
