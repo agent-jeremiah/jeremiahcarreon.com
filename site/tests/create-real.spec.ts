@@ -7,6 +7,7 @@ import { recordNowhere } from "../../chat/src/record.ts";
 import { RECORDINGS } from "../../chat/src/recordings.ts";
 import { handle } from "../../mcp/src/server.ts";
 import { CHIPS } from "../src/data/create-chips.ts";
+import { KIT, type KitObject } from "../src/kit/kit.ts";
 // The server's copy of the scene code: the site's needs Vite to load.
 import { EXAMPLE_SCRIPT, encodeScript } from "../../mcp/src/generated/scene.js";
 
@@ -401,4 +402,90 @@ test.describe("what the first sketch draws", () => {
       }
     });
   }
+});
+
+// A visitor with two systems, such as a calendar and a price sheet, needs
+// a second system object. The shared kit has four more beside the records
+// cabinet. A link with all five draws each one, and every part its kit
+// entry names is drawn once, so the player can find it by its name alone.
+const SYSTEMS = ["wall-calendar", "sheet-board", "ledger", "card-index"];
+const SHARED_KIT: Readonly<Record<string, KitObject>> = KIT;
+const step = (id: string, verb: string, at: string, caption: string) => ({
+  id,
+  title: caption.replace(/\.$/, ""),
+  caption,
+  verb,
+  at,
+});
+/** A script with the cabinet and the four new systems. Sample data only. */
+const FIVE_SYSTEMS = {
+  cast: [
+    { id: "desk", object: "front-desk", label: "Desk" },
+    { id: "records", object: "cabinet", label: "Records" },
+    { id: "dates", object: "wall-calendar", label: "Dates" },
+    { id: "prices", object: "sheet-board", label: "Prices" },
+    { id: "money", object: "ledger", label: "Money" },
+    { id: "contacts", object: "card-index", label: "Contacts" },
+    { id: "agent", object: "robot", label: "The agent" },
+  ],
+  beats: [
+    step("ask", "press", "desk", "A customer asks for a booking."),
+    step("records", "deliver", "records", "It checks the records."),
+    step("dates", "deliver", "dates", "It checks the free dates."),
+    step("prices", "deliver", "prices", "It looks up the price."),
+    step("money", "deliver", "money", "It notes the deposit."),
+    step("contacts", "deliver", "contacts", "It finds the customer."),
+  ],
+  troubles: [
+    {
+      id: "dates-slow",
+      label: "The calendar is slow",
+      from: "dates",
+      beats: [{ caption: "No answer.", verb: "wait", at: "dates" }],
+    },
+  ],
+};
+
+test.describe("the shared kit's systems on the stage", () => {
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "wait" });
+  });
+
+  test("a link with the cabinet and the four new systems draws each one, left to right, with every part its kit names", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await withTheRealChat(page);
+    await page.goto(`/create#scene=${encodeScript(FIVE_SYSTEMS)}`);
+    const stage = page.locator("[data-create-stage]");
+    await expect(stage.locator("[data-place]").first()).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.locator("[data-log]")).not.toContainText(
+      "can't be played",
+    );
+    const lefts: number[] = [];
+    for (const object of ["cabinet", ...SYSTEMS]) {
+      const place = FIVE_SYSTEMS.cast.find((one) => one.object === object);
+      const drawing = stage.locator(
+        `[data-cast='base'] [data-place="${place?.id ?? ""}"] [data-object="${object}"]`,
+      );
+      await expect(drawing, object).toHaveCount(1);
+      await expect(drawing, object).toBeVisible();
+      const box = await drawing.boundingBox();
+      expect(box?.width ?? 0, object).toBeGreaterThan(20);
+      expect(box?.height ?? 0, object).toBeGreaterThan(20);
+      lefts.push(box?.x ?? 0);
+      expect(Object.hasOwn(SHARED_KIT, object), object).toBe(true);
+      const kit = SHARED_KIT[object];
+      expect(kit.role, object).toBe("system");
+      for (const part of Object.keys(kit.parts)) {
+        await expect(
+          stage.locator(`[data-shots] [data-part="${part}"]`),
+          `${object}: ${part}`,
+        ).toHaveCount(1);
+      }
+    }
+    expect(lefts).toEqual([...lefts].sort((a, b) => a - b));
+  });
 });

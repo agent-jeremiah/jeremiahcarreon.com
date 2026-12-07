@@ -597,6 +597,118 @@ describe("one folder per script", () => {
   });
 });
 
+// A visitor with two systems, such as a calendar and a price sheet, needs
+// a second system object, since an object may stand once in a scene. The
+// shared kit has four more systems beside the records cabinet. Each must
+// pass the check in a visitor's script, with a trouble standing at it,
+// next to the cabinet. Serious: the server hands out a link only for a
+// script that passes.
+describe("the shared kit's systems, in a visitor's script", () => {
+  const SYSTEMS = ["wall-calendar", "sheet-board", "ledger", "card-index"];
+  const shared = () => at(KITS, 0);
+
+  test("the agent reads four more systems in the shared kit, each with its plain name and line", () => {
+    const systems = shared().objects.filter((one) => one.role === "system");
+    expect(systems.map((one) => one.object)).toEqual(["cabinet", ...SYSTEMS]);
+    for (const one of systems) {
+      expect(one.line.length, one.object).toBeGreaterThan(30);
+      expect(one.line, one.object).not.toMatch(/[—;]/);
+    }
+  });
+
+  /** The worked example, with one more system after its records, and a trouble at it. */
+  const withSystem = (object: string, verbs: string[]) => {
+    const script = example();
+    const records = script.cast.findIndex((one) => one.object === "cabinet");
+    script.cast.splice(records + 1, 0, {
+      id: "sys",
+      object,
+      label: "Dates",
+    });
+    script.beats.splice(2, 0, {
+      id: "check",
+      title: "Check it",
+      caption: "It checks the second system.",
+      verb: "deliver",
+      at: "sys",
+    });
+    script.troubles.push({
+      id: "sys-trouble",
+      label: "The second system fails",
+      from: "check",
+      beats: verbs.map((verb) => ({
+        caption: `The second system: ${verb}.`,
+        verb,
+        at: "sys",
+      })),
+    });
+    return script;
+  };
+
+  test.each(SYSTEMS)(
+    "%s passes, with the cabinet, and a trouble at it that waits, alerts, and tries again",
+    (object) => {
+      expect(
+        checkScript(withSystem(object, ["wait", "alert", "retry"])),
+      ).toEqual({ ok: true });
+    },
+  );
+
+  test.each(SYSTEMS)(
+    "%s passes with a request that comes twice, and with work at it",
+    (object) => {
+      expect(checkScript(withSystem(object, ["stamp", "work"]))).toEqual({
+        ok: true,
+      });
+    },
+  );
+
+  test("all four, and the cabinet, pass in one scene, each with a trouble at it", () => {
+    const script = example();
+    const records = script.cast.findIndex((one) => one.object === "cabinet");
+    const labels = ["Dates", "Prices", "Money", "Contacts"];
+    // A cast has at most eight stations, so the way out makes room.
+    script.cast = script.cast.filter((one) => one.object !== "way-out");
+    script.beats = script.beats.filter((one) => one.verb !== "send");
+    delete (script as Record<string, unknown>).ways;
+    script.cast.splice(
+      records + 1,
+      0,
+      ...SYSTEMS.map((object, index) => ({
+        id: `sys${String(index)}`,
+        object,
+        label: labels[index] ?? "",
+      })),
+    );
+    expect(script.cast.length).toBeLessThanOrEqual(
+      SCRIPT_SCHEMA.properties.cast.maxItems,
+    );
+    script.troubles.push(
+      ...["orders", ...SYSTEMS.map((_, index) => `sys${String(index)}`)].map(
+        (station) => ({
+          id: `${station}-slow`,
+          label: "It is slow",
+          from: "find",
+          beats: [
+            { caption: "No answer.", verb: "wait", at: station },
+            { caption: "It tries again.", verb: "retry", at: station },
+          ],
+        }),
+      ),
+    );
+    expect(checkScript(script)).toEqual({ ok: true });
+  });
+
+  test("an object in no kit that shows it holds records is offered every shared system", () => {
+    const script = example();
+    at(script.cast, 1).object = "spaceship";
+    const problem = onlyProblemAt(script, "/cast/1/object");
+    for (const object of ["cabinet", ...SYSTEMS]) {
+      expect(problem, object).toContain(`${object} (`);
+    }
+  });
+});
+
 // Direction/28 and 29, slice 3a: a chore has rules, the ifs in it. A rule
 // is one "if" in the visitor's own words: when, then, the step it sits at,
 // and the other way the run goes from there. The script holds them, so the
@@ -767,7 +879,7 @@ describe("a refused object says what to use instead", () => {
     const script = visitor("sql-reporting");
     at(script.cast, 0).object = "card-catalog";
     expect(onlyProblemAt(script, "/cast/0/object")).toBe(
-      "/cast/0/object: the card catalog is in the kit data-warehouse-chat-bot (Data warehouse pipelines and a company chat bot). The script's kit is sql-reporting. For a system that holds records, the shared kit has cabinet (the records cabinet). The kit sql-reporting has database (the database).",
+      "/cast/0/object: the card catalog is in the kit data-warehouse-chat-bot (Data warehouse pipelines and a company chat bot). The script's kit is sql-reporting. For a system that holds records, the shared kit has cabinet (the records cabinet), wall-calendar (the wall calendar), sheet-board (the spreadsheet board), ledger (the ledger), and card-index (the card index). The kit sql-reporting has database (the database).",
     );
   });
 
@@ -844,7 +956,7 @@ describe("what it finds wrong, by where it is", () => {
         at(s.cast, 1).object = "spaceship";
       },
       // Its label is Order records, so it is a system that holds records.
-      "/cast/1/object: spaceship is in no kit. For a system that holds records, the shared kit has cabinet (the records cabinet).",
+      "/cast/1/object: spaceship is in no kit. For a system that holds records, the shared kit has cabinet (the records cabinet), wall-calendar (the wall calendar), sheet-board (the spreadsheet board), ledger (the ledger), and card-index (the card index).",
     ],
     [
       "a verb no kit has",
