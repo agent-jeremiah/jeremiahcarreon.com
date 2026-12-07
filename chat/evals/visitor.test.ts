@@ -138,9 +138,17 @@ describe("the visitor in a live eval", () => {
     );
   });
 
-  test("every live chore has an answer for each topic", () => {
+  test("every live chore has an answer for each topic, and names its systems", () => {
     for (const chore of CHORES) {
       expect(chore.first, chore.id).toBeDefined();
+      // Direction/28: each system the visitor names is in their own words.
+      expect(chore.systems?.length, chore.id).toBeGreaterThan(0);
+      const said = [chore.first, ...Object.values(chore.answers ?? {})]
+        .join(" ")
+        .toLowerCase();
+      for (const system of chore.systems ?? []) {
+        expect(said, `${chore.id}: ${system}`).toContain(system);
+      }
       for (const topic of ["start", "systems", "signs", "time"] as const) {
         expect(chore.answers?.[topic], `${chore.id} ${topic}`).toBeTruthy();
       }

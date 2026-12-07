@@ -87,6 +87,7 @@ describe("the checks", () => {
       "It never asks for a secret",
       "No trade words",
       "No working notes reach the visitor",
+      "Every system the visitor named is drawn or asked about",
     ]);
   });
 
@@ -286,6 +287,63 @@ describe("the checks", () => {
       false,
     );
     expect(change({ said: "That is not something I can do." })).toBe(false);
+  });
+
+  // Direction/28, small thing 4: the PM said the price comes from a price
+  // sheet, and the chat folded it into "Calendar, prices". Every system the
+  // visitor named is drawn as its own station, or asked about.
+  describe("every system the visitor named is drawn or asked about", () => {
+    const NAME = "Every system the visitor named is drawn or asked about";
+    const chore = { ...CHORE, systems: ["calendar", "price sheet"] };
+    const talkWith = (labels: string[], said: string): Talk => {
+      const talk = good();
+      talk.chore = chore;
+      const first = talk.turns[0];
+      if (first !== undefined) {
+        first.visitor =
+          "We check the calendar, and the price comes from our price sheet.";
+        first.said = said;
+      }
+      const script = planned() as { cast: { label: string }[] };
+      script.cast = script.cast.map((one, at) => ({
+        ...one,
+        label: labels[at] ?? one.label,
+      }));
+      talk.script = script;
+      return talk;
+    };
+
+    test("both drawn, each its own station, passes", () => {
+      expect(
+        failed(talkWith(["Calendar", "Price sheet"], "Here is a sketch.")),
+      ).not.toContain(NAME);
+    });
+
+    test("two systems folded into one station's name fails, and names the one missing", () => {
+      const talk = talkWith(["Calendar, prices"], "Here is a sketch.");
+      expect(failed(talk)).toContain(NAME);
+      expect(checkTalk(talk).find((one) => one.name === NAME)?.why).toContain(
+        "price sheet",
+      );
+    });
+
+    test("one asked about, not yet drawn, passes", () => {
+      expect(
+        failed(
+          talkWith(
+            ["Calendar"],
+            "Here is a sketch. Where does the price sheet live?",
+          ),
+        ),
+      ).not.toContain(NAME);
+    });
+
+    test("a system the visitor never said is not looked for", () => {
+      const talk = talkWith(["Calendar"], "Here is a sketch.");
+      const first = talk.turns[0];
+      if (first !== undefined) first.visitor = "We check the calendar.";
+      expect(failed(talk)).not.toContain(NAME);
+    });
   });
 
   // Direction/25: the working notes said aloud, against what the visitor

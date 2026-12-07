@@ -13,6 +13,11 @@ describe("the chat's rules", () => {
       "the first reply about a chore draws with check_scene",
       /first reply about a chore draws[^\n]*check_scene/i,
     ],
+    // Direction/28, small thing 4.
+    [
+      "every system named is drawn or asked about before ready, each its own station",
+      /Before you set ready, draw or ask about every system the visitor named[^\n]*its own station/i,
+    ],
     [
       "no sketch before a chore is named, and a turn-down draws nothing",
       /Draw nothing until the visitor has named a chore[^\n]*turnDown/i,
