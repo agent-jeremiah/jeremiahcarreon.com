@@ -53,6 +53,8 @@ interface RobotDesk extends CallObject {
 }
 
 const CALL_DESK = {
+  name: "the desk phone",
+  role: "start",
   line: "A desk phone with a sound wave over it while a call is on, and a recorder beside it. When the call ends, the wave goes flat and a cassette pops out.",
   width: 440,
   anchor: 220,
@@ -103,6 +105,8 @@ const CALL_DESK = {
 } as const satisfies KitObject;
 
 const ROBOT_DESK = {
+  name: "the robot at a desk",
+  role: "agent",
   line: "The agent: the site's robot at a desk, with a clipboard. A slot in the desk takes a recording in, and a transcript rolls out. It checks, writes up, and asks a person when it can't tell.",
   width: 600,
   anchor: 300,
@@ -192,6 +196,8 @@ const ROBOT_DESK = {
 } as const satisfies RobotDesk;
 
 const TEAM_BOARD = {
+  name: "the team board",
+  role: "out",
   line: "A team board on a stand, with cards pinned to it and one place free, and a manager's phone beside it with a bell. Work that is done is pinned here.",
   width: 460,
   anchor: 200,

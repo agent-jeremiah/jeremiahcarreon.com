@@ -35,6 +35,7 @@ import {
   WAYS,
   type JobKindSpec,
   type KitObject,
+  type Role,
 } from "../kit/kit";
 import {
   compile,
@@ -139,6 +140,8 @@ export const KITS = ALL_KITS.map((kit) => ({
   title: kit.title,
   objects: Object.entries(kit.objects).map(([object, one]) => ({
     object,
+    name: one.name,
+    role: one.role,
     line: one.line,
   })),
   kinds: Object.entries(kit.kinds).map(([kind, one]) => ({
@@ -551,6 +554,9 @@ function against(value: unknown, rule: Rule, path: string, out: string[]) {
       return;
     }
     if (rule.enum !== undefined) {
+      // An object no kit has is the kit check's to say, with what to use
+      // instead. The whole list of every kit's objects only invites more.
+      if (rule.enum === ALL_OBJECTS) return;
       if (!rule.enum.includes(value)) {
         out.push(`${at}: must be one of ${rule.enum.join(", ")}`);
       }
@@ -628,33 +634,161 @@ const records = (value: unknown) =>
 const ownerOf = (name: string, sort: "objects" | "verbs" | "kinds") =>
   FOLDER_KITS.find((kit) => Object.hasOwn(kit[sort], name));
 
+/** Items as plain words: a, b, and c. */
+const and = (items: readonly string[]) =>
+  items.length < 3
+    ? items.join(" and ")
+    : `${items.slice(0, -1).join(", ")}, and ${items.at(-1) ?? ""}`;
+
+/** How the check says a role, before what the shared kit has for it. */
+const FOR_ROLE: Record<Role, string | undefined> = {
+  start: "For where the work starts",
+  system: "For a system that holds records",
+  agent: "For the agent",
+  person: "For a person who looks or signs",
+  out: "For the way the work goes out",
+  other: undefined,
+};
+
+/**
+ * Words in an object's id or label that show its role, for an object no
+ * kit has. A word shows one role only. An object whose words show none,
+ * or more than one, has a role that can't be told.
+ */
+const ROLE_HINTS: Partial<Record<Role, readonly string[]>> = {
+  start: ["start", "button", "trigger", "request", "intake", "caller"],
+  system: [
+    "system",
+    "records",
+    "record",
+    "database",
+    "db",
+    "cabinet",
+    "files",
+    "crm",
+    "erp",
+    "ehr",
+    "server",
+    "storage",
+    "spreadsheet",
+    "ledger",
+    "archive",
+  ],
+  agent: ["agent", "robot", "bot", "ai", "assistant"],
+  person: [
+    "person",
+    "human",
+    "manager",
+    "staff",
+    "clerk",
+    "reviewer",
+    "approver",
+    "nurse",
+    "doctor",
+    "supervisor",
+  ],
+  out: ["out", "outbox", "mail", "mailbox", "email", "fax", "printer", "send"],
+};
+
+/** The role an object no kit has shows by its id and label, if one. */
+function roleShownBy(object: string, label: unknown): Role | undefined {
+  const words = `${object} ${typeof label === "string" ? label : ""}`
+    .toLowerCase()
+    .split(/[^a-z0-9]+/);
+  const shown = (Object.keys(ROLE_HINTS) as Role[]).filter((role) =>
+    ROLE_HINTS[role]?.some((hint) => words.includes(hint)),
+  );
+  return shown.length === 1 ? shown[0] : undefined;
+}
+
+/** A kit's objects as plain words: each id, and its name. */
+const objectsIn = (objects: [string, KitObject][]) =>
+  and(objects.map(([object, one]) => `${object} (${one.name})`));
+
+/**
+ * What to use in place of an object: what the shared kit has for its role,
+ * and what the script's own kit has. If the role can't be told, every
+ * object in each.
+ */
+function useInstead(role: Role | undefined, own: Kit | undefined): string {
+  const forRole = (kit: Kit) =>
+    Object.entries(kit.objects).filter(
+      ([, one]) => role === undefined || one.role === role,
+    );
+  const shared = forRole(SHARED_KIT);
+  const words = role === undefined ? undefined : FOR_ROLE[role];
+  const said = [
+    role === undefined
+      ? `The shared kit has ${objectsIn(shared)}.`
+      : words === undefined || shared.length === 0
+        ? `The shared kit has nothing in its place. It has ${objectsIn(Object.entries(SHARED_KIT.objects))}.`
+        : `${words}, the shared kit has ${objectsIn(shared)}.`,
+  ];
+  const mine = own === undefined ? [] : forRole(own);
+  if (own !== undefined && mine.length > 0) {
+    said.push(`The kit ${own.kit} has ${objectsIn(mine)}.`);
+  }
+  return said.join(" ");
+}
+
 /**
  * Each object, verb, and kind of job must come from the shared kit or from
- * the script's own kit. Names no kit has are the schema's to report.
+ * the script's own kit. An object or a verb from another kit, or an object
+ * no kit has, is told what to use instead. Verbs and kinds no kit has are
+ * the schema's to report.
  */
 function kitCheck(script: Record<string, unknown>, out: string[]) {
   const own = kitNamed(script.kit);
+  const scriptsKit =
+    own === undefined
+      ? "The script names no kit."
+      : `The script's kit is ${own.kit}.`;
+  const sharedVerbs = Object.keys(SHARED_KIT.verbs);
+  const ownVerbs = Object.keys(own?.verbs ?? {}).filter(
+    (verb) => !sharedVerbs.includes(verb),
+  );
+  const verbsInstead = [
+    `The shared kit has ${and(sharedVerbs)}.`,
+    ...(own !== undefined && ownVerbs.length > 0
+      ? [`The kit ${own.kit} also has ${and(ownVerbs)}.`]
+      : []),
+  ].join(" ");
   const fits = (
     name: unknown,
     sort: "objects" | "verbs" | "kinds",
     path: string,
+    label?: unknown,
   ) => {
     if (typeof name !== "string") return;
     if (Object.hasOwn(SHARED_KIT[sort], name)) return;
     if (own !== undefined && Object.hasOwn(own[sort], name)) return;
     const owner = ownerOf(name, sort);
-    if (owner === undefined) return;
-    out.push(
-      own === undefined
-        ? `${path}: comes from the kit ${owner.kit}, and the script names no kit`
-        : `${path}: comes from the kit ${owner.kit}, and the script's kit is ${own.kit}`,
-    );
+    const where = (kit: Kit) =>
+      `is in the kit ${kit.kit} (${kit.title}). ${scriptsKit}`;
+    if (sort === "objects") {
+      const object = entry(owner?.objects, name);
+      out.push(
+        owner === undefined || object === undefined
+          ? `${path}: ${name} is in no kit. ${useInstead(roleShownBy(name, label), own)}`
+          : `${path}: ${object.name} ${where(owner)} ${useInstead(object.role, own)}`,
+      );
+    } else if (owner === undefined) {
+      return;
+    } else if (sort === "verbs") {
+      out.push(`${path}: ${name} ${where(owner)} ${verbsInstead}`);
+    } else {
+      out.push(
+        own === undefined
+          ? `${path}: comes from the kit ${owner.kit}, and the script names no kit`
+          : `${path}: comes from the kit ${owner.kit}, and the script's kit is ${own.kit}`,
+      );
+    }
   };
   fits(script.job, "kinds", "/job");
   const seen = new Set<string>();
   for (const [index, one] of records(script.cast).entries()) {
     const path = `/cast/${String(index)}/object`;
-    fits(one.object, "objects", path);
+    fits(one.object, "objects", path, one.label);
     if (typeof one.object !== "string") continue;
     // The player finds each part by its name alone, and two of one object
     // would share every name.

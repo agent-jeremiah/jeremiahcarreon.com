@@ -423,6 +423,8 @@ describe("a job's own verbs", () => {
 describe("a job's own objects and job kind", () => {
   const box: KitObject = {
     line: "A plain box, for this test.",
+    name: "the box",
+    role: "other",
     width: 200,
     anchor: 100,
     height: 200,

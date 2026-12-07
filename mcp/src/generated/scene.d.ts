@@ -4,11 +4,14 @@
 // check can read the server before anything is built. A test in
 // src/scenes.test.ts checks that the built file gives exactly these names.
 
+/** What a station is to the work, from each kit object in the site's kit data. */
+export type Role = "start" | "system" | "agent" | "person" | "out" | "other";
+
 /** A kit as a visitor's agent reads it. */
 export interface KitLines {
   kit: string;
   title: string;
-  objects: { object: string; line: string }[];
+  objects: { object: string; name: string; role: Role; line: string }[];
   kinds: { kind: string; line: string; forms: string[] }[];
   verbs: { verb: string; line: string }[];
 }

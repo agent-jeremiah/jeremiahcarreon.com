@@ -35,6 +35,8 @@ export const isGate = (kit: KitObject): kit is GateObject => "cutout" in kit;
 export const hasTray = (kit: KitObject): kit is TrayObject => "tray" in kit;
 
 const CART_STORE = {
+  name: "the shop with a cart",
+  role: "start",
   line: "A small shop with an awning, and a cart in front of it. Orders roll out of the cart, and receipts come back to it.",
   width: 250,
   anchor: 125,
@@ -72,6 +74,8 @@ const CART_STORE = {
 } as const satisfies KitObject;
 
 const API_GATE = {
+  name: "the gate booth",
+  role: "agent",
   line: "An API's gate: a booth with a cut-out in the shape of an order, a barrier arm, and a stamp arm. It lets in a request of the right shape, once.",
   width: 420,
   anchor: 200,
@@ -110,6 +114,8 @@ const API_GATE = {
 } as const satisfies GateObject;
 
 const ERP_CABINET = {
+  name: "the ERP cabinet",
+  role: "system",
   line: "The ERP: a tall cabinet of records with a ledger book open on top, a slot to take orders in, and a tray with a clock where an order waits.",
   width: 300,
   anchor: 150,
@@ -184,6 +190,8 @@ const ERP_CABINET = {
 } as const satisfies TrayObject;
 
 const ANTENNA = {
+  name: "the antenna",
+  role: "out",
   line: "An antenna on a mast. It sends word out, in rings that pulse from its tip.",
   width: 180,
   anchor: 90,
@@ -226,6 +234,8 @@ const ANTENNA = {
 } as const satisfies KitObject;
 
 const WAREHOUSE = {
+  name: "the small warehouse",
+  role: "system",
   line: "A small warehouse with a roller door. Its windows light when word reaches it.",
   width: 230,
   anchor: 115,
@@ -251,6 +261,8 @@ const WAREHOUSE = {
 } as const satisfies KitObject;
 
 const OFFICE = {
+  name: "the office building",
+  role: "system",
   line: "A small office building with rows of windows, such as accounts. Its windows light when word reaches it.",
   width: 200,
   anchor: 100,

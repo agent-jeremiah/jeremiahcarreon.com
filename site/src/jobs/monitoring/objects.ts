@@ -93,6 +93,8 @@ export const WIRE = { rise: 24, lift: 34, drop: 30 } as const;
 export const WIRE_YS = [300, 395, 490] as const;
 
 const SERVICE_RACK = {
+  name: "the service rack",
+  role: "system",
   line: "A rack of three small services, each a box with a heartbeat light. Each sends its pulse along a wire to the next station's dials.",
   width: 280,
   anchor: 90,
@@ -162,6 +164,8 @@ const SERVICE_RACK = {
 } as const satisfies WiredObject;
 
 const DASHBOARD_WALL = {
+  name: "the dashboard",
+  role: "system",
   line: "A dashboard on a stand: three dials and a line graph. It can give way to a log strip, where one line lights.",
   width: 420,
   anchor: 210,
@@ -219,6 +223,8 @@ const DASHBOARD_WALL = {
 } as const satisfies GaugedObject;
 
 const ON_CALL_PHONE = {
+  name: "the on-call phone",
+  role: "person",
   line: "A phone on a small table, for the person on call. It buzzes with an alert, and a person's hand taps it to take it.",
   width: 300,
   anchor: 150,

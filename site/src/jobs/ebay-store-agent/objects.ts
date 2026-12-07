@@ -10,6 +10,8 @@ import type { Change } from "../../lib/stage";
 export const OBJECTS = {
   storefront: {
     line: "A shop front with an awning, a bell over the door, and a window row of small boxes that shows the stock. Orders and questions come out of its door.",
+    name: "the shop front",
+    role: "start",
     width: 400,
     anchor: 190,
     height: 370,
@@ -59,6 +61,8 @@ export const OBJECTS = {
   },
   shelf: {
     line: "A shelf of boxes: the stock in the back room. A box lights when it is picked.",
+    name: "the stock shelf",
+    role: "system",
     width: 250,
     anchor: 125,
     height: 320,
@@ -95,6 +99,8 @@ export const OBJECTS = {
   },
   conveyor: {
     line: "A short belt that carries a box into a bay with a sign over it. The sign is the label the script gives it.",
+    name: "the conveyor belt",
+    role: "out",
     width: 400,
     anchor: 180,
     height: 198,
@@ -122,6 +128,8 @@ export const OBJECTS = {
   },
   "person-desk": {
     line: "A person at a desk, drawn as a round-headed figure, with a hand that holds a stamp. Decisions that need a person go here.",
+    name: "the manager's desk",
+    role: "person",
     width: 320,
     anchor: 150,
     height: 320,

@@ -16,6 +16,8 @@
 // No trade word from our side: a visitor here knows their chore and not
 // software. TRADE_WORDS is the list a test holds every word against.
 
+import { KITS, type Role } from "./generated/scene.js";
+
 /** Words the chat and the catalog never use first, from direction/16. */
 export const TRADE_WORDS = [
   "api",
@@ -28,63 +30,16 @@ export const TRADE_WORDS = [
   "payload",
 ] as const;
 
-/** What a station is, for the plan: where the work starts, a system, and so on. */
-export type Role = "start" | "system" | "agent" | "person" | "out" | "other";
+export type { Role };
 
-/** Every kit object's role. A test holds that every object in every kit has one. */
-export const ROLES: Readonly<Record<string, Role>> = {
-  // The shared kit.
-  "front-desk": "start",
-  cabinet: "system",
-  robot: "agent",
-  "writing-desk": "person",
-  "way-out": "out",
-  "robot-counter": "agent",
-  "label-printer": "out",
-  // Data warehouse pipelines and a chat bot.
-  sources: "system",
-  "wash-arch": "agent",
-  warehouse: "system",
-  "card-catalog": "system",
-  "chat-window": "start",
-  // The eBay store agent.
-  storefront: "start",
-  shelf: "system",
-  conveyor: "out",
-  "person-desk": "person",
-  // Real-time inventory sync.
-  "count-shelf": "system",
-  "gear-hub": "agent",
-  "marketplace-a": "system",
-  "marketplace-b": "system",
-  "marketplace-c": "system",
-  "waiting-tray": "other",
-  // Monitoring and observability.
-  "service-rack": "system",
-  "dashboard-wall": "system",
-  "on-call-phone": "person",
-  // REST APIs for ERP and order management.
-  "cart-store": "start",
-  "api-gate": "agent",
-  "erp-cabinet": "system",
-  antenna: "out",
-  "warehouse-building": "system",
-  office: "system",
-  // RMA photo review.
-  "customer-phone": "start",
-  "robot-bench": "agent",
-  "rule-book": "system",
-  chutes: "out",
-  // Sales call analysis.
-  "call-desk": "start",
-  "robot-desk": "agent",
-  "team-board": "out",
-  // SQL reporting.
-  asker: "start",
-  database: "system",
-  easel: "out",
-  calendar: "other",
-};
+/**
+ * Every kit object's role: where the work starts, a system, and so on.
+ * Each object carries its own in the site's kit data, so the scene check
+ * reads the same roles when it says what to use instead of an object.
+ */
+export const ROLES: Readonly<Record<string, Role>> = Object.fromEntries(
+  KITS.flatMap((kit) => kit.objects.map((one) => [one.object, one.role])),
+);
 
 /** Where a beat of a trouble happens, by what it is to the step asked about. */
 export type Where = "step" | "system" | "agent" | "first";
