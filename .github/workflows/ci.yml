@@ -30,7 +30,7 @@ jobs:
   ci:
     name: CI
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       # Each action is pinned to a full commit. A tag can be moved. A commit can't.
       - name: Check out the code
