@@ -70,6 +70,9 @@ type App struct {
 
 	done     chan struct{}
 	doneOnce sync.Once
+
+	opened     chan struct{} // closes when the browser first opens the page
+	openedOnce sync.Once
 }
 
 // shownList is the list and message the page showed. Send sends exactly this.
@@ -103,6 +106,7 @@ func NewApp(c Config) (*App, error) {
 		idleLimit: c.IdleLimit,
 		page:      page,
 		done:      make(chan struct{}),
+		opened:    make(chan struct{}),
 	}
 	a.lastSeen = a.now()
 
@@ -134,6 +138,9 @@ func newToken() string {
 func (a *App) Done() <-chan struct{} { return a.done }
 
 func (a *App) stop() { a.doneOnce.Do(func() { close(a.done) }) }
+
+// Opened closes when the browser first opens the page with the token.
+func (a *App) Opened() <-chan struct{} { return a.opened }
 
 // checkIdle stops the program after a quiet spell. main calls it on a timer.
 func (a *App) checkIdle() {
@@ -185,6 +192,7 @@ func (a *App) Handler() http.Handler {
 				SameSite: http.SameSiteStrictMode,
 			})
 			a.touch()
+			a.openedOnce.Do(func() { close(a.opened) })
 			http.Redirect(w, r, "/", http.StatusSeeOther)
 			return
 		}
@@ -347,9 +355,15 @@ func (a *App) handleFile(w http.ResponseWriter, r *http.Request) {
 		Line   int    `json:"line"`
 		Reason string `json:"reason"`
 	}
+	type twoWay struct {
+		Line int    `json:"line"`
+		Text string `json:"text"`
+		Read string `json:"read"`
+	}
 	reply := struct {
 		Overdue     []row     `json:"overdue"`
 		Skipped     []skipped `json:"skipped"`
+		TwoWay      []twoWay  `json:"two_way_dates"`
 		NotDue      int       `json:"not_due"`
 		Paid        int       `json:"paid"`
 		Rows        int       `json:"rows"`
@@ -358,7 +372,7 @@ func (a *App) handleFile(w http.ResponseWriter, r *http.Request) {
 		AlreadySent bool      `json:"already_sent"`
 		SentAt      string    `json:"sent_at"`
 	}{
-		Overdue: []row{}, Skipped: []skipped{},
+		Overdue: []row{}, Skipped: []skipped{}, TwoWay: []twoWay{},
 		NotDue: p.NotDue, Paid: p.Paid, Rows: p.Rows,
 		Total:   formatMoney(p.TotalCents(), a.settings.Currency),
 		Message: shown.message,
@@ -369,6 +383,9 @@ func (a *App) handleFile(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, s := range p.Skipped {
 		reply.Skipped = append(reply.Skipped, skipped{s.Line, s.Reason})
+	}
+	for _, d := range p.TwoWay {
+		reply.TwoWay = append(reply.TwoWay, twoWay{d.Line, d.Text, d.Read.Format("January 2, 2006")})
 	}
 	if shown.fingerprint != "" {
 		if at, sent, err := a.store.LastSent(shown.fingerprint); err == nil && sent {

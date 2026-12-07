@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -32,13 +33,23 @@ type Skipped struct {
 	Reason string
 }
 
+// TwoWayDate is a due date that could be read month first or day first,
+// such as 03/04/2026. The program reads it month first. The page lists
+// these so the person sees how each was read.
+type TwoWayDate struct {
+	Line int
+	Text string
+	Read time.Time
+}
+
 // Pick is the result of reading one file.
 type Pick struct {
 	Overdue []Invoice // most days late first
 	Skipped []Skipped
-	NotDue  int // rows that are fine but not late enough
-	Paid    int // rows with nothing left to pay
-	Rows    int // data rows, not counting the header
+	TwoWay  []TwoWayDate // in file order
+	NotDue  int          // rows that are fine but not late enough
+	Paid    int          // rows with nothing left to pay
+	Rows    int          // data rows, not counting the header
 }
 
 // TotalCents adds up what the overdue invoices owe.
@@ -118,16 +129,16 @@ func PickOverdue(r io.Reader, s Settings, today time.Time) (Pick, error) {
 			skip("This row is missing columns.")
 			continue
 		}
-		num := strings.TrimSpace(rec[idx[0]])
-		customer := strings.TrimSpace(rec[idx[1]])
-		dueText := strings.TrimSpace(rec[idx[2]])
-		amountText := strings.TrimSpace(rec[idx[3]])
+		num := oneLine(rec[idx[0]])
+		customer := oneLine(rec[idx[1]])
+		dueText := oneLine(rec[idx[2]])
+		amountText := oneLine(rec[idx[3]])
 
 		if num == "" {
 			skip("This row has no invoice number.")
 			continue
 		}
-		due, ok := parseDate(dueText)
+		due, twoWay, ok := parseDate(dueText)
 		if !ok {
 			if dueText == "" {
 				skip("This row has no due date.")
@@ -150,6 +161,9 @@ func PickOverdue(r io.Reader, s Settings, today time.Time) (Pick, error) {
 			continue
 		}
 		seen[num] = true
+		if twoWay {
+			p.TwoWay = append(p.TwoWay, TwoWayDate{Line: line, Text: dueText, Read: due})
+		}
 
 		if cents <= 0 {
 			p.Paid++
@@ -181,14 +195,39 @@ func dateOnly(t time.Time) time.Time {
 	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
 }
 
-// parseDate reads 2026-11-30 or 11/30/2026 (and 1/5/2026).
-func parseDate(s string) (time.Time, bool) {
-	for _, layout := range []string{"2006-01-02", "1/2/2006"} {
-		if t, err := time.Parse(layout, s); err == nil {
-			return t, true
-		}
+// parseDate reads 2026-11-30 or 11/30/2026 (and 1/5/2026), month first.
+// twoWay is true when the day and month could swap and still make a date
+// that is not the same one, as in 03/04/2026.
+func parseDate(s string) (t time.Time, twoWay, ok bool) {
+	if t, err := time.Parse("2006-01-02", s); err == nil {
+		return t, false, true
 	}
-	return time.Time{}, false
+	if t, err := time.Parse("1/2/2006", s); err == nil {
+		return t, t.Day() <= 12 && t.Day() != int(t.Month()), true
+	}
+	return time.Time{}, false, false
+}
+
+// oneLine keeps a value from the file on one line. Line breaks, tabs, and
+// other control characters become spaces, runs of spaces become one, and
+// marks that flip the direction of text are dropped. A line break inside a
+// quoted field could otherwise start a heading or a quote in chat.
+func oneLine(s string) string {
+	s = strings.Map(func(r rune) rune {
+		switch {
+		case isDirectionMark(r):
+			return -1
+		case unicode.IsControl(r):
+			return ' '
+		}
+		return r
+	}, s)
+	return strings.Join(strings.Fields(s), " ")
+}
+
+func isDirectionMark(r rune) bool {
+	return r == '؜' || r == '‎' || r == '‏' ||
+		(r >= '‪' && r <= '‮') || (r >= '⁦' && r <= '⁩')
 }
 
 var amountPattern = regexp.MustCompile(`^(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$`)

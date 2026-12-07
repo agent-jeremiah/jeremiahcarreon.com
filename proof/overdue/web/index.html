@@ -20,6 +20,7 @@
       <h2><span class="num">1</span> Pick your invoice file</h2>
       <p>Choose the CSV file you exported from your invoicing app. Its first line must name these columns: {{range $i, $c := .Columns}}{{if $i}}, {{end}}{{$c}}{{end}}.</p>
       <p>An invoice counts as overdue when it is {{.DaysLate}} or more days past its due date and still has money due. The file stays on this computer.</p>
+      <p>It reads due dates written as 2026-11-30 or as 11/30/2026. A date like 03/04/2026 could mean March 4 or April 3. This program reads the month first, so that one is March 4, 2026. Every date that could be read two ways is listed in step 3, so you can check it.</p>
       <label for="file">Your invoice file</label>
       <input type="file" id="file" accept=".csv,text/csv">
       <p id="file-status" class="status" role="status"></p>
@@ -59,6 +60,11 @@
         <div id="skipped" hidden>
           <h3>Rows the program skipped</h3>
           <ul id="skipped-rows"></ul>
+        </div>
+        <div id="two-way" hidden>
+          <h3>Dates that could be read two ways</h3>
+          <p>The program read these month first. If your invoicing app writes the day first, these dates are wrong. Export the file with dates written like 2026-03-04 instead.</p>
+          <ul id="two-way-rows"></ul>
         </div>
         <div id="message-wrap" hidden>
           <h3>The exact message it will send</h3>

@@ -116,6 +116,15 @@
     });
     $("skipped").hidden = d.skipped.length === 0;
 
+    var twoWay = $("two-way-rows");
+    twoWay.textContent = "";
+    d.two_way_dates.forEach(function (t) {
+      var li = document.createElement("li");
+      li.textContent = "Line " + t.line + ": " + t.text + " was read as " + t.read + ".";
+      twoWay.appendChild(li);
+    });
+    $("two-way").hidden = d.two_way_dates.length === 0;
+
     $("message").textContent = d.message;
     $("message-wrap").hidden = !d.message;
 
