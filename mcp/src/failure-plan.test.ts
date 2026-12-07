@@ -564,6 +564,50 @@ describe("who hears, and how", () => {
   });
 });
 
+// Direction/28, small thing 1: "The person who started it hears" means
+// nothing for a run that starts on a timer. Nobody started it. So a timed
+// run is never offered an answer that names whoever started it, in who
+// hears, or when the signer says no. Who hears then has one answer left,
+// the person in charge, and is built in. Serious: it decides what a
+// visitor is asked.
+describe("a timed run", () => {
+  const timed = () => ({ ...clinic(), timer: "Every Monday at 9" });
+  const starterWords = /started it|both of them/i;
+
+  test("is never offered whoever started it, nor both of them", async () => {
+    const plan = await next(timed());
+    for (const row of rowsOf(plan)) {
+      for (const one of row.question.answers) {
+        expect(one.label, row.id).not.toMatch(starterWords);
+      }
+    }
+  });
+
+  test("who hears is built in, as the person in charge", async () => {
+    const plan = await next(timed());
+    expect(plan.sheet.calls.map((one) => one.id)).not.toContain("who-hears-0");
+    const who = rowsOf(plan).find((one) => one.id === "who-hears-0");
+    expect(who?.question.answers.map((one) => one.id)).toEqual(["in-charge"]);
+  });
+
+  test("when the signer says no, the person in charge hears, and it is still the recommended answer", async () => {
+    const plan = await next(timed());
+    const no = rowsOf(plan).find((one) => one.id.startsWith("sign-no-"));
+    expect(no?.question.answers).toEqual([
+      expect.objectContaining({ id: "tell-in-charge", recommended: true }),
+    ]);
+  });
+
+  test("a run a person starts keeps every answer", async () => {
+    const plan = await next(clinic());
+    const who = rowsOf(plan).find((one) => one.id === "who-hears-0");
+    expect(who?.question.answers.map((one) => one.id)).toEqual([
+      "in-charge",
+      "starter",
+    ]);
+  });
+});
+
 // Direction/21: blanks become settings. Each value is an answer, with its
 // own test in the sample (direction/22, test every value we offer).
 describe("settings", () => {
