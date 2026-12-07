@@ -113,6 +113,24 @@ const PAGE = /\bthe (page|site)\b/i;
  */
 export const LATER = /\blater\b|\bnext part\b|\bpart two\b/i;
 
+/**
+ * A claim of a drawing made this turn: "I drew", "I've added", "Here is a
+ * first sketch". "The picture already shows that" and "I changed nothing"
+ * are not claims (direction/30).
+ */
+const CLAIM =
+  /\bI(?:'ve| have)? (?:drew|drawn|draw|sketched|added|put|changed|updated|moved)\b(?! nothing)|\bhere is (?:a|the|your) (?:first )?(?:sketch|picture|drawing|guess)\b/i;
+
+/** Whether words claim a drawing was made. */
+export const claimsDrawing = (say: string): boolean => CLAIM.test(say);
+
+/** Why a reply that claims a drawing is sent back. */
+export const CLAIMED_DRAWING =
+  "Nothing was drawn this turn: every check failed. Don't say you drew it. Say it isn't drawn yet, and ask your question.";
+
+/** What code says when the model claims a drawing twice that never landed. */
+export const NOT_DRAWN_YET = "I could not draw that yet.";
+
 /** Sentences a repair drops: about the page, or promising later. */
 const dropped = (one: string) => PAGE.test(one) || LATER.test(one);
 

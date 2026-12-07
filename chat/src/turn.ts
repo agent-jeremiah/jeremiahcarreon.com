@@ -37,6 +37,9 @@ import {
   problemsOf,
   repaired,
   rulesFirst,
+  claimsDrawing,
+  CLAIMED_DRAWING,
+  NOT_DRAWN_YET,
   RULES_ASKED,
   REPLY_TOOL,
   saidBefore,
@@ -485,6 +488,8 @@ async function playTurn(
     asked: null,
   };
   const spent = { calls: 0, told: false };
+  // Whether a good drawing landed this turn (direction/30).
+  const landing = { landed: false };
 
   /**
    * Runs one server tool, with its lines on the tape, and moves on what the
@@ -535,6 +540,7 @@ async function playTurn(
         tool === "change_scene" && typeof args.caption === "string"
           ? args.caption.trim()
           : "";
+      landing.landed = true;
       hold.draw({
         type: "script",
         script: drawn.script,
@@ -803,7 +809,12 @@ async function playTurn(
     for (const use of working) results.push(await runTool(use));
     if (speaking !== undefined && !part.answered && part.asked === null) {
       const shape = shapeOf(speaking.input);
-      const problems = problemsOf(shape);
+      // Direction/30: a reply may not claim a drawing when none landed.
+      const falseClaim = !landing.landed && claimsDrawing(shape.say);
+      const problems = [
+        ...problemsOf(shape),
+        ...(falseClaim ? [CLAIMED_DRAWING] : []),
+      ];
       if (problems.length > 0 && !sentBack) {
         // Sent back once, with the reason.
         sentBack = true;
@@ -816,7 +827,9 @@ async function playTurn(
         messages.push({ role: "user", content: results });
         continue;
       }
-      const fixed = problems.length > 0 ? repaired(shape) : shape;
+      const mended = problems.length > 0 ? repaired(shape) : shape;
+      // A false claim twice: code says the honest line.
+      const fixed = falseClaim ? { ...mended, say: NOT_DRAWN_YET } : mended;
       // Code says the sum once in a talk. The same numbers again are left out.
       const said =
         fixed.minutes !== undefined &&
