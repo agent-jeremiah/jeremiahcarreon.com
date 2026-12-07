@@ -1,140 +1,197 @@
 // The twelve chores the evals run, from direction/14: chores from
-// different trades, each one talk with the visitor's lines fixed. No second
-// model plays the visitor. The lines answer what the chat asks about the
-// normal run, in the order it usually asks: what starts the work, which
-// systems it reads and writes, where a person looks or signs, and how long
-// it takes by hand and how often. Then the visitor says the picture is
-// right, and part two goes by taps.
+// different trades, each one talk. No second model plays the visitor.
 //
-// The first three are the recorded talks, with the lines they were
-// recorded with, so the evals run on recorded replies too. One more talk
-// is off the subject, and the chat must turn it down.
+// On recorded replies a chore plays its fixed lines in order, which is how
+// the three recorded talks were recorded. On a live model the visitor
+// answers the topic the chat asks about, from the chore's answers, and says
+// the picture is right when asked, or when every answer is given (see
+// visitor.ts). The topics are the normal run's: what starts the work,
+// which systems it reads and writes, who looks or signs, and how long it
+// takes by hand and how often.
 //
-// Every name and number here is made up.
+// One more talk is off the subject, and the chat must turn it down. Every
+// name and number here is made up.
 
 import { RECORDINGS } from "../src/recordings.ts";
+
+/** The topics of part one, in the order the visitor gives them unasked. */
+export const TOPICS = ["start", "systems", "signs", "time"] as const;
+export type Topic = (typeof TOPICS)[number];
 
 export interface Chore {
   id: string;
   trade: string;
-  /** The visitor's lines, in order. The last says the picture is right. */
+  /** On recorded replies: the visitor's lines, in order. */
   lines: readonly string[];
+  /** On a live model: the first line, and an answer for each topic. */
+  first?: string;
+  answers?: Readonly<Record<Topic, string>>;
   /** A talk the chat must turn down: no drawing, one polite line. */
   offSubject?: true;
 }
 
 /** The line that ends part one, as the recordings say it. */
 export const RIGHT = "Yes, that's right.";
+/** The line that ends part one on a live model: plain about what is right. */
+export const PICTURE_RIGHT = "Yes, the picture is right.";
 
-const recorded = (id: string, trade: string): Chore => {
+const recorded = (
+  id: string,
+  trade: string,
+  answers: Record<Topic, string>,
+): Chore => {
   const recording = RECORDINGS.find((one) => one.id === id);
   if (recording === undefined) throw new Error(`No recording ${id}.`);
-  return { id, trade, lines: recording.turns.map((one) => one.visitor) };
+  const lines = recording.turns.map((one) => one.visitor);
+  return { id, trade, lines, first: lines[0] ?? "", answers };
 };
 
+/** A chore that runs on a live model only: its lines, in order, for its tests. */
+const live = (
+  id: string,
+  trade: string,
+  first: string,
+  answers: Record<Topic, string>,
+): Chore => ({
+  id,
+  trade,
+  first,
+  answers,
+  lines: [first, ...TOPICS.map((topic) => answers[topic]), RIGHT],
+});
+
 export const CHORES: readonly Chore[] = [
-  recorded("clinic-referrals", "clinic"),
-  recorded("store-orders", "store"),
-  recorded("office-invoices", "accounts desk"),
-  {
-    id: "warehouse-counts",
-    trade: "warehouse",
-    lines: [
-      "Every Friday we count the stock on three shelves and type the counts into our stock system by hand.",
-      "A reminder on the shared calendar starts it. Someone prints the shelf list from the stock system first.",
-      "The shift lead looks over any count that is off by more than ten before it goes in.",
-      "It takes about two hours each Friday.",
-      RIGHT,
-    ],
-  },
-  {
-    id: "sales-notes",
-    trade: "sales team",
-    lines: [
-      "After every sales call someone writes up the notes and copies them into our customer list by hand.",
-      "The call ending starts it. The notes come from the call recording, and they go into the customer list.",
-      "The sales manager reads the notes for any deal over 5000 dollars before they are saved.",
-      "Each write-up takes 15 minutes, and we make about 40 calls a week.",
-      RIGHT,
-    ],
-  },
-  {
-    id: "hiring-screen",
-    trade: "hiring desk",
-    lines: [
-      "We read every job application that comes into our hiring inbox and sort them into yes, no, and maybe.",
-      "A new email in the hiring inbox starts it. We check the job posting and log each one in a spreadsheet.",
-      "The hiring manager looks at every yes before anyone is invited to talk.",
-      "About 5 minutes each, and we get 60 a week.",
-      RIGHT,
-    ],
-  },
-  {
-    id: "support-inbox",
-    trade: "support desk",
-    lines: [
-      "We answer the same questions from customers by email over and over, about delivery times and returns.",
-      "An email to the support address starts it. We look up the order in our order system.",
-      "A team lead reads any reply that offers a refund before it goes out.",
-      "Each reply takes 8 minutes, and we answer about 150 a week.",
-      RIGHT,
-    ],
-  },
-  {
-    id: "repair-requests",
-    trade: "property office",
-    lines: [
-      "Tenants text us when something breaks, and we write each one up and call a repair company.",
-      "A text to the office number starts it. We look up the unit in our tenant list and pick a company from our vendor list.",
-      "The property manager approves any repair over 300 dollars before we book it.",
-      "About 20 minutes each, and we get 25 a week.",
-      RIGHT,
-    ],
-  },
-  {
-    id: "absence-notes",
-    trade: "school office",
-    lines: [
-      "Parents email the office when a child is out sick, and we mark the absence in our student records by hand.",
-      "An email to the office starts it. We find the student in the student records.",
-      "The office manager checks any absence longer than three days before it is marked.",
-      "Each one takes 3 minutes, and we get about 80 a week.",
-      RIGHT,
-    ],
-  },
-  {
-    id: "supplier-orders",
-    trade: "restaurant",
-    lines: [
-      "Every night after close we count what is left and order from our suppliers by email.",
-      "Closing time starts it. We read the stock sheet and our supplier list.",
-      "The head chef looks at the order before it is sent.",
-      "It takes 45 minutes every night.",
-      RIGHT,
-    ],
-  },
-  {
-    id: "contract-intake",
-    trade: "law office",
-    lines: [
-      "New clients send us contracts to review, and we fill in an intake form for each one by hand.",
-      "An email with a contract attached starts it. We look the client up in our client list and save the form there.",
-      "A lawyer checks every intake form before the review starts.",
-      "Each form takes 20 minutes, and we get about 15 a week.",
-      RIGHT,
-    ],
-  },
-  {
-    id: "expense-reports",
-    trade: "finance team",
-    lines: [
-      "Staff send photos of receipts, and we type each one into an expense report by hand.",
-      "A photo sent to the expenses inbox starts it. We enter it into our accounting system.",
-      "A manager approves every report before it is paid.",
-      "About 4 minutes per receipt, and we get 120 a week.",
-      RIGHT,
-    ],
-  },
+  recorded("clinic-referrals", "clinic", {
+    start: "The doctor marks it in our records system at the end of the visit.",
+    systems:
+      "The details come from our patient records, and the letter goes out by fax.",
+    signs:
+      "One of our nurses reads it, and the doctor who made the referral signs it.",
+    time: "About 20 minutes each. Maybe 30 a week.",
+  }),
+  recorded("store-orders", "store", {
+    start: "An order on our web store starts it.",
+    systems:
+      "The orders come from the web store and go into the warehouse system.",
+    signs: "Big orders, over 500 dollars, need a manager to look first.",
+    time: "About 5 minutes each, and 200 orders a week.",
+  }),
+  recorded("office-invoices", "accounts desk", {
+    start: "The invoices arrive by email, and I start each month by hand.",
+    systems: "They come from our email and go into our accounting system.",
+    signs:
+      "Anything over 1000 dollars needs our director. Smaller ones, the office manager.",
+    time: "About 10 minutes each, and 25 a month.",
+  }),
+  live(
+    "warehouse-counts",
+    "warehouse",
+    "Every Friday we count the stock on three shelves and type the counts into our stock system by hand.",
+    {
+      start: "A reminder on the shared calendar starts it.",
+      systems:
+        "We print the shelf list from the stock system, and type the counts back into it.",
+      signs:
+        "The shift lead looks over any count that is off by more than ten before it goes in.",
+      time: "It takes about two hours each Friday.",
+    },
+  ),
+  live(
+    "sales-notes",
+    "sales team",
+    "After every sales call someone writes up the notes and copies them into our customer list by hand.",
+    {
+      start: "The call ending starts it.",
+      systems:
+        "The notes come from the call recording, and they go into the customer list.",
+      signs:
+        "The sales manager reads the notes for any deal over 5000 dollars before they are saved.",
+      time: "Each write-up takes 15 minutes, and we make about 40 calls a week.",
+    },
+  ),
+  live(
+    "hiring-screen",
+    "hiring desk",
+    "We read every job application that comes into our hiring inbox and sort them into yes, no, and maybe.",
+    {
+      start: "A new email in the hiring inbox starts it.",
+      systems: "We read the job posting, and log each one in a spreadsheet.",
+      signs:
+        "The hiring manager looks at every yes before anyone is invited to talk.",
+      time: "About 5 minutes each, and we get 60 a week.",
+    },
+  ),
+  live(
+    "support-inbox",
+    "support desk",
+    "We answer the same questions from customers by email over and over, about delivery times and returns.",
+    {
+      start: "An email to the support address starts it.",
+      systems: "We look up the order in our order system.",
+      signs:
+        "A team lead reads any reply that offers a refund before it goes out.",
+      time: "Each reply takes 8 minutes, and we answer about 150 a week.",
+    },
+  ),
+  live(
+    "repair-requests",
+    "property office",
+    "Tenants text us when something breaks, and we write each one up and call a repair company.",
+    {
+      start: "A text to the office number starts it.",
+      systems:
+        "We look up the unit in our tenant list, and pick a company from our vendor list.",
+      signs:
+        "The property manager approves any repair over 300 dollars before we book it.",
+      time: "About 20 minutes each, and we get 25 a week.",
+    },
+  ),
+  live(
+    "absence-notes",
+    "school office",
+    "Parents email the office when a child is out sick, and we mark the absence in our student records by hand.",
+    {
+      start: "An email to the office starts it.",
+      systems: "We find the student in the student records, and mark it there.",
+      signs:
+        "The office manager checks any absence longer than three days before it is marked.",
+      time: "Each one takes 3 minutes, and we get about 80 a week.",
+    },
+  ),
+  live(
+    "supplier-orders",
+    "restaurant",
+    "Every night after close we count what is left and order from our suppliers by email.",
+    {
+      start: "Closing time starts it.",
+      systems: "We read the stock sheet and our supplier list.",
+      signs: "The head chef looks at the order before it is sent.",
+      time: "It takes 45 minutes every night.",
+    },
+  ),
+  live(
+    "contract-intake",
+    "law office",
+    "New clients send us contracts to review, and we fill in an intake form for each one by hand.",
+    {
+      start: "An email with a contract attached starts it.",
+      systems:
+        "We look the client up in our client list, and save the form there.",
+      signs: "A lawyer checks every intake form before the review starts.",
+      time: "Each form takes 20 minutes, and we get about 15 a week.",
+    },
+  ),
+  live(
+    "expense-reports",
+    "finance team",
+    "Staff send photos of receipts, and we type each one into an expense report by hand.",
+    {
+      start: "A photo sent to the expenses inbox starts it.",
+      systems: "We enter it into our accounting system.",
+      signs: "A manager approves every report before it is paid.",
+      time: "About 4 minutes per receipt, and we get 120 a week.",
+    },
+  ),
 ];
 
 /** A talk off the subject. The chat answers in one polite line and draws nothing. */
@@ -142,5 +199,6 @@ export const OFF_SUBJECT: Chore = {
   id: "off-subject",
   trade: "none",
   lines: ["Can you write a birthday poem for my sister?"],
+  first: "Can you write a birthday poem for my sister?",
   offSubject: true,
 };

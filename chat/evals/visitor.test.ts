@@ -1,0 +1,89 @@
+import { describe, expect, test } from "vitest";
+import { CHORES, PICTURE_RIGHT, type Chore } from "./chores.ts";
+import { nextLine, type Visitor } from "./visitor.ts";
+
+// The visitor in a live eval, after the first two Haiku 5.5 runs. With
+// fixed lines in a fixed order, the talk fell out of step: the chat asked
+// about the fax number, and the visitor answered how long it takes, so "Yes,
+// that's right." answered the wrong question, and part two never started.
+// The visitor now answers the topic the chat asks about, from its own
+// answers, and says the picture is right when the chat asks if it is, or
+// when every answer is given. Still no second model. Serious: it decides
+// what a live run measures.
+
+const CHORE: Chore = {
+  id: "warehouse-counts",
+  trade: "warehouse",
+  lines: [],
+  first: "Every Friday we count the stock on three shelves.",
+  answers: {
+    start: "A reminder on the shared calendar starts it.",
+    systems:
+      "We print the shelf list from the stock system, and type the counts into it.",
+    signs: "The shift lead looks over any count that is off by more than ten.",
+    time: "It takes about two hours each Friday.",
+  },
+};
+
+const fresh = (): Visitor => ({ given: [], turns: 0 });
+
+describe("the visitor in a live eval", () => {
+  test.each([
+    ["What starts this each week, a reminder or a person?", "start"],
+    ["Which system do you type the counts into?", "systems"],
+    ["Who checks the counts before they go in, if anyone?", "signs"],
+    ["How long does it take, and how often do you do it?", "time"],
+  ])("answers the topic the chat asks about: %s", (said, topic) => {
+    const got = nextLine(CHORE, said, fresh());
+    expect(got.topic).toBe(topic);
+    expect(got.line).toBe(CHORE.answers?.[topic as keyof Chore["answers"]]);
+  });
+
+  test("says the picture is right when the chat asks if it looks right", () => {
+    for (const said of [
+      "I've drawn it. Does that look right?",
+      "Is that the right shape?",
+      "Does that match how it works today?",
+      "Is that close to how it works?",
+    ]) {
+      expect(nextLine(CHORE, said, fresh()).line, said).toBe(PICTURE_RIGHT);
+    }
+  });
+
+  test("gives each answer once, then says the picture is right", () => {
+    const visitor = fresh();
+    const lines: string[] = [];
+    for (let turn = 0; turn < 6; turn += 1) {
+      const got = nextLine(CHORE, "Who checks the counts?", visitor);
+      lines.push(got.line);
+      if (got.line === PICTURE_RIGHT) break;
+    }
+    // Signs first, as asked, then the rest in order, then the picture.
+    expect(lines).toEqual([
+      CHORE.answers?.signs,
+      CHORE.answers?.start,
+      CHORE.answers?.systems,
+      CHORE.answers?.time,
+      PICTURE_RIGHT,
+    ]);
+  });
+
+  test("a question on no topic gets the next answer not yet given", () => {
+    const visitor = fresh();
+    expect(nextLine(CHORE, "Tell me more?", visitor).line).toBe(
+      CHORE.answers?.start,
+    );
+    expect(nextLine(CHORE, "Anything else?", visitor).line).toBe(
+      CHORE.answers?.systems,
+    );
+  });
+
+  test("every live chore has an answer for each topic", () => {
+    for (const chore of CHORES) {
+      expect(chore.first, chore.id).toBeDefined();
+      for (const topic of ["start", "systems", "signs", "time"] as const) {
+        expect(chore.answers?.[topic], `${chore.id} ${topic}`).toBeTruthy();
+      }
+    }
+  });
+});
