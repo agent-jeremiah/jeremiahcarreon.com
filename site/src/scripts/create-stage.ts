@@ -45,6 +45,7 @@ import {
   shiftFor,
   type Standing,
 } from "../lib/create-place";
+import { rulesOf } from "../lib/create-chat";
 import { fillMarks, hasMark, VALUES, type Filling } from "../lib/create-tokens";
 import { startStage, type StageHandle, type StageStep } from "./stage-player";
 
@@ -262,6 +263,27 @@ export async function drawScript(
 
   const played: Record<string, unknown> = { ...script };
   delete played.kit;
+  // Slice 3a-2: each rule plays as a trouble does, from its step, named
+  // rule- and its id, so "Your rules" can play it. Break it shows only the
+  // script's own troubles.
+  delete played.rules;
+  const ruled = rulesOf(script);
+  const real = Array.isArray(script.troubles) ? script.troubles.length : 0;
+  if (ruled.length > 0) {
+    const rules = (script.rules as Record<string, unknown>[]).filter((one) =>
+      ruled.some((row) => row.id === one.id),
+    );
+    played.troubles = [
+      ...(Array.isArray(script.troubles) ? (script.troubles as unknown[]) : []),
+      ...rules.map((one) => ({
+        id: `rule-${String(one.id)}`,
+        label: one.when,
+        from: one.from,
+        ...(one.goOn === undefined ? {} : { goOn: one.goOn }),
+        beats: one.beats,
+      })),
+    ];
+  }
   const visitor = played as unknown as Script;
   const scene = compile(visitor, {
     visitor: true,
@@ -305,6 +327,12 @@ export async function drawScript(
   if (caption !== null) caption.textContent = steps[0]?.caption ?? "";
   const troubles = visitor.troubles ?? [];
   const model = fresh.querySelector("[data-trouble]");
+  // Rules are not troubles: with none of the script's own, no Break it.
+  if (real === 0) {
+    for (const gone of fresh.querySelectorAll('[data-action="break"]')) {
+      gone.remove();
+    }
+  }
   if (troubles.length === 0 || model === null) {
     for (const gone of fresh.querySelectorAll(
       '[data-tray], [data-action="break"]',

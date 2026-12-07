@@ -28,6 +28,9 @@ import {
   parseEvent,
   planLine,
   prepareSend,
+  RULE_CHANGE_RECORDED,
+  ruleChangeLine,
+  rulesOf,
   WAITING,
   waitLine,
   settleTalk,
@@ -126,10 +129,83 @@ function startChat(page: HTMLElement): void {
   const phone = window.matchMedia("(max-width: 860px)");
 
   // One line under the box for each mode: the two can't both be true.
+  // Which replies the chat answers with, for what Change on a rule does.
+  let modeNow = "recorded";
   const showMode = (mode: string) => {
+    modeNow = mode;
     recorded.hidden = mode !== "recorded";
     live.hidden = mode === "recorded";
   };
+
+  // Your rules: the ifs in the drawing, each with Play and Change (slice
+  // 3a-2). Every word is set as text, never as markup.
+  const rulesBox = find("[data-rules]", HTMLElement);
+  const rulesList = find("[data-rules-list]", HTMLElement);
+  const showRules = (drawn: Record<string, unknown> | null) => {
+    const rows = drawn === null ? [] : rulesOf(drawn);
+    rulesList.replaceChildren(
+      ...rows.map((row) => {
+        const item = document.createElement("li");
+        const when = document.createElement("p");
+        when.className = "when";
+        when.textContent = row.when;
+        const then = document.createElement("p");
+        then.className = "then";
+        then.textContent = row.then;
+        const play = document.createElement("button");
+        play.type = "button";
+        play.className = "ghost small";
+        play.textContent = "Play";
+        play.addEventListener("click", () => {
+          page
+            .querySelector<HTMLButtonElement>(
+              `[data-create-stage] [data-trouble="${CSS.escape(row.trouble)}"]`,
+            )
+            ?.click();
+        });
+        const change = document.createElement("button");
+        change.type = "button";
+        change.className = "ghost small";
+        change.textContent = "Change";
+        change.addEventListener("click", () => {
+          if (modeNow === "recorded") {
+            line("note", RULE_CHANGE_RECORDED);
+            return;
+          }
+          message.value = ruleChangeLine(row.when);
+          message.focus();
+        });
+        item.append(when, play, change, then);
+        return item;
+      }),
+    );
+    rulesBox.hidden = rows.length === 0;
+  };
+
+  // Copy link: the drawing's own address, with the script after the #
+  // (direction/30). The code that writes it loads only when it is pressed.
+  const copyButton = find("[data-copy-drawing]", HTMLButtonElement);
+  const copied = find("[data-copied]", HTMLElement);
+  const showCopy = (drawn: boolean) => {
+    copyButton.hidden = !drawn;
+    copied.textContent = "";
+  };
+  copyButton.addEventListener("click", () => {
+    const drawn = script;
+    if (drawn === null) return;
+    void import("../lib/scene-link")
+      .then(({ linkFor }) =>
+        navigator.clipboard.writeText(linkFor(window.location.origin, drawn)),
+      )
+      .then(
+        () => {
+          copied.textContent = "Link copied.";
+        },
+        () => {
+          copied.textContent = "The link could not be copied.";
+        },
+      );
+  });
   void fetch(ENDPOINT, { headers: { accept: "application/json" } })
     .then(async (response) =>
       response.ok ? ((await response.json()) as unknown) : undefined,
@@ -465,6 +541,8 @@ function startChat(page: HTMLElement): void {
         case "script":
           script = event.script;
           sheet.troubles(event.script);
+          showRules(event.script);
+          showCopy(true);
           {
             // A tapped answer's trouble is the server's fp- and the question.
             const answered =
@@ -646,6 +724,8 @@ function startChat(page: HTMLElement): void {
     talk = [];
     script = null;
     answers = null;
+    showRules(null);
+    showCopy(false);
     reeled = false;
     showTaps(undefined);
     skip.hidden = true;
@@ -705,6 +785,8 @@ function startChat(page: HTMLElement): void {
         script = linked;
         line("note", LINK_OPENED);
         draw(linked, LINK_OPENED);
+        showRules(linked);
+        showCopy(true);
       })
       .catch(() => {
         line("note", LINK_BAD);

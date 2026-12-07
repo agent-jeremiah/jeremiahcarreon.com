@@ -362,6 +362,35 @@ export function prepareSend(
   };
 }
 
+/** One row of "Your rules": when, then, and the trouble Play runs. */
+export interface RuleRow {
+  id: string;
+  when: string;
+  then: string;
+  trouble: string;
+}
+
+/** The script's rules, as rows for "Your rules" (slice 3a-2). */
+export function rulesOf(script: Record<string, unknown>): RuleRow[] {
+  const rules = Array.isArray(script.rules) ? (script.rules as unknown[]) : [];
+  return rules.flatMap((one) => {
+    if (typeof one !== "object" || one === null) return [];
+    const { id, when, then } = one as Record<string, unknown>;
+    return typeof id === "string" &&
+      typeof when === "string" &&
+      typeof then === "string"
+      ? [{ id, when, then, trouble: `rule-${id}` }]
+      : [];
+  });
+}
+
+/** What Change puts in the box, for the visitor to type the change. */
+export const ruleChangeLine = (when: string): string =>
+  `About the rule: ${when.charAt(0).toLowerCase()}${when.slice(1)}. `;
+
+/** What Change says on recorded replies, as a typed answer does there. */
+export const RULE_CHANGE_RECORDED = "This preview can't read a typed answer.";
+
 /**
  * What the line by the box says while a visitor waits (direction/28). The
  * chat's words come at the end of a turn, so without it a long turn is a

@@ -169,6 +169,11 @@ const n = (value: number) => String(value);
       <button type="button" class="start-over" data-start-over hidden>
         Start over
       </button>
+      <!-- Your rules: the ifs in the chore, from the drawing (slice 3a-2). -->
+      <section class="rules" aria-labelledby="rules-title" data-rules hidden>
+        <h2 id="rules-title">Your rules</h2>
+        <ul data-rules-list></ul>
+      </section>
       <div class="chips" role="group" aria-label="Example chores" data-chips>
         {CHIPS.map((chip) => (
           <button type="button" class="chip" data-chip={chip.id}>
@@ -201,6 +206,16 @@ const n = (value: number) => String(value);
         >
           <div slot="head" class="now">
             <h2 id="stage-title">Your workflow</h2>
+            <!-- Direction/30: the drawing's own address, to open it again. -->
+            <button
+              type="button"
+              class="ghost small copy-drawing"
+              data-copy-drawing
+              hidden
+            >
+              Copy link
+            </button>
+            <span class="copied" role="status" data-copied></span>
           </div>
 
           <div slot="title" class="card">
@@ -890,6 +905,55 @@ const n = (value: number) => String(value);
     margin: 0;
     font-size: 20px;
     font-weight: 800;
+  }
+
+  .now {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
+
+  .copied {
+    color: var(--quiet);
+    font-size: 13px;
+  }
+
+  /* Your rules: one row each, its when over its then, with Play and Change. */
+  .rules h2 {
+    margin: 0 0 8px;
+    font-size: 16px;
+    font-weight: 800;
+  }
+
+  .rules ul {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .rules li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+
+  .rules .when {
+    margin: 0;
+    font-weight: 700;
+  }
+
+  .rules .then {
+    grid-column: 1;
+    margin: 0;
+    color: var(--quiet);
+    font-size: 14px;
   }
 
   /* The title card leaves the strip clear, so the line over the stage

@@ -4,9 +4,13 @@
 // server runs. This file loads only when the address carries a script, so
 // the page starts as small as it did.
 
-import { checkScript, decodeScript } from "./scene-schema";
+import { checkScript, decodeScript, encodeScript } from "./scene-schema";
 
 const MARK = "#scene=";
+
+/** The address that opens a script on /create, on this site (direction/30). */
+export const linkFor = (origin: string, script: unknown): string =>
+  `${origin}/create${MARK}${encodeScript(script)}`;
 
 /** The script in an address's #scene=, if it is one the stage may play. */
 export function scriptFromHash(hash: string): Record<string, unknown> | null {
