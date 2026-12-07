@@ -121,7 +121,9 @@ describe("the one command's stack", () => {
     );
   });
 
-  test("asks for live, and gets recorded until slice 2, and says so", () => {
+  // Slice 2: live needs ANTHROPIC_API_KEY in the command's environment.
+  // This was "asks for live, and gets recorded until slice 2, and says so".
+  test("asks for live with no key, gets recorded, and says what is missing", () => {
     const seen: string[] = [];
     const live = localHandlers({
       mcpEndpoint: `${base}/mcp`,
@@ -130,6 +132,20 @@ describe("the one command's stack", () => {
       say: (line) => seen.push(line),
     });
     expect(live.mode).toBe("recorded");
-    expect(seen.join(" ")).toMatch(/slice 2/);
+    expect(seen.join(" ")).toMatch(/ANTHROPIC_API_KEY/);
+  });
+
+  test("asks for live with a key, and gets live, and never says the key", () => {
+    const seen: string[] = [];
+    const key = ["sk", "ant", "test", "0123456789abcdef"].join("-");
+    const live = localHandlers({
+      mcpEndpoint: `${base}/mcp`,
+      bundle: { samples: [], scenes: [] },
+      mode: "live",
+      apiKey: key,
+      say: (line) => seen.push(line),
+    });
+    expect(live.mode).toBe("live");
+    expect(seen.join(" ")).not.toContain(key);
   });
 });

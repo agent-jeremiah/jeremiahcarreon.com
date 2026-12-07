@@ -60,7 +60,10 @@ describe("the Worker", () => {
     ]);
   });
 
-  test("in live mode, before slice 2, gives the error line", async () => {
+  // Slice 2: live mode needs the key, a secret binding. Without one, the
+  // turn gives the error line. This was "in live mode, before slice 2,
+  // gives the error line".
+  test("in live mode with no key, gives the error line", async () => {
     const response = await worker.fetch(
       chat({
         method: "POST",
