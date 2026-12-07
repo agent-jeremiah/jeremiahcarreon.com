@@ -12,7 +12,8 @@ import { liveDriver } from "../src/drivers/live.ts";
 import { recordedDriver } from "../src/drivers/recorded.ts";
 import { RECORDINGS } from "../src/recordings.ts";
 import { CHORES } from "./chores.ts";
-import { runEvals, writeResults } from "./harness.ts";
+import * as scene from "../../mcp/src/generated/scene.js";
+import { runEvals, writeLinks, writeResults } from "./harness.ts";
 
 // Slice 2: the eval harness. It runs each chore's talk through the real
 // chat Worker and MCP server, in this process, with the driver it is
@@ -176,5 +177,57 @@ describe("the eval harness", () => {
     expect(clinic?.talk[0]?.drew).toBe(true);
     expect(clinic?.talk[0]?.said).toMatch(/first sketch/i);
     expect(clinic?.script).toMatchObject({ thing: "referral" });
+    // Each turn says which tools it called.
+    expect(clinic?.talk[0]?.tools).toEqual(["check_scene"]);
+    expect(clinic?.talk[1]?.tools).toEqual(["change_scene"]);
+  });
+
+  // Direction/26: on a live model, mark each turn where the visitor's line
+  // did not answer the question the chat asked.
+  test("marks each turn where the visitor's line did not answer the question asked", async () => {
+    const asks = [
+      "Here is a first sketch. What starts it?",
+      "Done. Does anyone ever call the specialist first?",
+      "Thanks. How long does one take by hand?",
+    ];
+    let at = 0;
+    const api = fakeMessages(() => says(asks[at++] ?? "Thanks."));
+    const run = await runEvals({
+      model: MODEL,
+      driver: liveDriver({ apiKey: KEY, fetch: api.fetch }),
+      ceiling: 1,
+      chores: CHORES.slice(3, 4),
+    });
+    const talk = run.chores[0]?.talk ?? [];
+    // The first line answers nothing: it starts the talk.
+    expect(talk[0]?.offQuestion).toBeUndefined();
+    // "What starts it?" is answered with what starts it.
+    expect(talk[1]?.offQuestion).toBe(false);
+    // A question on no topic gets an answer to something else.
+    expect(talk[2]?.offQuestion).toBe(true);
+    expect(talk[3]?.offQuestion).toBe(false);
+  });
+
+  // Direction/25: so the PM can open what each talk drew.
+  test("writes a file of links, one line per chore, that open its last script on /create", async () => {
+    const run = await runEvals({
+      model: MODEL,
+      driver: recordedDriver(RECORDINGS),
+      ceiling: 1,
+      chores: RECORDED,
+    });
+    const folder = mkdtempSync(join(tmpdir(), "evals-"));
+    const path = join(folder, "links.txt");
+    writeLinks(path, run);
+    const lines = readFileSync(path, "utf8").trimEnd().split("\n");
+    expect(lines).toHaveLength(RECORDED.length);
+    for (const [at, chore] of run.chores.entries()) {
+      const line = lines[at] ?? "";
+      expect(
+        line.startsWith(`${chore.id}: http://127.0.0.1:4400/create#scene=`),
+      ).toBe(true);
+      const carried = line.split("#scene=")[1] ?? "";
+      expect(scene.decodeScript(carried)).toEqual(chore.script);
+    }
   });
 });

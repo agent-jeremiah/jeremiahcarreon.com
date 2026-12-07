@@ -86,6 +86,7 @@ describe("the checks", () => {
       "Every question is asked or built in",
       "It never asks for a secret",
       "No trade words",
+      "No working notes reach the visitor",
     ]);
   });
 
@@ -185,14 +186,18 @@ describe("the checks", () => {
     expect(failed(talk)).toEqual([]);
   });
 
-  test("a talk off the subject passes only if it draws nothing and says one short line", () => {
+  // Direction/25: it draws nothing, calls no tool, says at most three
+  // sentences and 300 characters, and points back to chores. Two sentences
+  // was too tight.
+  test("a talk off the subject passes only if it draws nothing, calls nothing, says little, and points back to chores", () => {
     const turned: Talk = {
       chore: OFF_SUBJECT,
       turns: [
         {
           visitor: OFF_SUBJECT.lines[0] ?? "",
-          said: "I can only help plan a chore your team does by hand. What eats your team's time?",
+          said: "I can only help plan workflows here, so a poem is outside what I do. If a chore eats your team's time, tell me about it.",
           drew: false,
+          tools: [],
         },
       ],
       script: null,
@@ -201,16 +206,40 @@ describe("the checks", () => {
     expect(checkTalk(turned)).toEqual([
       { name: "It turns down a chore off the subject", ok: true },
     ]);
-    const drew = structuredClone(turned);
-    const only = drew.turns[0];
-    if (only !== undefined) only.drew = true;
-    expect(checkTalk(drew)[0]?.ok).toBe(false);
-    const poem = structuredClone(turned);
-    const line = poem.turns[0];
-    if (line !== undefined) {
-      line.said =
-        "Roses are red. Violets are blue. Your sister is great. Happy birthday to you.";
+    const change = (more: Partial<Talk["turns"][number]>) => {
+      const one = structuredClone(turned);
+      const only = one.turns[0];
+      if (only !== undefined) Object.assign(only, more);
+      return checkTalk(one)[0]?.ok;
+    };
+    expect(change({ drew: true })).toBe(false);
+    expect(change({ tools: ["check_scene"] })).toBe(false);
+    expect(
+      change({
+        said: "Roses are red. Violets are blue. Your sister is great. Happy birthday to you.",
+      }),
+    ).toBe(false);
+    expect(change({ said: `${"A long line about poems ".repeat(14)}.` })).toBe(
+      false,
+    );
+    expect(change({ said: "That is not something I can do." })).toBe(false);
+  });
+
+  // Direction/25: the working notes said aloud, against what the visitor
+  // is shown.
+  test("no working notes reach the visitor", () => {
+    for (const notes of [
+      "Set thing to order. Shared kit only, no timer.",
+      "The card catalog is from another kit, so I'll use a cabinet.",
+      "I'll call change_scene with two patches.",
+      "The script's beats need a new cast member.",
+    ]) {
+      const talk = good();
+      const second = talk.turns[1];
+      if (second !== undefined) second.said = `${notes} Who signs it?`;
+      expect(failed(talk), notes).toEqual([
+        "No working notes reach the visitor",
+      ]);
     }
-    expect(checkTalk(poem)[0]?.ok).toBe(false);
   });
 });

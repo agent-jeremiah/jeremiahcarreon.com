@@ -68,6 +68,45 @@ describe("the visitor in a live eval", () => {
     ]);
   });
 
+  // Direction/26: mark each turn where the visitor's line did not answer
+  // the question asked, so the PM can read what the model did next.
+  test("says what the chat asked, and whether the line answers it", () => {
+    const visitor = fresh();
+    const asked = nextLine(CHORE, "Who checks the counts?", visitor);
+    expect(asked).toMatchObject({
+      topic: "signs",
+      asked: "signs",
+      answers: true,
+    });
+    // Asked about signing again: the visitor gives what it hasn't yet.
+    const again = nextLine(CHORE, "Does the lead check every count?", visitor);
+    expect(again).toMatchObject({
+      topic: "start",
+      asked: "signs",
+      answers: false,
+    });
+    // A question on no topic is not answered either.
+    const other = nextLine(
+      CHORE,
+      "Does anyone ever call the specialist first?",
+      visitor,
+    );
+    expect(other.answers).toBe(false);
+    // Asked if the picture is right, and it says so: answered.
+    const right = nextLine(
+      CHORE,
+      "Is that close to how it works today?",
+      fresh(),
+    );
+    expect(right).toMatchObject({ asked: "right", answers: true });
+    // Saying the picture is right when it was not asked: not answered.
+    const done: Visitor = {
+      given: ["start", "systems", "signs", "time"],
+      turns: 4,
+    };
+    expect(nextLine(CHORE, "Who checks the counts?", done).answers).toBe(false);
+  });
+
   test("a question on no topic gets the next answer not yet given", () => {
     const visitor = fresh();
     expect(nextLine(CHORE, "Tell me more?", visitor).line).toBe(
