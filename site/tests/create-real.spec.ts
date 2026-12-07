@@ -7,7 +7,23 @@ import { recordNowhere } from "../../chat/src/record.ts";
 import { RECORDINGS } from "../../chat/src/recordings.ts";
 import { handle } from "../../mcp/src/server.ts";
 import { CHIPS } from "../src/data/create-chips.ts";
-import { EXAMPLE_SCRIPT, encodeScript } from "../src/lib/scene-schema.ts";
+// The server's copy of the scene code: the site's needs Vite to load.
+import { EXAMPLE_SCRIPT, encodeScript } from "../../mcp/src/generated/scene.js";
+
+/**
+ * The names a script's cast stands under on the stage. The way out shows
+ * the ways it names, not its own label, so it is left out.
+ */
+const labelsOf = (script: Record<string, unknown>): string[] =>
+  (Array.isArray(script.cast) ? (script.cast as unknown[]) : []).flatMap(
+    (one) =>
+      typeof one === "object" &&
+      one !== null &&
+      "label" in one &&
+      !("object" in one && one.object === "way-out")
+        ? [String(one.label)]
+        : [],
+  );
 
 // /create against the real chat Worker, not fixtures. The test answers
 // /api/chat with handleChat itself, in this process, on recorded replies.
@@ -188,10 +204,6 @@ test.describe("/create with the real chat Worker", () => {
   });
 });
 
-// Direction/24, fix 2: on a phone a trouble opened on the whole cast,
-// shrunk to fit, for about a second, and no name could be read. The
-// clinic's first call, who hears, goes wrong at its very first step,
-// before any step has moved the camera.
 // Direction/27: a link with a script after #scene= opens that drawing. The
 // MCP server hands these out after each check, and the evals write one per
 // talk. Until now every one opened an empty stage. The chat then goes on
@@ -214,11 +226,11 @@ test.describe("a link with a script in it", () => {
     await expect(stage.locator("[data-place]").first()).toBeVisible({
       timeout: 15_000,
     });
-    for (const member of EXAMPLE_SCRIPT.cast) {
-      await expect(stage.getByText(member.label).first()).toBeAttached();
+    for (const label of labelsOf(EXAMPLE_SCRIPT)) {
+      await expect(stage.getByText(label).first()).toBeAttached();
     }
     await page.locator("[data-message]").fill("A person signs each reply.");
-    await page.locator("[data-send]").click();
+    await page.getByRole("button", { name: "Send", exact: true }).click();
     await expect.poll(() => sent.length).toBeGreaterThan(0);
     expect(sent[0]).toMatchObject({ script: EXAMPLE_SCRIPT });
   });
@@ -241,6 +253,10 @@ test.describe("a link with a script in it", () => {
   });
 });
 
+// Direction/24, fix 2: on a phone a trouble opened on the whole cast,
+// shrunk to fit, for about a second, and no name could be read. The
+// clinic's first call, who hears, goes wrong at its very first step,
+// before any step has moved the camera.
 test.describe("a trouble on a phone", () => {
   test.afterEach(async ({ page }) => {
     await page.unrouteAll({ behavior: "wait" });
