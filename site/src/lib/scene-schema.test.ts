@@ -145,6 +145,7 @@ describe("the format is the script's", () => {
         "thing",
         "beats",
         "troubles",
+        "rules",
         "ways",
       ].sort(),
     );
@@ -164,7 +165,10 @@ describe("the format is the script's", () => {
     const text = JSON.stringify(SCRIPT_SCHEMA);
     expect(text).not.toContain('"$defs"');
     expect(text).not.toContain('"$ref"');
-    expect(text.length).toBeLessThan(15_000);
+    // Minified: 11,938 without the copies, and 16,631 with rules, whose
+    // beats are written out as a trouble's are (slice 3a). This was 15,000
+    // before rules. It is here to catch the dead copies coming back.
+    expect(text.length).toBeLessThan(17_000);
   });
 
   test("a station is an object of the shared kit or of a folder that is on", () => {
