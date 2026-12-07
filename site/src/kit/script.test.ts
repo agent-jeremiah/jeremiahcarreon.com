@@ -274,7 +274,7 @@ describe("the camera goes where a signature is", () => {
   test("in a visitor's fork, a signature at another station turns the camera there first", () => {
     const scene = compile(visitorFork, { visitor: true });
     const sign = scene.troubles?.[0]?.beats[1];
-    expect(sign?.frames[0]?.pose.camera).toBeDefined();
+    expect(sign?.frames?.[0]?.pose.camera).toBeDefined();
   });
 
   test("a signature where the camera already is adds nothing", () => {
@@ -287,7 +287,7 @@ describe("the camera goes where a signature is", () => {
   test("prior authorization's own signature has no camera move of its own", () => {
     const plain = compile(fork);
     const sign = plain.troubles?.[0]?.beats[1];
-    expect(sign?.frames[0]?.pose.camera).toBeUndefined();
+    expect(sign?.frames?.[0]?.pose.camera).toBeUndefined();
   });
 });
 
