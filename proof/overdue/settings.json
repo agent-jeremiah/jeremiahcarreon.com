@@ -1,0 +1,11 @@
+{
+  "name": "Overdue invoices",
+  "columns": {
+    "invoice": "Invoice",
+    "customer": "Customer",
+    "due_date": "Due date",
+    "amount_due": "Amount due"
+  },
+  "days_late": 1,
+  "currency_symbol": "$"
+}

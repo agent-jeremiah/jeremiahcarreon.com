@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="overdue-token" content="{{.Token}}">
+<title>{{.Name}}</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>{{.Name}}</h1>
+    <p>This page runs on your own computer. Nothing leaves it until you press Send.</p>
+  </header>
+
+  <div id="working">
+    <section class="step">
+      <h2><span class="num">1</span> Pick your invoice file</h2>
+      <p>Choose the CSV file you exported from your invoicing app. Its first line must name these columns: {{range $i, $c := .Columns}}{{if $i}}, {{end}}{{$c}}{{end}}.</p>
+      <p>An invoice counts as overdue when it is {{.DaysLate}} or more days past its due date and still has money due. The file stays on this computer.</p>
+      <label for="file">Your invoice file</label>
+      <input type="file" id="file" accept=".csv,text/csv">
+      <p id="file-status" class="status" role="status"></p>
+    </section>
+
+    <section class="step">
+      <h2><span class="num">2</span> Paste your chat address</h2>
+      <p>This is the webhook address from Slack, Teams, or Discord. The program saves it on this computer only and never shows it in full again.</p>
+      <div id="hook-saved" hidden>
+        <p>Saved: <strong id="hook-label"></strong></p>
+        <div class="buttons">
+          <button type="button" id="hook-test">Send a test message</button>
+          <button type="button" id="hook-change" class="plain">Use a different address</button>
+        </div>
+      </div>
+      <div id="hook-new">
+        <label for="hook-input">Chat address</label>
+        <input type="text" id="hook-input" autocomplete="off" spellcheck="false" placeholder="https://">
+        <div class="buttons">
+          <button type="button" id="hook-save">Save this address</button>
+        </div>
+      </div>
+      <p id="hook-status" class="status" role="status"></p>
+    </section>
+
+    <section class="step">
+      <h2><span class="num">3</span> Check the list and the message</h2>
+      <p id="list-empty">Pick your file in step 1 to see the list here.</p>
+      <div id="list" hidden>
+        <p id="list-summary"></p>
+        <div id="table-wrap" class="table-wrap">
+          <table>
+            <thead><tr><th>Invoice</th><th>Customer</th><th>Amount due</th><th>Due date</th><th>Days late</th></tr></thead>
+            <tbody id="list-rows"></tbody>
+          </table>
+        </div>
+        <div id="skipped" hidden>
+          <h3>Rows the program skipped</h3>
+          <ul id="skipped-rows"></ul>
+        </div>
+        <div id="message-wrap" hidden>
+          <h3>The exact message it will send</h3>
+          <pre id="message"></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="step">
+      <h2><span class="num">4</span> Send</h2>
+      <p id="send-help">Finish steps 1 and 2 first.</p>
+      <p id="already" class="warn" hidden></p>
+      <div class="buttons">
+        <button type="button" id="send" class="primary" disabled>Send the message</button>
+      </div>
+      <div id="confirm" class="warn-box" hidden>
+        <p id="confirm-text"></p>
+        <div class="buttons">
+          <button type="button" id="send-again" class="primary">Send it again</button>
+          <button type="button" id="send-cancel" class="plain">Do not send</button>
+        </div>
+      </div>
+      <p id="send-status" class="status" role="status"></p>
+    </section>
+
+    <footer>
+      <button type="button" id="quit" class="plain">Quit the program</button>
+    </footer>
+  </div>
+
+  <section id="stopped" class="step" hidden>
+    <h2 id="stopped-title">The program has stopped</h2>
+    <p id="stopped-text">You can close this tab now.</p>
+  </section>
+</main>
+</body>
+</html>
