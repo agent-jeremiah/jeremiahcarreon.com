@@ -134,11 +134,16 @@
         {
           "content": [
             {
-              "type": "text",
-              "text": "Who reads a reply before it goes out?"
+              "type": "tool_use",
+              "id": "toolu_sample_reply_1",
+              "name": "reply",
+              "input": {
+                "say": "Here is a first sketch of your refunds.",
+                "ask": "Who reads a reply before it goes out?"
+              }
             }
           ],
-          "stop_reason": "end_turn"
+          "stop_reason": "tool_use"
         }
       ]
     },
@@ -171,11 +176,16 @@
         {
           "content": [
             {
-              "type": "text",
-              "text": "How long does one refund take by hand?"
+              "type": "tool_use",
+              "id": "toolu_sample_reply_2",
+              "name": "reply",
+              "input": {
+                "say": "I put your shift lead at the signing step.",
+                "ask": "How long does one refund take by hand?"
+              }
             }
           ],
-          "stop_reason": "end_turn"
+          "stop_reason": "tool_use"
         }
       ]
     },
@@ -185,11 +195,16 @@
         {
           "content": [
             {
-              "type": "text",
-              "text": "Thank you. That is the normal run."
+              "type": "tool_use",
+              "id": "toolu_sample_reply_3",
+              "name": "reply",
+              "input": {
+                "say": "Thank you. That is the normal run.",
+                "ready": true
+              }
             }
           ],
-          "stop_reason": "end_turn"
+          "stop_reason": "tool_use"
         }
       ]
     }

@@ -21,6 +21,16 @@ import {
 // the reply within it is the tool rounds already in the request.
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+
+/** The no-match line, spoken through the reply tool (direction/25). */
+const NO_MATCH_SPOKEN = [
+  {
+    type: "tool_use",
+    id: "toolu_no_match",
+    name: "reply",
+    input: { say: NO_MATCH },
+  },
+];
 const FIXTURES = readRecordings(here("../../test-fixtures/recorded"));
 const SAMPLE = FIXTURES[0];
 if (SAMPLE === undefined) throw new Error("The test fixture is missing.");
@@ -114,7 +124,7 @@ describe("the recorded driver", () => {
       },
       () => undefined,
     );
-    expect(reply.content).toEqual([{ type: "text", text: NO_MATCH }]);
+    expect(reply.content).toEqual(NO_MATCH_SPOKEN);
   });
 
   test("picks a recording by its first line, with whitespace and case set aside", async () => {
@@ -139,7 +149,8 @@ describe("the recorded driver", () => {
       () => undefined,
     );
     expect(reply.content).toEqual(SAMPLE.turns[0]?.replies[1]?.content);
-    expect(reply.stopReason).toBe("end_turn");
+    // The turn ends by speaking through the reply tool (direction/25).
+    expect(reply.stopReason).toBe("tool_use");
   });
 
   test("gives the second turn's first reply on the second visitor message", async () => {
@@ -173,9 +184,10 @@ describe("the recorded driver", () => {
       call([{ role: "user", content: "We fax letters." }]),
       (piece) => pieces.push(piece),
     );
-    expect(reply.content).toEqual([{ type: "text", text: NO_MATCH }]);
-    expect(reply.stopReason).toBe("end_turn");
-    expect(pieces).toEqual([NO_MATCH]);
+    // Through the reply tool, as every line to the visitor (direction/25).
+    expect(reply.content).toEqual(NO_MATCH_SPOKEN);
+    expect(reply.stopReason).toBe("tool_use");
+    expect(pieces).toEqual([]);
     expect(NO_MATCH).toBe(
       "This preview plays three recorded talks. Press Start over to pick another.",
     );
@@ -191,7 +203,7 @@ describe("the recorded driver", () => {
     }
     messages.pop();
     const reply = await driver.call(call(messages), () => undefined);
-    expect(reply.content).toEqual([{ type: "text", text: NO_MATCH }]);
+    expect(reply.content).toEqual(NO_MATCH_SPOKEN);
   });
 
   test("offers the recording's next visitor line, and none after the last", () => {
@@ -219,9 +231,10 @@ describe("a recorded talk, end to end", () => {
     const script = (
       SAMPLE.turns[0]?.replies[0]?.content[1] as { input: { script: unknown } }
     ).input.script;
+    // Words before a tool call are never shown. The turn's one reply is,
+    // as code builds it (direction/25).
     expect(lines).toEqual([
       { type: "start", mode: "recorded" },
-      { type: "text", text: "Here is a first sketch of your refunds." },
       { type: "tool", phase: "start", call: "c1", tool: "check_scene" },
       {
         type: "tool",
@@ -232,7 +245,10 @@ describe("a recorded talk, end to end", () => {
         note: "The script is good.",
       },
       { type: "script", script, link: scene.playerLink(script) },
-      { type: "text", text: "Who reads a reply before it goes out?" },
+      {
+        type: "text",
+        text: "Here is a first sketch of your refunds.\n\nWho reads a reply before it goes out?",
+      },
       { type: "suggest", replies: ["Our shift lead reads each one."] },
       { type: "done" },
     ]);

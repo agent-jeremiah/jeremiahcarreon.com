@@ -51,9 +51,10 @@ describe("the stream", () => {
       "application/x-ndjson; charset=utf-8",
     );
     expect(response.headers.get("cache-control")).toBe("no-store");
+    // The model's words before its tool call are never shown. Only the
+    // reply tool's shape is (direction/25).
     expect(lines).toEqual([
       { type: "start", mode: "recorded" },
-      { type: "text", text: "Here is a first sketch." },
       { type: "tool", phase: "start", call: "c1", tool: "check_scene" },
       {
         type: "tool",
@@ -477,7 +478,9 @@ describe("what the model is sent", () => {
       undefined,
       { type: "ephemeral" },
     ]);
+    // Five server tools, then reply, last, with the mark (direction/25).
     expect(sent?.tools.map((tool) => tool.cache_control)).toEqual([
+      undefined,
       undefined,
       undefined,
       undefined,

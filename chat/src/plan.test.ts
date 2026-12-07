@@ -404,7 +404,9 @@ describe("a tap", () => {
 });
 
 describe("the model's tools", () => {
-  test("are the five in the config, in its order", async () => {
+  // Direction/25: the five in the config, then the Worker's own reply tool,
+  // which is the only way to speak to the visitor.
+  test("are the five in the config, in its order, then reply", async () => {
     const driver = fakeDriver([says("Hello.")]);
     const { deps } = makeDeps({ driver });
     await runChat({ talk: talk(FIRST), script: null }, deps);
@@ -414,6 +416,7 @@ describe("the model's tools", () => {
       "next_question",
       "answer_question",
       "answer_rest",
+      "reply",
     ]);
   });
 
@@ -422,7 +425,8 @@ describe("the model's tools", () => {
     const { deps } = makeDeps({ driver });
     await runChat({ talk: talk(FIRST), script: null }, deps);
     const tools = driver.sent[0]?.tools ?? [];
-    expect(tools).toHaveLength(5);
+    // The five, and reply (direction/25).
+    expect(tools).toHaveLength(6);
     for (const tool of tools) {
       const schema = tool.input_schema as {
         properties?: Record<string, unknown>;

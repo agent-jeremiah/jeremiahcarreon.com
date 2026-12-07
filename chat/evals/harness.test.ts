@@ -27,9 +27,17 @@ const RECORDED = CHORES.filter((one) =>
 );
 
 /** A reply of words only, with the usage given. */
+/** A reply that speaks through the reply tool, as the model must (direction/25). */
 const says = (words: string, usage = usageOf({})): FakeReply => ({
-  content: [{ type: "text", text: words }],
-  stopReason: "end_turn",
+  content: [
+    {
+      type: "tool_use",
+      id: "toolu_fake",
+      name: "reply",
+      input: { say: words },
+    },
+  ],
+  stopReason: "tool_use",
   usage,
 });
 
