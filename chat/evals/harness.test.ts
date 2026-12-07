@@ -139,11 +139,13 @@ describe("the eval harness", () => {
     const path = join(folder, "results.json");
     writeResults(path, run);
     const written = readFileSync(path, "utf8");
+    // One call for each of the chore's lines: words only, so no tool rounds.
+    const calls = CHORES[3]?.lines.length;
     expect(JSON.parse(written)).toMatchObject({
       model: MODEL,
       ceiling: 1,
-      calls: 1,
-      chores: [{ id: CHORES[3]?.id, calls: 1 }],
+      calls,
+      chores: [{ id: CHORES[3]?.id, calls }],
     });
     expect(written).not.toContain(KEY);
   });
