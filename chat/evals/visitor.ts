@@ -16,11 +16,14 @@ export interface Visitor {
 const ASKS: Readonly<Record<Topic, RegExp>> = {
   start: /\b(start|starts|started|begin|begins|kicks? off|trigger|comes in)\b/i,
   systems:
-    /\b(system|systems|records?|spreadsheet|inbox|list|tool|app|program|where (is|are|do) .* (kept|stored|saved|typed|entered))\b/i,
+    /\b(system|systems|records?|spreadsheet|inbox|list|tool|app|program|where (is|are|do) .* (kept|stored|saved|typed|entered|live))\b/i,
   signs:
-    /\b(sign|signs|signed|approve|approves|checks?|reviews?|looks? (over|at)|reads? it|before (it|they) (goes|go) (out|in))\b/i,
+    /\b(sign|signs|signed|approve|approves|checks?|reviews?|looks? (\w+ )?(over|at)|reads? it|before (it|they) (goes|go) (out|in))\b/i,
   time: /\b(how long|how often|how many|minutes|hours|per week|a week|each day|every day)\b/i,
 };
+
+/** The order topics are looked for in a question: the most telling first. */
+const BY_WEIGHT: readonly Topic[] = ["signs", "time", "start", "systems"];
 
 /** A question that asks whether the picture is right. */
 const RIGHT_ASK =
@@ -49,17 +52,13 @@ export function nextLine(
   const question = lastQuestion(said);
   // What the chat asked about: whether the picture is right, a topic, or
   // nothing the visitor has an answer for.
-  // The topic whose word comes first in the question: "Does a person check
-  // the counts before they go into the stock system?" is about signing.
-  const first = TOPICS.map((topic) => ({
-    topic,
-    at: question.search(ASKS[topic]),
-  }))
-    .filter((one) => one.at !== -1)
-    .sort((a, b) => a.at - b.at)[0];
+  // "System" and "list" are in most questions, since they name where
+  // things go. So signing is looked for first, and systems last: "Does a
+  // person check the counts before they go into the stock system?" is
+  // about signing.
   const asked: Topic | "right" | null = RIGHT_ASK.test(question)
     ? "right"
-    : (first?.topic ?? null);
+    : (BY_WEIGHT.find((topic) => ASKS[topic].test(question)) ?? null);
   if (answers === undefined || open.length === 0 || asked === "right") {
     return {
       line: PICTURE_RIGHT,

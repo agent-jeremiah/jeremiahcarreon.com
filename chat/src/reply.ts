@@ -114,6 +114,11 @@ export function shapeOf(input: unknown): Shape {
 /** What is wrong with a shape, in words the model is sent back. None if it is good. */
 export function problemsOf(shape: Shape): string[] {
   const problems: string[] = [];
+  if (wordsOf(shape) === "") {
+    problems.push(
+      "The reply has nothing to say. Say something to the visitor.",
+    );
+  }
   if (questions(shape.say).length > 0) {
     problems.push("say holds a question. Put your one question in ask.");
   }
@@ -164,6 +169,21 @@ function duration(minutes: number): string {
 /** The time a chore takes by hand each week, as code says it. */
 export function timeLine(minutes: number, perWeek: number): string {
   return `By your numbers, ${String(minutes)} minutes, ${String(perWeek)} ${perWeek === 1 ? "time" : "times"} a week, is ${duration(minutes * perWeek)} a week by hand.`;
+}
+
+/** Whether the chat already said this line earlier in the talk. */
+export const saidBefore = (
+  talk: readonly { role: string; text: string }[],
+  line: string,
+): boolean =>
+  talk.some((one) => one.role === "chat" && one.text.includes(line));
+
+/** A shape with its numbers taken out, so code doesn't say the sum again. */
+export function withoutTime(shape: Shape): Shape {
+  const kept = { ...shape };
+  delete kept.minutes;
+  delete kept.perWeek;
+  return kept;
 }
 
 /** What the visitor reads: say, then the sum if there is one, then the one question. */

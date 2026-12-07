@@ -35,9 +35,12 @@ import {
   problemsOf,
   repaired,
   REPLY_TOOL,
+  saidBefore,
   shapeOf,
   SPEAK_THROUGH,
   tapsOf,
+  timeLine,
+  withoutTime,
   wordsOf,
 } from "./reply.ts";
 
@@ -744,7 +747,13 @@ export async function runTurn(
         messages.push({ role: "user", content: results });
         continue;
       }
-      const shown = problems.length > 0 ? repaired(shape) : shape;
+      const fixed = problems.length > 0 ? repaired(shape) : shape;
+      // Code says the sum once in a talk. The same numbers again are left out.
+      const said =
+        fixed.minutes !== undefined &&
+        fixed.perWeek !== undefined &&
+        saidBefore(turn.talk, timeLine(fixed.minutes, fixed.perWeek));
+      const shown = said ? withoutTime(fixed) : fixed;
       if (shown.minutes !== undefined && shown.perWeek !== undefined) {
         emit({
           type: "time",
@@ -753,7 +762,9 @@ export async function runTurn(
           minutesAWeek: shown.minutes * shown.perWeek,
         });
       }
-      speak(wordsOf(shown), tapsOf(shown));
+      // Never an empty turn.
+      const words = wordsOf(shown);
+      speak(words === "" ? NO_REPLY : words, tapsOf(shown));
       return;
     }
     // In part two, code writes the words: after a typed answer is matched,
