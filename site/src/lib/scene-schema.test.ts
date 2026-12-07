@@ -544,6 +544,32 @@ describe("one folder per script", () => {
     );
   });
 
+  // Direction/29: the PM said the price comes from a price sheet, and the
+  // chat named one station "Calendar, prices". Two systems are two things
+  // to a visitor. A system's station names one system.
+  test.each(["Calendar, prices", "Calendar and prices", "Orders, stock"])(
+    "a system's station that names two systems is a problem: %s",
+    (label) => {
+      const script = example();
+      const records = script.cast.findIndex((one) => one.object === "cabinet");
+      at(script.cast, records).label = label;
+      expect(problemsOf(script)).toContain(
+        `/cast/${String(records)}/label: names two systems. Give each system its own station.`,
+      );
+    },
+  );
+
+  test("one system's name, or a way out's list of ways, is fine", () => {
+    for (const label of ["Order records", "Bookings calendar"]) {
+      const script = example();
+      const records = script.cast.findIndex((one) => one.object === "cabinet");
+      at(script.cast, records).label = label;
+      expect(problemsOf(script), label).toEqual([]);
+    }
+    // The example's way out is "Mail, fax, or email": not a system.
+    expect(problemsOf(example())).toEqual([]);
+  });
+
   // The player finds each part by its name alone, and two of one object
   // would share every name. So no object may stand twice.
   test("every object, in every kit, may stand once in a scene", () => {
