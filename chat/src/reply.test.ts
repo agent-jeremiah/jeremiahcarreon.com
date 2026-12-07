@@ -12,6 +12,7 @@ import {
 import type { ModelReply } from "./drivers/driver.ts";
 import {
   NO_REPLY,
+  NOT_DRAWN_YET,
   READY_ASK,
   READY_TAP,
   REPLY_TOOL,
@@ -529,6 +530,67 @@ describe("a promise that something comes up later", () => {
     expect(driver.sent).toHaveLength(2);
     expect(JSON.stringify(driver.sent[1]?.messages.at(-1))).toMatch(/later/i);
     expect(shown(lines)).toEqual(["Who signs it?"]);
+  });
+});
+
+// Direction/30: in Haiku's run 13 both check_scene calls failed, and the
+// chat said "I drew a first guess". Nothing was drawn. The Worker knows
+// whether a good drawing landed this turn, so a reply may not claim one
+// when none did.
+describe("a claim of a drawing when none landed", () => {
+  const failing = calls([use("check_scene", { script: { cast: [] } })]);
+  const claim = reply({
+    say: "I drew a first guess of your morning run.",
+    ask: "What starts it?",
+  });
+
+  test("is sent back once, with the reason", async () => {
+    const driver = fakeDriver([
+      failing,
+      claim,
+      reply({ say: "That didn't draw yet.", ask: "What starts it?" }),
+    ]);
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat({ talk: talk(FIRST), script: null }, deps);
+    expect(driver.sent).toHaveLength(3);
+    expect(JSON.stringify(driver.sent[2]?.messages.at(-1))).toMatch(
+      /nothing was drawn/i,
+    );
+    expect(shown(lines)).toEqual(["That didn't draw yet.\n\nWhat starts it?"]);
+  });
+
+  test("a second time, code says the honest line and asks the model's question", async () => {
+    const driver = fakeDriver([failing, claim, claim]);
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat({ talk: talk(FIRST), script: null }, deps);
+    expect(shown(lines)).toEqual([`${NOT_DRAWN_YET}\n\nWhat starts it?`]);
+    expect(NOT_DRAWN_YET).toBe("I could not draw that yet.");
+    expect(lines.some((line) => line.type === "script")).toBe(false);
+  });
+
+  test("when a drawing did land, the claim stands", async () => {
+    const driver = fakeDriver([
+      calls([use("check_scene", { script: example() })]),
+      claim,
+    ]);
+    const { deps } = makeDeps({ driver });
+    const { lines } = await runChat({ talk: talk(FIRST), script: null }, deps);
+    expect(driver.sent).toHaveLength(2);
+    expect(shown(lines)).toEqual([
+      "I drew a first guess of your morning run.\n\nWhat starts it?",
+    ]);
+  });
+
+  test("saying the picture already shows it, or that nothing changed, is no claim", async () => {
+    for (const say of [
+      "The picture already shows that.",
+      "That fits what is drawn, so I changed nothing.",
+    ]) {
+      const driver = fakeDriver([reply({ say, ask: "Who signs it?" })]);
+      const { deps } = makeDeps({ driver });
+      await runChat({ talk: talk(FIRST), script: example() }, deps);
+      expect(driver.sent, say).toHaveLength(1);
+    }
   });
 });
 
