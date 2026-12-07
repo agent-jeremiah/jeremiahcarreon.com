@@ -16,6 +16,12 @@ import (
 // invoices and counts the rest.
 const messageLimit = 1900
 
+// sizeOf counts a piece of the message as Discord gets it, with its
+// escapes, since that is the longest form any service is sent.
+func sizeOf(s string) int {
+	return utf8.RuneCountInString(discordEscape(s))
+}
+
 // BuildMessage writes the exact text the page shows and the send posts.
 func BuildMessage(s Settings, p Pick, today time.Time) string {
 	n := len(p.Overdue)
@@ -24,21 +30,21 @@ func BuildMessage(s Settings, p Pick, today time.Time) string {
 
 	var b strings.Builder
 	b.WriteString(head)
-	size := utf8.RuneCountInString(head)
+	size := sizeOf(head)
 	for i, inv := range p.Overdue {
 		line := "\n" + invoiceLine(s, inv)
 		rest := n - i - 1
-		room := messageLimit - size - utf8.RuneCountInString(line)
+		room := messageLimit - size - sizeOf(line)
 		if rest > 0 {
 			// Keep space for the closing count in case a later line does not fit.
-			room -= utf8.RuneCountInString(moreLine(rest))
+			room -= sizeOf(moreLine(rest))
 		}
 		if room < 0 {
 			b.WriteString(moreLine(n - i))
 			break
 		}
 		b.WriteString(line)
-		size += utf8.RuneCountInString(line)
+		size += sizeOf(line)
 	}
 	return b.String()
 }

@@ -126,27 +126,41 @@ func isTeamsHost(host string) bool {
 	return strings.HasSuffix(host, teamsHostSuffix) && len(host) > len(teamsHostSuffix)
 }
 
-// body is the JSON each service expects.
+// body is the JSON each service expects. The whole message goes as plain
+// text, so nothing from the invoice file can mention, link, or format.
 func (w Webhook) body(text string) ([]byte, error) {
 	switch w.Kind {
 	case KindSlack:
-		// Slack wants &, <, and > escaped in message text, or they may be read
-		// as links and mentions.
-		// Source: https://docs.slack.dev/messaging/formatting-message-text/#escaping-text
-		return json.Marshal(map[string]string{"text": slackEscape(text)})
+		// &, <, and > are escaped, or Slack may read them as links and
+		// mentions. mrkdwn false keeps *bold* and the rest as typed. parse
+		// none stops Slack turning addresses into links and @names into
+		// mentions. link_names is left out, so it stays off.
+		// Source: https://docs.slack.dev/messaging/formatting-message-text/
+		// ("Escaping text", "Disabling formatting", "Disabling automatic parsing")
+		return json.Marshal(map[string]any{
+			"text":   slackEscape(text),
+			"mrkdwn": false,
+			"parse":  "none",
+		})
 	case KindDiscord:
 		// content is up to 2,000 characters. allowed_mentions with an empty
-		// parse list stops a customer name like "@everyone" from pinging anyone.
+		// parse list stops a customer name like "@everyone" from pinging
+		// anyone. discordEscape puts a backslash before every character
+		// Discord reads as markup, so names cannot format or link.
 		// Source: https://docs.discord.com/developers/resources/webhook#execute-webhook
 		return json.Marshal(map[string]any{
-			"content":          text,
+			"content":          discordEscape(text),
 			"allowed_mentions": map[string][]string{"parse": {}},
 		})
 	case KindTeams:
 		// A Workflows webhook takes a message with one Adaptive Card
-		// attachment. Each line is its own TextBlock so the line breaks hold.
+		// attachment. Each line is its own RichTextBlock with one TextRun.
+		// Those read no Markdown, unlike a TextBlock. A mention needs an
+		// entities list, and the card has none.
 		// Source: https://learn.microsoft.com/en-us/microsoftteams/platform/webhooks-and-connectors/how-to/add-incoming-webhook
 		// ("Send a request to the webhook" and its C# and JavaScript examples)
+		// Source: https://learn.microsoft.com/en-us/adaptive-cards/authoring-cards/text-features
+		// ("RichTextBlock does not support markdown")
 		var blocks []map[string]any
 		gap := false
 		for _, line := range strings.Split(text, "\n") {
@@ -154,7 +168,10 @@ func (w Webhook) body(text string) ([]byte, error) {
 				gap = true
 				continue
 			}
-			b := map[string]any{"type": "TextBlock", "text": line, "wrap": true}
+			b := map[string]any{
+				"type":    "RichTextBlock",
+				"inlines": []map[string]any{{"type": "TextRun", "text": teamsDefuse(line)}},
+			}
 			if gap && len(blocks) > 0 {
 				b["spacing"] = "Medium"
 			}
@@ -179,6 +196,30 @@ func (w Webhook) body(text string) ([]byte, error) {
 
 func slackEscape(s string) string {
 	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(s)
+}
+
+// discordSpecialChars are read by Discord as markup (* _ ~ ` | > # -),
+// as links ([ ] ( ) and the : in https://), as mentions (< > @), or as
+// emoji (:name:). A backslash before any of them shows it as typed.
+const discordSpecialChars = "\\*_~`|<>[]():@#-"
+
+func discordEscape(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if strings.ContainsRune(discordSpecialChars, r) {
+			b.WriteByte('\\')
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+// teamsDefuse puts a zero-width space after every {, so a card never reads
+// {{DATE(...)}} or {{TIME(...)}} as a function. The text looks the same.
+// Source: https://learn.microsoft.com/en-us/adaptive-cards/authoring-cards/text-features
+// ("Date/Time formatting and localization")
+func teamsDefuse(s string) string {
+	return strings.ReplaceAll(s, "{", "{​")
 }
 
 // Sender posts messages. It has a timeout and never follows a redirect.
