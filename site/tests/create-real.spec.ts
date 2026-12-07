@@ -110,8 +110,11 @@ test.describe("/create with the real chat Worker", () => {
       await expect(progress).toHaveText(
         `Your calls: ${String(total)} of ${String(total)}`,
       );
+      // Direction/24, fix 6: the server's counts, in the closing line.
       await expect(page.getByRole("log")).toContainText(
-        "Your failure plan is complete.",
+        new RegExp(
+          `Your failure plan is done\\. ${String(total)} calls? made, \\d+ built in\\.`,
+        ),
       );
       await expect(lines.filter({ hasText: "answer_rest" })).toHaveCount(1);
 
@@ -181,6 +184,90 @@ test.describe("/create with the real chat Worker", () => {
       "This preview can't read a typed answer. Tap one, or use the recommended answer.",
     );
     await expect(taps).toBeVisible();
+  });
+});
+
+// Direction/24, fix 2: on a phone a trouble opened on the whole cast,
+// shrunk to fit, for about a second, and no name could be read. The
+// clinic's first call, who hears, goes wrong at its very first step,
+// before any step has moved the camera.
+test.describe("a trouble on a phone", () => {
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "wait" });
+  });
+
+  test("phone: from the first frame a trouble plays, no shot shows the whole cast", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const chip = CHIPS[0];
+    const recording = RECORDINGS.find((one) => one.id === chip.id);
+    if (recording === undefined) throw new Error("No recording.");
+    await withTheRealChat(page);
+    await page.goto("/create");
+    await page.getByRole("button", { name: chip.text }).click();
+    const stage = page.locator("[data-create-stage]");
+    const turns = recording.turns.slice(1);
+    for (const turn of turns.slice(0, -1)) {
+      await page
+        .locator("[data-suggest]")
+        .getByRole("button", { name: turn.visitor })
+        .click();
+    }
+    // From part two on, every frame while a run plays: how many stations
+    // are whole on the scene.
+    await page.evaluate(() => {
+      const whole: number[] = [];
+      Object.assign(window, { whole });
+      const look = () => {
+        const root = document.querySelector("[data-create-stage]");
+        const room = root
+          ?.querySelector("[data-scene]")
+          ?.getBoundingClientRect();
+        if (
+          root?.classList.contains("playing") === true &&
+          room !== undefined
+        ) {
+          const places = [
+            ...root.querySelectorAll("[data-cast='base'] [data-place]"),
+          ];
+          whole.push(
+            places.filter((place) =>
+              [...place.querySelectorAll("[data-object]")].every((part) => {
+                const box = part.getBoundingClientRect();
+                return box.left >= room.left - 2 && box.right <= room.right + 2;
+              }),
+            ).length,
+          );
+        }
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await page
+      .locator("[data-suggest]")
+      .getByRole("button", { name: turns.at(-1)?.visitor })
+      .click();
+    const taps = page.getByRole("group", { name: "Answers to tap" });
+    await expect(taps).toBeVisible({ timeout: 30_000 });
+    await taps
+      .getByRole("button")
+      .filter({ has: page.locator("[data-recommended]") })
+      .click();
+    await expect(stage).toHaveAttribute("data-trouble", /^fp-who-hears-/, {
+      timeout: 20_000,
+    });
+    await expect(stage).not.toHaveAttribute("data-trouble", /.+/, {
+      timeout: 20_000,
+    });
+    const cast = await stage.locator("[data-cast='base'] [data-place]").count();
+    const whole = await page.evaluate(
+      () => (window as unknown as { whole: number[] }).whole,
+    );
+    expect(cast).toBe(5);
+    expect(whole.length).toBeGreaterThan(10);
+    expect(Math.max(...whole)).toBeLessThan(cast);
   });
 });
 
