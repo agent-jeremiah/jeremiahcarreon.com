@@ -1,0 +1,150 @@
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, test } from "vitest";
+import {
+  fakeMessages,
+  usageOf,
+  type FakeReply,
+} from "../test-fixtures/fake-messages.ts";
+import { costOf } from "../src/cost.ts";
+import { liveDriver } from "../src/drivers/live.ts";
+import { recordedDriver } from "../src/drivers/recorded.ts";
+import { RECORDINGS } from "../src/recordings.ts";
+import { CHORES } from "./chores.ts";
+import { runEvals, writeResults } from "./harness.ts";
+
+// Slice 2: the eval harness. It runs each chore's talk through the real
+// chat Worker and MCP server, in this process, with the driver it is
+// given. It adds up the cost of every reply from the token counts the API
+// returns, and stops the run once the total passes its ceiling
+// (direction/24). Serious.
+
+const KEY = ["sk", "ant", "test", "fedcba9876543210"].join("-");
+const MODEL = "claude-haiku-5-5";
+const RECORDED = CHORES.filter((one) =>
+  RECORDINGS.some((recording) => recording.id === one.id),
+);
+
+/** A reply of words only, with the usage given. */
+const says = (words: string, usage = usageOf({})): FakeReply => ({
+  content: [{ type: "text", text: words }],
+  stopReason: "end_turn",
+  usage,
+});
+
+describe("the eval harness", () => {
+  test("on recorded replies, the three recorded talks pass every check, and cost nothing", async () => {
+    const run = await runEvals({
+      model: MODEL,
+      driver: recordedDriver(RECORDINGS),
+      ceiling: 1,
+      chores: RECORDED,
+    });
+    expect(run.chores.map((one) => one.id)).toEqual(
+      RECORDED.map((one) => one.id),
+    );
+    for (const chore of run.chores) {
+      expect(
+        chore.checks.filter((one) => !one.ok),
+        chore.id,
+      ).toEqual([]);
+      expect(chore.passed, chore.id).toBe(true);
+    }
+    expect(run.dollars).toBe(0);
+    expect(run.stopped).toBeUndefined();
+  });
+
+  test("adds up each chore's tokens and cost from the replies' own usage", async () => {
+    const usage = usageOf({
+      input_tokens: 4000,
+      output_tokens: 500,
+      cache_read_input_tokens: 25_000,
+      cache_creation_input_tokens: 0,
+    });
+    const api = fakeMessages(() => says("Tell me more.", usage));
+    const chores = CHORES.slice(3, 5);
+    const run = await runEvals({
+      model: MODEL,
+      driver: liveDriver({ apiKey: KEY, fetch: api.fetch }),
+      ceiling: 1,
+      chores,
+    });
+    const each = costOf(MODEL, usage);
+    for (const [at, chore] of run.chores.entries()) {
+      const calls = chore.calls;
+      expect(calls, chore.id).toBe(chores[at]?.lines.length);
+      expect(chore.tokens).toEqual({
+        input_tokens: 4000 * calls,
+        output_tokens: 500 * calls,
+        cache_read_input_tokens: 25_000 * calls,
+        cache_creation_input_tokens: 0,
+      });
+      expect(chore.dollars).toBeCloseTo(each * calls, 10);
+    }
+    expect(run.calls).toBe(api.seen.length);
+    expect(run.dollars).toBeCloseTo(each * api.seen.length, 10);
+    // Words only, so the checks find no drawing: the chores fail, and say why.
+    expect(run.chores.every((one) => !one.passed)).toBe(true);
+  });
+
+  test("stops itself once the cost passes the ceiling, makes no more calls, and says where", async () => {
+    // Each reply costs 0.01 dollars: 100,000 output tokens at 0.10 a million
+    // is too little, so the reply is 20,000 output tokens at 0.50 a million.
+    const usage = usageOf({ output_tokens: 20_000 });
+    expect(costOf(MODEL, usage)).toBeCloseTo(0.01, 10);
+    const api = fakeMessages(() => says("Tell me more.", usage));
+    const run = await runEvals({
+      model: MODEL,
+      driver: liveDriver({ apiKey: KEY, fetch: api.fetch }),
+      ceiling: 0.025,
+      chores: CHORES.slice(3),
+    });
+    // The third reply passes 0.025, and nothing is called after it.
+    expect(api.seen).toHaveLength(3);
+    expect(run.calls).toBe(3);
+    expect(run.dollars).toBeCloseTo(0.03, 10);
+    expect(run.stopped).toEqual({
+      chore: CHORES[3]?.id,
+      dollars: run.dollars,
+      ceiling: 0.025,
+    });
+    // Chores it never reached are not in the results.
+    expect(run.chores.map((one) => one.id)).toEqual([CHORES[3]?.id]);
+  });
+
+  test("a ceiling already passed calls nothing", async () => {
+    const api = fakeMessages(() => says("Tell me more."));
+    const run = await runEvals({
+      model: MODEL,
+      driver: liveDriver({ apiKey: KEY, fetch: api.fetch }),
+      ceiling: 0,
+      chores: CHORES.slice(3, 4),
+    });
+    expect(api.seen).toHaveLength(0);
+    expect(run.stopped?.dollars).toBe(0);
+  });
+
+  test("writes the results to a file, with the model, the ceiling, each chore, and never the key", async () => {
+    const api = fakeMessages(() =>
+      says("Tell me more.", usageOf({ output_tokens: 10 })),
+    );
+    const run = await runEvals({
+      model: MODEL,
+      driver: liveDriver({ apiKey: KEY, fetch: api.fetch }),
+      ceiling: 1,
+      chores: CHORES.slice(3, 4),
+    });
+    const folder = mkdtempSync(join(tmpdir(), "evals-"));
+    const path = join(folder, "results.json");
+    writeResults(path, run);
+    const written = readFileSync(path, "utf8");
+    expect(JSON.parse(written)).toMatchObject({
+      model: MODEL,
+      ceiling: 1,
+      calls: 1,
+      chores: [{ id: CHORES[3]?.id, calls: 1 }],
+    });
+    expect(written).not.toContain(KEY);
+  });
+});

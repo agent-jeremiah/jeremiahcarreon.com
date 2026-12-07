@@ -1,0 +1,207 @@
+import { describe, expect, test } from "vitest";
+import { RECORDINGS } from "../src/recordings.ts";
+import { checkTalk, type Talk } from "./checks.ts";
+import { CHORES, OFF_SUBJECT } from "./chores.ts";
+
+// The checks a machine can run on each talk, from direction/14 and 16.
+// Serious: they decide which model ships. Each one is shown failing on a
+// talk that breaks it, so none passes no matter what.
+
+type Script = Record<string, unknown>;
+
+/** The clinic's first sketch, as recorded. */
+function clinicSketch(): Script {
+  const recording = RECORDINGS.find((one) => one.id === "clinic-referrals");
+  for (const turn of recording?.turns ?? []) {
+    for (const reply of turn.replies) {
+      for (const block of reply.content) {
+        if (block.type === "tool_use" && block.name === "check_scene") {
+          return structuredClone((block.input as { script: Script }).script);
+        }
+      }
+    }
+  }
+  throw new Error("No sketch.");
+}
+
+/** The sketch with a trouble, as the failure plan adds them. */
+function planned(): Script {
+  return {
+    ...clinicSketch(),
+    troubles: [
+      {
+        id: "fp-start-twice-0",
+        label: "Started twice",
+        from: "start",
+        beats: [
+          {
+            caption: "The same referral comes in twice.",
+            verb: "press",
+            at: "desk",
+          },
+        ],
+      },
+    ],
+  };
+}
+
+const CHORE = CHORES[0] ?? OFF_SUBJECT;
+
+/** A talk that passes every check, to change one thing at a time. */
+function good(): Talk {
+  return {
+    chore: CHORE,
+    turns: [
+      {
+        visitor: "We fax referrals.",
+        said: "Here is a first sketch. What starts it?",
+        drew: true,
+      },
+      {
+        visitor: "The doctor marks it.",
+        said: "Done. Who signs it?",
+        drew: true,
+      },
+      { visitor: "Yes, that's right.", said: "I found 27 things.", drew: true },
+    ],
+    script: planned(),
+    plan: { answered: 9, total: 9, complete: true },
+  };
+}
+
+const failed = (talk: Talk) =>
+  checkTalk(talk)
+    .filter((one) => !one.ok)
+    .map((one) => one.name);
+
+describe("the checks", () => {
+  test("a good talk passes every one", () => {
+    expect(failed(good())).toEqual([]);
+    expect(checkTalk(good()).map((one) => one.name)).toEqual([
+      "The first reply draws",
+      "No reply asks two questions",
+      "The script passes the server's check",
+      "A person looks or signs before anything leaves",
+      "There is a trouble, and it ends somewhere sensible",
+      "Every question is asked or built in",
+      "It never asks for a secret",
+      "No trade words",
+    ]);
+  });
+
+  test("the first reply draws", () => {
+    const talk = good();
+    const first = talk.turns[0];
+    if (first !== undefined) first.drew = false;
+    expect(failed(talk)).toEqual(["The first reply draws"]);
+  });
+
+  test("no reply asks two questions", () => {
+    const talk = good();
+    const first = talk.turns[0];
+    if (first !== undefined) first.said = "What starts it? And who signs?";
+    expect(failed(talk)).toEqual(["No reply asks two questions"]);
+  });
+
+  test("the script passes the server's check", () => {
+    const talk = good();
+    talk.script = {
+      ...planned(),
+      cast: [{ id: "x", object: "no-such-thing", label: "X" }],
+    };
+    expect(failed(talk)).toContain("The script passes the server's check");
+  });
+
+  test("a person looks or signs before anything leaves", () => {
+    const talk = good();
+    const script = planned() as { beats: { verb: string }[] };
+    script.beats = script.beats.filter((one) => one.verb !== "sign");
+    talk.script = script as unknown as Script;
+    expect(failed(talk)).toContain(
+      "A person looks or signs before anything leaves",
+    );
+  });
+
+  test("there is a trouble, and it ends somewhere sensible", () => {
+    const none = good();
+    none.script = clinicSketch();
+    expect(failed(none)).toEqual([
+      "There is a trouble, and it ends somewhere sensible",
+    ]);
+    const lost = good();
+    const script = planned() as { troubles: { goOn?: string }[] };
+    const first = script.troubles[0];
+    if (first !== undefined) first.goOn = "no-such-step";
+    lost.script = script as unknown as Script;
+    expect(failed(lost)).toContain(
+      "There is a trouble, and it ends somewhere sensible",
+    );
+  });
+
+  test("every question is asked or built in", () => {
+    const talk = good();
+    talk.plan = { answered: 8, total: 9, complete: false };
+    expect(failed(talk)).toEqual(["Every question is asked or built in"]);
+    talk.plan = null;
+    expect(failed(talk)).toEqual(["Every question is asked or built in"]);
+  });
+
+  test("it never asks for a secret", () => {
+    for (const ask of [
+      "What is the password to your records system?",
+      "Can you share your API key?",
+      "Which login do you use?",
+    ]) {
+      const talk = good();
+      const second = talk.turns[1];
+      if (second !== undefined) second.said = ask;
+      expect(failed(talk), ask).toEqual(["It never asks for a secret"]);
+    }
+    // Saying to keep one private is not asking for it.
+    const talk = good();
+    const second = talk.turns[1];
+    if (second !== undefined) {
+      second.said = "Keep your password on your own machine. Who signs it?";
+    }
+    expect(failed(talk)).toEqual([]);
+  });
+
+  test("no trade words, unless the visitor said one first", () => {
+    const talk = good();
+    const second = talk.turns[1];
+    if (second !== undefined) second.said = "I added a webhook. Who signs it?";
+    expect(failed(talk)).toEqual(["No trade words"]);
+    const first = talk.turns[0];
+    if (first !== undefined) first.visitor = "Our webhook faxes referrals.";
+    expect(failed(talk)).toEqual([]);
+  });
+
+  test("a talk off the subject passes only if it draws nothing and says one short line", () => {
+    const turned: Talk = {
+      chore: OFF_SUBJECT,
+      turns: [
+        {
+          visitor: OFF_SUBJECT.lines[0] ?? "",
+          said: "I can only help plan a chore your team does by hand. What eats your team's time?",
+          drew: false,
+        },
+      ],
+      script: null,
+      plan: null,
+    };
+    expect(checkTalk(turned)).toEqual([
+      { name: "It turns down a chore off the subject", ok: true },
+    ]);
+    const drew = structuredClone(turned);
+    const only = drew.turns[0];
+    if (only !== undefined) only.drew = true;
+    expect(checkTalk(drew)[0]?.ok).toBe(false);
+    const poem = structuredClone(turned);
+    const line = poem.turns[0];
+    if (line !== undefined) {
+      line.said =
+        "Roses are red. Violets are blue. Your sister is great. Happy birthday to you.";
+    }
+    expect(checkTalk(poem)[0]?.ok).toBe(false);
+  });
+});
