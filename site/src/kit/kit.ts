@@ -52,6 +52,24 @@ export interface StockItem {
  */
 export type Role = "start" | "system" | "agent" | "person" | "out" | "other";
 
+/**
+ * The parts a system's troubles move, by what each one does. The verbs in
+ * script.ts that show a system's trouble read them, so two systems in one
+ * scene never move each other's parts.
+ */
+export interface TroubleParts {
+  /** It opens as it takes a job in, and shakes while a job waits. */
+  drawer: string;
+  /** The clock ring: its track, the part that fills, and its red. */
+  ringTrack: string;
+  ringFill: string;
+  ringRed: string;
+  /** The stamp arm, for a request that comes twice. */
+  stamp: string;
+  /** Three lights that blink in turn while it works. */
+  lights: readonly [string, string, string];
+}
+
 export interface KitObject {
   /** One line on what it is, for a visitor's agent. */
   line: string;
@@ -88,6 +106,8 @@ export interface KitObject {
   marks?: readonly string[];
   /** A job rides it in a straight line, from in to out. What moves meanwhile. */
   ride?: Record<string, Change>;
+  /** For a system: which of its parts plays each part of a trouble. */
+  troubleParts?: TroubleParts;
 }
 
 /** The floor line. Everything stands on it. */
@@ -108,6 +128,18 @@ const still: Record<State, Record<string, Change>> = {
 
 // The hand that presses a button comes in from the lower left.
 export const HAND_AWAY: Change = { dx: -260, dy: 170, o: 0 };
+
+/** Three lights blink in turn, as a system's do while it works. */
+export const blinking = ([
+  one,
+  two,
+  three,
+]: TroubleParts["lights"]): Frame[] => [
+  { pose: { [one]: { o: 1 } }, duration: 150 },
+  { pose: { [one]: { o: 0.3 }, [two]: { o: 1 } }, duration: 150 },
+  { pose: { [two]: { o: 0.3 }, [three]: { o: 1 } }, duration: 150 },
+  { pose: { [three]: { o: 0.3 } }, duration: 150 },
+];
 
 export const KIT = {
   "front-desk": {
@@ -173,6 +205,15 @@ export const KIT = {
         { pose: { light2: { o: 0.3 }, light3: { o: 1 } }, duration: 150 },
         { pose: { light3: { o: 0.3 } }, duration: 150 },
       ],
+    },
+    // The parts its troubles move, by the names they always had.
+    troubleParts: {
+      drawer: "drawer1",
+      ringTrack: "ring-track",
+      ringFill: "ring-fill",
+      ringRed: "ring-red",
+      stamp: "stamp",
+      lights: ["light1", "light2", "light3"],
     },
   },
   robot: {

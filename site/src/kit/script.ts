@@ -24,6 +24,7 @@ import {
 } from "../lib/stage";
 import {
   BOLTS,
+  blinking,
   DEVICES,
   THENS,
   each,
@@ -39,6 +40,7 @@ import {
   type KitObject,
   type State,
   type StockItem,
+  type TroubleParts,
 } from "./kit";
 
 /** The verbs every job may use. A job's folder may add its own. */
@@ -464,10 +466,9 @@ export function compile<Beat extends ScriptBeat = ScriptBeat>(
 
   // What the contract gives each verb: a state's way back to rest, the
   // stock that is left, and the form the job has now.
-  /** The changes that put a station's parts back from a state to rest. */
-  const restFrom = (place: Place, state: State): Record<string, Change> => {
-    const kit = kitOf(place);
-    return Object.fromEntries(
+  /** The changes that put a kit object's parts back from a state to rest. */
+  const restOf = (kit: KitObject, state: State): Record<string, Change> =>
+    Object.fromEntries(
       Object.entries(kit.states[state]).map(([name, change]) => {
         const rest: Change = Object.hasOwn(kit.parts, name)
           ? kit.parts[name]
@@ -483,7 +484,9 @@ export function compile<Beat extends ScriptBeat = ScriptBeat>(
         ];
       }),
     );
-  };
+  /** The changes that put a station's parts back from a state to rest. */
+  const restFrom = (place: Place, state: State): Record<string, Change> =>
+    restOf(kitOf(place), state);
   const remaining = (now: Now, place: Place) =>
     (kitOf(place).stock ?? []).filter(
       (item) =>
@@ -596,19 +599,46 @@ export function compile<Beat extends ScriptBeat = ScriptBeat>(
   });
 
   // Where the job stops, by name.
-  const ehr = places.find((one) => one.object === "cabinet");
   const AT = {
     risen,
-    overDrawer: ehr === undefined ? risen : point(ehr, "in"),
-    inDrawer:
-      ehr === undefined ? risen : to(ehr.x + KIT.cabinet.points.in.x, 350),
-    outOfDrawer: ehr === undefined ? risen : point(ehr, "out"),
     onTable: to(record.x, record.y),
     onDesk: to(letter.x, letter.y),
     inTray: to((agent?.x ?? 0) + 200, 500),
   };
   const out = places.find((one) => one.object === "way-out");
   const wayAt = (way: keyof typeof WAYS) => (out?.x ?? 0) + WAYS[way].x;
+
+  /** The system a trouble's verb acts at, with its parts and where it takes a job. */
+  interface SystemAt {
+    kit: KitObject;
+    parts: TroubleParts;
+    /** Over its way in, where the job waits. */
+    over: Offset;
+    /** Where it takes a job in, out of sight. */
+    inside: Offset;
+  }
+  // A verb that shows a system's trouble acts at the beat's own station
+  // when that station is a system that names its trouble parts. If not,
+  // it acts as it always did: at the records cabinet, by the cabinet's
+  // names, and at the front desk's way out if there is no cabinet.
+  const cabinet = places.find((one) => one.object === "cabinet");
+  const systemAt = (beat: ScriptBeat): SystemAt => {
+    const at = beat.at === undefined ? undefined : placeOf(beat.at);
+    const own = at === undefined ? undefined : kitOf(at);
+    const found =
+      own?.role === "system" && own.troubleParts !== undefined
+        ? { place: at, kit: own, parts: own.troubleParts }
+        : undefined;
+    const kit: KitObject = found?.kit ?? KIT.cabinet;
+    const place = found?.place ?? cabinet;
+    const takes = kit.takes ?? kit.points.in;
+    return {
+      kit,
+      parts: found?.parts ?? KIT.cabinet.troubleParts,
+      over: place === undefined ? risen : point(place, "in"),
+      inside: place === undefined ? risen : to(place.x + takes.x, takes.y),
+    };
+  };
 
   /** The press: the hand comes in, presses, the ring spreads, the card shows. */
   const press = (beat: ScriptBeat): Frame[] => {
@@ -640,14 +670,6 @@ export function compile<Beat extends ScriptBeat = ScriptBeat>(
       f({ hand: HAND_AWAY }, 450),
     ];
   };
-
-  /** A records cabinet's lights blink in turn. */
-  const blink: Frame[] = [
-    f({ light1: { o: 1 } }, 150),
-    f({ light1: { o: 0.3 }, light2: { o: 1 } }, 150),
-    f({ light2: { o: 0.3 }, light3: { o: 1 } }, 150),
-    f({ light3: { o: 0.3 } }, 150),
-  ];
 
   /** The agent reads, points, and the values lift off as chips. */
   const pick = (count: number, settle: Frame): Frame[] => [
@@ -938,28 +960,30 @@ export function compile<Beat extends ScriptBeat = ScriptBeat>(
             "out",
           ),
         ];
-      case "wait":
-        // The job waits at the station, and a clock fills, then turns red.
+      case "wait": {
+        // The job waits at the system, and a clock fills, then turns red.
+        const system = systemAt(beat);
+        const { drawer, ringFill, ringTrack } = system.parts;
         return [
           f(
             { camera: close(at?.x ?? 0), ...KIT["front-desk"].states.sending },
             400,
           ),
-          ...arc("job", AT.risen, AT.overDrawer, 70, 700),
+          ...arc("job", AT.risen, system.over, 70, 700),
           f(
             {
-              drawer1: { dx: 8 },
-              "ring-fill": { o: 1 },
-              "ring-track": { o: 1 },
+              [drawer]: { dx: 8 },
+              [ringFill]: { o: 1 },
+              [ringTrack]: { o: 1 },
             },
             100,
           ),
-          f({ drawer1: { dx: -6 } }, 100),
-          f({ drawer1: { dx: 6 } }, 100),
-          f({ drawer1: { dx: 0 }, "ring-fill": { d: 1 } }, 600, "linear"),
+          f({ [drawer]: { dx: -6 } }, 100),
+          f({ [drawer]: { dx: 6 } }, 100),
+          f({ [drawer]: { dx: 0 }, [ringFill]: { d: 1 } }, 600, "linear"),
           f(
             {
-              ...KIT.cabinet.states.failed,
+              ...system.kit.states.failed,
               stuck: { o: 1 },
               job: { dy: -110 },
             },
@@ -967,6 +991,7 @@ export function compile<Beat extends ScriptBeat = ScriptBeat>(
           ),
           f({ job: { dy: -126 } }, 200),
         ];
+      }
       case "alert":
         if (beat.again === true) {
           // The second alert: the beacon stays red, the bolts fly again,
@@ -1026,7 +1051,9 @@ export function compile<Beat extends ScriptBeat = ScriptBeat>(
           f({ ...each(BOLTS, () => ({ o: 0 })), job: { dy: -124 } }, 300),
           hold(200),
         ];
-      case "retry":
+      case "retry": {
+        const system = systemAt(beat);
+        const { drawer, ringFill, ringRed, ringTrack, lights } = system.parts;
         if (beat.again === true) {
           // The second try gets no answer either. The arrow turns, the
           // clock ring fills a second time and stays red, and the slip
@@ -1044,19 +1071,19 @@ export function compile<Beat extends ScriptBeat = ScriptBeat>(
             f(
               {
                 "retry-arrow": { o: 0, r: 0 },
-                "ring-red": { o: 0 },
-                "ring-fill": { o: 1, d: 0 },
-                "ring-track": { o: 1 },
+                [ringRed]: { o: 0 },
+                [ringFill]: { o: 1, d: 0 },
+                [ringTrack]: { o: 1 },
               },
               200,
             ),
-            f({ drawer1: { dx: 8 } }, 100),
-            f({ drawer1: { dx: -6 } }, 100),
-            f({ drawer1: { dx: 6 } }, 100),
-            f({ drawer1: { dx: 0 }, "ring-fill": { d: 1 } }, 600, "linear"),
+            f({ [drawer]: { dx: 8 } }, 100),
+            f({ [drawer]: { dx: -6 } }, 100),
+            f({ [drawer]: { dx: 6 } }, 100),
+            f({ [drawer]: { dx: 0 }, [ringFill]: { d: 1 } }, 600, "linear"),
             f(
               {
-                ...KIT.cabinet.states.failed,
+                ...system.kit.states.failed,
                 stuck: { o: 1 },
                 job: { dy: -110 },
               },
@@ -1080,28 +1107,31 @@ export function compile<Beat extends ScriptBeat = ScriptBeat>(
             {
               "retry-arrow": { o: 0, r: 0 },
               stuck: { o: 0 },
-              "ring-red": { o: 0 },
-              "ring-fill": { o: 0, d: 0 },
-              "ring-track": { o: 0 },
-              ...KIT.cabinet.states.receiving,
+              [ringRed]: { o: 0 },
+              [ringFill]: { o: 0, d: 0 },
+              [ringTrack]: { o: 0 },
+              ...system.kit.states.receiving,
             },
             300,
           ),
-          f({ job: { ...AT.inDrawer, o: 0 } }, 300, "in"),
+          f({ job: { ...system.inside, o: 0 } }, 300, "in"),
           f(
             {
-              drawer1: { dx: 0 },
+              ...restOf(system.kit, "receiving"),
               ...each(DEVICES, () => ({ dx: 520, o: 0 })),
               ...each(BOLTS, () => ({ d: 0 })),
               "beacon-red": { o: 0 },
             },
             500,
           ),
-          f({ light1: { o: 1 } }, 150),
-          f({ light1: { o: 0.3 } }, 150),
+          f({ [lights[0]]: { o: 1 } }, 150),
+          f({ [lights[0]]: { o: 0.3 } }, 150),
         ];
-      case "stamp":
+      }
+      case "stamp": {
         // The job goes in once. The second is stopped, stamped, and fades.
+        const system = systemAt(beat);
+        const { stamp, lights } = system.parts;
         return [
           f(
             {
@@ -1111,19 +1141,25 @@ export function compile<Beat extends ScriptBeat = ScriptBeat>(
             },
             500,
           ),
-          ...arc("job", AT.risen, AT.overDrawer, 70, 700, {
-            slip2: { dx: AT.overDrawer.dx - 150, dy: -110 },
+          ...arc("job", AT.risen, system.over, 70, 700, {
+            slip2: { dx: system.over.dx - 150, dy: -110 },
           }),
-          f(KIT.cabinet.states.receiving, 250, "out"),
-          f({ job: { ...AT.inDrawer, o: 0 } }, 250, "in"),
-          f({ drawer1: { dx: 0 }, slip2: { dx: AT.overDrawer.dx - 40 } }, 300),
-          f({ stamp: { r: 0, o: 1 } }, 150, "in"),
-          f({ seen: { o: 1 }, stamp: { r: -50 } }, 250),
-          f({ stamp: { o: 0 } }, 150),
-          f({ slip2: { o: 0, dy: -150 }, light1: { o: 1 } }, 400),
+          f(system.kit.states.receiving, 250, "out"),
+          f({ job: { ...system.inside, o: 0 } }, 250, "in"),
           f(
             {
-              light1: { o: 0.3 },
+              ...restOf(system.kit, "receiving"),
+              slip2: { dx: system.over.dx - 40 },
+            },
+            300,
+          ),
+          f({ [stamp]: { r: 0, o: 1 } }, 150, "in"),
+          f({ seen: { o: 1 }, [stamp]: { r: -50 } }, 250),
+          f({ [stamp]: { o: 0 } }, 150),
+          f({ slip2: { o: 0, dy: -150 }, [lights[0]]: { o: 1 } }, 400),
+          f(
+            {
+              [lights[0]]: { o: 0.3 },
               star: { o: 0 },
               seen: { o: 0 },
               slip2: { o: 0, dx: 0, dy: 0, s: 0.6 },
@@ -1131,6 +1167,7 @@ export function compile<Beat extends ScriptBeat = ScriptBeat>(
             150,
           ),
         ];
+      }
       case "refuse":
         // The hand presses, the barrier stays down, and the lock shakes.
         return [
@@ -1167,7 +1204,8 @@ export function compile<Beat extends ScriptBeat = ScriptBeat>(
           hold(400),
         ];
       case "work":
-        return blink;
+        // The system's lights blink in turn.
+        return blinking(systemAt(beat).parts.lights);
       default:
         throw new Error(`No verb ${beat.verb}.`);
     }
