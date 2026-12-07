@@ -42,6 +42,11 @@ import type { DrawWatch } from "./create-stage";
 
 const ENDPOINT = "/api/chat";
 
+/** Said when a link's drawing opens, and when it can't. */
+const LINK_OPENED =
+  "This is the drawing from your link. Tell me what to change.";
+const LINK_BAD = "The drawing in this link can't be played.";
+
 /** How many of a script's troubles the failure plan made. */
 const planTroubles = (script: Record<string, unknown>): number =>
   (Array.isArray(script.troubles) ? (script.troubles as unknown[]) : []).filter(
@@ -670,5 +675,26 @@ function startChat(page: HTMLElement): void {
       const chosen = CHIPS.find((one) => one.id === chip.dataset.chip);
       if (chosen !== undefined) void say(chosen.text);
     });
+  }
+
+  // A link with a script in it, /create#scene=, opens that drawing. The
+  // MCP server hands these out after each check. The reader loads only
+  // then, and the stage draws only a script that passes the server's check.
+  // The chat goes on from it: the next message carries the script.
+  if (window.location.hash.startsWith("#scene=")) {
+    void import("../lib/scene-link")
+      .then(({ scriptFromHash }) => {
+        const linked = scriptFromHash(window.location.hash);
+        if (linked === null) {
+          line("note", LINK_BAD);
+          return;
+        }
+        script = linked;
+        line("note", LINK_OPENED);
+        draw(linked, LINK_OPENED);
+      })
+      .catch(() => {
+        line("note", LINK_BAD);
+      });
   }
 }

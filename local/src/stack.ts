@@ -27,6 +27,8 @@ export interface StackOptions {
   mode: string | undefined;
   /** ANTHROPIC_API_KEY from the environment, for live mode. Never said back. */
   apiKey?: string | undefined;
+  /** CHAT_MODEL from the environment. Sonnet 5.5 when it is not set. */
+  model?: string | undefined;
   /** Where the stack says what it is doing. Never anything a visitor sent. */
   say?: (line: string) => void;
 }
@@ -35,12 +37,13 @@ export interface Stack {
   chat: Handler;
   mcp: Handler;
   mode: ChatConfig["mode"];
+  model: string;
 }
 
 export function localHandlers(options: StackOptions): Stack {
   const say = options.say ?? (() => undefined);
   let config: ChatConfig = {
-    ...configFrom({ CHAT_MODE: options.mode }),
+    ...configFrom({ CHAT_MODE: options.mode, CHAT_MODEL: options.model }),
     mcpEndpoint: options.mcpEndpoint,
   };
   if (
@@ -50,6 +53,13 @@ export function localHandlers(options: StackOptions): Stack {
     say(`${NO_KEY} This runs with recorded replies.`);
     config = { ...config, mode: "recorded" };
   }
+  if (config.mode === "live") {
+    const asked = options.model;
+    if (asked !== undefined && asked !== "" && asked !== config.model) {
+      say(`There is no price for ${asked}, so its cost can't be counted.`);
+    }
+    say(`The live model is ${config.model}.`);
+  }
   const driver = driverFor(config, {
     recordings: RECORDINGS,
     apiKey: options.apiKey,
@@ -58,6 +68,7 @@ export function localHandlers(options: StackOptions): Stack {
   const transport = (request: Request) => fetch(request);
   return {
     mode: config.mode,
+    model: config.model,
     mcp: (request) => handleMcp(request, options.bundle),
     chat: (request) =>
       handleChat(request, {

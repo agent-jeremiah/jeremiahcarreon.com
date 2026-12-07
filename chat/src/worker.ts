@@ -22,6 +22,8 @@ export interface Env {
   COUNTER: DurableObjectNamespace<Counter>;
   /** recorded or live. recorded unless set otherwise. */
   CHAT_MODE?: string;
+  /** The model in live mode. Sonnet 5.5 when it is not set. */
+  CHAT_MODEL?: string;
   /** The API key, for live mode. A secret, set by hand at Cloudflare. */
   ANTHROPIC_API_KEY?: string;
 }

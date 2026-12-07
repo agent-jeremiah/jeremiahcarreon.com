@@ -69,8 +69,18 @@ export const CONFIG: ChatConfig = {
 /** The config for a Worker, from its vars. recorded unless set to live. */
 export function configFrom(env: {
   CHAT_MODE?: string | undefined;
+  CHAT_MODEL?: string | undefined;
 }): ChatConfig {
-  return { ...CONFIG, mode: env.CHAT_MODE === "live" ? "live" : "recorded" };
+  // Only a model with a price, since the day's cap counts its dollars.
+  const model =
+    env.CHAT_MODEL !== undefined && Object.hasOwn(PRICES.models, env.CHAT_MODEL)
+      ? env.CHAT_MODEL
+      : CONFIG.model;
+  return {
+    ...CONFIG,
+    mode: env.CHAT_MODE === "live" ? "live" : "recorded",
+    model,
+  };
 }
 
 /** Dollars per million tokens, in each class the API's usage counts. */

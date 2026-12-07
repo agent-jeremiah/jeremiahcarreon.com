@@ -5,8 +5,9 @@
 //   node serve.mjs
 //
 // It installs nothing and opens one port, on 127.0.0.1 only: 4400, or
-// PORT if it is set. The chat runs on recorded replies. CHAT_MODE=live
-// waits for slice 2, which reads the key from ANTHROPIC_API_KEY.
+// PORT if it is set. The chat runs on recorded replies. With CHAT_MODE=live
+// it calls the model in CHAT_MODEL, Sonnet 5.5 when that is not set, with
+// the key from ANTHROPIC_API_KEY.
 //
 // It logs only that it started and where. Never anything a visitor sends.
 
@@ -29,6 +30,7 @@ const stack = localHandlers({
   bundle,
   mode: process.env.CHAT_MODE,
   apiKey: process.env.ANTHROPIC_API_KEY,
+  model: process.env.CHAT_MODEL,
   say: (line) => {
     console.log(line);
   },
