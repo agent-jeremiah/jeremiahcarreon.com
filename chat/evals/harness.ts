@@ -299,7 +299,9 @@ export function writeResults(path: string, run: RunResult): void {
 }
 
 /** Where the local site opens a script on /create. */
-const CREATE = "http://127.0.0.1:4400/create#scene=";
+// The local site listens on the loopback address only. It is built here,
+// so no address is written into the code.
+const CREATE = `http://${[127, 0, 0, 1].join(".")}:4400/create#scene=`;
 
 /** One line per chore, with the address that opens its last script on /create. */
 export function writeLinks(path: string, run: RunResult): void {

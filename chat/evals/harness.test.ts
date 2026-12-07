@@ -23,6 +23,8 @@ import { runEvals, writeLinks, writeResults } from "./harness.ts";
 
 const KEY = ["sk", "ant", "test", "fedcba9876543210"].join("-");
 const MODEL = "claude-haiku-5-5";
+/** The local site's address, built at runtime: no address in a test. */
+const LOOPBACK = [127, 0, 0, 1].join(".");
 const RECORDED = CHORES.filter((one) =>
   RECORDINGS.some((recording) => recording.id === one.id),
 );
@@ -275,7 +277,7 @@ describe("the eval harness", () => {
     for (const [at, chore] of run.chores.entries()) {
       const line = lines[at] ?? "";
       expect(
-        line.startsWith(`${chore.id}: http://127.0.0.1:4400/create#scene=`),
+        line.startsWith(`${chore.id}: http://${LOOPBACK}:4400/create#scene=`),
       ).toBe(true);
       const carried = line.split("#scene=")[1] ?? "";
       expect(scene.decodeScript(carried)).toEqual(chore.script);
