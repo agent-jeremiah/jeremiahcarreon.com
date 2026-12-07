@@ -218,6 +218,17 @@ class PortfolioPageTest extends TestCase
         }
     }
 
+    public function test_no_route_sets_a_cookie(): void
+    {
+        // The site has no forms and no sign-in, so it has no reason to set one.
+        foreach (['/', '/up'] as $path) {
+            $response = $this->get($path);
+            $response->assertOk();
+            $this->assertSame([], $response->headers->getCookies(), "$path sets no cookie.");
+            $this->assertFalse($response->headers->has('Set-Cookie'), "$path sends no Set-Cookie header.");
+        }
+    }
+
     public function test_the_city_is_not_on_the_page_but_the_region_is(): void
     {
         $text = Page::visibleText($this->html());
