@@ -327,6 +327,12 @@ describe("the checks", () => {
       );
     });
 
+    // Haiku on the small things: the stock sheet was drawn as "Stock".
+    test("a station named by the system's main word counts as drawn", () => {
+      const talk = talkWith(["Calendar", "Prices"], "Here is a sketch.");
+      expect(failed(talk)).not.toContain(NAME);
+    });
+
     test("one asked about, not yet drawn, passes", () => {
       expect(
         failed(
