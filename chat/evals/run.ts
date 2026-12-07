@@ -13,7 +13,7 @@
 // key is read once, handed to the SDK, and never printed or written.
 
 import { fileURLToPath } from "node:url";
-import { PRICES } from "../src/config.ts";
+import { CONFIG, PRICES } from "../src/config.ts";
 import type { Driver } from "../src/drivers/driver.ts";
 import { liveDriver, NO_KEY } from "../src/drivers/live.ts";
 import { recordedDriver } from "../src/drivers/recorded.ts";
@@ -38,10 +38,14 @@ const mode = args.get("mode") ?? "recorded";
 const model = args.get("model") ?? "claude-haiku-5-5";
 const ceiling = Number(args.get("ceiling") ?? "1");
 const only = args.get("only")?.split(",");
-// Direction/27's experiments: --kits shared, --schema short.
+// The Worker's own prompt, unless --kits all|shared or --schema full|short
+// says otherwise (direction/27 and 29).
+const kits = args.get("kits");
+const schema = args.get("schema");
 const prompt: PromptForm = {
-  kits: args.get("kits") === "shared" ? "shared" : "all",
-  schema: args.get("schema") === "short" ? "short" : "full",
+  kits: kits === "all" || kits === "shared" ? kits : CONFIG.prompt.kits,
+  schema:
+    schema === "full" || schema === "short" ? schema : CONFIG.prompt.schema,
 };
 const out =
   args.get("out") ??
