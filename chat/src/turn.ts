@@ -423,6 +423,48 @@ export async function runTurn(
   deps: TurnDeps,
   emit: (line: Line) => void,
 ): Promise<void> {
+  // Direction/29: a turn that starts with no drawing holds its drawing
+  // until the reply is read. A reply that turns the chore down drops it,
+  // so a visitor who asked for something else never sees a sketch. Later
+  // turns draw as each change comes. A turn that fails shows what it drew.
+  const hold = new Hold(turn.script === null, emit);
+  try {
+    await playTurn(turn, deps, emit, hold);
+  } finally {
+    hold.release(true);
+  }
+}
+
+/** Drawings held back until the turn's reply is read, or shown at once. */
+class Hold {
+  #lines: Line[] | null;
+  readonly #emit: (line: Line) => void;
+
+  constructor(holding: boolean, emit: (line: Line) => void) {
+    this.#lines = holding ? [] : null;
+    this.#emit = emit;
+  }
+
+  /** A drawing: held, or shown now. */
+  draw(line: Line): void {
+    if (this.#lines === null) this.#emit(line);
+    else this.#lines.push(line);
+  }
+
+  /** Shows what is held, or drops it. After this, drawings show at once. */
+  release(keep: boolean): void {
+    const lines = this.#lines ?? [];
+    this.#lines = null;
+    if (keep) for (const line of lines) this.#emit(line);
+  }
+}
+
+async function playTurn(
+  turn: Turn,
+  deps: TurnDeps,
+  emit: (line: Line) => void,
+  hold: Hold,
+): Promise<void> {
   const { client, driver, counter, events, config } = deps;
   const ready = await prepared(client, config);
   // What the Worker carries through the turn. Each tool's answer moves it on.
@@ -486,7 +528,7 @@ export async function runTurn(
         tool === "change_scene" && typeof args.caption === "string"
           ? args.caption.trim()
           : "";
-      emit({
+      hold.draw({
         type: "script",
         script: drawn.script,
         link: drawn.link,
@@ -620,6 +662,7 @@ export async function runTurn(
 
   /** Ends a turn of part two: the open question as taps, then done. */
   function finish(): void {
+    hold.release(true);
     if (open.asked !== null) emit(open.asked);
     emit({ type: "done" });
   }
@@ -709,7 +752,14 @@ export async function runTurn(
     const working = uses.filter((use) => use.name !== REPLY_TOOL.name);
 
     /** Ends the turn with what the visitor reads, and the taps to offer. */
-    const speak = (words: string, taps: readonly string[]) => {
+    const speak = (
+      words: string,
+      taps: readonly string[],
+      turnDown = false,
+    ) => {
+      // A turn-down drops the drawing this turn held, and carries none on.
+      hold.release(!turnDown);
+      if (turnDown) carried.script = turn.script;
       if (words !== "") emit({ type: "text", text: words });
       if (open.asked !== null) emit(open.asked);
       // A recording offers its own next line, so a tap plays on. A live
@@ -770,7 +820,11 @@ export async function runTurn(
       }
       // Never an empty turn.
       const words = wordsOf(shown);
-      speak(words === "" ? NO_REPLY : words, tapsOf(shown));
+      speak(
+        words === "" ? NO_REPLY : words,
+        tapsOf(shown),
+        shown.turnDown === true,
+      );
       return;
     }
     // In part two, code writes the words: after a typed answer is matched,

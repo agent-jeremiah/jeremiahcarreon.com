@@ -42,8 +42,9 @@ export interface ChatConfig {
 export const CONFIG: ChatConfig = {
   mode: "recorded",
   model: "claude-sonnet-5-5",
-  // As it is, until the PM picks after the experiments.
-  prompt: { kits: "all", schema: "full" },
+  // Direction/29: the short prompt, from experiments A and B. The cached
+  // prompt fell from 26,452 tokens to 7,618, and Sonnet passed all 12 chores.
+  prompt: { kits: "shared", schema: "short" },
   messageChars: 2000,
   talkTurns: 60,
   replyTokens: 1500,

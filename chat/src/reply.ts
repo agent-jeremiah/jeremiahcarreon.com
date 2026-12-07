@@ -37,6 +37,11 @@ export const REPLY_TOOL: ModelTool = {
       ready: { type: "boolean" },
       minutes: { type: "number" },
       perWeek: { type: "number" },
+      turnDown: {
+        type: "boolean",
+        description:
+          "True when the visitor's message is not about a chore at work. The visitor then sees no drawing from this turn. Say no kindly in say, and ask about a chore.",
+      },
     },
     required: ["say"],
     additionalProperties: false,
@@ -50,6 +55,8 @@ export interface Shape {
   ready?: boolean;
   minutes?: number;
   perWeek?: number;
+  /** Not about a chore: no drawing from this turn, never ready, no sum. */
+  turnDown?: boolean;
 }
 
 const sentences = (words: string) =>
@@ -98,7 +105,7 @@ export function shapeOf(input: unknown): Shape {
     : [];
   const minutes = count(value.minutes);
   const perWeek = count(value.perWeek);
-  return {
+  const shape: Shape = {
     say: typeof value.say === "string" ? value.say.trim() : "",
     ...(typeof value.ask === "string" && value.ask.trim() !== ""
       ? { ask: value.ask.trim() }
@@ -109,6 +116,16 @@ export function shapeOf(input: unknown): Shape {
       ? {}
       : { minutes, perWeek }),
   };
+  return value.turnDown === true ? turnedDown(shape) : shape;
+}
+
+/** A turn-down: never ready, and no sum. */
+function turnedDown(shape: Shape): Shape {
+  const kept: Shape = { ...shape, turnDown: true };
+  delete kept.ready;
+  delete kept.minutes;
+  delete kept.perWeek;
+  return kept;
 }
 
 /** What is wrong with a shape, in words the model is sent back. None if it is good. */
@@ -187,7 +204,8 @@ export function withoutTime(shape: Shape): Shape {
 }
 
 /** What the visitor reads: say, then the sum if there is one, then the one question. */
-export function wordsOf(shape: Shape): string {
+export function wordsOf(given: Shape): string {
+  const shape = given.turnDown === true ? turnedDown(given) : given;
   const told = [
     shape.say,
     ...(shape.minutes === undefined || shape.perWeek === undefined
@@ -202,4 +220,6 @@ export function wordsOf(shape: Shape): string {
 
 /** The taps to offer with a shape: the Yes tap once it is ready. */
 export const tapsOf = (shape: Shape): string[] =>
-  shape.ready === true ? [READY_TAP] : (shape.taps ?? []);
+  shape.ready === true && shape.turnDown !== true
+    ? [READY_TAP]
+    : (shape.taps ?? []);

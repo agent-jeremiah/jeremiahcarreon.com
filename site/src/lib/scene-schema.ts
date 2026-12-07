@@ -344,7 +344,6 @@ export const SCRIPT_SCHEMA = {
     },
   },
   additionalProperties: false,
-  $defs: { member, step, beat, trouble },
 } as const;
 
 /** A small script that passes, to start from. Sample data only. */
