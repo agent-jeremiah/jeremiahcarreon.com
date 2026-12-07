@@ -30,6 +30,8 @@ php artisan test
 - `routes/web.php`: the one page.
 - `app/Resume.php`: reads the resume file.
 - `app/Inspector.php`: the four illustrated workflows. Every name and message in them is invented.
+- `app/Systems.php`: the four production systems. A comment above each names the resume entries it rests on.
+- `config/portfolio.php`: where the resume file is.
 - `resources/views/`: the page and its sections.
 - `resources/css/app.css`: the styles. `composer css` builds `public/css/app.css` from it.
 - `public/fonts/` and `public/js/`: Inter, JetBrains Mono, and Alpine.js, served from here. Each folder's `README.txt` says where its files came from.
