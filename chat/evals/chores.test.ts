@@ -5,10 +5,12 @@ import { CHORES, OFF_SUBJECT, RIGHT } from "./chores.ts";
 // Direction/14: twelve chores from different trades. Routine.
 
 describe("the chores", () => {
-  test("are twelve, each from its own trade, with its own id", () => {
-    expect(CHORES).toHaveLength(12);
-    expect(new Set(CHORES.map((one) => one.trade)).size).toBe(12);
-    expect(new Set(CHORES.map((one) => one.id)).size).toBe(12);
+  // Twelve from direction/14, and the PM's catering chore from
+  // direction/28, slice 3a.
+  test("are thirteen, each from its own trade, with its own id", () => {
+    expect(CHORES).toHaveLength(13);
+    expect(new Set(CHORES.map((one) => one.trade)).size).toBe(13);
+    expect(new Set(CHORES.map((one) => one.id)).size).toBe(13);
   });
 
   test("each says what the work is, then answers about the normal run, then says the picture is right", () => {

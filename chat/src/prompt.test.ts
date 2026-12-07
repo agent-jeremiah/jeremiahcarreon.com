@@ -13,6 +13,15 @@ describe("the chat's rules", () => {
       "the first reply about a chore draws with check_scene",
       /first reply about a chore draws[^\n]*check_scene/i,
     ],
+    // Slice 3a: each if is a rule the moment it is said, with a caption.
+    [
+      "each if the visitor says is a rule, added with change_scene, with a Rule: caption",
+      /Each if the visitor says[^\n]*is a rule[^\n]*change_scene[^\n]*Rule:/i,
+    ],
+    [
+      "never promise that something comes up later",
+      /Never say that something comes up later/,
+    ],
     // Direction/28, small thing 4.
     [
       "every system named is drawn or asked about before ready, each its own station",

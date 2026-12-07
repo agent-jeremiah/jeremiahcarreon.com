@@ -36,6 +36,9 @@ const suggested = (lines: Record<string, unknown>[]) =>
   lines.filter((line) => line.type === "suggest").map((line) => line.replies);
 const reply = (input: Record<string, unknown>): ModelReply =>
   calls([use("reply", input)]);
+/** A talk in which code has asked the rules question already (slice 3a). */
+const rulesAsked = () =>
+  talk(FIRST, `Drawn.\n\n${rulesAsk(undefined, false)}`, "All the same");
 
 describe("the reply tool", () => {
   test("is the model's last tool, with the cache mark, and says it is the only way to speak", async () => {
@@ -203,7 +206,8 @@ describe("the end of part one", () => {
       reply({ say: "The picture shows the normal run now.", ready: true }),
     ]);
     const { deps } = makeDeps({ driver });
-    const { lines } = await runChat({ talk: talk(FIRST), script: null }, deps);
+    // Slice 3a: once the rules question has been asked.
+    const { lines } = await runChat({ talk: rulesAsked(), script: null }, deps);
     expect(shown(lines)).toEqual([
       `The picture shows the normal run now.\n\n${READY_ASK}`,
     ]);
@@ -272,10 +276,11 @@ describe("the time saved, by code", () => {
       reply({ say: "Thanks.", minutes: 8, perWeek: 150, ready: true }),
     ]);
     const { deps } = makeDeps({ driver });
+    // Slice 3a: the rules question was asked with the sum.
     const earlier = talk(
       FIRST,
-      `Thanks. ${timeLine(8, 150)}\n\nWho reads a reply before it goes out?`,
-      "A team lead does.",
+      `Thanks. ${timeLine(8, 150)}\n\n${rulesAsk(undefined, false)}`,
+      "All the same",
     );
     const { lines } = await runChat({ talk: earlier, script: null }, deps);
     expect(shown(lines)).toEqual([`Thanks.\n\n${READY_ASK}`]);
@@ -521,7 +526,7 @@ describe("an empty reply", () => {
   test("a ready reply with no words of its own is not empty", async () => {
     const driver = fakeDriver([reply({ say: "", ready: true })]);
     const { deps } = makeDeps({ driver });
-    const { lines } = await runChat({ talk: talk(FIRST), script: null }, deps);
+    const { lines } = await runChat({ talk: rulesAsked(), script: null }, deps);
     expect(driver.sent).toHaveLength(1);
     expect(shown(lines)).toEqual([READY_ASK]);
   });

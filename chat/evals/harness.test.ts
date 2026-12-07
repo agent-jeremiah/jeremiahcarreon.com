@@ -254,8 +254,11 @@ describe("the eval harness", () => {
       ceiling: 1,
       chores: chore === undefined ? [] : [chore],
     });
+    // Slice 3a: the first ready gets code's rules question, which this
+    // chore, with no rules, answers "All the same".
     expect(run.chores[0]?.talk.map((one) => one.visitor)).toEqual([
       chore?.first,
+      "All the same",
       PICTURE_RIGHT,
       PICTURE_RIGHT,
     ]);
