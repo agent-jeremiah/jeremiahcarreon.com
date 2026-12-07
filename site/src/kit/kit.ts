@@ -162,7 +162,9 @@ interface SystemSpec {
  * the cabinet's ways in and out, so the job's arcs work for it too. Its
  * drawing is its own component in this folder.
  */
-function system(spec: SystemSpec): KitObject {
+function system(
+  spec: SystemSpec,
+): KitObject & Required<Pick<KitObject, "height" | "takes" | "troubleParts">> {
   const { prefix, opens, sends } = spec;
   const trouble: TroubleParts = {
     drawer: opens[0],
