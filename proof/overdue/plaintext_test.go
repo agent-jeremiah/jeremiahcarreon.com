@@ -99,7 +99,9 @@ func TestDiscordShowsFileTextAsPlainText(t *testing.T) {
 	if plain.String() != hostile {
 		t.Errorf("after Discord removes the escapes, content = %q, want %q", plain.String(), hostile)
 	}
-	for _, link := range []string{"https://", "](", "<@", "<#", "@everyone", "@here"} {
+	// The walk above already found every bare @. These are the links and
+	// mentions spelled out, as a second look.
+	for _, link := range []string{"https://", "](", "<@", "<#", " @everyone", " @here"} {
 		if strings.Contains(got.Content, link) {
 			t.Errorf("content still has %q as Discord would read it", link)
 		}

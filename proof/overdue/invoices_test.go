@@ -140,7 +140,7 @@ func TestTwoWayDatesAreListed(t *testing.T) {
 		"T-2,Example Supply Co,3/3/2026,10.00\n"+ // same either way
 		"T-3,Example Supply Co,11/30/2026,10.00\n"+ // 30 is no month
 		"T-4,Example Supply Co,2026-03-04,10.00\n"+ // year first is one way
-		"T-5,Example Supply Co,12/1/2026,10.00\n"+ // two ways, and not due yet
+		"T-5,Example Supply Co,12/1/2026,10.00\n"+ // two ways: December 1 or January 12
 		"T-6,Example Supply Co,13/04/2026,10.00\n") // not a date this program reads
 	want := []TwoWayDate{
 		{Line: 2, Text: "03/04/2026", Read: time.Date(2026, time.March, 4, 0, 0, 0, 0, time.UTC)},

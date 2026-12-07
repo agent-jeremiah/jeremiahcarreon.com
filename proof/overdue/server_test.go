@@ -476,7 +476,7 @@ func TestNothingIsSentBeforeSendIsPressed(t *testing.T) {
 	if f.count() != 1 {
 		t.Fatalf("the fake got %d requests after one Send, want 1", f.count())
 	}
-	var got map[string]string
+	var got map[string]any // Slack's body also carries mrkdwn: false
 	if err := json.Unmarshal(f.last(t), &got); err != nil {
 		t.Fatal(err)
 	}

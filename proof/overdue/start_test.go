@@ -90,14 +90,24 @@ func TestNothingIsShownWhenThePageOpens(t *testing.T) {
 }
 
 func TestNoBrowserTextSaysWhatToDo(t *testing.T) {
-	text := noBrowserText(startAddr)
-	for _, want := range []string{startAddr, "Ctrl+C", "Quit"} {
-		if !strings.Contains(text, want) {
-			t.Errorf("text does not say %q:\n%s", want, text)
+	copied := noBrowserText(startAddr, true)
+	typed := noBrowserText(startAddr, false)
+	for _, text := range []string{copied, typed} {
+		for _, want := range []string{startAddr, "Quit the program"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("text does not say %q:\n%s", want, text)
+			}
+		}
+		if strings.ContainsAny(text, ";—") {
+			t.Errorf("text has a semicolon or an em dash:\n%s", text)
 		}
 	}
-	if strings.ContainsAny(text, ";—") {
-		t.Errorf("text has a semicolon or an em dash:\n%s", text)
+	if !strings.Contains(copied, "Ctrl+V") {
+		t.Errorf("when the address is copied, the text does not say to paste it:\n%s", copied)
+	}
+	// The box never claims a copy that did not happen.
+	if strings.Contains(typed, "copied") || strings.Contains(typed, "Ctrl+V") {
+		t.Errorf("when the copy failed, the text still talks about pasting:\n%s", typed)
 	}
 }
 
