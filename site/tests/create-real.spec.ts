@@ -464,7 +464,7 @@ test.describe("copy link", () => {
     expect(copied).toHaveLength(1);
     const [address, carried] = (copied[0] ?? "").split("#scene=");
     expect(address).toBe(`${new URL(page.url()).origin}/create`);
-    expect(decodeScript(carried ?? "")).toEqual(EXAMPLE_SCRIPT);
+    expect(decodeScript(carried)).toEqual(EXAMPLE_SCRIPT);
   });
 });
 
