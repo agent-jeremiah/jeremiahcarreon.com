@@ -57,6 +57,12 @@ const problemsOf = (script: unknown) => {
   const result = checkScript(script);
   return result.ok ? [] : result.problems;
 };
+/** The one problem a script has at a place. It fails if there are more or none. */
+const onlyProblemAt = (script: unknown, path: string) => {
+  const found = problemsOf(script).filter((one) => one.startsWith(`${path}: `));
+  expect(found, path).toHaveLength(1);
+  return found[0] ?? "";
+};
 
 /** The job folders that are switched on. Only they are kits. */
 const ON = FOLDERS.filter((job) => job.on);
@@ -102,6 +108,15 @@ const ALL_VERBS = unique([
   ...VERBS,
   ...ON.flatMap((job) => Object.keys(job.verbs ?? {})),
 ]);
+/** What a station is, for the failure plan and for what the check offers instead. */
+const ROLE_NAMES = ["start", "system", "agent", "person", "out", "other"];
+
+/** Items as plain words: a, b, and c. */
+const and = (items: readonly string[]) =>
+  items.length < 3
+    ? items.join(" and ")
+    : `${items.slice(0, -1).join(", ")}, and ${items.at(-1) ?? ""}`;
+
 const ALL_KINDS = unique([
   ...Object.keys(JOBS),
   ...ON.flatMap((job) => Object.keys(job.kinds ?? {})),
@@ -321,13 +336,30 @@ describe("the kits, as a visitor's agent reads them", () => {
       for (const one of kit.objects) {
         expect(Object.keys(one).sort(), `${kit.kit}: ${one.object}`).toEqual([
           "line",
+          "name",
           "object",
+          "role",
         ]);
       }
     }
     expect(SCRIPT_SCHEMA.$defs.member.properties.object.description).toMatch(
       /once in a scene/,
     );
+  });
+
+  // The failure plan reads each station's role, and the check names an
+  // object by its plain name when it refuses one.
+  test("every object, in every kit, has a plain name and a role", () => {
+    for (const kit of KITS) {
+      for (const one of kit.objects) {
+        const where = `${kit.kit}: ${one.object}`;
+        expect(ROLE_NAMES, where).toContain(one.role);
+        expect(one.name.length, where).toBeGreaterThan(2);
+        expect(one.name.length, where).toBeLessThanOrEqual(30);
+        expect(one.name, where).toBe(one.name.trim());
+        expect(one.name, where).not.toMatch(/[—;.]/);
+      }
+    }
   });
 });
 
@@ -423,24 +455,49 @@ describe("one folder per script", () => {
     return own;
   };
 
+  const kitOf = (job: typeof first) => {
+    const kit = KITS.find((one) => one.kit === job.id);
+    if (kit === undefined) throw new Error(`${job.id} is not a kit.`);
+    return kit;
+  };
+  const nameOf = (job: typeof first, object: string) =>
+    at(
+      kitOf(job).objects.filter((one) => one.object === object),
+      0,
+    ).name;
+
   test("an object from a folder the script does not name is a problem", () => {
     const script = example();
-    at(script.cast, 1).object = objectOf(second);
-    expect(problemsOf(script)).toContain(
-      `/cast/1/object: comes from the kit ${second.id}, and the script names no kit`,
+    const object = objectOf(second);
+    at(script.cast, 1).object = object;
+    expect(onlyProblemAt(script, "/cast/1/object")).toContain(
+      `/cast/1/object: ${nameOf(second, object)} is in the kit ${second.id} (${kitOf(second).title}). The script names no kit.`,
     );
     const other = visitor(first.id);
-    at(other.cast, 0).object = objectOf(second);
-    expect(problemsOf(other)).toContain(
-      `/cast/0/object: comes from the kit ${second.id}, and the script's kit is ${first.id}`,
+    at(other.cast, 0).object = object;
+    expect(onlyProblemAt(other, "/cast/0/object")).toContain(
+      `/cast/0/object: ${nameOf(second, object)} is in the kit ${second.id} (${kitOf(second).title}). The script's kit is ${first.id}.`,
     );
   });
 
-  test("a verb only a folder the script does not name has is a problem", () => {
+  test("a verb only a folder the script does not name has is a problem, and it says what the shared kit and the script's kit offer", () => {
     const script = visitor(first.id);
-    at(script.beats, 0).verb = ownVerbOf(second);
+    const verb = ownVerbOf(second);
+    at(script.beats, 0).verb = verb;
+    const own = Object.keys(first.verbs ?? {}).filter(
+      (one) => !(VERBS as readonly string[]).includes(one),
+    );
     expect(problemsOf(script)).toContain(
-      `/beats/0/verb: comes from the kit ${second.id}, and the script's kit is ${first.id}`,
+      `/beats/0/verb: ${verb} is in the kit ${second.id} (${kitOf(second).title}). The script's kit is ${first.id}. The shared kit has ${and(VERBS)}.${own.length > 0 ? ` The kit ${first.id} also has ${and(own)}.` : ""}`,
+    );
+  });
+
+  test("a verb from a folder, in a script on the shared kit, says what the shared kit offers", () => {
+    const script = example();
+    const verb = ownVerbOf(second);
+    at(script.beats, 0).verb = verb;
+    expect(problemsOf(script)).toContain(
+      `/beats/0/verb: ${verb} is in the kit ${second.id} (${kitOf(second).title}). The script names no kit. The shared kit has ${and(VERBS)}.`,
     );
   });
 
@@ -518,6 +575,114 @@ describe("a visitor's script may not carry poses", () => {
   });
 });
 
+describe("a refused object says what to use instead", () => {
+  // From the PM, after a live run where the model kept reaching for
+  // objects from a kit its script did not use: "When the check refuses an
+  // object, it says what to use instead."
+  const shared = at(KITS, 0);
+  const named = (one: { object: string; name: string }) =>
+    `${one.object} (${one.name})`;
+  const sharedFor = (role: string) =>
+    shared.objects.filter((one) => one.role === role);
+  const kitNamed = (id: string) => {
+    const kit = KITS.find((one) => one.kit === id);
+    if (kit === undefined) throw new Error(`${id} is not a kit.`);
+    return kit;
+  };
+
+  test("the PM's own case: the manager's desk, in a script on the shared kit", () => {
+    const script = example();
+    at(script.cast, 1).object = "person-desk";
+    expect(onlyProblemAt(script, "/cast/1/object")).toBe(
+      "/cast/1/object: the manager's desk is in the kit ebay-store-agent (eBay store agent). The script names no kit. For a person who looks or signs, the shared kit has writing-desk (the writing desk).",
+    );
+  });
+
+  test("an object from a job's kit, in a script on the shared kit, names that kit and the shared objects for its role", () => {
+    for (const kit of KITS.slice(1)) {
+      for (const one of kit.objects) {
+        const script = example();
+        at(script.cast, 1).object = one.object;
+        const problem = onlyProblemAt(script, "/cast/1/object");
+        expect(problem, one.object).toContain(
+          `/cast/1/object: ${one.name} is in the kit ${kit.kit} (${kit.title}). The script names no kit. `,
+        );
+        const instead = sharedFor(one.role);
+        expect(problem, one.object).toContain(
+          instead.length > 0
+            ? `, the shared kit has ${and(instead.map(named))}.`
+            : `The shared kit has nothing in its place. It has ${and(shared.objects.map(named))}.`,
+        );
+      }
+    }
+  });
+
+  test("in a script on another job's kit, it also names what the script's kit has for the role", () => {
+    const script = visitor("sql-reporting");
+    at(script.cast, 0).object = "card-catalog";
+    expect(onlyProblemAt(script, "/cast/0/object")).toBe(
+      "/cast/0/object: the card catalog is in the kit data-warehouse-chat-bot (Data warehouse pipelines and a company chat bot). The script's kit is sql-reporting. For a system that holds records, the shared kit has cabinet (the records cabinet). The kit sql-reporting has database (the database).",
+    );
+  });
+
+  test("an object in no kit says so, and names the shared kit's objects for the role its name or label shows", () => {
+    const script = example();
+    at(script.cast, 1).object = "manager-desk";
+    at(script.cast, 1).label = "The manager";
+    expect(onlyProblemAt(script, "/cast/1/object")).toBe(
+      "/cast/1/object: manager-desk is in no kit. For a person who looks or signs, the shared kit has writing-desk (the writing desk).",
+    );
+  });
+
+  test("an object in no kit, whose role can't be told, lists every object in the shared kit", () => {
+    const script = example();
+    at(script.cast, 1).object = "spaceship";
+    at(script.cast, 1).label = "Spaceship";
+    expect(onlyProblemAt(script, "/cast/1/object")).toBe(
+      `/cast/1/object: spaceship is in no kit. The shared kit has ${and(shared.objects.map(named))}.`,
+    );
+  });
+
+  test("an object in no kit, in a script on a job's kit, also names what that kit has", () => {
+    const script = visitor("ebay-store-agent");
+    at(script.cast, 0).object = "manager-desk";
+    at(script.cast, 0).label = "The manager";
+    expect(onlyProblemAt(script, "/cast/0/object")).toBe(
+      "/cast/0/object: manager-desk is in no kit. For a person who looks or signs, the shared kit has writing-desk (the writing desk). The kit ebay-store-agent has person-desk (the manager's desk).",
+    );
+    at(script.cast, 0).label = "Spaceship";
+    at(script.cast, 0).object = "spaceship";
+    expect(onlyProblemAt(script, "/cast/0/object")).toBe(
+      `/cast/0/object: spaceship is in no kit. The shared kit has ${and(shared.objects.map(named))}. The kit ebay-store-agent has ${and(kitNamed("ebay-store-agent").objects.map(named))}.`,
+    );
+  });
+
+  test("a script on a job's kit may still use every object of that kit, and the shared kit's", () => {
+    for (const kit of KITS) {
+      const base = kit.kit === SHARED ? example() : visitor(kit.kit);
+      const objects =
+        kit.kit === SHARED ? kit.objects : [...kit.objects, ...shared.objects];
+      for (const one of objects) {
+        const script = clone(base);
+        script.cast = [
+          ...script.cast.filter((member) => member.object !== one.object),
+          { id: "this-one", object: one.object, label: "One" },
+        ];
+        const last = `/cast/${String(script.cast.length - 1)}/object`;
+        expect(
+          problemsOf(script).filter((problem) => problem.startsWith(last)),
+          `${kit.kit}: ${one.object}`,
+        ).toEqual([]);
+      }
+    }
+    for (const kit of KITS.slice(1)) {
+      expect(checkScript(visitorScript(kit.kit)), kit.kit).toEqual({
+        ok: true,
+      });
+    }
+  });
+});
+
 describe("what it finds wrong, by where it is", () => {
   test.each([
     [
@@ -532,7 +697,8 @@ describe("what it finds wrong, by where it is", () => {
       (s: Loose) => {
         at(s.cast, 1).object = "spaceship";
       },
-      `/cast/1/object: must be one of ${ALL_OBJECTS.join(", ")}`,
+      // Its label is Order records, so it is a system that holds records.
+      "/cast/1/object: spaceship is in no kit. For a system that holds records, the shared kit has cabinet (the records cabinet).",
     ],
     [
       "a verb no kit has",

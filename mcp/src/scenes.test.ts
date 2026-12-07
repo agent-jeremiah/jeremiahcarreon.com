@@ -181,7 +181,7 @@ describe("check_scene", () => {
     expect(text).not.toContain("#scene=");
   });
 
-  test("a script that mixes two job folders is told so", async () => {
+  test("a script that mixes two job folders is told so, and what to use instead", async () => {
     const [, first, second] = scene.KITS;
     if (first === undefined || second === undefined) {
       throw new Error("This test needs two folders that are on.");
@@ -193,7 +193,10 @@ describe("check_scene", () => {
     if (station !== undefined) station.object = second.objects[0]?.object;
     const { isError, text } = await call("check_scene", { script });
     expect(isError).toBe(true);
-    expect(text).toContain(`comes from the kit ${second.kit}`);
+    expect(text).toContain(
+      `is in the kit ${second.kit} (${second.title}). The script's kit is ${first.kit}.`,
+    );
+    expect(text).toMatch(/the shared kit has |The shared kit has nothing/);
   });
 
   test("a visitor's script with poses is refused, with no link", async () => {
