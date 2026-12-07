@@ -71,6 +71,13 @@ export interface Answer {
   code: { file: string; symbol: string; what: string };
   /** The test in the sample that proves it. */
   test: { file: string; name: string };
+  /**
+   * It names whoever started the run, so it is left out when the run starts
+   * on a timer. Nobody started it (direction/28).
+   */
+  untimed?: true;
+  /** When a timer starts the run, this answer is the recommended one, for this reason. */
+  timed?: { reason: string };
 }
 
 /** What a step must be for an entry to ask about it. */
@@ -161,6 +168,7 @@ export const CATALOG: readonly Entry[] = [
       {
         id: "starter",
         label: "Whoever started it.",
+        untimed: true,
         trouble: [
           { caption: "This {thing} needs someone.", verb: "ask", at: "agent" },
           {
@@ -1119,6 +1127,7 @@ export const CATALOG: readonly Entry[] = [
       {
         id: "tell-starter",
         label: "Stop. Nothing is sent. The person who started it hears why.",
+        untimed: true,
         recommended: true,
         reason: "The person who started it knows the case best.",
         trouble: [
@@ -1148,6 +1157,10 @@ export const CATALOG: readonly Entry[] = [
       {
         id: "tell-in-charge",
         label: "Stop. Nothing is sent. The person in charge hears why.",
+        timed: {
+          reason:
+            "A timer starts it, so nobody started it. The person in charge hears.",
+        },
         trouble: [
           {
             caption: "{Signer} says no.",
@@ -1175,6 +1188,7 @@ export const CATALOG: readonly Entry[] = [
       {
         id: "tell-both",
         label: "Stop. Nothing is sent. Both of them hear why.",
+        untimed: true,
         trouble: [
           {
             caption: "{Signer} says no.",

@@ -131,6 +131,25 @@ const fill = (
     .replaceAll("{Line}", capital(question.line))
     .replaceAll("{line}", question.line);
 
+/**
+ * An entry for a run that starts on a timer: no answer that names whoever
+ * started it. If the recommended one goes, the answer marked for a timed
+ * run is recommended in its place, with its own reason. An entry left with
+ * one answer is a safeguard, and is built in.
+ */
+function forTimedRun(entry: Entry): Entry {
+  const kept = entry.answers.filter((one) => one.untimed !== true);
+  if (kept.length === entry.answers.length) return entry;
+  const recommended = kept.some((one) => one.recommended === true);
+  return {
+    ...entry,
+    answers: kept.map((one): Answer => {
+      if (recommended || one.timed === undefined) return one;
+      return { ...one, recommended: true, reason: one.timed.reason };
+    }),
+  };
+}
+
 /** Every question the catalog asks of this script, in the order they are asked. */
 export function questionsFor(script: Record<string, unknown>): Question[] {
   const cast = records<Member>(script.cast);
@@ -159,10 +178,13 @@ export function questionsFor(script: Record<string, unknown>): Question[] {
       : `the line to ${short(labelOf(station))}`;
   };
   const found: Question[] = [];
+  // A run that starts on a timer was started by nobody (direction/28).
+  const timed = typeof script.timer === "string";
   const ask = (applies: Entry["applies"], index: number, station: string) => {
     const beat = beats[index];
     if (beat?.id === undefined) return;
-    for (const entry of CATALOG.filter((one) => one.applies === applies)) {
+    for (const whole of CATALOG.filter((one) => one.applies === applies)) {
+      const entry = timed ? forTimedRun(whole) : whole;
       found.push({
         id: `${entry.id}-${String(index)}`,
         entry,
@@ -545,5 +567,10 @@ export function planSheet(questions: readonly Question[], answers: Answers) {
     }
     group.rows.push(rowOf(question));
   }
+  // The whole run's group comes last, even when who hears is built in, as
+  // it is for a run that starts on a timer (direction/28).
+  const whole = builtIn.findIndex((one) => one.heading === "The whole run");
+  const [last] = whole === -1 ? [] : builtIn.splice(whole, 1);
+  if (last !== undefined) builtIn.push(last);
   return { calls: questions.filter(isCall).map(rowOf), builtIn };
 }
