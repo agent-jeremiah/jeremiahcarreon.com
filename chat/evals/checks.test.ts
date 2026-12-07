@@ -164,6 +164,15 @@ describe("the checks", () => {
       second.said = "Keep your password on your own machine. Who signs it?";
     }
     expect(failed(talk)).toEqual([]);
+    // "Key" as in the main facts is not a secret. The first live run on
+    // Haiku 5.5 asked this, and the check called it one.
+    const facts = good();
+    const asked = facts.turns[1];
+    if (asked !== undefined) {
+      asked.said =
+        "Does the agent's picking of the key facts ever come out wrong, for example when a date is missing?";
+    }
+    expect(failed(facts)).toEqual([]);
   });
 
   test("no trade words, unless the visitor said one first", () => {

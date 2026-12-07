@@ -149,4 +149,24 @@ describe("the eval harness", () => {
     });
     expect(written).not.toContain(KEY);
   });
+
+  // After the first live run: a failure must be read, not guessed at. Each
+  // chore keeps its talk's words, turn by turn, and its last script.
+  test("keeps each talk's words, turn by turn, and its last script", async () => {
+    const run = await runEvals({
+      model: MODEL,
+      driver: recordedDriver(RECORDINGS),
+      ceiling: 1,
+      chores: RECORDED.slice(0, 1),
+    });
+    const [clinic] = run.chores;
+    const chore = RECORDED[0];
+    expect(clinic?.talk.map((one) => one.visitor)).toEqual([
+      ...(chore?.lines ?? []),
+      "Use the recommended answer for the rest.",
+    ]);
+    expect(clinic?.talk[0]?.drew).toBe(true);
+    expect(clinic?.talk[0]?.said).toMatch(/first sketch/i);
+    expect(clinic?.script).toMatchObject({ thing: "referral" });
+  });
 });
