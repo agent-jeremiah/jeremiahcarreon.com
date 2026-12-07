@@ -198,8 +198,9 @@ func TestSendSlackBody(t *testing.T) {
 	}
 	// Slack wants &, < and > escaped in text.
 	want := "Line one &amp; &lt;two&gt;\n\n- three"
-	if got["text"] != want || len(got) != 1 {
-		t.Errorf("body = %v, want only text %q", got, want)
+	// The other fields are checked in TestSlackShowsFileTextAsPlainText.
+	if got["text"] != want {
+		t.Errorf("body = %v, want text %q", got, want)
 	}
 	checkPostJSON(t, f)
 }
@@ -218,8 +219,10 @@ func TestSendDiscordBody(t *testing.T) {
 	if err := json.Unmarshal(f.last(t), &got); err != nil {
 		t.Fatalf("body is not JSON: %v", err)
 	}
-	if got.Content != tricky {
-		t.Errorf("content = %q, want %q", got.Content, tricky)
+	// Discord's special characters are escaped. TestDiscordShowsFileTextAsPlainText
+	// checks every one.
+	if want := "Line one & \\<two\\>\n\n\\- three"; got.Content != want {
+		t.Errorf("content = %q, want %q", got.Content, want)
 	}
 	if got.AllowedMentions == nil || got.AllowedMentions.Parse == nil || len(got.AllowedMentions.Parse) != 0 {
 		t.Errorf("allowed_mentions = %+v, want parse: [] so no one is pinged", got.AllowedMentions)
@@ -241,9 +244,11 @@ func TestSendTeamsBody(t *testing.T) {
 				Type    string `json:"type"`
 				Version string `json:"version"`
 				Body    []struct {
-					Type string `json:"type"`
-					Text string `json:"text"`
-					Wrap bool   `json:"wrap"`
+					Type    string `json:"type"`
+					Inlines []struct {
+						Type string `json:"type"`
+						Text string `json:"text"`
+					} `json:"inlines"`
 				} `json:"body"`
 			} `json:"content"`
 		} `json:"attachments"`
@@ -260,10 +265,11 @@ func TestSendTeamsBody(t *testing.T) {
 	}
 	var texts []string
 	for _, b := range a.Content.Body {
-		if b.Type != "TextBlock" || !b.Wrap {
-			t.Errorf("block %+v, want a wrapped TextBlock", b)
+		// A RichTextBlock wraps by itself and reads no Markdown.
+		if b.Type != "RichTextBlock" || len(b.Inlines) != 1 || b.Inlines[0].Type != "TextRun" {
+			t.Fatalf("block %+v, want a RichTextBlock with one TextRun", b)
 		}
-		texts = append(texts, b.Text)
+		texts = append(texts, b.Inlines[0].Text)
 	}
 	if got, want := strings.Join(texts, "|"), "Line one & <two>|- three"; got != want {
 		t.Errorf("text blocks = %q, want %q", got, want)

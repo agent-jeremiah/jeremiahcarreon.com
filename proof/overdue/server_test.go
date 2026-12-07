@@ -400,6 +400,44 @@ func TestPageLoadsNothingFromElsewhere(t *testing.T) {
 
 // --- What the page does ---
 
+func TestPageSaysWhichDatesItReads(t *testing.T) {
+	h := newHarness(t, t.TempDir())
+	page := h.do("GET", "/", "").Body.String()
+	for _, want := range []string{"2026-11-30", "11/30/2026", "03/04/2026", "month first", "March 4, 2026"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page does not say %q", want)
+		}
+	}
+}
+
+func TestFileReplyListsTwoWayDates(t *testing.T) {
+	h := newHarness(t, t.TempDir())
+	rec := h.do("POST", "/api/file", header+
+		"T-1,Example Supply Co,03/04/2026,10.00\n"+
+		"T-2,Example Supply Co,2026-03-04,10.00\n")
+	var got struct {
+		TwoWay []struct {
+			Line int    `json:"line"`
+			Text string `json:"text"`
+			Read string `json:"read"`
+		} `json:"two_way_dates"`
+	}
+	decode(t, rec, &got)
+	if len(got.TwoWay) != 1 {
+		t.Fatalf("two_way_dates = %+v, want one: %s", got.TwoWay, rec.Body.String())
+	}
+	if d := got.TwoWay[0]; d.Line != 2 || d.Text != "03/04/2026" || d.Read != "March 4, 2026" {
+		t.Errorf("two-way date = %+v, want line 2, 03/04/2026, read as March 4, 2026", d)
+	}
+
+	// A file with none sends an empty list, not null, so the page needs no
+	// special case.
+	rec = h.do("POST", "/api/file", header+"T-3,Example Supply Co,2026-03-04,10.00\n")
+	if !strings.Contains(rec.Body.String(), `"two_way_dates":[]`) {
+		t.Errorf("reply = %s, want an empty two_way_dates list", rec.Body.String())
+	}
+}
+
 func TestNothingIsSentBeforeSendIsPressed(t *testing.T) {
 	f := newFake(t, func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, "ok") })
 	h := newHarness(t, t.TempDir())

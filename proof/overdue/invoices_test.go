@@ -132,6 +132,33 @@ func TestBothDateForms(t *testing.T) {
 	}
 }
 
+// A date like 03/04/2026 could be March 4 or April 3. The program reads it
+// month first and lists it, so the page can say how it was read.
+func TestTwoWayDatesAreListed(t *testing.T) {
+	p := pick(t, header+
+		"T-1,Example Supply Co,03/04/2026,10.00\n"+ // two ways
+		"T-2,Example Supply Co,3/3/2026,10.00\n"+ // same either way
+		"T-3,Example Supply Co,11/30/2026,10.00\n"+ // 30 is no month
+		"T-4,Example Supply Co,2026-03-04,10.00\n"+ // year first is one way
+		"T-5,Example Supply Co,12/1/2026,10.00\n"+ // two ways, and not due yet
+		"T-6,Example Supply Co,13/04/2026,10.00\n") // not a date this program reads
+	want := []TwoWayDate{
+		{Line: 2, Text: "03/04/2026", Read: time.Date(2026, time.March, 4, 0, 0, 0, 0, time.UTC)},
+		{Line: 6, Text: "12/1/2026", Read: time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC)},
+	}
+	if len(p.TwoWay) != len(want) {
+		t.Fatalf("two-way dates = %+v, want %+v", p.TwoWay, want)
+	}
+	for i := range want {
+		if p.TwoWay[i].Line != want[i].Line || p.TwoWay[i].Text != want[i].Text || !p.TwoWay[i].Read.Equal(want[i].Read) {
+			t.Errorf("two-way date %d = %+v, want %+v", i, p.TwoWay[i], want[i])
+		}
+	}
+	if len(p.Skipped) != 1 || p.Skipped[0].Line != 7 {
+		t.Errorf("skipped = %+v, want only line 7", p.Skipped)
+	}
+}
+
 func TestAmountForms(t *testing.T) {
 	p := pick(t, header+
 		"M-1,Example Supply Co,2026-01-01,1234.50\n"+
