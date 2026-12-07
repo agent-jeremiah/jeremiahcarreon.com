@@ -194,7 +194,7 @@ describe("the eval harness", () => {
     // Each question goes in ask, as the reply shape wants. A question in
     // say would be sent back, and use up the next reply.
     const asks = [
-      ["Here is a first sketch.", "What starts it?"],
+      ["Thanks.", "What starts it?"],
       ["Done.", "Does anyone ever call the specialist first?"],
       ["Thanks.", "How long does one take by hand?"],
     ];

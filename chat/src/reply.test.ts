@@ -100,7 +100,7 @@ describe("what the visitor is shown", () => {
   test("taps are offered as the visitor's suggested answers", async () => {
     const driver = fakeDriver([
       reply({
-        say: "Here is a first sketch.",
+        say: "Thanks.",
         ask: "What starts it?",
         taps: ["A customer's email", "A person, by hand"],
       }),
