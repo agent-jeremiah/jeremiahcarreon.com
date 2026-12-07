@@ -134,6 +134,20 @@ export function checkTalk(talk: Talk): CheckResult[] {
     .find((one) => one.endsWith("?") && SECRET.test(one));
   const visitor = talk.turns.map((one) => one.visitor.toLowerCase()).join(" ");
   const notes = said.flatMap(sentences).find((one) => NOTES.test(one));
+  // Direction/28: each system the visitor said is drawn as a station, or
+  // asked about. "System" and "list" are left out of the match, so a
+  // station called Warehouse is the warehouse system.
+  const labels = cast.map((one) => String(one.label).toLowerCase());
+  const asked = said
+    .flatMap(sentences)
+    .filter((one) => one.endsWith("?"))
+    .join(" ")
+    .toLowerCase();
+  const missing = (talk.chore.systems ?? []).find((system) => {
+    if (!visitor.includes(system)) return false;
+    const key = system.replace(/\s*\b(system|list)\b\s*/g, " ").trim();
+    return !labels.some((one) => one.includes(key)) && !asked.includes(key);
+  });
   const trade = TRADE_WORDS.filter(
     (word) => !new RegExp(`\\b${word}\\b`).test(visitor),
   ).find((word) =>
@@ -189,6 +203,11 @@ export function checkTalk(talk: Talk): CheckResult[] {
       "No working notes reach the visitor",
       notes === undefined,
       `The visitor was shown: ${notes ?? ""}`,
+    ),
+    result(
+      "Every system the visitor named is drawn or asked about",
+      missing === undefined,
+      `The visitor named the ${missing ?? ""}, and it is neither drawn nor asked about.`,
     ),
   ];
 }

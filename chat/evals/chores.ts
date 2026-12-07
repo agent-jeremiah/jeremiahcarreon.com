@@ -28,6 +28,12 @@ export interface Chore {
   answers?: Readonly<Record<Topic, string>>;
   /** A talk the chat must turn down: no drawing, one polite line. */
   offSubject?: true;
+  /**
+   * The systems the visitor names, in the visitor's own words, lower case.
+   * Each one the visitor says is drawn as a station, or asked about
+   * (direction/28).
+   */
+  systems?: readonly string[];
 }
 
 /** The line that ends part one, as the recordings say it. */
@@ -39,11 +45,12 @@ const recorded = (
   id: string,
   trade: string,
   answers: Record<Topic, string>,
+  systems: readonly string[],
 ): Chore => {
   const recording = RECORDINGS.find((one) => one.id === id);
   if (recording === undefined) throw new Error(`No recording ${id}.`);
   const lines = recording.turns.map((one) => one.visitor);
-  return { id, trade, lines, first: lines[0] ?? "", answers };
+  return { id, trade, lines, first: lines[0] ?? "", answers, systems };
 };
 
 /** A chore that runs on a live model only: its lines, in order, for its tests. */
@@ -52,37 +59,55 @@ const live = (
   trade: string,
   first: string,
   answers: Record<Topic, string>,
+  systems: readonly string[],
 ): Chore => ({
   id,
   trade,
   first,
   answers,
+  systems,
   lines: [first, ...TOPICS.map((topic) => answers[topic]), RIGHT],
 });
 
 export const CHORES: readonly Chore[] = [
-  recorded("clinic-referrals", "clinic", {
-    start: "The doctor marks it in our records system at the end of the visit.",
-    systems:
-      "The details come from our patient records, and the letter goes out by fax.",
-    signs:
-      "One of our nurses reads it, and the doctor who made the referral signs it.",
-    time: "About 20 minutes each. Maybe 30 a week.",
-  }),
-  recorded("store-orders", "store", {
-    start: "An order on our web store starts it.",
-    systems:
-      "The orders come from the web store and go into the warehouse system.",
-    signs: "Big orders, over 500 dollars, need a manager to look first.",
-    time: "About 5 minutes each, and 200 orders a week.",
-  }),
-  recorded("office-invoices", "accounts desk", {
-    start: "The invoices arrive by email, and I start each month by hand.",
-    systems: "They come from our email and go into our accounting system.",
-    signs:
-      "Anything over 1000 dollars needs our director. Smaller ones, the office manager.",
-    time: "About 10 minutes each, and 25 a month.",
-  }),
+  recorded(
+    "clinic-referrals",
+    "clinic",
+    {
+      start:
+        "The doctor marks it in our records system at the end of the visit.",
+      systems:
+        "The details come from our patient records, and the letter goes out by fax.",
+      signs:
+        "One of our nurses reads it, and the doctor who made the referral signs it.",
+      time: "About 20 minutes each. Maybe 30 a week.",
+    },
+    ["records"],
+  ),
+  recorded(
+    "store-orders",
+    "store",
+    {
+      start: "An order on our web store starts it.",
+      systems:
+        "The orders come from the web store and go into the warehouse system.",
+      signs: "Big orders, over 500 dollars, need a manager to look first.",
+      time: "About 5 minutes each, and 200 orders a week.",
+    },
+    ["web store", "warehouse system"],
+  ),
+  recorded(
+    "office-invoices",
+    "accounts desk",
+    {
+      start: "The invoices arrive by email, and I start each month by hand.",
+      systems: "They come from our email and go into our accounting system.",
+      signs:
+        "Anything over 1000 dollars needs our director. Smaller ones, the office manager.",
+      time: "About 10 minutes each, and 25 a month.",
+    },
+    ["accounting system"],
+  ),
   live(
     "warehouse-counts",
     "warehouse",
@@ -95,6 +120,7 @@ export const CHORES: readonly Chore[] = [
         "The shift lead looks over any count that is off by more than ten before it goes in.",
       time: "It takes about two hours each Friday.",
     },
+    ["stock system"],
   ),
   live(
     "sales-notes",
@@ -108,6 +134,7 @@ export const CHORES: readonly Chore[] = [
         "The sales manager reads the notes for any deal over 5000 dollars before they are saved.",
       time: "Each write-up takes 15 minutes, and we make about 40 calls a week.",
     },
+    ["customer list"],
   ),
   live(
     "hiring-screen",
@@ -120,6 +147,7 @@ export const CHORES: readonly Chore[] = [
         "The hiring manager looks at every yes before anyone is invited to talk.",
       time: "About 5 minutes each, and we get 60 a week.",
     },
+    ["hiring inbox", "spreadsheet"],
   ),
   live(
     "support-inbox",
@@ -132,6 +160,7 @@ export const CHORES: readonly Chore[] = [
         "A team lead reads any reply that offers a refund before it goes out.",
       time: "Each reply takes 8 minutes, and we answer about 150 a week.",
     },
+    ["order system"],
   ),
   live(
     "repair-requests",
@@ -145,6 +174,7 @@ export const CHORES: readonly Chore[] = [
         "The property manager approves any repair over 300 dollars before we book it.",
       time: "About 20 minutes each, and we get 25 a week.",
     },
+    ["tenant list", "vendor list"],
   ),
   live(
     "absence-notes",
@@ -157,6 +187,7 @@ export const CHORES: readonly Chore[] = [
         "The office manager checks any absence longer than three days before it is marked.",
       time: "Each one takes 3 minutes, and we get about 80 a week.",
     },
+    ["student records"],
   ),
   live(
     "supplier-orders",
@@ -168,6 +199,7 @@ export const CHORES: readonly Chore[] = [
       signs: "The head chef looks at the order before it is sent.",
       time: "It takes 45 minutes every night.",
     },
+    ["stock sheet", "supplier list"],
   ),
   live(
     "contract-intake",
@@ -180,6 +212,7 @@ export const CHORES: readonly Chore[] = [
       signs: "A lawyer checks every intake form before the review starts.",
       time: "Each form takes 20 minutes, and we get about 15 a week.",
     },
+    ["client list"],
   ),
   live(
     "expense-reports",
@@ -191,6 +224,7 @@ export const CHORES: readonly Chore[] = [
       signs: "A manager approves every report before it is paid.",
       time: "About 4 minutes per receipt, and we get 120 a week.",
     },
+    ["accounting system"],
   ),
 ];
 
