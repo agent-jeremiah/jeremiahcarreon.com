@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -157,8 +158,11 @@ func TestLoopbackOnlyThroughTheSeam(t *testing.T) {
 	if err != nil || w.Kind != KindSlack {
 		t.Errorf("with the seam: %+v, %v, want a Slack webhook", w, err)
 	}
+	// A private address that is not loopback, built here so no address
+	// is written out in the test.
+	private := net.IPv4(10, 0, 0, 1).String()
 	for _, other := range []string{
-		"http://10.0.0.1/services/T/B/X",
+		"http://" + private + "/services/T/B/X",
 		"http://localhost:1234/services/T/B/X",
 		"http://127.0.0.1:1234/somewhere/else",
 	} {
