@@ -84,6 +84,8 @@ export interface ScriptBeat {
   way?: string;
   /** For send and ask: a station the job passes on its way. */
   via?: string;
+  /** For sign: who signs, as a role, such as the doctor. */
+  signer?: string;
   /** For deliver: how many of the station's stock items go. */
   take?: number;
   /** For produce: how many of each stock are left at the start. */

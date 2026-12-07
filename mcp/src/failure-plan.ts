@@ -41,6 +41,10 @@ export interface Question {
   label: string;
   /** What the work is about, for {thing}: the script's own word, or job. */
   thing: string;
+  /** Who signs, for {signer}: the signing step's role, or the person who signs. */
+  signer: string;
+  /** What can be busy at a way out, for {line}: the fax line, or the line out. */
+  line: string;
 }
 
 interface Beat {
@@ -48,6 +52,8 @@ interface Beat {
   verb?: string;
   at?: string;
   from?: string;
+  way?: string;
+  signer?: string;
 }
 interface Member {
   id: string;
@@ -80,15 +86,50 @@ function short(label: string): string {
 /** "a" or "an", by how the word sounds as it is spelled. */
 const article = (word: string) => (/^[aeiou]/i.test(word) ? "an" : "a");
 
+/** The words with a capital first letter, to start a sentence. */
+const capital = (words: string) =>
+  `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+
+/** Who signs, with no role given (direction/24, fix 3). */
+const SIGNER = "the person who signs";
+
+/**
+ * Who signs, as it reads mid-sentence: "The doctor" is "the doctor". A
+ * role that starts with a name of its own keeps its capital.
+ */
+const signerOf = (role: unknown): string => {
+  if (typeof role !== "string" || role.trim() === "") return SIGNER;
+  const trimmed = role.trim();
+  return /^(The|A|An) /.test(trimmed)
+    ? `${trimmed.charAt(0).toLowerCase()}${trimmed.slice(1)}`
+    : trimmed;
+};
+
+/** What is busy at each way out, in the way's own words (direction/24, fix 4). */
+const BUSY: Readonly<Partial<Record<string, string>>> = {
+  fax: "the fax line",
+  email: "the email service",
+  mail: "the mail service",
+};
+
 /**
  * A catalog line with the script's own words in: {station}, the station by
- * its label, {thing}, what the work is about, and {a thing}, with a or an.
+ * its label, {thing}, what the work is about, {a thing}, with a or an,
+ * {signer}, who signs, and {line}, what can be busy where the work goes
+ * out. {Signer} and {Line} start a sentence.
  */
-const fill = (text: string, question: Pick<Question, "label" | "thing">) =>
+const fill = (
+  text: string,
+  question: Pick<Question, "label" | "thing" | "signer" | "line">,
+) =>
   text
     .replaceAll("{station}", short(question.label))
     .replaceAll("{a thing}", `${article(question.thing)} ${question.thing}`)
-    .replaceAll("{thing}", question.thing);
+    .replaceAll("{thing}", question.thing)
+    .replaceAll("{Signer}", capital(question.signer))
+    .replaceAll("{signer}", question.signer)
+    .replaceAll("{Line}", capital(question.line))
+    .replaceAll("{line}", question.line);
 
 /** Every question the catalog asks of this script, in the order they are asked. */
 export function questionsFor(script: Record<string, unknown>): Question[] {
@@ -105,6 +146,18 @@ export function questionsFor(script: Record<string, unknown>): Question[] {
     typeof script.thing === "string" && script.thing.trim() !== ""
       ? script.thing.trim().toLowerCase()
       : "job";
+  // Who signs: the step's own role, where it signs, or the first signing
+  // step's. The step says it as a role, set by the chat (direction/24).
+  const firstSigner = beats.find((one) => one.verb === "sign")?.signer;
+  // What can be busy where the work goes out: the way it sends by, a way
+  // out with no way named, or the system it is written to.
+  const lineOf = (beat: Beat, station: string): string => {
+    const busy = beat.way === undefined ? undefined : BUSY[beat.way];
+    if (busy !== undefined && Object.hasOwn(BUSY, beat.way ?? "")) return busy;
+    return roleOf(station) === "out"
+      ? "the line out"
+      : `the line to ${short(labelOf(station))}`;
+  };
   const found: Question[] = [];
   const ask = (applies: Entry["applies"], index: number, station: string) => {
     const beat = beats[index];
@@ -118,6 +171,8 @@ export function questionsFor(script: Record<string, unknown>): Question[] {
         station,
         label: labelOf(station),
         thing,
+        signer: signerOf(beat.verb === "sign" ? beat.signer : firstSigner),
+        line: lineOf(beat, station),
       });
     }
   };
@@ -283,7 +338,9 @@ function troubleFor(
     ...(one.from === undefined ? {} : { from: where(one.from) }),
     ...(one.again === undefined ? {} : { again: true }),
     ...(one.twice === undefined ? {} : { twice: true }),
-    ...(one.tape === undefined ? {} : { tape: [...one.tape] }),
+    ...(one.tape === undefined
+      ? {}
+      : { tape: one.tape.map((line) => named(fill(line, question), person)) }),
   });
   const next = beats[question.index + 1]?.id;
   const goOn =
@@ -406,7 +463,7 @@ export function asked(question: Question) {
     kind: kindOf(question.entry),
     answers: question.entry.answers.map((one) => ({
       id: one.id,
-      label: one.label,
+      label: fill(one.label, question),
       ...(one.recommended === true ? { recommended: true } : {}),
       ...(one.reason === undefined ? {} : { reason: one.reason }),
     })),
@@ -469,7 +526,13 @@ export function planSheet(questions: readonly Question[], answers: Answers) {
       question: asked(question),
       ...(given === undefined || answer === undefined
         ? {}
-        : { chosen: { choice: answer.id, label: answer.label, by: given.by } }),
+        : {
+            chosen: {
+              choice: answer.id,
+              label: fill(answer.label, question),
+              by: given.by,
+            },
+          }),
     };
   };
   const builtIn: { heading: string; rows: PlanRow[] }[] = [];
