@@ -2167,6 +2167,67 @@ test.describe("a talk under way", () => {
     await expect(page.getByRole("button", { name: "Start over" })).toBeHidden();
   });
 
+  // Direction/32: the small reel shot came from the window changing size.
+  // The page had fallen back to about 800 wide, a phone's layout, and was
+  // then set to 1440. The stage kept the phone's shot. When the window
+  // changes size, the stage fits the cast again.
+  test("drawn at 800 wide, then widened to 1440, the wide shot fills the stage, with its names grown", async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 800, height: 900 });
+    await answer(page, ["first", "second"]);
+    await page.goto("/create");
+    await page.getByRole("button", { name: CHIPS[0].text }).click();
+    await say(page, "A doctor signs each letter.");
+    await expect(stage(page).locator('[data-place="out"]')).toHaveCount(1);
+    // The change holds, then the wide shot comes back.
+    await page.waitForTimeout(3_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect.poll(() => isWide(page), { timeout: 5_000 }).toBe(true);
+    await expect
+      .poll(() =>
+        stage(page)
+          .locator("[data-cast] .nameplate")
+          .evaluateAll((all) =>
+            all.every((one) => getComputedStyle(one).transform !== "none"),
+          ),
+      )
+      .toBe(true);
+  });
+
+  // Direction/32: after about ten seconds with no news, the line by the box
+  // says it is still working.
+  test("a turn with no news for ten seconds says it is still working", async ({
+    page,
+  }) => {
+    await page.clock.install();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/chat", async (route) => {
+      if (route.request().method() === "GET") {
+        await route.fulfill({ json: { mode: "recorded" } });
+        return;
+      }
+      await held;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/x-ndjson; charset=utf-8",
+        body: stream("first"),
+      });
+    });
+    await page.goto("/create");
+    await say(page, "We type orders twice.");
+    const waiting = page.locator("[data-waiting]");
+    await expect(waiting).toHaveText("Drawing.");
+    await page.clock.fastForward(11_000);
+    await expect(waiting).toHaveText("Still working on it.");
+    release();
+    await expect(waiting).toBeHidden();
+  });
+
   test("wide: the chat column is as tall as the monitor, at rest and during a talk", async ({
     page,
   }) => {

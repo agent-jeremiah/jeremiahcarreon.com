@@ -27,6 +27,8 @@ describe("the chat's rules", () => {
       "each station is named in the visitor's own words",
       /Name each station in the visitor's own words/,
     ],
+    // Direction/32: one rule held two.
+    ["an unless inside a rule is a second rule", /An unless[^\n]*second rule/],
     // Direction/28, small thing 4.
     [
       "every system named is drawn or asked about before ready, each its own station",

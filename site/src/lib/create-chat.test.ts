@@ -11,6 +11,7 @@ import {
   rulesOf,
   settleTalk,
   tapLine,
+  LONG_WAIT_MS,
   WAITING,
   waitLine,
   type Answers,
@@ -53,6 +54,25 @@ describe("what the page says while a visitor waits", () => {
     phase === "start"
       ? { type: "tool", phase, call: "c1", tool: name }
       : { type: "tool", phase, call: "c1", tool: name, ok: true, note: "" };
+
+  // Direction/32: one turn tried change_scene three times while the line
+  // said "Writing back.". Say what is happening.
+  test("a second check of the drawing in one turn says it is being fixed", () => {
+    expect(waitLine(tool("check_scene", "start"), 1)).toBe(
+      "Fixing the drawing.",
+    );
+    expect(waitLine(tool("change_scene", "start"), 2)).toBe(
+      "Fixing the drawing.",
+    );
+    expect(waitLine(tool("check_scene", "start"), 0)).toBe(
+      "Checking the drawing.",
+    );
+  });
+
+  test("after ten seconds with no news, it says it is still working", () => {
+    expect(LONG_WAIT_MS).toBe(10_000);
+    expect(WAITING.long).toBe("Still working on it.");
+  });
 
   test("drawing when sent, checking while a drawing is checked, writing back after", () => {
     expect(WAITING.sent).toBe("Drawing.");
@@ -107,6 +127,13 @@ describe("your rules", () => {
         trouble: "rule-booked",
       },
     ]);
+  });
+
+  // Direction/32: "it is past 30 days" started with a small letter.
+  test("a rule's when starts with a capital on its row", () => {
+    expect(
+      rulesOf({ rules: [{ ...rule, when: "it is past 30 days" }] })[0]?.when,
+    ).toBe("It is past 30 days");
   });
 
   test("a script with no rules, or rules that aren't whole, has none", () => {

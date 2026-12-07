@@ -239,6 +239,58 @@ const withBeat = (at: number, beat: Record<string, unknown>): Script => ({
 });
 const stepAt = (id: string) => script.beats.findIndex((one) => one.id === id);
 
+// Direction/32: in a rule's fork, "The manager reads it and signs" played
+// while the camera stayed on the agent. In a visitor's script the camera
+// goes where the caption is: a signature at another station turns the
+// camera there first. Prior authorization's own frames don't change.
+describe("the camera goes where a signature is", () => {
+  const fork: Script = {
+    ...script,
+    troubles: [
+      {
+        id: "big",
+        label: "A big one",
+        from: "request",
+        beats: [
+          {
+            caption: "The agent reads the big one.",
+            verb: "pick",
+            at: "agent",
+          },
+          { caption: "The manager signs it.", verb: "sign", at: "letter" },
+        ],
+      },
+    ],
+  };
+  const visitorFork: Script = {
+    ...fork,
+    beats: fork.beats.map((one) => ({ ...one, tape: undefined })),
+    troubles: (fork.troubles ?? []).map((trouble) => ({
+      ...trouble,
+      beats: trouble.beats.map((one) => ({ ...one, tape: undefined })),
+    })),
+  };
+
+  test("in a visitor's fork, a signature at another station turns the camera there first", () => {
+    const scene = compile(visitorFork, { visitor: true });
+    const sign = scene.troubles?.[0]?.beats[1];
+    expect(sign?.frames[0]?.pose.camera).toBeDefined();
+  });
+
+  test("a signature where the camera already is adds nothing", () => {
+    const scene = compile(visitorFork, { visitor: true });
+    const signStep = scene.steps.find((one) => one.id === "sign");
+    const plain = compile(fork).steps.find((one) => one.id === "sign");
+    expect(signStep?.frames).toEqual(plain?.frames);
+  });
+
+  test("prior authorization's own signature has no camera move of its own", () => {
+    const plain = compile(fork);
+    const sign = plain.troubles?.[0]?.beats[1];
+    expect(sign?.frames[0]?.pose.camera).toBeUndefined();
+  });
+});
+
 describe("a job's own verbs", () => {
   test("a verb that is neither shared nor the job's own is refused", () => {
     const dance = withBeat(0, { verb: "dance" });

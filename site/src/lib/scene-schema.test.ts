@@ -679,6 +679,28 @@ describe("rules, the ifs in a chore", () => {
     );
   });
 
+  // Direction/32: "If it is past 30 days I say no, politely, unless the
+  // item arrived broken. Then a manager decides." One rule held two. An
+  // unless inside a rule is a second rule, with its own row and Play.
+  test("an unless inside a rule is a problem: it is a second rule", () => {
+    expect(
+      problemsOf(
+        withRules({
+          ...BOOKED,
+          then: "It says no, politely, unless the item arrived broken.",
+        }),
+      ),
+    ).toContain("/rules/0/then: holds an unless. Make it a second rule.");
+    expect(
+      problemsOf(
+        withRules({
+          ...BOOKED,
+          when: "Past 30 days, unless it arrived broken",
+        }),
+      ),
+    ).toContain("/rules/0/when: holds an unless. Make it a second rule.");
+  });
+
   test("no more than eight rules, and each has a beat", () => {
     const many = Array.from({ length: 9 }, (_, at) => ({
       ...BOOKED,
