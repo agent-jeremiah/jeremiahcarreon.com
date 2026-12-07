@@ -1319,7 +1319,21 @@ export function compile<Beat extends ScriptBeat = ScriptBeat>(
       return beat.poses;
     }
     const mine = ownOf(beat);
-    return mine === undefined ? base(beat, now) : mine.frames(beat, now, ctx);
+    const frames =
+      mine === undefined ? base(beat, now) : mine.frames(beat, now, ctx);
+    // Direction/32: in a visitor's script the camera goes where the caption
+    // is. A signature never moved it, since prior authorization signs at the
+    // desk the letter was just filled at. In a rule's fork it may not be.
+    const signedAt = places.find((one) => one.id === beat.at);
+    if (
+      options.visitor === true &&
+      beat.verb === "sign" &&
+      signedAt !== undefined &&
+      beat.at !== now.station
+    ) {
+      return [f({ camera: shotAt(signedAt) }, 500, "inOut"), ...frames];
+    }
+    return frames;
   };
   /** What a beat changes at once, before its frames. */
   const poseOf = (beat: Beat, now: Now): Record<string, Change> | undefined => {

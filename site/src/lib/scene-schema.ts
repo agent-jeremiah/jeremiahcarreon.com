@@ -1004,6 +1004,15 @@ function crossCheck(script: Record<string, unknown>, out: string[]) {
       for (const [at, inner] of records(one.beats).entries()) {
         checkBeat(inner, `${path}/beats/${String(at)}`);
       }
+      // Direction/32: an unless inside a rule is a second rule, with its
+      // own row, its own Play, and its own test.
+      if (name === "rules") {
+        for (const key of ["when", "then"] as const) {
+          if (typeof one[key] === "string" && /\bunless\b/i.test(one[key])) {
+            out.push(`${path}/${key}: holds an unless. Make it a second rule.`);
+          }
+        }
+      }
     }
   }
 }

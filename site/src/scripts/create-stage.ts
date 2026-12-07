@@ -765,7 +765,9 @@ function showChange(
   handle: StageHandle,
   show: Showing,
 ): () => void {
-  const phone = window.matchMedia("(max-width: 860px)").matches;
+  // Read again when the window changes size (direction/32).
+  const phoneWide = window.matchMedia("(max-width: 860px)");
+  let phone = phoneWide.matches;
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const sceneBox = root.querySelector<HTMLElement>("[data-scene]");
   const caption = root.querySelector("[data-caption]");
@@ -991,8 +993,35 @@ function showChange(
   root.addEventListener("pointerup", onUp, true);
   root.addEventListener("click", onClick, true);
 
+  // Direction/32: when the window changes size, the stage fits the cast
+  // again. A page drawn at a phone's width and widened kept the phone's
+  // shot. At rest, the shot is made again for the size it is now, at once.
+  let refitting = 0;
+  const refit = () => {
+    window.cancelAnimationFrame(refitting);
+    refitting = window.requestAnimationFrame(() => {
+      phone = phoneWide.matches;
+      if (!wideNow || !root.classList.contains("at-start")) {
+        sync();
+        return;
+      }
+      if (phone) {
+        strip = stripAt(show.focus?.x ?? show.places.at(0)?.x ?? 0);
+        handle.shoot(strip, 0);
+      } else {
+        strip = undefined;
+        handle.shoot(wide, 0);
+      }
+      sync();
+    });
+  };
+  const resized = new ResizeObserver(refit);
+  if (sceneBox !== null) resized.observe(sceneBox);
+
   return () => {
     window.clearTimeout(timer);
+    window.cancelAnimationFrame(refitting);
+    resized.disconnect();
     endReel();
     reelOn = undefined;
     watch.disconnect();

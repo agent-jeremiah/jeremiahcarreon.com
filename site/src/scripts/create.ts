@@ -31,6 +31,7 @@ import {
   RULE_CHANGE_RECORDED,
   ruleChangeLine,
   rulesOf,
+  LONG_WAIT_MS,
   WAITING,
   waitLine,
   settleTalk,
@@ -95,9 +96,18 @@ function startChat(page: HTMLElement): void {
   const tapsBox = find("[data-taps]", HTMLElement);
   // What is happening while a visitor waits (direction/28).
   const waitingLine = find("[data-waiting]", HTMLElement);
+  // After ten seconds with no news, it says it is still working
+  // (direction/32). Each new line starts the count again.
+  let longWait: number | undefined;
   const showWaiting = (words: string) => {
+    window.clearTimeout(longWait);
     waitingLine.textContent = words;
     waitingLine.hidden = words === "";
+    if (words !== "") {
+      longWait = window.setTimeout(() => {
+        if (!waitingLine.hidden) waitingLine.textContent = WAITING.long;
+      }, LONG_WAIT_MS);
+    }
   };
   const chipsBox = find("[data-chips]", HTMLElement);
   const chips = [...chipsBox.querySelectorAll<HTMLButtonElement>("button")];
@@ -519,8 +529,11 @@ function startChat(page: HTMLElement): void {
       reel?: { ids: string[]; total: number };
       /** Whether the plan this turn ends on has every call made. */
       complete?: boolean;
+      /** The drawing checks this turn has made, for the waiting line. */
+      checks: number;
     } = {
       answered: false,
+      checks: 0,
     };
     const fail = (words: string) => {
       ended = "error";
@@ -528,8 +541,15 @@ function startChat(page: HTMLElement): void {
     };
     const handle = (event: ChatEvent | undefined) => {
       if (event === undefined || ended !== undefined) return;
-      const waiting = waitLine(event);
+      const waiting = waitLine(event, turn.checks);
       if (waiting !== undefined) showWaiting(waiting);
+      if (
+        event.type === "tool" &&
+        event.phase === "start" &&
+        (event.tool === "check_scene" || event.tool === "change_scene")
+      ) {
+        turn.checks += 1;
+      }
       switch (event.type) {
         case "start":
           showMode(event.mode);

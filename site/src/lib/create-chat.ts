@@ -379,7 +379,15 @@ export function rulesOf(script: Record<string, unknown>): RuleRow[] {
     return typeof id === "string" &&
       typeof when === "string" &&
       typeof then === "string"
-      ? [{ id, when, then, trouble: `rule-${id}` }]
+      ? [
+          {
+            id,
+            // Direction/32: a row starts with a capital.
+            when: `${when.charAt(0).toUpperCase()}${when.slice(1)}`,
+            then,
+            trouble: `rule-${id}`,
+          },
+        ]
       : [];
   });
 }
@@ -401,7 +409,13 @@ export const WAITING = {
   checking: "Checking the drawing.",
   planning: "Planning for what can go wrong.",
   writing: "Writing back.",
+  // Direction/32: say what is happening on a long turn.
+  fixing: "Fixing the drawing.",
+  long: "Still working on it.",
 } as const;
+
+/** After this long with no news, the line says it is still working. */
+export const LONG_WAIT_MS = 10_000;
 
 const DRAWING_TOOLS = ["check_scene", "change_scene"];
 
@@ -409,13 +423,16 @@ const DRAWING_TOOLS = ["check_scene", "change_scene"];
  * The waiting line after a line of the stream: new words, "" to clear it,
  * or undefined to leave it as it is.
  */
-export function waitLine(event: ChatEvent): string | undefined {
+export function waitLine(
+  event: ChatEvent,
+  /** How many drawing checks this turn has already made. */
+  checked = 0,
+): string | undefined {
   switch (event.type) {
     case "tool":
       if (event.phase === "end") return WAITING.writing;
-      return DRAWING_TOOLS.includes(event.tool)
-        ? WAITING.checking
-        : WAITING.planning;
+      if (!DRAWING_TOOLS.includes(event.tool)) return WAITING.planning;
+      return checked > 0 ? WAITING.fixing : WAITING.checking;
     case "text":
     case "done":
     case "error":
