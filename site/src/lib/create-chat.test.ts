@@ -6,6 +6,9 @@ import {
   planLine,
   prepareSend,
   REST_LINE,
+  RULE_CHANGE_RECORDED,
+  ruleChangeLine,
+  rulesOf,
   settleTalk,
   tapLine,
   WAITING,
@@ -80,6 +83,51 @@ describe("what the page says while a visitor waits", () => {
 
   test("a line it has nothing to say about leaves it as it is", () => {
     expect(waitLine({ type: "suggest", replies: ["Yes."] })).toBeUndefined();
+  });
+});
+
+// Slice 3a-2: "Your rules" on the page, from the script's rules. Each row
+// has when, then, Play, and Change. Play runs the rule's other way on the
+// stage, as a trouble named rule- and the rule's id.
+describe("your rules", () => {
+  const rule = {
+    id: "booked",
+    when: "The date is already booked",
+    then: "It says no, and offers the next free date.",
+    from: "check",
+    beats: [{ caption: "It says no.", verb: "refuse", at: "desk" }],
+  };
+
+  test("a row for each rule, with when, then, and the trouble Play runs", () => {
+    expect(rulesOf({ rules: [rule] })).toEqual([
+      {
+        id: "booked",
+        when: "The date is already booked",
+        then: "It says no, and offers the next free date.",
+        trouble: "rule-booked",
+      },
+    ]);
+  });
+
+  test("a script with no rules, or rules that aren't whole, has none", () => {
+    expect(rulesOf({})).toEqual([]);
+    expect(rulesOf({ rules: "no" })).toEqual([]);
+    expect(rulesOf({ rules: [{ id: "x" }, null, 3] })).toEqual([]);
+  });
+
+  test("Change puts the rule in the box, in the visitor's words", () => {
+    expect(ruleChangeLine("More than 50 guests")).toBe(
+      "About the rule: more than 50 guests. ",
+    );
+    expect(ruleChangeLine("The date is already booked")).toBe(
+      "About the rule: the date is already booked. ",
+    );
+  });
+
+  test("in recorded mode, Change says the preview can't read a typed answer", () => {
+    expect(RULE_CHANGE_RECORDED).toBe(
+      "This preview can't read a typed answer.",
+    );
   });
 });
 

@@ -11,7 +11,11 @@ import { RECORDINGS } from "../../chat/src/recordings.ts";
 import { handle } from "../../mcp/src/server.ts";
 import { CHIPS } from "../src/data/create-chips.ts";
 // The server's copy of the scene code: the site's needs Vite to load.
-import { EXAMPLE_SCRIPT, encodeScript } from "../../mcp/src/generated/scene.js";
+import {
+  decodeScript,
+  EXAMPLE_SCRIPT,
+  encodeScript,
+} from "../../mcp/src/generated/scene.js";
 
 /**
  * The names a script's cast stands under on the stage. The way out shows
@@ -318,6 +322,149 @@ test.describe("the reel's last shot", () => {
           ),
       )
       .toBe(true);
+  });
+});
+
+// Slice 3a-2: "Your rules" on the page. Each row has when, then, Play, and
+// Change. Play runs the rule's other way on the stage. Change puts the rule
+// in the box, or, on recorded replies, says the preview can't read it.
+test.describe("your rules", () => {
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "wait" });
+  });
+
+  const RULE = {
+    id: "booked",
+    when: "The date is already booked",
+    then: "It says no, and offers the next free date.",
+    from: "find",
+    beats: [
+      { caption: "The date is booked.", verb: "refuse", at: "desk" },
+      {
+        caption: "It offers the next free date.",
+        verb: "send",
+        at: "out",
+        way: "email",
+      },
+    ],
+  };
+  /** The example, with no troubles, and one rule. */
+  const ruled = () => {
+    const script: Record<string, unknown> = {
+      ...(JSON.parse(JSON.stringify(EXAMPLE_SCRIPT)) as Record<
+        string,
+        unknown
+      >),
+      rules: [RULE],
+    };
+    delete script.troubles;
+    return script;
+  };
+  const rules = (page: Page) => page.locator("[data-rules]");
+
+  test("a drawing with a rule shows it: when, then, Play, and Change, and no Break it", async ({
+    page,
+  }) => {
+    await withTheRealChat(page);
+    await page.goto(`/create#scene=${encodeScript(ruled())}`);
+    await expect(rules(page)).toBeVisible({ timeout: 15_000 });
+    await expect(
+      rules(page).getByRole("heading", { name: "Your rules" }),
+    ).toBeVisible();
+    const row = rules(page).locator("li");
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText(RULE.when);
+    await expect(row).toContainText(RULE.then);
+    await expect(
+      page.locator('[data-create-stage] [data-action="break"]'),
+    ).toHaveCount(0);
+    // Play runs the rule's other way on the stage.
+    await row.getByRole("button", { name: "Play" }).click();
+    const stage = page.locator("[data-create-stage]");
+    await expect(stage).toHaveAttribute("data-trouble", "rule-booked");
+    await expect(stage.locator("[data-caption]")).toHaveText(
+      /The date is booked\.|It offers the next free date\./,
+    );
+  });
+
+  test("Change on recorded replies says the preview can't read a typed answer, and leaves the box empty", async ({
+    page,
+  }) => {
+    await withTheRealChat(page);
+    await page.goto(`/create#scene=${encodeScript(ruled())}`);
+    await rules(page).getByRole("button", { name: "Change" }).click();
+    await expect(page.locator("[data-log]")).toContainText(
+      "This preview can't read a typed answer.",
+    );
+    await expect(page.locator("[data-message]")).toHaveValue("");
+  });
+
+  test("Change on a live model puts the rule in the box, to type the change", async ({
+    page,
+  }) => {
+    await withTheRealChat(page, scripted([]));
+    await page.goto(`/create#scene=${encodeScript(ruled())}`);
+    await expect(page.locator("[data-live]")).toBeVisible();
+    await rules(page).getByRole("button", { name: "Change" }).click();
+    const box = page.locator("[data-message]");
+    await expect(box).toHaveValue(
+      "About the rule: the date is already booked. ",
+    );
+    await expect(box).toBeFocused();
+  });
+
+  test("Start over takes the rules away", async ({ page }) => {
+    await withTheRealChat(page, scripted([uses("reply", { say: "Thanks." })]));
+    await page.goto(`/create#scene=${encodeScript(ruled())}`);
+    await expect(rules(page)).toBeVisible({ timeout: 15_000 });
+    await page.locator("[data-message]").fill("We take bookings.");
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await page.getByRole("button", { name: "Start over" }).click();
+    await expect(rules(page)).toBeHidden();
+  });
+});
+
+// Direction/30: a copy-link button on /create. It was in the first design
+// and got lost. It copies the address with the drawing after the #.
+test.describe("copy link", () => {
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "wait" });
+  });
+
+  test("copies the drawing's own address, which opens it again", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const copied: string[] = [];
+      Object.assign(window, { copied });
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: (text: string) => {
+            copied.push(text);
+            return Promise.resolve();
+          },
+        },
+      });
+    });
+    await withTheRealChat(page);
+    const button = page
+      .locator("[data-create-stage]")
+      .getByRole("button", { name: "Copy link" });
+    await page.goto("/create");
+    await expect(button).toBeHidden();
+    await page.goto(`/create#scene=${encodeScript(EXAMPLE_SCRIPT)}`);
+    await expect(button).toBeVisible({ timeout: 15_000 });
+    await button.click();
+    await expect(page.locator("[data-create-stage]")).toContainText(
+      "Link copied.",
+    );
+    const copied = await page.evaluate(
+      () => (window as unknown as { copied: string[] }).copied,
+    );
+    expect(copied).toHaveLength(1);
+    const [address, carried] = (copied[0] ?? "").split("#scene=");
+    expect(address).toBe(`${new URL(page.url()).origin}/create`);
+    expect(decodeScript(carried ?? "")).toEqual(EXAMPLE_SCRIPT);
   });
 });
 
