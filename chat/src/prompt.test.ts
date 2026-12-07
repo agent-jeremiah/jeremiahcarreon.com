@@ -51,6 +51,11 @@ describe("the chat's rules", () => {
     ["never production ready", /Never say a workflow is production ready/],
     ["sample data only", /sample data only in scripts/i],
     ["words shown as text", /shown as plain text/],
+    // Direction/24, fix 3: the plan's questions say who signs.
+    [
+      "who signs goes on the signing step, as a role",
+      /When the visitor says who signs, set signer on the step where they sign: their role in a few words, such as the doctor\. Never a name\./,
+    ],
   ])("say %s", (_, rule) => {
     expect(CHAT_RULES).toMatch(rule);
   });
@@ -95,6 +100,7 @@ describe("the chat's rules", () => {
   test("say none of part two's words, which code writes", () => {
     expect(CHAT_RULES).not.toMatch(/Now let's plan|There are N questions/);
     expect(CHAT_RULES).not.toMatch(/failure plan is complete/i);
+    expect(CHAT_RULES).not.toMatch(/failure plan is done/i);
     expect(CHAT_RULES).not.toMatch(/taps an answer/);
   });
 

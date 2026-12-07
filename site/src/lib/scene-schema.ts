@@ -180,6 +180,10 @@ const beatProperties = {
     "For send: a way out (mail, fax, or email), or a station the job rides out on.",
   ),
   via: id("A station the job passes on its way. An id from cast."),
+  signer: words(
+    40,
+    "For sign: who signs, as a role in a few words, such as the doctor. Never a name.",
+  ),
   take: count(0, 6, "How many of the station's stock items go."),
   left: count(0, 6, "How many of each stock are left at the start."),
   twice: {

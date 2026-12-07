@@ -89,7 +89,10 @@ export const ROLES: Readonly<Record<string, Role>> = {
 /** Where a beat of a trouble happens, by what it is to the step asked about. */
 export type Where = "step" | "system" | "agent" | "first";
 
-/** One beat of the trouble an answer adds. {station} is the step's station. */
+/**
+ * One beat of the trouble an answer adds. Its caption and tape lines take
+ * the same marks as a question: see fill in failure-plan.ts.
+ */
 export interface TroubleBeat {
   caption: string;
   verb: string;
@@ -133,7 +136,12 @@ export type Applies =
 export interface Entry {
   id: string;
   applies: Applies;
-  /** The question. {station} is the step's station, by its label. */
+  /**
+   * The question. Its marks are filled from the script: {station}, the
+   * step's station by its label, {thing} and {a thing}, what the work is
+   * about, {signer}, who signs, and {line}, the way out that can be busy.
+   * {Signer} and {Line} start a sentence.
+   */
   question: string;
   /** The trouble's name in the Break it tray. */
   label: string;
@@ -314,7 +322,7 @@ export const CATALOG: readonly Entry[] = [
         reason: "People click twice, and systems send things twice.",
         trouble: [
           {
-            caption: "The same request comes in twice.",
+            caption: "The same {thing} comes in twice.",
             verb: "press",
             at: "step",
             twice: true,
@@ -528,7 +536,7 @@ export const CATALOG: readonly Entry[] = [
     answers: [
       {
         id: "wait-then-retry",
-        label: "Give up on that try after a set time, then try once more.",
+        label: "Give up on that try after 5 seconds, then try once more.",
         recommended: true,
         reason: "A slow answer usually comes on the next try.",
         trouble: [
@@ -552,7 +560,7 @@ export const CATALOG: readonly Entry[] = [
         code: {
           file: "app/PriorAuth/HttpEhr.php",
           symbol: "->timeout(",
-          what: "Each ask has a set time to answer. Past it, the step is marked stuck and tried again after a short wait.",
+          what: "Each ask waits 5 seconds for an answer, as the config says. Past it, the step is marked stuck and tried again after a short wait.",
         },
         test: {
           file: FAILING,
@@ -561,7 +569,8 @@ export const CATALOG: readonly Entry[] = [
       },
       {
         id: "wait-longer",
-        label: "Wait longer for an answer before giving up on a try.",
+        label:
+          "Wait longer than 5 seconds for an answer before giving up on a try.",
         trouble: [
           {
             caption: "{station} is slow to answer.",
@@ -569,7 +578,7 @@ export const CATALOG: readonly Entry[] = [
             at: "system",
           },
           {
-            caption: "It waits longer, as set, and the answer comes.",
+            caption: "It waits longer than 5 seconds, and the answer comes.",
             verb: "wait",
             at: "system",
           },
@@ -698,10 +707,11 @@ export const CATALOG: readonly Entry[] = [
       },
       {
         id: "stop-if-long",
-        label: "If it asks for too long a wait, stop and tell a person.",
+        label:
+          "If it asks to wait more than 60 seconds, stop and tell a person.",
         trouble: [
           {
-            caption: "{station} asks for a long wait.",
+            caption: "{station} asks it to wait more than 60 seconds.",
             verb: "wait",
             at: "system",
           },
@@ -1028,19 +1038,18 @@ export const CATALOG: readonly Entry[] = [
   {
     id: "sign-who",
     applies: "sign",
-    question:
-      "Someone who isn't allowed to tries to sign at {station}. What should happen?",
+    question: "Someone other than {signer} tries to sign. What should happen?",
     label: "The wrong person signs",
     answers: [
       {
         id: "only-named",
-        label: "Refuse it. Only the named person may sign.",
+        label: "Refuse it. Only {signer} may sign.",
         recommended: true,
         reason: "A signature means a person stands behind what goes out.",
         trouble: [
           { caption: "Someone else tries to sign.", verb: "sign", at: "step" },
           {
-            caption: "It is refused. Only the named person may sign.",
+            caption: "It is refused. Only {signer} may sign.",
             verb: "refuse",
             at: "step",
           },
@@ -1061,14 +1070,18 @@ export const CATALOG: readonly Entry[] = [
   {
     id: "sign-late",
     applies: "sign",
-    question: "Nobody signs at {station} in time. What should happen?",
+    question: "{Signer} doesn't sign in time. What should happen?",
     label: "Nobody signs in time",
     answers: [
       {
         id: "four-hours",
         label: "After 4 hours, mark it late and tell a person.",
         trouble: [
-          { caption: "Nobody signs within 4 hours.", verb: "wait", at: "step" },
+          {
+            caption: "{Signer} doesn't sign within 4 hours.",
+            verb: "wait",
+            at: "step",
+          },
           {
             caption: "It is marked late, and a person hears.",
             verb: "alert",
@@ -1092,7 +1105,11 @@ export const CATALOG: readonly Entry[] = [
         recommended: true,
         reason: "Something waiting quietly is something nobody sends.",
         trouble: [
-          { caption: "Nobody signs within 1 day.", verb: "wait", at: "step" },
+          {
+            caption: "{Signer} doesn't sign within 1 day.",
+            verb: "wait",
+            at: "step",
+          },
           {
             caption: "It is marked late, and a person hears.",
             verb: "alert",
@@ -1114,7 +1131,11 @@ export const CATALOG: readonly Entry[] = [
         id: "two-days",
         label: "After 2 days, mark it late and tell a person.",
         trouble: [
-          { caption: "Nobody signs within 2 days.", verb: "wait", at: "step" },
+          {
+            caption: "{Signer} doesn't sign within 2 days.",
+            verb: "wait",
+            at: "step",
+          },
           {
             caption: "It is marked late, and a person hears.",
             verb: "alert",
@@ -1137,7 +1158,7 @@ export const CATALOG: readonly Entry[] = [
   {
     id: "sign-no",
     applies: "sign",
-    question: "The person at {station} says no. What should happen?",
+    question: "{Signer} says no. What should happen?",
     label: "The signer says no",
     answers: [
       {
@@ -1147,7 +1168,7 @@ export const CATALOG: readonly Entry[] = [
         reason: "The person who started it knows the case best.",
         trouble: [
           {
-            caption: "The person who signs says no.",
+            caption: "{Signer} says no.",
             verb: "sign",
             at: "step",
           },
@@ -1174,7 +1195,7 @@ export const CATALOG: readonly Entry[] = [
         label: "Stop. Nothing is sent. The person in charge hears why.",
         trouble: [
           {
-            caption: "The person who signs says no.",
+            caption: "{Signer} says no.",
             verb: "sign",
             at: "step",
           },
@@ -1201,7 +1222,7 @@ export const CATALOG: readonly Entry[] = [
         label: "Stop. Nothing is sent. Both of them hear why.",
         trouble: [
           {
-            caption: "The person who signs says no.",
+            caption: "{Signer} says no.",
             verb: "sign",
             at: "step",
           },
@@ -1227,7 +1248,7 @@ export const CATALOG: readonly Entry[] = [
   {
     id: "sign-change",
     applies: "sign",
-    question: "The person at {station} asks for a change. What should happen?",
+    question: "{Signer} asks for a change. What should happen?",
     label: "The signer asks for a change",
     answers: [
       {
@@ -1237,7 +1258,7 @@ export const CATALOG: readonly Entry[] = [
         reason: "What they sign must be what goes out.",
         trouble: [
           {
-            caption: "The person who signs asks for a change.",
+            caption: "{Signer} asks for a change.",
             verb: "sign",
             at: "step",
           },
@@ -1332,7 +1353,7 @@ export const CATALOG: readonly Entry[] = [
   {
     id: "send-busy",
     applies: "out",
-    question: "The line at {station} is busy. What should happen?",
+    question: "{Line} is busy. What should happen?",
     label: "The line is busy",
     answers: [
       {
@@ -1342,7 +1363,7 @@ export const CATALOG: readonly Entry[] = [
         reason:
           "A busy line is free again soon, and a person hears if it never is.",
         trouble: [
-          { caption: "The line is busy.", verb: "wait", at: "step" },
+          { caption: "{Line} is busy.", verb: "wait", at: "step" },
           {
             caption: "It tries again, 3 times over ten minutes, and it goes.",
             verb: "retry",
@@ -1364,7 +1385,7 @@ export const CATALOG: readonly Entry[] = [
         id: "five-tries",
         label: "Try 5 times over an hour, then tell a person.",
         trouble: [
-          { caption: "The line is busy.", verb: "wait", at: "step" },
+          { caption: "{Line} is busy.", verb: "wait", at: "step" },
           {
             caption: "It tries again, 5 times over an hour, and it goes.",
             verb: "retry",
@@ -1502,7 +1523,7 @@ export const CATALOG: readonly Entry[] = [
         reason: "A stuck job nobody hears about is a job nobody finishes.",
         trouble: [
           {
-            caption: "The job is stuck at {station}.",
+            caption: "The {thing} is stuck at {station}.",
             verb: "wait",
             at: "step",
           },

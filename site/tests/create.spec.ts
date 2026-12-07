@@ -975,8 +975,9 @@ test.describe("the failure plan", () => {
     await expect(progress(page)).toHaveText(
       `Your calls: 3 of ${String(PLAN_TOTAL)}`,
     );
+    // Direction/24, fix 6: the counts, from the server.
     await expect(log(page)).toContainText(
-      "Your failure plan is complete. Every trouble is under Break it, and each one plays.",
+      "Your failure plan is done. 3 calls made, 2 built in.",
     );
   });
 
@@ -1887,6 +1888,116 @@ test.describe("the failure plan", () => {
     ).toBeVisible();
     await expect(bubble).toHaveText(Q2.text);
   });
+
+  // Direction/24, fix 1: on a phone the reel played behind the first
+  // call's answers, with 0 pixels of the stage in view. Now it plays
+  // first, with the answers folded away and a Skip button.
+  test("phone: part two's reel plays first, in view, with the answers folded away, and Skip ends it and brings up the first call", async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await answer(page, ["first", "plan-start"]);
+    await page.goto("/create");
+    await page.getByRole("button", { name: CHIPS[0].text }).click();
+    await expect(stage(page).locator("[data-place]")).toHaveCount(4);
+    await say(page, "Yes, that is the picture.");
+    await expect(stage(page)).toHaveAttribute(
+      "data-trouble",
+      "fp-start-twice-0",
+      { timeout: 10_000 },
+    );
+    // The picture in view: from its top, or the screen's, to the dock.
+    const picture = await boxOf(scene(page));
+    const dock = await boxOf(page.locator("[data-dock]"));
+    const shown =
+      Math.min(picture.y + picture.height, dock.y) - Math.max(picture.y, 0);
+    expect(shown).toBeGreaterThanOrEqual(200);
+    await expect(taps(page)).toBeHidden();
+    const skip = page.getByRole("button", { name: "Skip", exact: true });
+    await expect(skip).toBeInViewport();
+    await skip.click();
+    // It ends at once: no trouble on, and none starts after.
+    await expect(stage(page)).not.toHaveAttribute("data-trouble", /.+/, {
+      timeout: 1000,
+    });
+    await expect(skip).toBeHidden();
+    await expect(taps(page)).toBeVisible();
+    await expect(
+      taps(page).getByRole("button", { name: RECOMMENDED?.label }),
+    ).toBeVisible();
+    await expect(page.locator("[data-latest]")).toHaveText(Q1.text);
+    await page.waitForTimeout(1500);
+    await expect(stage(page)).not.toHaveAttribute("data-trouble", /.+/);
+  });
+
+  test("phone: with no Skip, the reel ends by itself, and then the first call comes up with its answers", async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await answer(page, ["first", "plan-start"]);
+    await page.goto("/create");
+    await page.getByRole("button", { name: CHIPS[0].text }).click();
+    await expect(stage(page).locator("[data-place]")).toHaveCount(4);
+    await say(page, "Yes, that is the picture.");
+    await expect(stage(page)).toHaveAttribute(
+      "data-trouble",
+      "fp-start-twice-0",
+      { timeout: 10_000 },
+    );
+    await expect(taps(page)).toBeHidden();
+    await expect(stage(page).locator("[data-caption]")).toHaveText(
+      /^Built in: 2 with one safe answer/,
+      { timeout: 15_000 },
+    );
+    await expect(taps(page)).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Skip", exact: true }),
+    ).toBeHidden();
+    await expect(page.locator("[data-latest]")).toHaveText(Q1.text);
+  });
+
+  // Direction/24, fix 6: the closing line says the counts, and gives the
+  // visitor the door to the plan.
+  for (const [where, width, height] of [
+    ["wide", 1440, 900],
+    ["phone", 390, 844],
+  ] as const) {
+    test(`${where}: at N of N, "Open your failure plan" sits under the closing line and opens the plan`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await toFirstQuestion(page, ["plan-rest"]);
+      const door = page.getByRole("button", { name: "Open your failure plan" });
+      await expect(door).toBeHidden();
+      await taps(page).getByRole("button", { name: REST }).click();
+      await expect(progress(page)).toHaveText("Your calls: 3 of 3");
+      // The rest opens the plan by itself. Once it is shut, the door is there.
+      await expect(sheet(page)).toBeVisible();
+      await sheet(page).getByRole("button", { name: "Close" }).click();
+      await expect(sheet(page)).toBeHidden();
+      const closing = "Your failure plan is done. 3 calls made, 2 built in.";
+      const said =
+        where === "phone"
+          ? page.locator("[data-latest]")
+          : log(page).locator(".msg").last();
+      await expect(said).toHaveText(closing);
+      await expect(door).toBeInViewport();
+      const line = await boxOf(said);
+      const button = await boxOf(door);
+      expect(button.y).toBeGreaterThanOrEqual(line.y + line.height - 1);
+      await door.click();
+      await expect(sheet(page)).toBeVisible();
+      await expect(
+        sheet(page).getByRole("heading", { name: "Your failure plan" }),
+      ).toBeInViewport();
+      // Start over takes it away.
+      await sheet(page).getByRole("button", { name: "Close" }).click();
+      await page.getByRole("button", { name: "Start over" }).click();
+      await expect(door).toBeHidden();
+    });
+  }
 
   // Direction/23, fix 3: no Play, Back, Next, or Break it in any phone frame.
   test("phone: Play is whole on the screen at a question, above the dock", async ({

@@ -1,7 +1,7 @@
 // The words of part two of the talk, the failure plan. From direction/20,
 // fix A: in part two, code writes the chat's words, not the model. The
 // question is the server's, from its catalog, filled with the visitor's
-// own nouns. The count is the server's. "Complete" is said only at N of N.
+// own nouns. The count is the server's. "Done" is said only at N of N.
 //
 // A tap, and "Use the recommended answer for the rest", never call the
 // model. The model is called in part two only when the visitor types, to
@@ -40,9 +40,22 @@ export function planOpening(
 /** What the chat says after an answer, before the next question. */
 export const GOT_IT = "Got it.";
 
-/** What the chat says once every question has its answer. Only at N of N. */
-export const PLAN_COMPLETE =
-  "Your failure plan is complete. Every trouble is under Break it, and each one plays.";
+/**
+ * What the chat says once every question has its answer, with the
+ * server's counts: the calls and the built-in ones. Only at N of N. The
+ * page puts "Open your failure plan" under it (direction/24, fix 6).
+ */
+export function planDone(calls: number, builtIn: number): string {
+  const counts = [
+    ...(calls > 0
+      ? [`${String(calls)} ${calls === 1 ? "call" : "calls"} made`]
+      : []),
+    ...(builtIn > 0 ? [`${String(builtIn)} built in`] : []),
+  ];
+  return counts.length === 0
+    ? "Your failure plan is done."
+    : `Your failure plan is done. ${counts.join(", ")}.`;
+}
 
 /** What the recorded preview says to a typed answer. The question stays up. */
 export const TYPED_IN_RECORDED =

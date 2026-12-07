@@ -123,6 +123,11 @@
                     "op": "replace",
                     "path": "/beats/4/caption",
                     "value": "Over 1,000 dollars, the director approves. Under that, the office manager."
+                  },
+                  {
+                    "op": "add",
+                    "path": "/beats/4/signer",
+                    "value": "the director or the office manager"
                   }
                 ]
               }

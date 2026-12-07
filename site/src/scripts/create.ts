@@ -78,6 +78,10 @@ function startChat(page: HTMLElement): void {
   const closeTalk = find("[data-close-talk]", HTMLButtonElement);
   const plan = find("[data-plan]", HTMLElement);
   const planOpen = find("[data-open-plan]", HTMLButtonElement);
+  // At N of N, under the closing line: the door to the plan (direction/24).
+  const door = find("[data-plan-door]", HTMLButtonElement);
+  // On a phone, while the reel plays: it ends the reel at once.
+  const skip = find("[data-skip-reel]", HTMLButtonElement);
   const tapsBox = find("[data-taps]", HTMLElement);
   const chipsBox = find("[data-chips]", HTMLElement);
   const chips = [...chipsBox.querySelectorAll<HTMLButtonElement>("button")];
@@ -210,6 +214,17 @@ function startChat(page: HTMLElement): void {
   });
   planOpen.addEventListener("click", () => {
     sheet.open(planOpen);
+  });
+  door.addEventListener("click", () => {
+    sheet.open(door);
+  });
+  skip.addEventListener("click", () => {
+    skip.hidden = true;
+    void import("./create-stage")
+      .then((stage) => {
+        stage.skipReel();
+      })
+      .catch(() => undefined);
   });
   // Break it on the stage opens the sheet, not the stage's own tray. Caught
   // on the way down, so the player never opens the tray.
@@ -405,6 +420,8 @@ function startChat(page: HTMLElement): void {
       folding?: Promise<void>;
       /** As part two opens, the built-in troubles to play in a reel. */
       reel?: { ids: string[]; total: number };
+      /** Whether the plan this turn ends on has every call made. */
+      complete?: boolean;
     } = {
       answered: false,
     };
@@ -475,6 +492,7 @@ function startChat(page: HTMLElement): void {
         case "plan":
           planOpen.textContent = planLine(event.answered, event.total);
           plan.hidden = false;
+          turn.complete = event.complete;
           if (event.sheet !== undefined) {
             sheet.show(event.sheet);
             // Part two opens: a short reel of the built-in ones, one from
@@ -559,16 +577,41 @@ function startChat(page: HTMLElement): void {
         });
       }
     }
+    // At N of N the closing line gets its door to the plan.
+    if (turn.complete !== undefined && ended === "done") {
+      door.hidden = !turn.complete;
+    }
     setBusy(false);
-    // The reel plays once the script is drawn, while the first call is up.
+    // The reel plays once the script is drawn. On a wide screen it plays
+    // while the first call is up. On a phone it plays first, with the
+    // answers folded away and Skip, and then the first call comes up
+    // (direction/24, fix 1).
     const { reel } = turn;
     if (reel !== undefined && ended === "done") {
+      let back: () => void = () => undefined;
+      if (phone.matches && question !== undefined) {
+        tapsBox.hidden = true;
+        skip.hidden = false;
+        // The bubble says what was found, in one line, while the reel
+        // shows it. The talk keeps the whole reply.
+        const found = /^I found [^.]*\./.exec(reply)?.[0];
+        if (found !== undefined) latest.textContent = found;
+        window.scrollTo({ top: 0 });
+        back = () => {
+          skip.hidden = true;
+          if (asked !== question) return;
+          tapsBox.hidden = false;
+          latest.textContent = question.text;
+        };
+      }
       drawing = drawing
         .then(() => import("./create-stage"))
         .then((stage) => {
-          stage.playReel(reel.ids, reel.total);
+          stage.playReel(reel.ids, reel.total, back);
         })
-        .catch(() => undefined);
+        .catch(() => {
+          back();
+        });
     }
     // The rest plays nothing. Its plan opens instead (direction/20, fix B).
     if (tap !== undefined && "rest" in tap && ended === "done") {
@@ -587,6 +630,8 @@ function startChat(page: HTMLElement): void {
     answers = null;
     reeled = false;
     showTaps(undefined);
+    skip.hidden = true;
+    door.hidden = true;
     plan.hidden = true;
     planOpen.textContent = "";
     sheet.reset();

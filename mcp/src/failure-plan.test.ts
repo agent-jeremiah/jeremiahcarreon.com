@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import { CATALOG, kindOf, ROLES, TRADE_WORDS } from "./catalog.ts";
 import * as scene from "./generated/scene.js";
 import { questionsFor } from "./failure-plan.ts";
+import { applyChanges } from "./patch.ts";
 import { handle } from "./server.ts";
 
 // The failure plan, from direction/16. The questions come from the server,
@@ -240,6 +241,58 @@ describe("the catalog", () => {
     }
   });
 
+  // Direction/24, fix 5: three answers had a blank where a number goes.
+  // Each now says the number the sample uses.
+  test("no answer, question, label, reason, caption, or tape line leaves a blank where a number goes", () => {
+    for (const entry of CATALOG) {
+      const words = [
+        entry.question,
+        entry.label,
+        ...entry.answers.flatMap((one) => [
+          one.label,
+          one.reason ?? "",
+          ...one.trouble.flatMap((beat) => [
+            beat.caption,
+            ...(beat.tape ?? []),
+          ]),
+        ]),
+      ];
+      for (const said of words) {
+        expect(said.toLowerCase(), entry.id).not.toMatch(
+          /set time|a little later|a few times|as set\b/,
+        );
+      }
+    }
+  });
+
+  test("the wait answers say the sample's own numbers, from its config", () => {
+    const config = readFileSync(
+      new URL("config/prior-auth.php", SAMPLE),
+      "utf8",
+    );
+    const setting = (name: string) => {
+      const found = new RegExp(`'${name}' => (\\d+),`).exec(config)?.[1];
+      if (found === undefined) throw new Error(`No ${name} in the config.`);
+      return found;
+    };
+    const timeout = setting("timeout_seconds");
+    const longest = setting("max_wait_seconds");
+    expect([timeout, longest]).toEqual(["5", "60"]);
+    const labelOf = (entry: string, answer: string) =>
+      CATALOG.find((one) => one.id === entry)?.answers.find(
+        (one) => one.id === answer,
+      )?.label;
+    expect(labelOf("read-slow", "wait-then-retry")).toBe(
+      `Give up on that try after ${timeout} seconds, then try once more.`,
+    );
+    expect(labelOf("read-slow", "wait-longer")).toBe(
+      `Wait longer than ${timeout} seconds for an answer before giving up on a try.`,
+    );
+    expect(labelOf("read-wait", "stop-if-long")).toBe(
+      `If it asks to wait more than ${longest} seconds, stop and tell a person.`,
+    );
+  });
+
   // Direction/16: "Every entry must map to something the sample really
   // does." Each answer names the file and the code in the Laravel sample
   // that does it, and the test there that proves it. Both must be there.
@@ -334,7 +387,9 @@ describe("next_question", () => {
     const texts = rowsOf(got).map((one) => one.question.text);
     expect(texts).toHaveLength(CLINIC);
     expect(texts.some((one) => one.includes("Patient records"))).toBe(true);
-    expect(texts.some((one) => one.includes("Referral letter"))).toBe(true);
+    // The signing questions name who signs, not the station (direction/24,
+    // fix 3). The way out is still named.
+    expect(texts.some((one) => one.includes("from Fax"))).toBe(true);
     for (const one of texts) expect(one).not.toMatch(/\{|\}/);
   });
 
@@ -607,6 +662,160 @@ describe("the words in the questions", () => {
     expect(await texts(plain)).toContain(
       "The same job is started twice. What should happen?",
     );
+  });
+
+  /** The clinic's sketch, with who signs at its signing step, if anyone. */
+  const signedBy = (signer?: string) => {
+    const script = clinic() as { beats: Record<string, unknown>[] };
+    const sign = script.beats.find((one) => one.verb === "sign");
+    if (sign === undefined) throw new Error("No signing step.");
+    if (signer !== undefined) sign.signer = signer;
+    return script;
+  };
+  /** Every caption and tape line of the plan's troubles, by trouble id. */
+  const captions = async (script: unknown) => {
+    const done = await rest(script);
+    return Object.fromEntries(
+      (
+        (done.script.troubles ?? []) as unknown as {
+          id: string;
+          beats: { caption: string; tape?: string[] }[];
+        }[]
+      ).map((one) => [
+        one.id.replace(/-\d+$/, ""),
+        one.beats.flatMap((beat) => [beat.caption, ...(beat.tape ?? [])]),
+      ]),
+    );
+  };
+
+  // Direction/24, fix 3: "Nobody signs at Referral letter in time" and
+  // "The person at Referral letter says no". The visitor said the doctor
+  // signs.
+  test("a question about signing names who signs, and never the station", async () => {
+    const said = await texts(signedBy("the doctor"));
+    expect(said).toEqual(
+      expect.arrayContaining([
+        "The doctor doesn't sign in time. What should happen?",
+        "The doctor says no. What should happen?",
+        "The doctor asks for a change. What should happen?",
+        "Someone other than the doctor tries to sign. What should happen?",
+      ]),
+    );
+    const plain = await texts(signedBy());
+    expect(plain).toEqual(
+      expect.arrayContaining([
+        "The person who signs doesn't sign in time. What should happen?",
+        "The person who signs says no. What should happen?",
+      ]),
+    );
+    for (const text of [...said, ...plain]) {
+      expect(text).not.toContain("at Referral letter");
+      expect(text).not.toContain("person at");
+    }
+  });
+
+  test("a signing trouble's captions name who signs, and so does every sign question in the three talks", async () => {
+    const doctor = await captions(signedBy("the doctor"));
+    expect(doctor["fp-sign-late"]).toContain(
+      "The doctor doesn't sign within 1 day.",
+    );
+    expect(doctor["fp-sign-no"]).toContain("The doctor says no.");
+    expect(doctor["fp-sign-who"]).toContain(
+      "It is refused. Only the doctor may sign.",
+    );
+    const plain = await captions(signedBy());
+    expect(plain["fp-sign-no"]).toContain("The person who signs says no.");
+    // A role written with a capital still reads mid-sentence.
+    const capital = await captions(signedBy("The doctor"));
+    expect(capital["fp-sign-who"]).toContain(
+      "It is refused. Only the doctor may sign.",
+    );
+    // The recordings say who signs, as the visitor did. Their changes,
+    // played on the first sketch, give a step that signs with that role.
+    const signers = {
+      "clinic-referrals": "The doctor",
+      "office-invoices": "The director or the office manager",
+      "store-orders": "A manager",
+    };
+    for (const [talk, who] of Object.entries(signers)) {
+      const recording = JSON.parse(
+        readFileSync(new URL(`${talk}.json`, RECORDED), "utf8"),
+      ) as {
+        turns: {
+          replies: {
+            content: { name?: string; input?: { changes?: unknown[] } }[];
+          }[];
+        }[];
+      };
+      let script = clone(sketchOf(talk));
+      for (const block of recording.turns
+        .flatMap((turn) => turn.replies)
+        .flatMap((reply) => reply.content)) {
+        if (block.name !== "change_scene") continue;
+        const changed = applyChanges(script, block.input?.changes ?? []);
+        if (!changed.ok) throw new Error(`${talk}: ${changed.problem}`);
+        script = changed.script;
+      }
+      expect(await texts(script), talk).toContain(
+        `${who} says no. What should happen?`,
+      );
+    }
+  });
+
+  // Direction/24, fix 4: "The line at Fax is busy" is "The fax line is busy."
+  test("the busy line is the way out's own: fax, email, or mail, and a plain one where there is none", async () => {
+    const busy = (said: string[]) =>
+      said.filter((one) => / is busy\. What should happen\?$/.test(one));
+    const withWay = (way?: string) => {
+      const script = clinic() as { beats: Record<string, unknown>[] };
+      const send = script.beats.find((one) => one.verb === "send");
+      if (send === undefined) throw new Error("No send step.");
+      if (way === undefined) delete send.way;
+      else send.way = way;
+      return script;
+    };
+    expect(busy(await texts(withWay("fax")))).toEqual([
+      "The fax line is busy. What should happen?",
+    ]);
+    expect(busy(await texts(withWay("email")))).toEqual([
+      "The email service is busy. What should happen?",
+    ]);
+    expect(busy(await texts(withWay("mail")))).toEqual([
+      "The mail service is busy. What should happen?",
+    ]);
+    expect(busy(await texts(withWay()))).toEqual([
+      "The line out is busy. What should happen?",
+    ]);
+    // A system written to, with no way out, is named.
+    expect(busy(await texts(clone(sketchOf("office-invoices"))))).toEqual([
+      "The line to Accounting system is busy. What should happen?",
+    ]);
+    const fax = await captions(withWay("fax"));
+    expect(fax["fp-send-busy"]?.[0]).toBe("The fax line is busy.");
+  });
+
+  // Direction/24, fix 7: the captions said "request" where the visitor's
+  // own word goes.
+  test("a trouble's captions and tape lines say the visitor's thing, never request, and leave no mark unfilled", async () => {
+    const said = await captions({ ...clinic(), thing: "referral" });
+    expect(said["fp-start-twice"]?.[0]).toBe(
+      "The same referral comes in twice.",
+    );
+    expect(said["fp-run-stuck"]?.[0]).toMatch(/^The referral is stuck at /);
+    for (const talk of [
+      "clinic-referrals",
+      "store-orders",
+      "office-invoices",
+    ]) {
+      for (const [id, lines] of Object.entries(
+        await captions(clone(sketchOf(talk))),
+      )) {
+        for (const line of lines) {
+          expect(line, `${talk} ${id}`).not.toMatch(/\brequest\b/i);
+          expect(line, `${talk} ${id}`).not.toMatch(/[{}]/);
+        }
+      }
+    }
   });
 });
 

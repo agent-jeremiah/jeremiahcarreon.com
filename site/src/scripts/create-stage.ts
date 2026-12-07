@@ -221,15 +221,30 @@ export interface DrawWatch {
   ended: () => void;
 }
 
-// The reel of built-in troubles, for the stage on show (direction/21).
-let reelOn: ((ids: readonly string[], total: number) => void) | undefined;
+// The reel of built-in troubles, for the stage on show (direction/21),
+// and how to end it at once.
+let reelOn:
+  | ((ids: readonly string[], total: number, ended: () => void) => void)
+  | undefined;
+let reelOff: (() => void) | undefined;
 
 /**
  * Plays a short reel of built-in troubles, about three seconds each, then
- * the wide shot. Only troubles the drawn script holds play.
+ * the wide shot. Only troubles the drawn script holds play. Ended is
+ * called once, however the reel ends: by itself, by Skip, or cut short.
  */
-export function playReel(ids: readonly string[], total: number): void {
-  reelOn?.(ids, total);
+export function playReel(
+  ids: readonly string[],
+  total: number,
+  ended: () => void = () => undefined,
+): void {
+  if (reelOn === undefined) ended();
+  else reelOn(ids, total, ended);
+}
+
+/** Ends the reel at once, for Skip (direction/24, fix 1). */
+export function skipReel(): void {
+  reelOff?.();
 }
 
 export async function drawScript(
@@ -503,6 +518,8 @@ export async function drawScript(
   const handle = startStage(fresh, { ...scene, end }, steps, {
     troubleLead: 1,
     stopShot,
+    // On a phone a run opens on its first close shot (direction/24, fix 2).
+    closeFirst: () => window.matchMedia("(max-width: 860px)").matches,
     end: visitor.end ?? "Done. This is a preview with made-up data.",
     ...(visitor.ways === undefined ? {} : { sendTape: visitor.ways }),
   });
@@ -812,21 +829,47 @@ function showChange(
 
   // The reel of built-in troubles, one after another, then the wide shot.
   let reelTimer: number | undefined;
-  reelOn = (ids, total) => {
+  // How the reel on show ends, once: the page hears it.
+  let reelEnded: (() => void) | undefined;
+  const endReel = () => {
+    window.clearTimeout(reelTimer);
+    reelOff = undefined;
+    const ended = reelEnded;
+    reelEnded = undefined;
+    ended?.();
+  };
+  reelOn = (ids, total, ended) => {
+    endReel();
+    reelEnded = ended;
     const queue = ids.filter((id) => show.reelCaption?.has(id) === true);
+    const last = () => {
+      toWide();
+      if (caption !== null) {
+        caption.textContent = `Built in: ${String(total)} with one safe answer. Each one plays in Your failure plan.`;
+      }
+      endReel();
+    };
+    // Skip: the stage stops where it is, and the reel's last shot comes.
+    reelOff = () => {
+      reelOff = undefined;
+      window.clearTimeout(reelTimer);
+      handle.stop();
+      last();
+    };
     const next = (at: number) => {
       const id = queue.at(at);
       if (id === undefined) {
-        toWide();
-        if (caption !== null) {
-          caption.textContent = `Built in: ${String(total)} with one safe answer. Each one plays in Your failure plan.`;
-        }
+        last();
         return;
       }
       handle.preview(
         id,
         (natural) => {
-          if (!natural) return;
+          // Cut short by a run, a jump, or Skip: the reel is over.
+          if (!natural) {
+            if (reelOff !== undefined) endReel();
+            return;
+          }
           if (caption !== null) {
             caption.textContent = `Built in: ${show.reelCaption?.get(id) ?? ""}`;
           }
@@ -922,7 +965,7 @@ function showChange(
 
   return () => {
     window.clearTimeout(timer);
-    window.clearTimeout(reelTimer);
+    endReel();
     reelOn = undefined;
     watch.disconnect();
     shrink();

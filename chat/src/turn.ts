@@ -33,7 +33,7 @@ import type { chatEvents, StopReason } from "./record.ts";
 
 import {
   GOT_IT,
-  PLAN_COMPLETE,
+  planDone,
   planOpening,
   TAP_NOT_TAKEN,
   TYPED_ANSWER,
@@ -561,12 +561,13 @@ export async function runTurn(
       // The server says complete only at N of N. A plan whose every
       // trouble is built in is complete from the start, and still says
       // what was found.
+      const done = planDone(plan.total, plan.builtIn ?? 0);
       emit({
         type: "text",
         text:
           lead === "opening" && plan.answered === 0
-            ? `${planOpening(plan.found ?? plan.total, plan.builtIn ?? 0, plan.total)}\n\n${PLAN_COMPLETE}`
-            : PLAN_COMPLETE,
+            ? `${planOpening(plan.found ?? plan.total, plan.builtIn ?? 0, plan.total)}\n\n${done}`
+            : done,
       });
       return;
     }
