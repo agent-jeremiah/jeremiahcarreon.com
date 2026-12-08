@@ -11,10 +11,9 @@ export default defineConfig({
     inlineStylesheets: "never",
   },
   markdown: {
-    // Prism marks code with classes, and global.css colors them. Shiki,
-    // the default, colors code with style attributes, which the Content
-    // Security Policy blocks. Prism comes with Astro. The PM approved
-    // this on 8 December 2026.
+    // Prism marks code with classes, and the post page colors them.
+    // Shiki, the default, colors code with style attributes, which the
+    // Content Security Policy blocks. Prism comes with Astro.
     syntaxHighlight: "prism",
   },
   vite: {

@@ -2,8 +2,7 @@
 #
 # The Content Security Policy starts from nothing allowed. It then allows
 # styles, fonts, images, audio, video, and scripts from this site only.
-# Nothing is allowed inline. Audio and video are for posts, and the PM
-# approved them on 8 December 2026.
+# Nothing is allowed inline. Audio and video are for posts.
 #
 # Strict-Transport-Security covers every subdomain. The owner turned that
 # on, on 4 December 2026. It has no "preload", which is hard to undo and
