@@ -189,8 +189,9 @@ export function feedXml(input: {
 
 /**
  * What is wrong with the audio and video in a post's HTML. Each must have
- * controls, load nothing until the reader presses play, and never play by
- * itself. A poster is a picture the browser would fetch, so it is out too.
+ * controls, load none of its media until the reader presses play, and
+ * never play by itself. A video may have a poster. It is a picture from
+ * this site, like any figure, and counts toward the page's weight.
  */
 export function mediaProblems(html: string): string[] {
   const problems: string[] = [];
@@ -204,7 +205,6 @@ export function mediaProblems(html: string): string[] {
       problems.push(`A ${tag} must say preload="none".`);
     }
     if (has("autoplay")) problems.push(`A ${tag} must not play by itself.`);
-    if (has("poster")) problems.push(`A ${tag} must not have a poster.`);
   }
   return problems;
 }

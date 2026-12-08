@@ -33,8 +33,9 @@ const { entry, earlier, later } = Astro.props;
 const { title, when, summary } = entry.data;
 const { Content } = await render(entry);
 
-// Audio and video must load nothing until the reader presses play. A post
-// that breaks the rule stops the build, and says which post.
+// Audio and video must load none of their media until the reader presses
+// play. A video may show a poster. A post that breaks the rule stops the
+// build, and says which post.
 const problems = mediaProblems(entry.rendered?.html ?? "");
 if (problems.length > 0) {
   throw new Error(`The post "${entry.id}": ${problems.join(" ")}`);
