@@ -16,7 +16,6 @@ interface CardFacts {
   email: string;
   linkedin: string;
   summary: string;
-  repo: string;
 }
 
 function zone(label: string, lines: string[]): string {
@@ -35,7 +34,6 @@ export function renderCard(facts: CardFacts): string {
       facts.email,
       facts.linkedin,
     ]),
-    zone("ORIGIN", [facts.repo]),
   ];
   return [rule, zones.join("\n\n"), rule].join("\n") + "\n";
 }

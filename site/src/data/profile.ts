@@ -27,9 +27,6 @@ export const profile = {
   email: "me@jeremiahcarreon.com",
   summary:
     "I specialize in systems where mistakes cost real money. I build idempotent integrations, ledgers that never rewrite history, permissions enforced by the platform rather than the prompt, and AI that earns autonomy through measurement and human review.",
-  repo: "https://github.com/jeremiahcarreon/jeremiahcarreon.com",
   github: "https://github.com/jeremiahcarreon",
-  // The GitHub account the AI coding agent works under.
-  agent: "agent-jeremiah",
   linkedin: "https://www.linkedin.com/in/jeremiah-carreon",
 } as const;
