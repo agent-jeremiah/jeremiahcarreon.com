@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   eventsFrom,
   feedXml,
+  isListed,
   markersFromJobs,
   mediaProblems,
   neighboursOf,
@@ -15,7 +16,12 @@ import {
 function entry(
   id: string,
   date: string,
-  more: { body?: string; draft?: boolean; chapter?: string } = {},
+  more: {
+    body?: string;
+    draft?: boolean;
+    chapter?: string;
+    review?: boolean;
+  } = {},
 ): Entry {
   return {
     id,
@@ -26,6 +32,7 @@ function entry(
       summary: `Summary ${id}`,
       chapter: more.chapter,
       draft: more.draft ?? false,
+      review: more.review ?? false,
     },
     body: more.body ?? `Body of ${id}.`,
   };
@@ -115,8 +122,63 @@ describe("posts and markers", () => {
         chapter: undefined,
         page: undefined,
         link: { href: "/resume", label: "Resume" },
+        review: false,
       },
     ]);
+  });
+});
+
+// A post in review is built and shown like any other, but nothing that
+// invites search engines to keep it lists it.
+describe("posts in review", () => {
+  const events = eventsFrom([
+    entry("done", "2001-01-01"),
+    entry("pending", "2002-01-01", { review: true }),
+    marker("marker", "2003-01-01"),
+    entry("also-done", "2004-01-01"),
+  ]);
+  const bySlug = (slug: string) => events.find((event) => event.slug === slug);
+
+  test("are on the timeline, with a page, in date order", () => {
+    expect(slugs(events)).toEqual(["done", "pending", "marker", "also-done"]);
+    expect(bySlug("pending")?.page).toBe("/posts/pending");
+  });
+
+  test("carry the field, and every other event is not in review", () => {
+    expect(events.map((event) => event.review)).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  test("are Earlier and Later to their neighbours like any other post", () => {
+    expect(neighboursOf(events, "done").later?.slug).toBe("pending");
+    expect(neighboursOf(events, "also-done").earlier?.slug).toBe("pending");
+    expect(neighboursOf(events, "pending")).toMatchObject({
+      earlier: { slug: "done" },
+      later: { slug: "also-done" },
+    });
+  });
+
+  test("are not listed, and neither is a marker", () => {
+    expect(events.filter(isListed).map((event) => event.slug)).toEqual([
+      "done",
+      "also-done",
+    ]);
+  });
+
+  test("are left out of the feed", () => {
+    const xml = feedXml({
+      site: new URL("https://example.test"),
+      title: "Feed title",
+      description: "Feed line",
+      events,
+    });
+    expect(xml).toContain("<title>Title done</title>");
+    expect(xml).toContain("<title>Title also-done</title>");
+    expect(xml).not.toContain("pending");
   });
 });
 

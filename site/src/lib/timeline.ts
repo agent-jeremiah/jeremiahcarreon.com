@@ -25,6 +25,8 @@ export interface TimelineEvent {
   page: string | undefined;
   /** A link to somewhere else, for a marker that has one. */
   link: { href: string; label: string } | undefined;
+  /** A post that waits for its final yes. A marker never does. */
+  review: boolean;
 }
 
 export type Row =
@@ -67,6 +69,7 @@ export function eventsFrom(
         chapter: entry.data.chapter,
         page: hasBody ? postPath(entry.id) : undefined,
         link: undefined,
+        review: entry.data.review,
       };
     });
   const all = inOrder([...posts, ...markers]);
@@ -93,8 +96,16 @@ export function markersFromJobs(
     chapter: undefined,
     page: undefined,
     link: { href: "/resume", label: "Resume" },
+    review: false,
   }));
 }
+
+/**
+ * Says whether a post belongs in the sitemap and the feed: it has a page,
+ * and it is not waiting for its final yes.
+ */
+export const isListed = (event: TimelineEvent): boolean =>
+  event.page !== undefined && !event.review;
 
 /** The posts just before and after one post. Markers are skipped. */
 export function neighboursOf(
@@ -148,8 +159,8 @@ const escapeXml = (text: string) =>
     .replaceAll("'", "&apos;");
 
 /**
- * The feed: RSS 2.0, the posts newest first, each with its summary. An
- * entry's date only sorts it, so no item carries a date.
+ * The feed: RSS 2.0, the listed posts newest first, each with its
+ * summary. An entry's date only sorts it, so no item carries a date.
  */
 export function feedXml(input: {
   site: URL;
@@ -158,9 +169,7 @@ export function feedXml(input: {
   events: TimelineEvent[];
 }): string {
   const { site, title, description } = input;
-  const posts = input.events
-    .filter((event) => event.page !== undefined)
-    .reverse();
+  const posts = input.events.filter(isListed).reverse();
   const at = (path: string) => escapeXml(new URL(path, site).href);
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',

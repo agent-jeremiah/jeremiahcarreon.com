@@ -1,0 +1,17 @@
+---
+// A post's body. On a narrow screen a code block scrolls sideways inside
+// its own box, and a box that scrolls has to be reachable by keyboard, or
+// a reader with no mouse can't see the rest of the line. So each code
+// block gets tabindex="0". Shiki adds it by itself. Prism, which the site
+// uses so that code is colored by class, does not.
+//
+// This changes only the opening tag of each code block. The body is
+// rendered first, so anything else in it is left as it was.
+const html = await Astro.slots.render("default");
+const reachable = html.replace(
+  /<pre(?=[\s>])(?![^>]*\stabindex=)/g,
+  '<pre tabindex="0"',
+);
+---
+
+<Fragment set:html={reachable} />

@@ -281,6 +281,68 @@ describe("a build from the fixtures", () => {
   });
 });
 
+// A post marked review: true is built and shown like any other. Search
+// engines are asked not to keep it, and the sitemap and the feed leave it
+// out, until it has its final yes. A reader sees no sign of the field.
+describe("a build with a post in review", () => {
+  let folder = "";
+  const read = (path: string) =>
+    readFileSync(join(folder, "dist", path), "utf8");
+  const NOINDEX = '<meta name="robots" content="noindex">';
+
+  beforeAll(async () => {
+    folder = mkdtempSync(join(tmpdir(), "timeline-review-"));
+    await buildWith("review", folder);
+  }, 180_000);
+
+  afterAll(() => {
+    if (folder) rmSync(folder, { recursive: true, force: true });
+  });
+
+  test("builds its page and shows it on the timeline, like any other post", () => {
+    const page = read("posts/fixture-pending.html");
+    expect(page).toMatch(/<h1[^>]*>Fixture pending<\/h1>/);
+    expect(page).toContain("Fixture body for pending.");
+    const home = read("index.html");
+    expect(home).toMatch(/id="fixture-pending"/);
+    expect(home).toMatch(/href="\/posts\/fixture-pending"/);
+    // Its neighbour links to it as Later.
+    expect(read("posts/fixture-final.html")).toMatch(
+      /<a[^>]*rel="next"[^>]*href="\/posts\/fixture-pending"/,
+    );
+  });
+
+  test("asks search engines not to keep its page, and only its page", () => {
+    expect(read("posts/fixture-pending.html")).toContain(NOINDEX);
+    expect(read("posts/fixture-final.html")).not.toContain(NOINDEX);
+    expect(read("index.html")).not.toContain(NOINDEX);
+  });
+
+  test("is left out of the sitemap and the feed", () => {
+    const sitemap = read("sitemap.xml");
+    expect(sitemap).toContain(`<loc>${SITE}/posts/fixture-final</loc>`);
+    expect(sitemap).not.toContain("fixture-pending");
+    const feed = read("feed.xml");
+    expect(feed).toContain(`<link>${SITE}/posts/fixture-final</link>`);
+    expect(feed).not.toContain("fixture-pending");
+  });
+
+  test("shows a reader no sign of the field", () => {
+    for (const path of ["posts/fixture-pending.html", "index.html"]) {
+      const visible = read(path)
+        .replace(/<head>[\s\S]*<\/head>/, "")
+        .replace(/<[^>]+>/g, " ");
+      expect(visible, path).not.toMatch(/review/i);
+    }
+    // The page's own words are the same as a post with its final yes.
+    const body = read("posts/fixture-pending.html").replace(
+      /<head>[\s\S]*<\/head>/,
+      "",
+    );
+    expect(body).not.toMatch(/data-review|class="[^"]*review/);
+  });
+});
+
 describe("a build with an entry that lacks a field", () => {
   let folder = "";
 

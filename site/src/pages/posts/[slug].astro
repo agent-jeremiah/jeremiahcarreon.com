@@ -6,6 +6,7 @@ import type { CollectionEntry } from "astro:content";
 import { getCollection, render } from "astro:content";
 import { timeline } from "../../data/timeline";
 import { resume } from "../../data/resume";
+import Prose from "../../components/Prose.astro";
 import Base from "../../layouts/Base.astro";
 import { mediaProblems, neighboursOf } from "../../lib/timeline";
 
@@ -30,7 +31,10 @@ type Props = { entry: CollectionEntry<"posts"> } & ReturnType<
 >;
 
 const { entry, earlier, later } = Astro.props;
-const { title, when, summary } = entry.data;
+// A post in review asks search engines not to keep it, until it has its
+// final yes. The layout then gives no canonical address and no link
+// preview, as it does for any page that asks not to be listed.
+const { title, when, summary, review } = entry.data;
 const { Content } = await render(entry);
 
 // Audio and video must load none of their media until the reader presses
@@ -42,7 +46,7 @@ if (problems.length > 0) {
 }
 ---
 
-<Base title={`${title}, ${resume.name}`} description={summary}>
+<Base title={`${title}, ${resume.name}`} description={summary} noindex={review}>
   <link
     slot="head"
     rel="alternate"
@@ -59,7 +63,9 @@ if (problems.length > 0) {
       <h1>{title}</h1>
       <p class="lead">{summary}</p>
       <div class="prose">
-        <Content />
+        <Prose>
+          <Content />
+        </Prose>
       </div>
     </article>
     {(earlier || later) && (
@@ -169,6 +175,32 @@ if (problems.length > 0) {
     font-size: inherit;
   }
 
+  /* A table fits the column, and a long word breaks before it would push
+     the page sideways on a phone. */
+  .prose :global(table) {
+    width: 100%;
+    margin: 0 0 1.2em;
+    border-collapse: collapse;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  .prose :global(:is(th, td)) {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  .prose :global(th) {
+    border-bottom-color: var(--line-strong);
+    color: var(--quiet);
+    font: 600 14px / 1.3 var(--head);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
   /* Code colors, from the site's palette. Prism marks each token with a
      class when the site is built. */
   .prose :global(.token:is(.comment, .prolog, .doctype, .cdata)) {
@@ -193,6 +225,15 @@ if (problems.length > 0) {
 
   .prose :global(.token:is(.punctuation, .operator, .attr-name, .property)) {
     color: var(--quiet);
+  }
+
+  /* In a diff, an added line and a removed line each get their own color. */
+  .prose :global(.token.inserted) {
+    color: var(--good);
+  }
+
+  .prose :global(.token.deleted) {
+    color: var(--coral);
   }
 
   .prose :global(figure) {

@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import { buildItems } from "../data/build-items";
 import { timeline } from "../data/timeline";
 import { picture } from "../lib/link-preview";
+import { isListed } from "../lib/timeline";
 
 // Every page file in this folder, found at build time. A new page joins
 // the sitemap without anyone having to remember to add it.
@@ -26,10 +27,11 @@ export const GET: APIRoute = async ({ site }) => {
   if (!site) throw new Error("Set `site` in astro.config.mjs.");
   // A page made from one file for many addresses, such as /job/[id], is
   // listed once for each of its addresses. A post is listed when it has a
-  // page: not a draft, and not a marker.
+  // page and has its final yes: not a draft, not a marker, and not in
+  // review.
   const jobs = buildItems.map((item) => `/job/${item.id}`);
   const posts = (await timeline()).flatMap((event) =>
-    event.page ? [event.page] : [],
+    isListed(event) && event.page ? [event.page] : [],
   );
   const many: Record<string, string[]> = {
     "/job/[id]": jobs,

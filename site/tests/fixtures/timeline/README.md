@@ -9,3 +9,4 @@ that no fixture reaches the built site.
 - `good`: posts, a marker, a draft, two posts on the same day, a gap of
   years, two chapters, a code block, and the three kinds of media.
 - `no-summary`: one entry with no summary. Its build must fail.
+- `review`: two posts, the later one marked `review: true`.

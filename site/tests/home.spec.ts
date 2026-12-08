@@ -110,11 +110,14 @@ test("the keyboard reaches the bar, then the top of the page, and focus shows", 
   ]);
 });
 
+// The posts talk about the coding agent in Jeremiah's ERP work, in his
+// own approved words. So this looks only for the words about this site's
+// own agent: its account name and the AI session that reviews its work.
 test("does not talk about the AI agent that builds the site, but for the one line at the foot", async ({
   page,
 }) => {
   await page.goto("/");
   await expect(page.getByRole("main")).not.toContainText(
-    /coding agent|AI session|agent-jeremiah/i,
+    /AI session|agent-jeremiah/i,
   );
 });
