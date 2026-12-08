@@ -124,6 +124,9 @@ test.describe("the Content Security Policy", () => {
     expect(directives.get("style-src")).toEqual(["'self'"]);
     expect(directives.get("font-src")).toEqual(["'self'"]);
     expect(directives.get("img-src")).toEqual(["'self'"]);
+    // A post's audio and video, from this site only. Without this line,
+    // default-src 'none' blocks them all.
+    expect(directives.get("media-src")).toEqual(["'self'"]);
     // The demo's player is a file of this site's. No script may come from
     // anywhere else, or be written into a page.
     expect(directives.get("script-src")).toEqual(["'self'"]);
