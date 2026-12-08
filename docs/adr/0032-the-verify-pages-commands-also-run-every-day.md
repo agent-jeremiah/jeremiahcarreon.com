@@ -2,6 +2,8 @@
 
 Status: proposed with the pull request that adds it. Its number is 32 because records 30 and 31 are in pull requests 52 and 53.
 
+Note, 8 December 2026: replaced by [record 33](0033-the-site-no-longer-tells-how-it-was-built.md). The site no longer tells how it was built.
+
 ## Context
 
 Record 28 runs every command the verify page prints, once, after each deploy. Between deploys nothing holds the live site against its package, and deploys can be weeks apart.

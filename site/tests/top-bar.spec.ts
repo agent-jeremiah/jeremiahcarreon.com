@@ -7,9 +7,10 @@ import {
 
 // The top bar and the foot line, on every page. The bar holds my name,
 // "Resume", and a filled "Email me". The foot is one line: "An AI coding
-// agent writes most of the code.", with links to how this was built and
-// to the verify page. The barcode, the QR code, and the build receipt
-// went with the label look on 6 December 2026.
+// agent writes most of the code.", and nothing else. The barcode, the QR
+// code, and the build receipt went with the label look on 6 December
+// 2026. The links to how this was built and to the verify page went with
+// those pages.
 
 /** The pages a visitor can be sent to: the ones the sitemap lists. */
 async function listedPaths(request: APIRequestContext): Promise<string[]> {
@@ -40,14 +41,7 @@ async function holdsBarAndFoot(page: Page, path: string): Promise<void> {
   await expect(foot(page), path).toContainText(
     "An AI coding agent writes most of the code.",
   );
-  await expect(
-    foot(page).getByRole("link", { name: "How this was built" }),
-    path,
-  ).toHaveAttribute("href", "/how-this-was-built");
-  await expect(
-    foot(page).getByRole("link", { name: "Verify this build" }),
-    path,
-  ).toHaveAttribute("href", "/verify");
+  await expect(foot(page).getByRole("link"), path).toHaveCount(0);
 }
 
 test("every page the sitemap lists has the bar and the foot line, and no receipt", async ({

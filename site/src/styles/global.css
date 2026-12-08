@@ -235,10 +235,6 @@ pre {
   font-size: 14px;
 }
 
-.foot a {
-  color: var(--quiet);
-}
-
 /* A page that has to stay one screen gets a slimmer bar and foot. */
 .tight .bar-in {
   padding-top: 6px;

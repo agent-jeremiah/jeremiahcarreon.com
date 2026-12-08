@@ -2,6 +2,8 @@
 
 Status: proposed with the pull request that adds it. Its number is 27 because records 20 to 26 are in pull requests 37, 40, 42, 43, 44, 45, and 47.
 
+Note, 8 December 2026: replaced by [record 33](0033-the-site-no-longer-tells-how-it-was-built.md). The site no longer tells how it was built.
+
 ## Context
 
 The brief asks for a page at `/verify` with six checks. Each check comes with a command anyone can run, and the page says what each check proves and what it doesn't. The brief also says: work out the exact commands, test them from a clean container, and only then publish them.
