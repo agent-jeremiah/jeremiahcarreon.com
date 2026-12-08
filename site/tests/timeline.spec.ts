@@ -38,6 +38,16 @@ const whenOf = (job: Job) => {
 
 const events = (page: Page) => page.locator("[data-event]");
 
+/** Scrolls to the foot of the page, and waits two frames for the script to draw. */
+async function toTheBottom(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    for (let frame = 0; frame < 2; frame++) {
+      await new Promise((done) => requestAnimationFrame(done));
+    }
+  });
+}
+
 test.describe("the front page's top", () => {
   test("gives my name, my one line, and the four ways to reach me, all from the resume file", async ({
     page,
@@ -138,7 +148,6 @@ test.describe("the timeline, from the resume", () => {
 
   test("an event's anchor scrolls to it", async ({ page }) => {
     const job = jobs[1];
-    if (!job) throw new Error("no work entry");
     await page.setViewportSize({ width: 390, height: 500 });
     await page.goto(`/#${slugOf(job)}`);
     await expect(page.locator(`#${slugOf(job)}`)).toBeInViewport();
@@ -224,7 +233,9 @@ test.describe("motion", () => {
     await expect(last).toHaveCSS("opacity", "0");
     await last.scrollIntoViewIfNeeded();
     await expect(last).toHaveCSS("opacity", "1");
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+    });
     await expect(last).toHaveCSS("opacity", "1");
   });
 
@@ -250,9 +261,7 @@ test.describe("motion", () => {
         return line && line.height > 0 ? box.height / line.height : -1;
       });
     const atTop = await filled();
-    await page.evaluate(() =>
-      window.scrollTo(0, document.documentElement.scrollHeight),
-    );
+    await toTheBottom(page);
     await expect.poll(filled).toBeGreaterThan(atTop);
     expect(atTop).toBeLessThan(1);
   });
@@ -281,9 +290,7 @@ test.describe("motion", () => {
       .locator("[data-fill]")
       .evaluate((element) => getComputedStyle(element).transform);
     expect(fill).toBe("none");
-    await page.evaluate(() =>
-      window.scrollTo(0, document.documentElement.scrollHeight),
-    );
+    await toTheBottom(page);
     expect(
       await page
         .locator("[data-fill]")

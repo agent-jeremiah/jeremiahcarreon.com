@@ -101,7 +101,7 @@ describe("a build from the fixtures", () => {
       const html = read("index.html");
       const stories = [
         ...html.matchAll(/<a[^>]*href="(\/posts\/[^"]+)"[^>]*>([^<]*)<\/a>/g),
-      ].map((match) => [match[1], match[2]?.trim()]);
+      ].map((match) => [match[1], match[2].trim()]);
       expect(stories).toEqual(
         POSTS.map((slug) => [`/posts/${slug}`, "Read the full story"]),
       );
@@ -110,7 +110,7 @@ describe("a build from the fixtures", () => {
     test("labels each year once, with a break only where years are skipped", () => {
       const html = read("index.html");
       const years = [...html.matchAll(/data-year="(\d+)"( data-gap)?/g)].map(
-        (match) => [Number(match[1]), match[2] !== undefined],
+        (match) => [Number(match[1]), match[0].includes("data-gap")],
       );
       expect(years).toEqual([
         [2001, false],
@@ -144,7 +144,7 @@ describe("a build from the fixtures", () => {
       const nav = /<nav[^>]*data-jump[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1];
       const links = [
         ...(nav ?? "").matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g),
-      ].map((match) => [match[1], match[2]?.trim()]);
+      ].map((match) => [match[1], match[2].trim()]);
       expect(links).toEqual([
         ["#year-2001", "2001"],
         ["#year-2003", "2003"],

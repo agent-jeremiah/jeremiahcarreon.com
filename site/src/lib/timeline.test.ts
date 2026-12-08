@@ -88,7 +88,7 @@ describe("drafts", () => {
 describe("posts and markers", () => {
   test("an entry with a body gets its own page", () => {
     const [event] = eventsFrom([entry("post", "2001-01-01")]);
-    expect(event?.page).toBe("/posts/post");
+    expect(event.page).toBe("/posts/post");
   });
 
   test("an entry with no body, or only blank lines, is a marker with no page and no link", () => {
@@ -246,7 +246,7 @@ describe("the feed", () => {
     events,
   });
   const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(
-    (match) => match[1] ?? "",
+    (match) => match[1],
   );
 
   test("lists the posts newest first, with no marker and no draft", () => {
@@ -278,7 +278,6 @@ describe("the feed", () => {
 
   test("escapes what XML would read as markup", () => {
     const [risky] = eventsFrom([entry("risky", "2001-01-01")]);
-    if (!risky) throw new Error("no event");
     const out = feedXml({
       site,
       title: "A & B",

@@ -19,7 +19,10 @@ describe("an entry's fields", () => {
 
   for (const field of ["title", "date", "when", "summary"] as const) {
     test(`an entry with no ${field} fails`, () => {
-      const { [field]: _left, ...rest } = whole;
+      const rest = Object.fromEntries(
+        Object.entries(whole).filter(([name]) => name !== field),
+      );
+      expect(Object.keys(rest)).toHaveLength(3);
       expect(postSchema.safeParse(rest).success).toBe(false);
     });
 

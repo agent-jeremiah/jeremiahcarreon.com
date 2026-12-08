@@ -155,7 +155,7 @@ describe("the headers every path gets", () => {
     expect(headersIn(headersFile)).toEqual([
       [
         "Content-Security-Policy",
-        "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       ],
       ["Strict-Transport-Security", "max-age=31536000; includeSubDomains"],
       ["X-Content-Type-Options", "nosniff"],
@@ -515,7 +515,7 @@ describe("a build from a merge on the main line", () => {
     ]);
     expect(command.endsWith("sort")).toBe(true);
     expect(checkOf(onMain, "headers").expect).toEqual([
-      "content-security-policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      "content-security-policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       "cross-origin-opener-policy: same-origin",
       "permissions-policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
       "referrer-policy: strict-origin-when-cross-origin",
