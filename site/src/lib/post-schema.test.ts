@@ -10,11 +10,25 @@ const whole = {
 };
 
 describe("an entry's fields", () => {
-  test("a whole entry passes, with no chapter and not a draft", () => {
+  test("a whole entry passes, with no chapter, not a draft, and not in review", () => {
     const read = postSchema.parse(whole);
     expect(read.date).toEqual(new Date("2020-01-02T00:00:00Z"));
     expect(read.chapter).toBeUndefined();
     expect(read.draft).toBe(false);
+    expect(read.review).toBe(false);
+  });
+
+  test("review is read when given", () => {
+    expect(postSchema.parse({ ...whole, review: true }).review).toBe(true);
+    expect(postSchema.parse({ ...whole, review: false }).review).toBe(false);
+  });
+
+  test("review must be true or false, not words", () => {
+    for (const value of ["yes", "true", 1]) {
+      expect(postSchema.safeParse({ ...whole, review: value }).success).toBe(
+        false,
+      );
+    }
   });
 
   for (const field of ["title", "date", "when", "summary"] as const) {
