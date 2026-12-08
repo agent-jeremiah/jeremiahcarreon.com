@@ -489,6 +489,40 @@ test.describe("the post pages", () => {
     }
   });
 
+  test("a diff shows its added and removed lines each in a color of its own", async ({
+    page,
+  }) => {
+    let diffs = 0;
+    for (const post of pages) {
+      await page.goto(post.page);
+      const colors = await page.evaluate(() =>
+        [...document.querySelectorAll(".prose pre.language-diff")].map(
+          (pre) => {
+            const of = (selector: string) =>
+              [...pre.querySelectorAll(selector)].map(
+                (token) => getComputedStyle(token).color,
+              );
+            return {
+              plain: getComputedStyle(pre).color,
+              added: of(".token.inserted"),
+              removed: of(".token.deleted"),
+            };
+          },
+        ),
+      );
+      for (const { plain, added, removed } of colors) {
+        diffs++;
+        expect(added.length + removed.length, post.slug).toBeGreaterThan(0);
+        for (const color of added) {
+          expect(color, post.slug).not.toBe(plain);
+          for (const other of removed) expect(color, post.slug).not.toBe(other);
+        }
+        for (const color of removed) expect(color, post.slug).not.toBe(plain);
+      }
+    }
+    expect(diffs).toBeGreaterThan(0);
+  });
+
   // A post in review is not in the sitemap, so the checks that walk the
   // sitemap never reach it. This one walks every post.
   for (const width of [320, 390]) {
