@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 
-// What every visitor to the home page should get, whatever they do on
-// the stage: nothing from another host, one script of this site's, no
-// inline styles, a page that reads with JavaScript off, and a keyboard
-// path through it with focus that shows. stage.spec.ts holds the stage.
+// What every visitor to the home page should get: nothing from another
+// host, one script of this site's, no style written into the page, a page
+// that reads with JavaScript off, and a keyboard path through it with
+// focus that shows. timeline.spec.ts holds the timeline itself.
 
 test("asks no other host for anything", async ({ page, baseURL }) => {
   const requests: string[] = [];
@@ -25,38 +25,38 @@ test("runs one script, a file of this site's, and nothing written into the page"
   expect(await scripts.getAttribute("src")).toMatch(/^\/_astro\/[^/]+\.js$/);
 });
 
-test("has no inline styles, even after the stage has played, so a strict policy can allow styles by file", async ({
-  page,
+// The script draws the line's fill through the browser's style object.
+// The Content Security Policy allows that. It blocks style written into
+// the page, and the page is sent with none.
+test("is sent with no style written into it, so a strict policy can allow styles by file", async ({
+  request,
 }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Next", exact: true }).click();
-  await page.getByRole("button", { name: "Next", exact: true }).click();
-  expect(await page.locator("style").count()).toBe(0);
-  expect(await page.locator("[style]").count()).toBe(0);
+  const html = await (await request.get("/")).text();
+  expect(html).not.toMatch(/<style[\s>]/);
+  expect(html).not.toMatch(/\sstyle=/);
 });
 
-test("reads with JavaScript off: the headline, my name, and my email address", async ({
+test("reads with JavaScript off: my name, my one line, and my email address", async ({
   browser,
 }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: "Jeremiah Carreon" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Jeremiah Carreon",
+  );
   await expect(
     page.getByRole("link", { name: "me@jeremiahcarreon.com" }),
   ).toBeVisible();
   await context.close();
 });
 
-test("the keyboard reaches the bar, then the screen's Play, and focus shows", async ({
+test("the keyboard reaches the bar, then the top of the page, and focus shows", async ({
   page,
 }) => {
   await page.goto("/");
   const seen: string[] = [];
-  for (let step = 0; step < 6; step++) {
+  for (let step = 0; step < 7; step++) {
     await page.keyboard.press("Tab");
     const focused = page.locator(":focus-visible");
     await expect(focused).toHaveCount(1);
@@ -69,13 +69,14 @@ test("the keyboard reaches the bar, then the screen's Play, and focus shows", as
       ),
     ).toBe("solid");
   }
-  expect(seen.slice(0, 4)).toEqual([
+  expect(seen).toEqual([
     "Jeremiah Carreon",
     "Resume",
     "Email me",
-    // The title card's Play. Its name, for a screen reader, is "Play the
-    // demo".
-    "Play",
+    "Resume",
+    "LinkedIn",
+    "GitHub",
+    "me@jeremiahcarreon.com",
   ]);
 });
 

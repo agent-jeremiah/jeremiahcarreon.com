@@ -420,11 +420,14 @@ test.describe("the resume as plain text", () => {
   });
 });
 
-test.describe("the home page", () => {
+// The stage page was the home page until 8 December 2026. The timeline
+// that took the home page links to the resume from its top and its
+// events, and timeline.spec.ts checks those links.
+test.describe("the stage page", () => {
   test("links to the resume page from the top bar, and to the PDF from the introduction", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/job/prior-authorization");
     await expect(
       page
         .getByRole("banner")
