@@ -1,5 +1,5 @@
 ---
-// The home page, and each job's own page: one headline, the nine jobs as
+// Each job's own page: one headline, the nine jobs as
 // channels, the stage for the picked job, and about me. The design the
 // owner picked on 5 December 2026.
 //
@@ -16,8 +16,9 @@ interface Props {
 
 const { picked } = Astro.props;
 const drawn = new Set(["prior-authorization"]);
-const hrefOf = (item: BuildItem) =>
-  item.id === "prior-authorization" ? "/" : `/job/${item.id}`;
+// The timeline took the home page on 8 December 2026, so every job's link
+// is its own address now, the drawn one too.
+const hrefOf = (item: BuildItem) => `/job/${item.id}`;
 let number = 0;
 
 // The headline is the session's placeholder. He has not confirmed it.

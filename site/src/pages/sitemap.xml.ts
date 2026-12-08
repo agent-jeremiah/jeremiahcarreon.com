@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { buildItems } from "../data/build-items";
+import { timeline } from "../data/timeline";
 import { picture } from "../lib/link-preview";
 
 // Every page file in this folder, found at build time. A new page joins
@@ -21,14 +22,22 @@ function toPath(file: string): string {
   return path.endsWith("/index") ? path.slice(0, -"index".length) : path;
 }
 
-export const GET: APIRoute = ({ site }) => {
+export const GET: APIRoute = async ({ site }) => {
   if (!site) throw new Error("Set `site` in astro.config.mjs.");
   // A page made from one file for many addresses, such as /job/[id], is
-  // listed once for each of its addresses.
+  // listed once for each of its addresses. A post is listed when it has a
+  // page: not a draft, and not a marker.
   const jobs = buildItems.map((item) => `/job/${item.id}`);
+  const posts = (await timeline()).flatMap((event) =>
+    event.page ? [event.page] : [],
+  );
+  const many: Record<string, string[]> = {
+    "/job/[id]": jobs,
+    "/posts/[slug]": posts,
+  };
   const urls = pageFiles
     .map(toPath)
-    .flatMap((path) => (path === "/job/[id]" ? jobs : [path]))
+    .flatMap((path) => many[path] ?? [path])
     .filter((path) => !LEFT_OUT.has(path))
     .sort()
     .map((path) => new URL(path, site).href);

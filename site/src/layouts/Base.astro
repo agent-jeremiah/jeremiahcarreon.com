@@ -80,6 +80,7 @@ const name = `${profile.firstName} ${profile.lastName}`;
       </>
     )}
     {dataBlock && <script type="application/ld+json" set:html={dataBlock} />}
+    <slot name="head" />
     <link
       rel="preload"
       href="/fonts/inter.woff2"
