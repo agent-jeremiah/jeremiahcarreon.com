@@ -302,11 +302,13 @@ test.describe("the page the picture is a photo of", () => {
     ).map(clean),
   });
 
-  test("shows the same name and roles as the home page", async ({
+  // The stage page was the home page until 8 December 2026. It still
+  // shows the roles. The timeline that took the home page does not.
+  test("shows the same name and roles as the stage page", async ({
     browser,
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/job/prior-authorization");
     const home = await nameAndRoles(page);
     expect(home.name).toBe("Jeremiah Carreon");
     expect(home.roles.length).toBe(3);

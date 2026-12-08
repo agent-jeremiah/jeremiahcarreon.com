@@ -1,0 +1,343 @@
+import { describe, expect, test } from "vitest";
+import {
+  eventsFrom,
+  feedXml,
+  markersFromJobs,
+  mediaProblems,
+  neighboursOf,
+  rowsOf,
+  yearsOf,
+  type Entry,
+  type TimelineEvent,
+} from "./timeline";
+
+// Entries as the posts collection gives them. The words are test data.
+function entry(
+  id: string,
+  date: string,
+  more: { body?: string; draft?: boolean; chapter?: string } = {},
+): Entry {
+  return {
+    id,
+    data: {
+      title: `Title ${id}`,
+      date: new Date(`${date}T00:00:00Z`),
+      when: `When ${id}`,
+      summary: `Summary ${id}`,
+      chapter: more.chapter,
+      draft: more.draft ?? false,
+    },
+    body: more.body ?? `Body of ${id}.`,
+  };
+}
+
+const marker = (id: string, date: string) => entry(id, date, { body: "" });
+
+const slugs = (events: TimelineEvent[]) => events.map((event) => event.slug);
+
+describe("the order of the timeline", () => {
+  test("puts the oldest first, whatever order the files come in", () => {
+    const events = eventsFrom([
+      entry("c", "2010-05-01"),
+      entry("a", "1998-06-01"),
+      entry("b", "2004-01-15"),
+    ]);
+    expect(slugs(events)).toEqual(["a", "b", "c"]);
+  });
+
+  test("puts two events on the same day in the order of their names, both ways round", () => {
+    const one = entry("same-day-b", "2020-02-02");
+    const two = entry("same-day-a", "2020-02-02");
+    expect(slugs(eventsFrom([one, two]))).toEqual(["same-day-a", "same-day-b"]);
+    expect(slugs(eventsFrom([two, one]))).toEqual(["same-day-a", "same-day-b"]);
+  });
+
+  test("sorts the markers it is given in with the posts", () => {
+    const work = markersFromJobs([
+      { name: "Company B", position: "Role B", start: "2015-02" },
+    ]);
+    const events = eventsFrom(
+      [entry("early", "2014-01-01"), entry("late", "2016-01-01")],
+      work,
+    );
+    expect(slugs(events)).toEqual(["early", "work-2015-02", "late"]);
+  });
+
+  test("refuses two events with the same address", () => {
+    const work = markersFromJobs([
+      { name: "Company", position: "Role", start: "2015-02" },
+    ]);
+    expect(() =>
+      eventsFrom([entry("work-2015-02", "2001-01-01")], work),
+    ).toThrow(/work-2015-02/);
+  });
+});
+
+describe("drafts", () => {
+  test("are left out of the events, so no list or link can reach them", () => {
+    const events = eventsFrom([
+      entry("kept", "2001-01-01"),
+      entry("draft", "2002-01-01", { draft: true }),
+      entry("also-kept", "2003-01-01"),
+    ]);
+    expect(slugs(events)).toEqual(["kept", "also-kept"]);
+    expect(neighboursOf(events, "kept").later?.slug).toBe("also-kept");
+  });
+});
+
+describe("posts and markers", () => {
+  test("an entry with a body gets its own page", () => {
+    const [event] = eventsFrom([entry("post", "2001-01-01")]);
+    expect(event.page).toBe("/posts/post");
+  });
+
+  test("an entry with no body, or only blank lines, is a marker with no page and no link", () => {
+    const events = eventsFrom([
+      marker("empty", "2001-01-01"),
+      entry("blank", "2002-01-01", { body: "\n  \n" }),
+    ]);
+    expect(events.map((event) => event.page)).toEqual([undefined, undefined]);
+    expect(events.map((event) => event.link)).toEqual([undefined, undefined]);
+  });
+
+  test("a work marker is the start month, position, and company, and links to the resume", () => {
+    expect(
+      markersFromJobs([
+        { name: "Company A", position: "Role A", start: "2025-03" },
+      ]),
+    ).toEqual([
+      {
+        slug: "work-2025-03",
+        title: "Role A",
+        date: new Date("2025-03-01T00:00:00Z"),
+        when: "Mar 2025",
+        summary: "Company A",
+        chapter: undefined,
+        page: undefined,
+        link: { href: "/resume", label: "Resume" },
+      },
+    ]);
+  });
+});
+
+describe("earlier and later", () => {
+  const events = eventsFrom([
+    entry("first", "2001-01-01"),
+    marker("marker-a", "2002-01-01"),
+    entry("middle", "2003-01-01"),
+    marker("marker-b", "2004-01-01"),
+    marker("marker-c", "2005-01-01"),
+    entry("last", "2006-01-01"),
+    marker("marker-after", "2007-01-01"),
+  ]);
+
+  test("the first post has only a later one", () => {
+    const { earlier, later } = neighboursOf(events, "first");
+    expect(earlier).toBeUndefined();
+    expect(later?.slug).toBe("middle");
+  });
+
+  test("the last post has only an earlier one, even with a marker after it", () => {
+    const { earlier, later } = neighboursOf(events, "last");
+    expect(earlier?.slug).toBe("middle");
+    expect(later).toBeUndefined();
+  });
+
+  test("skip every marker in between, one or many", () => {
+    const { earlier, later } = neighboursOf(events, "middle");
+    expect(earlier?.slug).toBe("first");
+    expect(later?.slug).toBe("last");
+  });
+
+  test("follow the same-day order", () => {
+    const sameDay = eventsFrom([
+      entry("day-b", "2001-01-01"),
+      entry("day-a", "2001-01-01"),
+    ]);
+    expect(neighboursOf(sameDay, "day-a").later?.slug).toBe("day-b");
+    expect(neighboursOf(sameDay, "day-b").earlier?.slug).toBe("day-a");
+  });
+
+  test("a single post has neither", () => {
+    expect(
+      neighboursOf(eventsFrom([entry("only", "2001-01-01")]), "only"),
+    ).toEqual({ earlier: undefined, later: undefined });
+  });
+
+  test("asking for a slug that is not a post is an error", () => {
+    expect(() => neighboursOf(events, "marker-a")).toThrow(/marker-a/);
+    expect(() => neighboursOf(events, "nope")).toThrow(/nope/);
+  });
+});
+
+describe("the rows of the line", () => {
+  const events = eventsFrom([
+    entry("a", "2001-03-01", { chapter: "One" }),
+    entry("b", "2001-07-01", { chapter: "One" }),
+    entry("c", "2002-01-01", { chapter: "One" }),
+    entry("d", "2006-01-01"),
+    entry("e", "2006-05-01", { chapter: "Two" }),
+    entry("f", "2007-01-01", { chapter: "One" }),
+  ]);
+  const rows = rowsOf(events);
+
+  test("a year label where the year changes, with a break only where years are skipped", () => {
+    expect(rows.filter((row) => row.kind === "year")).toEqual([
+      { kind: "year", year: 2001, afterGap: false },
+      { kind: "year", year: 2002, afterGap: false },
+      { kind: "year", year: 2006, afterGap: true },
+      { kind: "year", year: 2007, afterGap: false },
+    ]);
+  });
+
+  test("a chapter's name where it starts, and again if it starts over later", () => {
+    const shape = rows.map((row) =>
+      row.kind === "year"
+        ? String(row.year)
+        : row.kind === "chapter"
+          ? `chapter ${row.name}`
+          : row.event.slug,
+    );
+    expect(shape).toEqual([
+      "2001",
+      "chapter One",
+      "a",
+      "b",
+      "2002",
+      "c",
+      "2006",
+      "d",
+      "chapter Two",
+      "e",
+      "2007",
+      "chapter One",
+      "f",
+    ]);
+  });
+
+  test("events take turns, left then right", () => {
+    expect(
+      rows.flatMap((row) => (row.kind === "event" ? [row.side] : [])),
+    ).toEqual(["left", "right", "left", "right", "left", "right"]);
+  });
+
+  test("the years to jump to are each year once, oldest first", () => {
+    expect(yearsOf(events)).toEqual([2001, 2002, 2006, 2007]);
+  });
+
+  test("an empty timeline has no rows and no years", () => {
+    expect(rowsOf([])).toEqual([]);
+    expect(yearsOf([])).toEqual([]);
+  });
+});
+
+describe("the feed", () => {
+  const site = new URL("https://example.test");
+  const events = eventsFrom([
+    entry("old", "2001-01-01"),
+    marker("marker", "2002-01-01"),
+    entry("new", "2003-01-01"),
+    entry("draft", "2004-01-01", { draft: true }),
+  ]);
+  const xml = feedXml({
+    site,
+    title: "Feed title",
+    description: "Feed line",
+    events,
+  });
+  const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(
+    (match) => match[1],
+  );
+
+  test("lists the posts newest first, with no marker and no draft", () => {
+    expect(items).toHaveLength(2);
+    expect(items[0]).toContain("<title>Title new</title>");
+    expect(items[1]).toContain("<title>Title old</title>");
+    expect(xml).not.toContain("marker");
+    expect(xml).not.toContain("draft");
+  });
+
+  test("gives each post its address and its summary", () => {
+    expect(items[0]).toContain("<link>https://example.test/posts/new</link>");
+    expect(items[0]).toContain(
+      '<guid isPermaLink="true">https://example.test/posts/new</guid>',
+    );
+    expect(items[0]).toContain("<description>Summary new</description>");
+  });
+
+  test("names the site and its own address", () => {
+    expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
+    expect(xml).toContain("<title>Feed title</title>");
+    expect(xml).toContain("<description>Feed line</description>");
+    expect(xml).toContain('href="https://example.test/feed.xml"');
+  });
+
+  test("shows no date, because an entry's date only sorts it", () => {
+    expect(xml).not.toContain("pubDate");
+  });
+
+  test("escapes what XML would read as markup", () => {
+    const [risky] = eventsFrom([entry("risky", "2001-01-01")]);
+    const out = feedXml({
+      site,
+      title: "A & B",
+      description: "<b>",
+      events: [{ ...risky, title: 'Fish & "chips" <here>' }],
+    });
+    expect(out).toContain("<title>A &amp; B</title>");
+    expect(out).toContain("<description>&lt;b&gt;</description>");
+    expect(out).toContain(
+      "<title>Fish &amp; &quot;chips&quot; &lt;here&gt;</title>",
+    );
+  });
+});
+
+describe("media in a post", () => {
+  test("is fine when it loads nothing until play", () => {
+    expect(
+      mediaProblems(
+        '<audio controls preload="none" src="/a.mp3"></audio><video controls preload="none" src="/v.mp4"></video>',
+      ),
+    ).toEqual([]);
+  });
+
+  test("is refused when it could load before play, or play by itself", () => {
+    expect(mediaProblems('<audio controls src="/a.mp3"></audio>')).toHaveLength(
+      1,
+    );
+    expect(
+      mediaProblems('<video controls preload="metadata" src="/v.mp4"></video>'),
+    ).toHaveLength(1);
+    expect(
+      mediaProblems(
+        '<video controls preload="none" autoplay src="/v.mp4"></video>',
+      ),
+    ).toHaveLength(1);
+  });
+
+  test("may show a poster, a picture like any figure, while the video itself waits for play", () => {
+    expect(
+      mediaProblems(
+        '<video controls preload="none" poster="/p.png" src="/v.mp4"></video>',
+      ),
+    ).toEqual([]);
+    expect(
+      mediaProblems('<video controls poster="/p.png" src="/v.mp4"></video>'),
+    ).toHaveLength(1);
+  });
+
+  test("is refused with no controls, since a reader could not press play", () => {
+    expect(
+      mediaProblems('<audio preload="none" src="/a.mp3"></audio>'),
+    ).toHaveLength(1);
+  });
+
+  test("reads tags in any letter case", () => {
+    expect(mediaProblems('<VIDEO CONTROLS SRC="/v.mp4"></VIDEO>')).toHaveLength(
+      1,
+    );
+    expect(
+      mediaProblems('<VIDEO CONTROLS PRELOAD="none" SRC="/v.mp4"></VIDEO>'),
+    ).toEqual([]);
+  });
+});

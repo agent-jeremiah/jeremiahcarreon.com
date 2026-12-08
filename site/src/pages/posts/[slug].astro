@@ -1,0 +1,303 @@
+---
+// One post: its when label, title, summary as the lead, and body. At the
+// foot, the posts just before and after it, with markers skipped, and a
+// link back to its place on the timeline.
+import type { CollectionEntry } from "astro:content";
+import { getCollection, render } from "astro:content";
+import { timeline } from "../../data/timeline";
+import { resume } from "../../data/resume";
+import Base from "../../layouts/Base.astro";
+import { mediaProblems, neighboursOf } from "../../lib/timeline";
+
+// A page for each event on the timeline that has one: not a draft, and
+// not a marker.
+export async function getStaticPaths() {
+  const events = await timeline();
+  const pages = new Set(
+    events.flatMap((event) => (event.page ? [event.slug] : [])),
+  );
+  const entries = await getCollection("posts");
+  return entries
+    .filter((entry) => pages.has(entry.id))
+    .map((entry) => ({
+      params: { slug: entry.id },
+      props: { entry, ...neighboursOf(events, entry.id) },
+    }));
+}
+
+type Props = { entry: CollectionEntry<"posts"> } & ReturnType<
+  typeof neighboursOf
+>;
+
+const { entry, earlier, later } = Astro.props;
+const { title, when, summary } = entry.data;
+const { Content } = await render(entry);
+
+// Audio and video must load none of their media until the reader presses
+// play. A video may show a poster. A post that breaks the rule stops the
+// build, and says which post.
+const problems = mediaProblems(entry.rendered?.html ?? "");
+if (problems.length > 0) {
+  throw new Error(`The post "${entry.id}": ${problems.join(" ")}`);
+}
+---
+
+<Base title={`${title}, ${resume.name}`} description={summary}>
+  <link
+    slot="head"
+    rel="alternate"
+    type="application/rss+xml"
+    title={resume.name}
+    href="/feed.xml"
+  />
+  <main class="wrap post-page">
+    <article class="post">
+      <a class="post-back" href={`/#${entry.id}`}>
+        Back to the timeline
+      </a>
+      <p class="post-when">{when}</p>
+      <h1>{title}</h1>
+      <p class="lead">{summary}</p>
+      <div class="prose">
+        <Content />
+      </div>
+    </article>
+    {(earlier || later) && (
+      <div class="pager">
+        {earlier && (
+          <a class="pager-link pager-earlier" rel="prev" href={earlier.page}>
+            <span class="pager-dir">Earlier</span>
+            <span class="pager-when">{earlier.when}</span>
+            <span class="pager-title">{earlier.title}</span>
+            <span class="pager-summary">{earlier.summary}</span>
+          </a>
+        )}
+        {later && (
+          <a class="pager-link pager-later" rel="next" href={later.page}>
+            <span class="pager-dir">Later</span>
+            <span class="pager-when">{later.when}</span>
+            <span class="pager-title">{later.title}</span>
+            <span class="pager-summary">{later.summary}</span>
+          </a>
+        )}
+      </div>
+    )}
+  </main>
+</Base>
+
+<style>
+  /* A reading column. The words are the product. */
+  .post-page {
+    max-width: calc(720px + 64px);
+  }
+
+  .post-back {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 16px;
+    font-weight: 600;
+  }
+
+  .post-when {
+    margin-top: 20px;
+    color: var(--accent);
+    font: 600 15px / 1.3 var(--head);
+  }
+
+  .post h1 {
+    margin: 8px 0 16px;
+    font: 800 clamp(32px, 5vw, 46px) / 1.1 var(--head);
+  }
+
+  .lead {
+    color: var(--quiet);
+    font-size: 21px;
+    line-height: 1.5;
+  }
+
+  .prose {
+    margin-top: 32px;
+    font-size: 18px;
+    line-height: 1.7;
+  }
+
+  .prose :global(:is(p, ul, ol, pre, figure, blockquote, audio, video)) {
+    margin: 0 0 1.2em;
+  }
+
+  .prose :global(h2) {
+    margin: 1.8em 0 0.5em;
+    font: 700 28px / 1.25 var(--head);
+  }
+
+  .prose :global(h3) {
+    margin: 1.6em 0 0.4em;
+    font: 700 22px / 1.3 var(--head);
+  }
+
+  .prose :global(li + li) {
+    margin-top: 0.3em;
+  }
+
+  .prose :global(blockquote) {
+    padding-left: 18px;
+    border-left: 3px solid var(--accent);
+    color: var(--quiet);
+  }
+
+  .prose :global(code) {
+    padding: 0.1em 0.35em;
+    border-radius: 6px;
+    background: var(--raised);
+    font-size: 0.88em;
+  }
+
+  .prose :global(pre) {
+    padding: 16px 20px;
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  .prose :global(pre code) {
+    padding: 0;
+    background: none;
+    font-size: inherit;
+  }
+
+  /* Code colors, from the site's palette. Prism marks each token with a
+     class when the site is built. */
+  .prose :global(.token:is(.comment, .prolog, .doctype, .cdata)) {
+    color: var(--dim);
+    font-style: italic;
+  }
+
+  .prose :global(.token:is(.keyword, .atrule, .important, .builtin)) {
+    color: var(--accent);
+  }
+
+  .prose :global(.token:is(.string, .char, .attr-value, .regex, .url)) {
+    color: var(--good);
+  }
+
+  .prose
+    :global(
+      .token:is(.function, .class-name, .number, .boolean, .constant, .tag)
+    ) {
+    color: var(--coral);
+  }
+
+  .prose :global(.token:is(.punctuation, .operator, .attr-name, .property)) {
+    color: var(--quiet);
+  }
+
+  .prose :global(figure) {
+    margin: 2em 0;
+  }
+
+  .prose :global(img) {
+    max-width: 100%;
+    height: auto;
+    border-radius: 12px;
+  }
+
+  .prose :global(figcaption) {
+    margin-top: 8px;
+    color: var(--dim);
+    font-size: 15px;
+  }
+
+  /* The browser draws the controls. Ask for its dark ones. */
+  .prose :global(:is(audio, video)) {
+    display: block;
+    width: 100%;
+    color-scheme: dark;
+  }
+
+  .prose :global(video) {
+    aspect-ratio: 16 / 9;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+  }
+
+  /* Earlier and Later: two large buttons, side by side, stacked on a phone. */
+  .pager {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 56px;
+  }
+
+  .pager-link {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 168px;
+    padding: 22px 24px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--panel);
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .pager-link:hover {
+    border-color: var(--accent);
+  }
+
+  .pager-earlier {
+    grid-column: 1;
+  }
+
+  .pager-later {
+    grid-column: 2;
+    align-items: flex-end;
+    text-align: right;
+  }
+
+  .pager-dir {
+    color: var(--accent);
+    font: 700 13px / 1.3 var(--head);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .pager-earlier .pager-dir::before {
+    content: "← " / "";
+  }
+
+  .pager-later .pager-dir::after {
+    content: " →" / "";
+  }
+
+  .pager-when {
+    color: var(--dim);
+    font-size: 14px;
+  }
+
+  .pager-title {
+    font: 700 20px / 1.3 var(--head);
+  }
+
+  .pager-summary {
+    color: var(--quiet);
+    font-size: 15px;
+  }
+
+  @media (max-width: 720px) {
+    .pager {
+      grid-template-columns: 1fr;
+    }
+
+    .pager-later {
+      grid-column: 1;
+      align-items: flex-start;
+      text-align: left;
+    }
+  }
+</style>

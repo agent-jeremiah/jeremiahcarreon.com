@@ -10,6 +10,12 @@ export default defineConfig({
     // Policy can then allow styles from this site and nothing else.
     inlineStylesheets: "never",
   },
+  markdown: {
+    // Prism marks code with classes, and the post page colors them.
+    // Shiki, the default, colors code with style attributes, which the
+    // Content Security Policy blocks. Prism comes with Astro.
+    syntaxHighlight: "prism",
+  },
   vite: {
     build: {
       // A script goes in a file too, however small. The policy allows

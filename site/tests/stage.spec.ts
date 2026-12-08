@@ -2,11 +2,15 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { STATIONS } from "../src/jobs/prior-authorization";
 
-// The home page is a stage. The design the owner picked on 5 December
-// 2026: a headline, his nine items as channels, and a stage that plays a
-// job. Pick a channel, and the stage shows that job. Each job has its own
-// address. The prior authorization job is drawn. The other eight say
-// their scene is coming.
+// The stage. The design the owner picked on 5 December 2026: a headline,
+// his nine items as channels, and a stage that plays a job. Pick a
+// channel, and the stage shows that job. Each job has its own address.
+// The prior authorization job is drawn. The other eight say their scene
+// is coming.
+//
+// The stage was the home page until 8 December 2026, when the timeline
+// took that address. It stays at each job's own address.
+const STAGE = "/job/prior-authorization";
 
 const ITEMS = [
   {
@@ -71,7 +75,7 @@ const button = (page: Page, name: string) =>
 const dots = (page: Page) =>
   page.getByRole("group", { name: "Steps" }).getByRole("button");
 
-async function open(page: Page, path = "/"): Promise<void> {
+async function open(page: Page, path = STAGE): Promise<void> {
   await page.clock.install();
   await page.goto(path);
 }
@@ -88,12 +92,14 @@ const working = (page: Page) =>
     .locator("[data-station].working")
     .evaluateAll((all) => all.map((one) => one.getAttribute("data-station")));
 
-test.describe("the home page", () => {
+test.describe("the stage page", () => {
   test("opens with one headline, one line, the channels, and the stage", async ({
     page,
   }) => {
-    await page.goto("/");
-    await expect(page).toHaveTitle("Jeremiah Carreon");
+    await page.goto(STAGE);
+    await expect(page).toHaveTitle(
+      "Prior authorization letters, Jeremiah Carreon",
+    );
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "I build software that takes the busywork off your team.",
     );
@@ -108,7 +114,7 @@ test.describe("the home page", () => {
   test("lists the nine jobs as channels, in two groups, in his order, with the picked one marked", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto(STAGE);
     const nav = page.getByRole("navigation", { name: "Jobs" });
     await expect(nav.getByRole("heading")).toHaveText([
       "AI agents",
@@ -123,7 +129,7 @@ test.describe("the home page", () => {
     for (const [at, item] of ITEMS.entries()) {
       await expect(channels(page).nth(at)).toHaveAttribute(
         "href",
-        at === 0 ? "/" : `/job/${item.id}`,
+        `/job/${item.id}`,
       );
     }
     await expect(channels(page).first()).toHaveAttribute(
@@ -138,7 +144,7 @@ test.describe("the home page", () => {
   test("keeps my name, resume, and contact in view, small", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto(STAGE);
     const bar = page.getByRole("banner");
     await expect(
       bar.getByRole("link", { name: "Jeremiah Carreon" }),
@@ -175,7 +181,7 @@ test.describe("the home page", () => {
   });
 
   test("uses its own two fonts, Inter and Sora", async ({ page }) => {
-    await page.goto("/");
+    await page.goto(STAGE);
     await page.evaluate(() => document.fonts.ready);
     const loaded = await page.evaluate(() =>
       [...document.fonts]
@@ -477,7 +483,7 @@ test.describe("the letter, and its three ways out", () => {
 // drawn as a pen stroke, and the scene following a way out on a phone.
 test.describe("the motion", () => {
   test("the ring on the station at work pulses softly", async ({ page }) => {
-    await page.goto("/");
+    await page.goto(STAGE);
     const pulsing = await stage(page)
       .locator("[data-station].working .ring")
       .evaluate((ring) =>
@@ -516,7 +522,7 @@ test.describe("the motion", () => {
   test("a line of the letter is drawn like a pen stroke, start to end", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto(STAGE);
     const line = stage(page).locator('[data-part="line2"]');
     await expect(line).toHaveAttribute("pathLength", "1");
     await dots(page).nth(4).click();
@@ -534,7 +540,7 @@ test.describe("for every visitor", () => {
   }) => {
     const context = await browser.newContext({ reducedMotion: "reduce" });
     const page = await context.newPage();
-    await page.goto("/");
+    await page.goto(STAGE);
     await button(page, "Next").click();
     await dots(page).nth(5).click();
     await button(page, "Mail").click();
@@ -560,7 +566,7 @@ test.describe("for every visitor", () => {
   }) => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     const page = await context.newPage();
-    await page.goto("/");
+    await page.goto(STAGE);
     const list = page
       .getByRole("list", { name: "The steps" })
       .getByRole("listitem");
@@ -577,7 +583,7 @@ test.describe("for every visitor", () => {
       viewport: { width: 375, height: 812 },
     });
     const page = await context.newPage();
-    await page.goto("/");
+    await page.goto(STAGE);
     const row = page.locator("[data-jobs]");
     const fits = await row.evaluate((one) => one.scrollWidth > one.clientWidth);
     expect(fits).toBe(true);
@@ -604,7 +610,7 @@ test.describe("for every visitor", () => {
       viewport: { width: 320, height: 640 },
     });
     const page = await context.newPage();
-    for (const path of ["/", "/job/sql-reporting"]) {
+    for (const path of [STAGE, "/job/sql-reporting"]) {
       await page.goto(path);
       const overflow = await page.evaluate(
         () =>
@@ -616,7 +622,7 @@ test.describe("for every visitor", () => {
     await context.close();
   });
 
-  for (const path of ["/", "/job/sql-reporting"]) {
+  for (const path of [STAGE, "/job/sql-reporting"]) {
     test(`${path} passes the accessibility rules for WCAG 2.2 AA`, async ({
       page,
     }) => {
@@ -654,7 +660,7 @@ test.describe("the camera, the job, and the machine as the control", () => {
       reducedMotion: "reduce",
     });
     const page = await context.newPage();
-    await page.goto("/");
+    await page.goto(STAGE);
     return { context, page };
   };
   /** How far the camera has moved in, from its transform. */
@@ -831,7 +837,7 @@ test.describe("the screen", () => {
     inner.y + inner.height <= outer.y + outer.height + 1;
 
   test("is the full width of the page, and about 16 by 9", async ({ page }) => {
-    await page.goto("/");
+    await page.goto(STAGE);
     const box = await boxOf(page, "[data-screen]");
     const column = await boxOf(page, "main");
     expect(box.width / box.height).toBeGreaterThan(1.7);
@@ -844,7 +850,7 @@ test.describe("the screen", () => {
   }) => {
     const context = await browser.newContext({ reducedMotion: "reduce" });
     const page = await context.newPage();
-    await page.goto("/");
+    await page.goto(STAGE);
     const card = screen(page).locator("[data-title-card]");
     await expect(card).toBeVisible();
     await expect(card.getByRole("heading", { level: 1 })).toHaveText(
@@ -861,7 +867,7 @@ test.describe("the screen", () => {
   test("a jump also takes the title card away", async ({ browser }) => {
     const context = await browser.newContext({ reducedMotion: "reduce" });
     const page = await context.newPage();
-    await page.goto("/");
+    await page.goto(STAGE);
     await dots(page).nth(2).click();
     await expect(screen(page).locator("[data-title-card]")).toHaveCSS(
       "opacity",
@@ -873,7 +879,7 @@ test.describe("the screen", () => {
   test("the caption is a subtitle on the screen, and the scripted line stays on it", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto(STAGE);
     const box = await boxOf(page, "[data-screen]");
     expect(inside(await boxOf(page, "[data-caption]"), box)).toBe(true);
     expect(inside(await boxOf(page, "[data-stage] .notice"), box)).toBe(true);
@@ -882,7 +888,7 @@ test.describe("the screen", () => {
   test("the player bar holds Play, Back, Next, and the timeline, under the picture", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto(STAGE);
     const bar = stage(page).locator("[data-player-bar]");
     for (const name of ["Play", "Back", "Next"]) {
       await expect(
@@ -900,7 +906,7 @@ test.describe("the screen", () => {
   }) => {
     const context = await browser.newContext({ reducedMotion: "reduce" });
     const page = await context.newPage();
-    await page.goto("/");
+    await page.goto(STAGE);
     const panel = stage(page).locator("[data-send-panel]");
     for (const at of [0, 1, 2, 3]) {
       await dots(page).nth(at).click();
@@ -923,7 +929,7 @@ test.describe("the screen", () => {
   test("the scene is drawn with big, real objects, not icon tiles", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto(STAGE);
     const screenBox = await boxOf(page, "[data-screen]");
     for (const object of [
       "desk",
@@ -942,7 +948,7 @@ test.describe("the screen", () => {
   });
 
   test("it moves a little even at rest", async ({ page }) => {
-    await page.goto("/");
+    await page.goto(STAGE);
     const moving = await screen(page).evaluate((box) =>
       box
         .getAnimations({ subtree: true })
