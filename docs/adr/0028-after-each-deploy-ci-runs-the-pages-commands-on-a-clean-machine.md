@@ -2,6 +2,8 @@
 
 Status: proposed with the pull request that adds it. Its number is 28 because records 20 to 27 are in pull requests 37, 40, 42, 43, 44, 45, 47, and 48.
 
+Note, 8 December 2026: replaced by [record 33](0033-the-site-no-longer-tells-how-it-was-built.md). The site no longer tells how it was built.
+
 ## Context
 
 The rules say every command printed on the site runs in CI exactly as printed. The brief says to test the verify page's commands from a clean container before they are published.

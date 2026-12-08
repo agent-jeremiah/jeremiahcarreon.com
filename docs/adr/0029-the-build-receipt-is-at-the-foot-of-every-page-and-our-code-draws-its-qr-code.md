@@ -2,6 +2,8 @@
 
 Status: proposed with the pull request that adds it. Its number is 29 because records 20 to 28 are in pull requests 37, 40, 42, 43, 44, 45, 47, 48, and 49.
 
+Note, 8 December 2026: replaced by [record 33](0033-the-site-no-longer-tells-how-it-was-built.md). The site no longer tells how it was built.
+
 ## Context
 
 The brief asks for a build receipt in the footer of every page. Every page has to show the commit it was built from and the build time. The design plan draws the receipt as a small shipping label with a QR code, and says every barcode on the site must scan.

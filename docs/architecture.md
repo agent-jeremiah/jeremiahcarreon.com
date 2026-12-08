@@ -19,7 +19,7 @@ site/                 Astro pages, components, and styles
 worker/               The Worker: router, endpoints, validation
 packages/generator/   One TypeScript package, used by the Worker, the playground, and the tests
 templates/            Real project files, one folder per tool and language, each with a manifest
-data/                 The one resume file, and the list of every command printed on the site
+data/                 The one resume file, and the copy of my public signing key
 infra/                DNS records, zone settings, and mail forwarding as data, plus the script that applies them
 infra/agent-vm/       The files that build the agent's machine
 tools/                The review gate, the packager, and the live-file check
@@ -49,7 +49,7 @@ Versions as read on 2 December 2026. Exact pins are set at install.
 
 | Request | Answered by | Note |
 | --- | --- | --- |
-| Any page, such as `/`, `/resume`, or `/verify` | A static file | The Worker doesn't run |
+| Any page, such as `/`, `/resume`, or `/short` | A static file | The Worker doesn't run |
 | CSS, fonts, images, `/resume.pdf`, `/proof.txt` | A static file | The Worker doesn't run |
 | `/` asked for by curl or wget | The static file `card.txt` | A Cloudflare rule rewrites the path. It skips any request that asks for HTML, so a check script can still fetch the page |
 | A page that doesn't exist | The static 404 page | |
@@ -61,15 +61,7 @@ Pages skip the Worker for one reason. The free plan allows 100,000 Worker reques
 
 Rules in front of the Worker are kept in `infra/`: a redirect from `www` to the bare domain, a firewall rule that drops common scanner paths, and a rate limit per address. The last two cut the noise. They can't stop someone determined from using up the Worker's daily limit. The Worker has no `workers.dev` address, so nothing reaches it around these rules.
 
-Every page ends with the build receipt: a label with the origin, the ship date, the CI run, the commit as a barcode, and a QR code that opens `/verify`. The short version takes it as one line. Decision record 29 has the rest.
-
-Three more things on the build receipt can't be in the HTML, because they aren't known when the HTML is built. The page will fill them in. They are not built yet.
-
-- **Routing.** The page makes one `HEAD` request for itself and reads the `cf-ray` header. Cloudflare ends that header with the airport code of the data center that handled the request.
-- **Weight.** The page adds up the transfer sizes the browser recorded for the page and its files.
-- **The inspection stamp.** The page reads a small results file that CI writes after the checks run. The stamp is drawn only if that file names the page's own commit and every check passed.
-
-With JavaScript off, those three don't render. Everything else on the receipt is in the HTML, and so is the link to `/verify`.
+No page shows the commit it was built from, and no page links to the repo. Decision record 33 has why.
 
 ## From commit to live
 
@@ -80,7 +72,7 @@ On a pull request. It comes from the agent's fork, so it gets no secrets and a r
 3. End-to-end and accessibility tests in a real browser at 375, 768, and 1440 pixels.
 4. Budgets. Lighthouse runs five times and the median is gated. JavaScript and page weight are measured in a browser before any click.
 5. A browser test that fails if any page asks another host for anything.
-6. ShellCheck, plus a clean-container run of every printed command that can run before a deploy.
+6. ShellCheck.
 7. A check on every address in every commit: the author, the committer, and each co-author line. Each must be a GitHub noreply address. The one exception is the model's co-author line, which uses `noreply@anthropic.com`.
 
 On `main`, after a merge.
@@ -93,36 +85,12 @@ On `main`, after a merge.
 6. Compare that version with the package on the real domain, file by file. Cloudflare lets a request ask for one version by header. The other checks join this step as they are built.
 7. Send that version all the traffic, and compare the live site with the package again.
 8. If anything from step 5 on fails, give the old version all the traffic back and fail the run.
-9. Run every command the verify page prints, exactly as printed, against the live site. They run on a clean machine: one container with the five tools the page names, a plain user, and no login. If one fails, the run goes red and the new version stays live. Step 7 has already compared every file.
 
 A version reaches visitors only after it matched the package on the real domain.
-
-Step 9 is a job of its own, with no Cloudflare token. GitHub allows 60 calls an hour to its API from one address with no login, and its runners share addresses. So when GitHub refuses a command three times for want of a login, the clean machine is given the run's own read-only token, for GitHub's API alone and for one try. The log says which commands needed it. Decision record 28 has the rest.
-
-One part of this plan is not built yet. The check results will go up as one more file, for the inspection stamp. And step 9 does not cover the text card yet, because the home page does not print its command yet.
 
 After the first deploy, nothing ships from a laptop. The Cloudflare token lives in a GitHub environment that only `main` can use, so a pull request can't read it. Only the last step of the deploy job is handed it. That job's log is public, and Cloudflare's tool can print my account's email address. So nothing that tool prints reaches the log before email addresses, the token, and the account's ID are taken out.
 
 A daily job asks GitHub two things. Does each environment that holds a token still let only `main` use it? And is the newest package's release locked? GitHub makes an environment with no rule the first time a job names one that is not there, so a missing one fails that job too.
-
-## The six checks on /verify
-
-| Check | What it proves | What it doesn't |
-| --- | --- | --- |
-| Source | This site names the commit it was built from, and that commit is on the main line of the public repo. | That the code is good. |
-| Build | The package for that commit was built by this repo's own workflow, on the main branch, at that commit, on a machine that GitHub runs. The check uses the attestation file published next to the package, so it needs no GitHub login. | That someone else can rebuild it bit for bit. |
-| Live files | Every file in the package is what the live site serves, byte for byte. | That the site serves nothing more. The check asks only for the files the package holds. |
-| Identity | The statement at `/proof.txt` is signed by a key that GitHub lists as a signing key on my account. The statement ties together this site, my GitHub account, and my signing key. | That the key holder is me in person. |
-| Review | The commit this site was built from is the merge of a pull request from the agent's account, and my account approved the exact commit that merged. CI asks the same of every merge before it deploys, and those runs are public. | What I read. I set the direction and approve every change. I review the tests in detail, because they define what correct means. For the rest, a second AI session reads each diff and gives me a summary before I approve. Who pressed approve. Also, GitHub shows the rules on the main branch to everyone but hides the list of who may bypass them. The record for each change is the proof, not the rules. |
-| Headers | Which security headers this site sends with a page. | That the site has no bugs. |
-
-These are the page's own words. `site/src/lib/verify-info.ts` holds them, with the command for each check.
-
-Each check is a command, printed on the page as plain sh. The commands use `curl`, `jq`, `tar`, `ssh-keygen`, and `gh`, and none needs a login. The tests run each one exactly as printed, in sh, bash, and zsh, with a stand-in for the network. All six together make four calls to GitHub's API, and GitHub allows 60 an hour without a login. Decision record 27 has the rest.
-
-After every deploy, a job runs each command exactly as printed against the real site, on a clean machine with no login. That is step 9 under "From commit to live". A second job runs the same commands every day, so a change between deploys shows within a day. Decision record 32 has the rest.
-
-Two things from the plan are not built yet. The identity check does not ask DNS for the key's fingerprint, because that record is not in code yet. And the live site has no results file.
 
 ## The review record
 
@@ -136,8 +104,6 @@ Two things from the plan are not built yet. The identity check does not ask DNS 
 - **Addresses.** Both accounts commit with GitHub's noreply addresses. CI fails a pull request that carries any other address, in a co-author line too. The model's own co-author address is the one exception.
 - **Files that guard the process.** Some files can weaken the process if they change. They are: everything in `.github/`, `CLAUDE.md` and every other file that sets up an AI session, everything in `infra/agent-vm/`, which runs on my workstation, everything in `tools/`, the copy of my public signing key, the files that decide what CI installs and runs, the files that set or check the Lighthouse, JavaScript, and page weight budgets, and `.gitattributes`. The second AI session reads every change to them line by line and reports to me before I approve. CI marks any pull request that touches one, so they get that read. The step that marks them runs `main`'s copy of the list, as `main` stands when CI runs, so a change can't alter the list it is judged by. The exact list is in `tools/guard-files.ts`. Decision record 19 says why each kind is on it, and what the mark can't do.
 - **The gate.** Before any deploy, CI asks four things about each commit on the first-parent line of `main` that has no package yet. That is every commit after the last one whose package was published, so a merge whose own run failed or was dropped is asked about by the next run. Is it the merge of a pull request from the agent's fork? Did my account approve that pull request's final commit? Is every commit in it signed and verified? Does the merge add nothing of its own, so that its files are exactly the merge of its two parents? One no stops the deploy.
-- **The count.** `/how-this-was-built` shows how many agent pull requests merged, with a link to GitHub's list of them. The number is read from the main line of the repo's history when the site is built. The page shows no count of changes I sent back. Problems go back to the agent through the second session, and not through a review on GitHub, so GitHub holds no such count. Decision record 26 has the rest.
-
 This note, the other planning pages, the two mocks, and the files that build the agent's machine were written in Phase 0, in a session on my workstation, before the agent could work in its own machine. That session made no commits. They entered the repo in the agent's first five pull requests, and I approved each one.
 
 The repo rules live in the repo as a JSON file. I apply them with my own login, because the agent can't. A daily job reads the live rules from GitHub's public API and fails if they differ from the file.

@@ -2,6 +2,8 @@
 
 Status: proposed with the pull request that adds it. Its number is 26 because records 20 to 25 are in pull requests 37, 40, 42, 43, 44, and 45.
 
+Note, 8 December 2026: replaced by [record 33](0033-the-site-no-longer-tells-how-it-was-built.md). The site no longer tells how it was built.
+
 ## Context
 
 The brief asks for a page at `/how-this-was-built` that explains the process in my words, links to the decision records, and ends with an open offer. The plan also asked for two counts: how many pull requests from the agent merged, and how many I sent back.

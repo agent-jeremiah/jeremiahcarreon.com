@@ -2,6 +2,8 @@
 
 Status: accepted with pull request 16.
 
+Note, 8 December 2026: replaced by [record 33](0033-the-site-no-longer-tells-how-it-was-built.md). The site no longer tells how it was built.
+
 Note, 5 December 2026: the QR code on the build receipt has its own encoder and the same kind of test. [Record 29](0029-the-build-receipt-is-at-the-foot-of-every-page-and-our-code-draws-its-qr-code.md) has it.
 
 ## Context
