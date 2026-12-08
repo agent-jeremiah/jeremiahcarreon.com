@@ -6,6 +6,7 @@ import type { CollectionEntry } from "astro:content";
 import { getCollection, render } from "astro:content";
 import { timeline } from "../../data/timeline";
 import { resume } from "../../data/resume";
+import Prose from "../../components/Prose.astro";
 import Base from "../../layouts/Base.astro";
 import { mediaProblems, neighboursOf } from "../../lib/timeline";
 
@@ -62,7 +63,9 @@ if (problems.length > 0) {
       <h1>{title}</h1>
       <p class="lead">{summary}</p>
       <div class="prose">
-        <Content />
+        <Prose>
+          <Content />
+        </Prose>
       </div>
     </article>
     {(earlier || later) && (
@@ -170,6 +173,32 @@ if (problems.length > 0) {
     padding: 0;
     background: none;
     font-size: inherit;
+  }
+
+  /* A table fits the column, and a long word breaks before it would push
+     the page sideways on a phone. */
+  .prose :global(table) {
+    width: 100%;
+    margin: 0 0 1.2em;
+    border-collapse: collapse;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  .prose :global(:is(th, td)) {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  .prose :global(th) {
+    border-bottom-color: var(--line-strong);
+    color: var(--quiet);
+    font: 600 14px / 1.3 var(--head);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
   }
 
   /* Code colors, from the site's palette. Prism marks each token with a
