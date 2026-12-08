@@ -36,6 +36,36 @@ test("is sent with no style written into it, so a strict policy can allow styles
   expect(html).not.toMatch(/\sstyle=/);
 });
 
+// Once the script has run, the one style it may set is the fill's. A new
+// script that writes styles onto anything else turns this red.
+test("after loading and scrolling, has no style element, and a style only on the line's fill", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 480 });
+  await page.goto("/");
+  await page.evaluate(async () => {
+    const frames = async () => {
+      for (let frame = 0; frame < 2; frame++) {
+        await new Promise((done) => requestAnimationFrame(done));
+      }
+    };
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    await frames();
+    window.scrollTo(0, 0);
+    await frames();
+  });
+  expect(await page.locator("style").count()).toBe(0);
+  const styled = await page
+    .locator("[style]")
+    .evaluateAll((all) => all.map((element) => element.outerHTML));
+  expect(styled).toHaveLength(1);
+  expect(
+    await page
+      .locator("[style]")
+      .evaluate((element) => element.hasAttribute("data-fill")),
+  ).toBe(true);
+});
+
 test("reads with JavaScript off: my name, my one line, and my email address", async ({
   browser,
 }) => {

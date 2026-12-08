@@ -270,11 +270,13 @@ describe("a build from the fixtures", () => {
       expect(html).not.toMatch(/\sstyle="/);
     });
 
-    test("hold a figure, audio, and video that load nothing before play", () => {
+    test("hold a figure, audio, and video that wait for play, and a video may show a poster", () => {
       const html = read("posts/fixture-alpha.html");
       expect(html).toMatch(/<figure>[\s\S]*<img[\s\S]*<figcaption>/);
       expect(html).toMatch(/<audio controls preload="none"/);
-      expect(html).toMatch(/<video controls preload="none"/);
+      expect(html).toMatch(
+        /<video controls preload="none" poster="\/favicon\.svg"/,
+      );
     });
   });
 });

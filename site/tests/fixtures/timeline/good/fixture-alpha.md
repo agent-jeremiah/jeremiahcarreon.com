@@ -29,4 +29,4 @@ export function add(a: number, b: number): number {
 
 <audio controls preload="none" src="/fixture-sound.mp3"></audio>
 
-<video controls preload="none" src="/fixture-clip.mp4"></video>
+<video controls preload="none" poster="/favicon.svg" src="/fixture-clip.mp4"></video>

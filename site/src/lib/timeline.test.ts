@@ -313,10 +313,16 @@ describe("media in a post", () => {
         '<video controls preload="none" autoplay src="/v.mp4"></video>',
       ),
     ).toHaveLength(1);
+  });
+
+  test("may show a poster, a picture like any figure, while the video itself waits for play", () => {
     expect(
       mediaProblems(
         '<video controls preload="none" poster="/p.png" src="/v.mp4"></video>',
       ),
+    ).toEqual([]);
+    expect(
+      mediaProblems('<video controls poster="/p.png" src="/v.mp4"></video>'),
     ).toHaveLength(1);
   });
 
