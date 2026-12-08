@@ -399,6 +399,26 @@ const person = {
 
   /* On a phone the line sits at the left, and every event is to its right. */
   @media (max-width: 800px) {
+    /* The label takes its own row, so the years get the whole width. */
+    .tl-jump {
+      flex-wrap: wrap;
+      gap: 0;
+      padding-top: 10px;
+    }
+
+    .tl-jump h2 {
+      width: 100%;
+    }
+
+    .tl-jump li:first-child a {
+      padding-left: 0;
+    }
+
+    .tl-year h2,
+    .tl-event {
+      scroll-margin-top: 100px;
+    }
+
     .tl-rail,
     .tl-event::before,
     .tl-after-gap::before {
