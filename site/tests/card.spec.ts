@@ -21,9 +21,14 @@ test.describe("the plain text card", () => {
     expect(card).toContain("Southern California. Pacific time. Remote.");
     expect(card).toContain("me@jeremiahcarreon.com");
     expect(card).toContain("https://www.linkedin.com/in/jeremiah-carreon");
-    expect(card).toContain(
-      "https://github.com/jeremiahcarreon/jeremiahcarreon.com",
-    );
+  });
+
+  test("does not point to the site's repo, which may go private", async ({
+    request,
+  }) => {
+    const card = await (await request.get("/card.txt")).text();
+    expect(card).not.toContain("jeremiahcarreon/jeremiahcarreon.com");
+    expect(card).not.toContain("ORIGIN");
   });
 
   test("gives the resume's address as plain text and as JSON, and both are really there", async ({
@@ -77,8 +82,9 @@ test.describe("the plain text card", () => {
   }) => {
     const card = await (await request.get("/card.txt")).text();
     const lines = card.split("\n");
+    // The last zone. It runs to the rule at the foot of the card.
     const from = lines.indexOf("DOCUMENTS AND CONTACT");
-    const to = lines.indexOf("ORIGIN");
+    const to = lines.lastIndexOf("=".repeat(72));
     expect(from).toBeGreaterThan(-1);
     expect(to).toBeGreaterThan(from);
     const zone = lines
@@ -106,7 +112,6 @@ test.describe("the plain text card", () => {
       "ROLES",
       "SUMMARY",
       "DOCUMENTS AND CONTACT",
-      "ORIGIN",
     ]);
   });
 });

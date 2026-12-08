@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
@@ -173,53 +172,16 @@ test.describe("what the built site must not hold", () => {
     expect(filesMatching(textFiles(), PHONE)).toEqual([]);
   });
 
-  // The foot of the resume page carries the build's facts, as every
-  // page's does. One of them is the CI run, a number of eleven digits
-  // that GitHub hands out. It is there only when this repo's CI made the
-  // build. The foot also links to the commit the page was built from, by
-  // its whole ID: forty characters from 0 to 9 and a to f, which can hold
-  // ten digits in a row, as 26d8111942479f… does. Those two exact values
-  // are taken out before the page is scanned. Any other run of ten digits
-  // still fails, in the foot as anywhere.
-  test("the resume formats hold no ten digits either, however they are spaced, but for this build's own CI run number and commit", () => {
+  // The pages no longer carry a commit or a CI run, so nothing is taken
+  // out before the scan. Any run of ten digits fails.
+  test("the resume formats hold no ten digits either, however they are spaced", () => {
     resumeIsBuilt();
-    const run = process.env.GITHUB_RUN_ID ?? "";
-    const byThisRepo =
-      process.env.GITHUB_ACTIONS === "true" &&
-      process.env.GITHUB_REPOSITORY === "jeremiahcarreon/jeremiahcarreon.com" &&
-      /^[0-9]+$/.test(run);
-    // Read from git, as the build reads it.
-    const commit = execFileSync("git", ["rev-parse", "HEAD"], {
-      encoding: "utf8",
-    }).trim();
-    expect(commit).toMatch(/^[0-9a-f]{40}$/);
-    const found = resumeFiles.filter((file) => {
-      let text = read(file);
-      if (file === "resume.html") {
-        text = text.replaceAll(commit, "");
-        if (byThisRepo) text = text.replaceAll(run, "");
-      }
-      return TEN_DIGITS.test(text);
-    });
-    expect(found).toEqual([]);
-    // A commit ID like this one is what the scan has to pass over.
-    const like = "26d8111942479f10c5f2268e997b4bfee21d06c2";
-    expect(TEN_DIGITS.test(`commit/${like}`)).toBe(true);
-    expect(TEN_DIGITS.test(`commit/${like}`.replaceAll(like, ""))).toBe(false);
-    // Taking it out hides no other number next to it.
+    expect(filesMatching(resumeFiles, TEN_DIGITS)).toEqual([]);
+    // A commit ID or a CI run in a page would fail it.
     expect(
-      TEN_DIGITS.test(`commit/${like} 5550100142`.replaceAll(like, "")),
+      TEN_DIGITS.test("commit/26d8111942479f10c5f2268e997b4bfee21d06c2"),
     ).toBe(true);
-    // Taking one number out hides no other: a second number next to it
-    // is still found.
-    expect(
-      TEN_DIGITS.test("run 47518229052".replaceAll("47518229052", "")),
-    ).toBe(false);
-    expect(
-      TEN_DIGITS.test(
-        "run 47518229052, 5550100142".replaceAll("47518229052", ""),
-      ),
-    ).toBe(true);
+    expect(TEN_DIGITS.test("run 47518229052")).toBe(true);
   });
 
   test("no file holds anything shaped like a street address", () => {

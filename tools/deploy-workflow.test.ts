@@ -138,14 +138,28 @@ describe("the deploy workflow", () => {
   });
 
   describe("its jobs", () => {
-    test("are the gate, the checks, the publishing, the deploy, and the run of the printed commands, in that order", () => {
+    test("are the gate, the checks, the publishing, and the deploy, in that order", () => {
       expect(Object.keys(jobsOf("deploy.yml"))).toEqual([
         "gate",
         "checks",
         "publish",
         "deploy",
-        "commands",
       ]);
+    });
+
+    // The verify page is gone, and so are the runs of the commands it
+    // printed, after each deploy and once a day.
+    test("no workflow runs the commands the verify page printed", () => {
+      const files = readdirSync(workflows).filter((name) =>
+        /\.ya?ml$/.test(name),
+      );
+      expect(files).toContain("deploy.yml");
+      const found = files.filter((name) =>
+        /run-printed-commands|clean-machine|\/verify\b/.test(
+          readFileSync(join(workflows, name), "utf8"),
+        ),
+      );
+      expect(found).toEqual([]);
     });
 
     test("the gate waits for nothing, so it always runs", () => {
@@ -163,7 +177,7 @@ describe("the deploy workflow", () => {
 
     test("no job has a condition, and none may fail quietly", () => {
       const jobs = Object.entries(jobsOf("deploy.yml"));
-      expect(jobs.length).toBe(5);
+      expect(jobs.length).toBe(4);
       for (const [name, value] of jobs) {
         const keys = Object.keys(record(value));
         expect(keys, name).not.toContain("if");
@@ -172,9 +186,8 @@ describe("the deploy workflow", () => {
       const steps = [
         ...stepsOf("deploy.yml", "publish"),
         ...stepsOf("deploy.yml", "deploy"),
-        ...stepsOf("deploy.yml", "commands"),
       ];
-      expect(steps.length).toBe(17);
+      expect(steps.length).toBe(13);
       for (const step of steps) {
         expect(Object.keys(step), text(step.name)).not.toContain("if");
         expect(Object.keys(step), text(step.name)).not.toContain(

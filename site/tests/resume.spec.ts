@@ -151,7 +151,7 @@ test.describe("the resume page", () => {
   }) => {
     const { work } = data();
     await page.goto("/resume");
-    // The resume's own blocks. The build receipt at the foot is one more.
+    // The resume's own blocks.
     const jobs = page.getByRole("main").getByRole("article");
     await expect(jobs).toHaveCount(work.length);
     for (const [index, job] of work.entries()) {
