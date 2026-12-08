@@ -227,6 +227,15 @@ if (problems.length > 0) {
     color: var(--quiet);
   }
 
+  /* In a diff, an added line and a removed line each get their own color. */
+  .prose :global(.token.inserted) {
+    color: var(--good);
+  }
+
+  .prose :global(.token.deleted) {
+    color: var(--coral);
+  }
+
   .prose :global(figure) {
     margin: 2em 0;
   }
