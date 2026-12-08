@@ -18,6 +18,12 @@ export const postSchema = z.object({
   chapter: text.optional(),
   /** A draft is never built, listed, or linked. */
   draft: z.boolean().default(false),
+  /**
+   * A post that waits for its final yes. It is built and shown like any
+   * other, but search engines are asked not to keep it, and the sitemap
+   * and the feed leave it out. A reader sees no sign of it.
+   */
+  review: z.boolean().default(false),
 });
 
 export type PostData = z.infer<typeof postSchema>;
