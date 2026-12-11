@@ -232,14 +232,18 @@ test.describe("the cards", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
     const card = page.locator(".tl-card").first();
-    const resting = await card.boundingBox();
+    // The middle of the card. A tilted card's top edge moves when it
+    // straightens, but its middle moves only when it lifts.
+    const middle = async () => {
+      const box = await card.boundingBox();
+      return (box?.y ?? 0) + (box?.height ?? 0) / 2;
+    };
+    const resting = await middle();
     await card.hover();
     await expect
       .poll(() => card.evaluate((element) => getComputedStyle(element).rotate))
       .toMatch(/^(none|0deg)$/);
-    await expect
-      .poll(async () => (await card.boundingBox())?.y ?? 0)
-      .toBeLessThan(resting?.y ?? 0);
+    await expect.poll(middle).toBeLessThan(resting - 1);
   });
 
   test("a card straightens when the keyboard reaches its link, and the focus is easy to see", async ({

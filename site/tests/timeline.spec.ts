@@ -110,10 +110,23 @@ const years = [...new Set(timeline.map((event) => event.date.slice(0, 4)))];
 
 const events = (page: Page) => page.locator("[data-event]");
 
-/** Scrolls to the foot of the page, and waits two frames for the script to draw. */
+/** Scrolls to the foot of the page, and waits two frames for the line to draw. */
 async function toTheBottom(page: Page): Promise<void> {
   await page.evaluate(async () => {
     window.scrollTo(0, document.documentElement.scrollHeight);
+    for (let frame = 0; frame < 2; frame++) {
+      await new Promise((done) => requestAnimationFrame(done));
+    }
+  });
+}
+
+/**
+ * Opens the home page and waits two frames. A timeline tied to scrolling
+ * starts once the page has drawn its first frame.
+ */
+async function openHome(page: Page): Promise<void> {
+  await page.goto("/");
+  await page.evaluate(async () => {
     for (let frame = 0; frame < 2; frame++) {
       await new Promise((done) => requestAnimationFrame(done));
     }
@@ -441,11 +454,11 @@ test.describe("motion", () => {
     page,
   }) => {
     await page.setViewportSize(SHORT);
-    await page.goto("/");
+    await openHome(page);
     const last = (await page.locator("[data-dot]").count()) - 1;
     const pieces = await page.locator("[data-ink]").count();
-    // The first screen: the top is drawn, the foot is not.
-    expect(await drawn(page, 0)).toBeGreaterThan(0);
+    // The first screen: the foot is not drawn yet. On a short screen the
+    // top of the timeline sits below the pen, so it waits too.
     expect(await drawn(page, pieces - 1)).toBe(0);
     expect(await filled(page, last)).toBe(false);
     await toTheBottom(page);
@@ -460,7 +473,7 @@ test.describe("motion", () => {
 
   test("a dot fills only once the line reaches it", async ({ page }) => {
     await page.setViewportSize(SHORT);
-    await page.goto("/");
+    await openHome(page);
     // Dots from the middle of the page, so the page can scroll both ways
     // from each one.
     const count = await page.locator("[data-dot]").count();
@@ -483,7 +496,7 @@ test.describe("motion", () => {
 
   test("nothing moves on the page while the line draws", async ({ page }) => {
     await page.setViewportSize(SHORT);
-    await page.goto("/");
+    await openHome(page);
     const where = () =>
       page
         .locator("[data-event], [data-piece], [data-dot]")
@@ -523,14 +536,15 @@ test.describe("motion", () => {
     });
     expect(places.length).toBeGreaterThan(0);
     for (const place of places) {
-      expect(place).toMatch(/supports \(animation-timeline: view\(\)\)/);
-      expect(place).toMatch(/media \(prefers-reduced-motion: no-preference\)/);
+      // The built CSS is minified, so a space may be gone.
+      expect(place).toMatch(/supports \(animation-timeline: ?view\(\)\)/);
+      expect(place).toMatch(/media \(prefers-reduced-motion: ?no-preference\)/);
     }
   });
 
   test("nothing on the first screen is ever hidden", async ({ page }) => {
     await page.setViewportSize(SHORT);
-    await page.goto("/");
+    await openHome(page);
     const hidden = await events(page).evaluateAll(
       (all) =>
         all
